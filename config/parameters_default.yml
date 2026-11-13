@@ -343,6 +343,9 @@ parameters:
     # Maximum total size of a single resumable upload in bytes, set via env TUS_MAX_UPLOAD_SIZE
     tus_max_upload_size: '%env(int:TUS_MAX_UPLOAD_SIZE)%'
 
+    # Chunk size in bytes for large file uploads in the browser
+    upload_chunk_size: '%env(int:UPLOAD_CHUNK_SIZE)%'
+
     # Karten
 
     # Maximale Boundingbox für das Projekt. Standard ist deutschlandweit
