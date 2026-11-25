@@ -20,6 +20,42 @@
         class="w-1/3 pr-4 overflow-hidden flex flex-col flex-none"
       >
         <h4>{{ Translator.trans('segment') }}</h4>
+        <div class="pb-3 mb-3 border-b border-neutral flex-none">
+          <dp-label
+            bold
+            class="mb-2"
+            for="boilerplateModalSegmentTags"
+            :text="Translator.trans('segment.tags')"
+            :tooltip="hasStyledTags ? Translator.trans('tag.styling.hint') : ''"
+          />
+          <div
+            id="boilerplateModalSegmentTags"
+            class="flex flex-wrap gap-1 items-center"
+          >
+            <span
+              v-if="segmentTags.length === 0"
+              class="text-neutral-dark-1 text-sm"
+            >
+              {{ Translator.trans('segment.tags.none.assigned') }}
+            </span>
+            <addon-wrapper
+              v-else-if="hasStyledTags"
+              hook-name="tag.style.segment.recommendation"
+              :addon-props="{ tags: segmentTags, isLocked: true }"
+              wrapper-classes="flex flex-wrap gap-1 items-center min-w-0"
+            />
+            <template v-else>
+              <span
+                v-for="tag in segmentTags"
+                :key="`tag_${tag.id}`"
+                class="inline-block max-w-full text-sm py-0.5 px-2 rounded-md bg-surface border border-neutral text-status-neutral overflow-hidden text-ellipsis whitespace-nowrap"
+              >
+                {{ tag.attributes.title }}
+              </span>
+            </template>
+          </div>
+        </div>
+        <h4>{{ Translator.trans('segment.text') }}</h4>
         <div class="max-h-full overflow-y-auto overflow-x-hidden flex-1">
           <text-content-renderer
             class="c-styled-html"
@@ -60,17 +96,22 @@
 </template>
 
 <script>
-import { DpButtonRow, DpModal } from '@demos-europe/demosplan-ui'
+import { dpApi, DpButtonRow, DpLabel, DpModal } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapState } from 'vuex'
+import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
+import { apiUrl } from '@DpJs/store/core/VuexApiRoutes'
 import DpBoilerPlate from '@DpJs/components/statement/DpBoilerPlate.vue'
+import loadAddonComponents from '@DpJs/lib/addon/loadAddonComponents'
 import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
 
 export default {
   name: 'DpBoilerPlateModal',
 
   components: {
+    AddonWrapper,
     DpBoilerPlate,
     DpButtonRow,
+    DpLabel,
     DpModal,
     TextContentRenderer,
   },
@@ -102,6 +143,13 @@ export default {
       type: String,
       default: '',
     },
+
+    // Tags of the segment, shown next to the segment text
+    segmentTags: {
+      required: false,
+      type: Array,
+      default: () => [],
+    },
   },
 
   emits: [
@@ -115,6 +163,8 @@ export default {
       boilerPlatesLoaded: false,
       // The id of the boilerplate the text was taken from, emitted alongside the text on click of 'insert' button
       boilerplateIdToBeAdded: '',
+      // True if an addon styles the tags (topical vs. non-topical)
+      hasStyledTags: false,
       // The boilerplate text emitted from dp-boiler-plate, then emitted to TipTapTextEditor.vue on click of 'insert' button
       textToBeAdded: '',
     }
@@ -204,6 +254,21 @@ export default {
     if (this.getBoilerplatesRequestFired === false) {
       this.getBoilerPlates(this.procedureId)
     }
+
+    loadAddonComponents('tag.style.segment.recommendation')
+      .then(addons => {
+        this.hasStyledTags = addons.length > 0
+      })
+
+    // Temporary: check which tags carry a boilerplate id
+    dpApi.get(apiUrl('Tag'), { fields: { Tag: 'title,boilerplateId' } })
+      .then(response => {
+        console.log('Tags with boilerplateId', response.data.data.map(tag => ({
+          id: tag.id,
+          title: tag.attributes.title,
+          boilerplateId: tag.attributes.boilerplateId,
+        })))
+      })
   },
 }
 </script>

@@ -192,6 +192,7 @@
               editor-id="recommendationText"
               :procedure-id="procedureId"
               :preview-segment-id="segment.id"
+              :segment-tags="segmentTags"
               @closed="modalProps.focusEditor"
               @insert="(text, boilerplateId) => insertBoilerplateText(text, boilerplateId, modalProps.insertBoilerplate, modalProps.handleInsertText)"
             />
