@@ -9,6 +9,7 @@
 
 import { dpApi, sortAlphabetically } from '@demos-europe/demosplan-ui'
 import { normalize, setItem } from '@DpJs/store/core/utils/storeUtils'
+import { apiUrl } from '@DpJs/store/core/VuexApiRoutes'
 
 const BoilerplatesStore = {
   namespaced: true,
@@ -19,15 +20,43 @@ const BoilerplatesStore = {
     boilerplates: {},
     groups: [],
     getBoilerplatesRequestFired: false,
+    // Tag id => boilerplate id, kept apart from the Tag store module
+    tagBoilerplateIds: {},
+    getTagBoilerplateIdsRequestFired: false,
   },
 
   mutations: {
     setBoilerplates: setItem('boilerplates'),
     setGroups: setItem('groups'),
     getBoilerplatesFired: setItem('getBoilerplatesRequestFired'),
+    setTagBoilerplateIds: setItem('tagBoilerplateIds'),
+    getTagBoilerplateIdsFired: setItem('getTagBoilerplateIdsRequestFired'),
   },
 
   actions: {
+    getTagBoilerplateIds: ({ commit, state }) => {
+      if (state.getTagBoilerplateIdsRequestFired) {
+        return Promise.resolve(true)
+      }
+
+      commit('getTagBoilerplateIdsFired', true)
+
+      return dpApi.get(apiUrl('Tag'), { fields: { Tag: 'boilerplateId' } })
+        .then(response => {
+          const map = {}
+
+          response.data.data.forEach(tag => {
+            // Tags without a boilerplate come without attributes
+            if (tag.attributes?.boilerplateId) {
+              map[tag.id] = tag.attributes.boilerplateId
+            }
+          })
+          commit('setTagBoilerplateIds', map)
+
+          return true
+        })
+    },
+
     getBoilerPlates: ({ commit }, procedureId) => {
       commit('getBoilerplatesFired', true)
 

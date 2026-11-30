@@ -96,10 +96,9 @@
 </template>
 
 <script>
-import { dpApi, DpButtonRow, DpLabel, DpModal } from '@demos-europe/demosplan-ui'
+import { DpButtonRow, DpLabel, DpModal, sortAlphabetically } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapState } from 'vuex'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
-import { apiUrl } from '@DpJs/store/core/VuexApiRoutes'
 import DpBoilerPlate from '@DpJs/components/statement/DpBoilerPlate.vue'
 import loadAddonComponents from '@DpJs/lib/addon/loadAddonComponents'
 import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
@@ -171,7 +170,7 @@ export default {
   },
 
   computed: {
-    ...mapState('Boilerplates', ['getBoilerplatesRequestFired', 'moduleRegistered']),
+    ...mapState('Boilerplates', ['getBoilerplatesRequestFired', 'moduleRegistered', 'tagBoilerplateIds']),
 
     ...mapGetters('Boilerplates', ['getBoilerplateEntries']),
 
@@ -179,17 +178,82 @@ export default {
       segments: 'items',
     }),
 
+    // Section "matching" (linked to the segment tags) first, then "more"
+    displayedBoilerplates () {
+      const sections = []
+      const matching = this.matchingBoilerplates
+      const matchingIds = new Set(matching.map(bp => bp.id))
+      const more = this.getMoreOptions(matchingIds)
+
+      if (matching.length > 0) {
+        sections.push({ groupName: Translator.trans('boilerplates.matching'), boilerplates: matching })
+      }
+
+      if (more.length > 0) {
+        sections.push({ groupName: Translator.trans('boilerplates.more'), boilerplates: more })
+      }
+
+      return sections
+    },
+
+    // Boilerplates linked to the tags of the segment, each only once
+    matchingBoilerplates () {
+      const linkedIds = new Set(
+        this.segmentTags
+          .map(tag => this.tagBoilerplateIds[tag.id])
+          .filter(Boolean),
+      )
+      const matches = []
+
+      this.getBoilerplateEntries.forEach(entry => {
+        const candidates = entry.isGroup ? entry.boilerplates : [entry]
+
+        candidates.forEach(bp => {
+          if (linkedIds.has(bp.id) && this.matchesBoilerplateType(bp)) {
+            matches.push(bp)
+          }
+        })
+      })
+
+      return sortAlphabetically(matches, 'title')
+    },
+
+    displayedBoilerplateType () {
+      let boilerplateString = ''
+
+      if (typeof this.boilerPlateType === 'string') {
+        boilerplateString = Translator.trans(this.boilerPlateType)
+      } else if (Array.isArray(this.boilerPlateType)) {
+        boilerplateString = this.boilerPlateType.map(bp => Translator.trans(bp)).join(', ')
+      }
+
+      return boilerplateString
+    },
+
+    isSegmentAvailable () {
+      return this.previewSegmentId && this.segments[this.previewSegmentId]
+    },
+  },
+
+  methods: {
+    ...mapActions('Boilerplates', ['getBoilerPlates', 'getTagBoilerplateIds']),
+
+    addBoilerplateText (textFromTextArea, boilerplateId) {
+      this.textToBeAdded = textFromTextArea
+      this.boilerplateIdToBeAdded = boilerplateId || ''
+    },
+
     /**
      * One flat option list: boilerplates without a group and group rows (not selectable)
-     * followed by their boilerplates, all sorted alphabetically.
+     * followed by their boilerplates, all sorted alphabetically. Excluded ids are skipped.
      */
-    displayedBoilerplates () {
+    getMoreOptions (excludedIds) {
       const options = []
       let previousWasGroup = false
 
       this.getBoilerplateEntries.forEach(entry => {
         if (!entry.isGroup) {
-          if (this.matchesBoilerplateType(entry)) {
+          if (this.matchesBoilerplateType(entry) && !excludedIds.has(entry.id)) {
             options.push({ ...entry, separatorBefore: previousWasGroup })
             previousWasGroup = false
           }
@@ -197,7 +261,8 @@ export default {
           return
         }
 
-        const children = entry.boilerplates.filter(bp => this.matchesBoilerplateType(bp))
+        const children = entry.boilerplates
+          .filter(bp => this.matchesBoilerplateType(bp) && !excludedIds.has(bp.id))
 
         if (children.length === 0) {
           return
@@ -223,36 +288,7 @@ export default {
         previousWasGroup = true
       })
 
-      if (options.length === 0) {
-        return []
-      }
-
-      return [{ groupName: Translator.trans('boilerplates.more'), boilerplates: options }]
-    },
-
-    displayedBoilerplateType () {
-      let boilerplateString = ''
-
-      if (typeof this.boilerPlateType === 'string') {
-        boilerplateString = Translator.trans(this.boilerPlateType)
-      } else if (Array.isArray(this.boilerPlateType)) {
-        boilerplateString = this.boilerPlateType.map(bp => Translator.trans(bp)).join(', ')
-      }
-
-      return boilerplateString
-    },
-
-    isSegmentAvailable () {
-      return this.previewSegmentId && this.segments[this.previewSegmentId]
-    },
-  },
-
-  methods: {
-    ...mapActions('Boilerplates', ['getBoilerPlates']),
-
-    addBoilerplateText (textFromTextArea, boilerplateId) {
-      this.textToBeAdded = textFromTextArea
-      this.boilerplateIdToBeAdded = boilerplateId || ''
+      return options
     },
 
     matchesBoilerplateType (boilerplate) {
@@ -311,15 +347,7 @@ export default {
         this.hasStyledTags = addons.length > 0
       })
 
-    // Temporary: check which tags carry a boilerplate id
-    dpApi.get(apiUrl('Tag'), { fields: { Tag: 'title,boilerplateId' } })
-      .then(response => {
-        console.log('Tags with boilerplateId', response.data.data.map(tag => ({
-          id: tag.id,
-          title: tag.attributes.title,
-          boilerplateId: tag.attributes.boilerplateId,
-        })))
-      })
+    this.getTagBoilerplateIds()
   },
 }
 </script>

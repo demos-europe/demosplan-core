@@ -33,7 +33,11 @@
         @search-change="searchTerm = $event"
       >
         <template v-slot:option="{ props }">
-          <span v-if="props.option.$isLabel">
+          <span
+            v-if="props.option.$isLabel"
+            class="block"
+            :class="{ 'border-t border-neutral pt-2 mt-1': props.index !== 0 }"
+          >
             {{ props.option.$groupLabel }}
           </span>
           <span
