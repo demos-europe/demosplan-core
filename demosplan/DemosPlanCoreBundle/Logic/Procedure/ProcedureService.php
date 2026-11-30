@@ -105,6 +105,7 @@ use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\BoilerplateVO;
 use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\ProcedureFormData;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
@@ -872,6 +873,7 @@ class ProcedureService implements ProcedureServiceInterface
         $blueprintId = $data['copymaster'] ?? null;
         $blueprintId = $blueprintId instanceof Procedure ? $blueprintId->getId() : $blueprintId;
         $lock = null;
+        $doctrineConnection = $this->entityManager->getConnection();
 
         try {
             if (null !== $blueprintId) {
@@ -897,7 +899,6 @@ class ProcedureService implements ProcedureServiceInterface
             }
             // Wrap creation of procedure in a transaction to be able to validate the whole procedure
             // including subentities
-            $doctrineConnection = $this->entityManager->getConnection();
             $doctrineConnection->beginTransaction();
 
             $newProcedure = $this->procedureRepository->add($data);
@@ -967,9 +968,25 @@ class ProcedureService implements ProcedureServiceInterface
             return $newProcedure;
         } catch (Exception $e) {
             $this->logger->warning('Create Procedure failed Message: ', [$e]);
+            $this->rollBackOpenTransactions($doctrineConnection);
             throw $e;
         } finally {
             $lock?->release();
+        }
+    }
+
+    /**
+     * Leave no transaction open after a failed creation, even if a savepoint rollback already failed.
+     */
+    private function rollBackOpenTransactions(Connection $connection): void
+    {
+        while ($connection->isTransactionActive()) {
+            try {
+                $connection->rollBack();
+            } catch (Throwable $rollbackException) {
+                $this->logger->warning('Rollback after failed procedure creation failed: ', [$rollbackException]);
+                break;
+            }
         }
     }
 
