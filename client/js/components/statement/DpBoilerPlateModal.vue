@@ -20,7 +20,7 @@
         class="w-1/3 pr-4 overflow-hidden flex flex-col flex-none"
       >
         <h4>{{ Translator.trans('segment') }}</h4>
-        <div class="pb-3 mb-3 border-b border-neutral flex-none">
+        <div class="pt-3 pb-3 mb-3 border-t border-b border-neutral flex-none">
           <dp-label
             bold
             class="mb-2"
