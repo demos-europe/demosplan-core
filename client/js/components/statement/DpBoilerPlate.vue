@@ -41,6 +41,12 @@
             {{ props.option.$groupLabel }}
           </span>
           <span
+            v-else-if="props.option.isHint"
+            class="block text-sm text-neutral-dark-1 whitespace-normal"
+          >
+            {{ props.option.title }}
+          </span>
+          <span
             v-else-if="props.option.isGroupRow"
             class="font-semibold text-sm text-default block"
             :class="{ 'border-t border-neutral pt-2 mt-1': props.option.separatorBefore }"

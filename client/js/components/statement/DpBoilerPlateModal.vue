@@ -187,6 +187,12 @@ export default {
 
       if (matching.length > 0) {
         sections.push({ groupName: Translator.trans('boilerplates.matching'), boilerplates: matching })
+      } else if (this.segmentTags.length > 0) {
+        // Not selectable hint that no tag of the segment is linked to a boilerplate
+        sections.push({
+          groupName: Translator.trans('boilerplates.matching'),
+          boilerplates: [{ id: 'matching_none', title: this.noMatchingHint, isHint: true, $isDisabled: true }],
+        })
       }
 
       if (more.length > 0) {
@@ -194,6 +200,14 @@ export default {
       }
 
       return sections
+    },
+
+    noMatchingHint () {
+      if (this.segmentTags.length === 1) {
+        return Translator.trans('boilerplates.matching.none.single', { tag: this.segmentTags[0].attributes.title })
+      }
+
+      return Translator.trans('boilerplates.matching.none.multiple')
     },
 
     // Boilerplates linked to the tags of the segment, each only once
