@@ -149,8 +149,12 @@ class LanguageToolService
 
     private function openCircuitBreaker(): void
     {
-        $item = $this->cache->getItem(self::CIRCUIT_BREAKER_KEY);
-        $this->cache->save($item->set(true)->expiresAfter(self::CIRCUIT_BREAKER_TTL));
+        try {
+            $item = $this->cache->getItem(self::CIRCUIT_BREAKER_KEY);
+            $this->cache->save($item->set(true)->expiresAfter(self::CIRCUIT_BREAKER_TTL));
+        } catch (\Throwable) {
+            // Best effort: a cache failure must not replace the LanguageTool error.
+        }
     }
 
     private function requestCheck(array $formData): ResponseInterface

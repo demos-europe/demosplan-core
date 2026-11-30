@@ -15,8 +15,10 @@ namespace Tests\Core\Core\Unit\Logic\Spellcheck;
 use demosplan\DemosPlanCoreBundle\Exception\LanguageToolUnavailableException;
 use demosplan\DemosPlanCoreBundle\Logic\Spellcheck\LanguageToolService;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Cache\CacheItemPoolInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -53,10 +55,10 @@ class LanguageToolServiceTest extends TestCase
         }));
     }
 
-    private function createService(HttpClientInterface $client): LanguageToolService
+    private function createService(HttpClientInterface $client, ?CacheItemPoolInterface $cache = null): LanguageToolService
     {
         return new LanguageToolService(
-            new ArrayAdapter(),
+            $cache ?? new ArrayAdapter(),
             $client,
             new ParameterBag(['languagetool_url' => 'http://lt:8010', 'languagetool_timeout' => 30]),
         );
@@ -165,6 +167,31 @@ class LanguageToolServiceTest extends TestCase
         } finally {
             self::assertSame(1, $requests);
         }
+    }
+
+    public function testCacheFailureWhileOpeningCircuitBreakerKeepsLanguageToolError(): void
+    {
+        $cache = new class extends ArrayAdapter {
+            public bool $failing = false;
+
+            public function getItem(mixed $key): CacheItem
+            {
+                if ($this->failing) {
+                    throw new \RuntimeException('Error while reading line from the server.');
+                }
+
+                return parent::getItem($key);
+            }
+        };
+        $this->sut = $this->createService(new MockHttpClient(function () use ($cache): MockResponse {
+            $cache->failing = true;
+
+            return new MockResponse('', ['error' => 'timeout']);
+        }), $cache);
+
+        $this->expectException(TransportExceptionInterface::class);
+
+        $this->sut->checkText(['text' => 'Ein Fehler hier', 'language' => 'de-DE']);
     }
 
     public function testClientErrorDoesNotOpenCircuitBreaker(): void
