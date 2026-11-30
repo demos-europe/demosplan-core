@@ -50,11 +50,14 @@ class SourceStatementAttachmentResource
     #[ApiProperty(readable: true, writable: false)]
     public string $attachmentType = StatementAttachmentInterface::SOURCE_STATEMENT;
 
-    public static function fromEntity(StatementAttachmentInterface $attachment): self
+    /**
+     * @param bool $withFile whether to expose the file (requires additional permissions)
+     */
+    public static function fromEntity(StatementAttachmentInterface $attachment, bool $withFile = true): self
     {
         $resource = new self();
         $resource->id = $attachment->getId() ?? '';
-        $resource->file = FileResource::fromEntity($attachment->getFile());
+        $resource->file = $withFile ? FileResource::fromEntity($attachment->getFile()) : null;
 
         return $resource;
     }

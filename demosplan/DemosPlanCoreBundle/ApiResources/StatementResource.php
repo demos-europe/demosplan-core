@@ -12,10 +12,14 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\ApiResources;
 
+use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Serializer\Filter\PropertyFilter;
+use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
+use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
 
 #[ApiResource(
@@ -25,6 +29,7 @@ use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
     routePrefix: '/3.0',
     provider: StatementStateProvider::class,
 )]
+#[ApiFilter(PropertyFilter::class)]
 class StatementResource
 {
     #[ApiProperty(readable: false, identifier: true)]
@@ -78,8 +83,25 @@ class StatementResource
     #[ApiProperty(readable: true, writable: false)]
     public ?string $status = null;
 
-    public static function fromEntity(StatementInterface $statement, ?string $status = null): self
-    {
+    /**
+     * The original files the statement was created from (e.g. a PDF). Empty unless requested via
+     * {@link fromEntity()}.
+     *
+     * @var list<SourceStatementAttachmentResource>
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public array $sourceAttachment = [];
+
+    /**
+     * @param bool $withSourceAttachments whether to fill {@link $sourceAttachment}
+     * @param bool $withSourceFile        whether the attachments should contain their file (only used with $withSourceAttachments)
+     */
+    public static function fromEntity(
+        StatementInterface $statement,
+        ?string $status = null,
+        bool $withSourceAttachments = false,
+        bool $withSourceFile = false,
+    ): self {
         $resource = new self();
         $resource->id = $statement->getId();
         $resource->externId = $statement->getExternId();
@@ -98,7 +120,24 @@ class StatementResource
         $resource->submitType = $statement->getSubmitType();
         $resource->memo = $statement->getMemo();
         $resource->status = $status;
+        if ($withSourceAttachments) {
+            $resource->sourceAttachment = self::mapSourceAttachments($statement, $withSourceFile);
+        }
 
         return $resource;
+    }
+
+    /**
+     * @return list<SourceStatementAttachmentResource>
+     */
+    private static function mapSourceAttachments(StatementInterface $statement, bool $withFile): array
+    {
+        $sourceAttachments = $statement->getAttachments()->filter(
+            static fn (StatementAttachmentInterface $attachment): bool => StatementAttachmentInterface::SOURCE_STATEMENT === $attachment->getType()
+        );
+
+        return array_values($sourceAttachments->map(
+            static fn (StatementAttachmentInterface $attachment): SourceStatementAttachmentResource => SourceStatementAttachmentResource::fromEntity($attachment, $withFile)
+        )->toArray());
     }
 }

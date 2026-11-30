@@ -56,7 +56,25 @@ class StatementStateProvider implements ProviderInterface
             return null;
         }
 
-        return StatementResource::fromEntity($statement, $this->statementService->getProcessingStatus($statement));
+        return StatementResource::fromEntity(
+            $statement,
+            $this->statementService->getProcessingStatus($statement),
+            $this->currentUser->hasPermission('feature_read_source_statement_via_api'),
+            $this->canReadFiles()
+        );
+    }
+
+    /**
+     * Same permissions the legacy File resource type requires to read the file hash.
+     */
+    private function canReadFiles(): bool
+    {
+        return $this->currentUser->hasAnyPermissions(
+            'area_admin_assessmenttable',
+            'area_admin_original_statement_list',
+            'area_admin_statement_list',
+            'area_admin_import'
+        );
     }
 
     private function hasAssessmentPermission(): bool
