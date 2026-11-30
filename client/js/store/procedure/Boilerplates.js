@@ -7,8 +7,8 @@
  * All rights reserved
  */
 
+import { dpApi, sortAlphabetically } from '@demos-europe/demosplan-ui'
 import { normalize, setItem } from '@DpJs/store/core/utils/storeUtils'
-import { dpApi } from '@demos-europe/demosplan-ui'
 
 const BoilerplatesStore = {
   namespaced: true,
@@ -54,6 +54,43 @@ const BoilerplatesStore = {
   },
 
   getters: {
+    /**
+     * Groups and boilerplates without a group in one list, sorted alphabetically by title.
+     * Boilerplates inside a group are sorted alphabetically as well.
+     */
+    getBoilerplateEntries: (state) => {
+      const boilerplates = Object.values(state.boilerplates)
+
+      if (boilerplates.length === 0) {
+        return []
+      }
+
+      const toOption = bp => ({
+        id: bp.id,
+        text: bp.attributes.text,
+        title: bp.attributes.title,
+        category: bp.attributes.categoriesTitle,
+        verified: bp.attributes.verified,
+      })
+      const getGroupId = bp => bp?.relationships?.group?.data?.id
+      const groupIds = new Set(state.groups.map(group => group.id))
+
+      const groupEntries = state.groups.map(group => ({
+        id: group.id,
+        title: group.attributes.title,
+        isGroup: true,
+        boilerplates: sortAlphabetically(
+          boilerplates.filter(bp => getGroupId(bp) === group.id).map(toOption),
+          'title',
+        ),
+      }))
+      const ungroupedEntries = boilerplates
+        .filter(bp => !groupIds.has(getGroupId(bp)))
+        .map(toOption)
+
+      return sortAlphabetically([...groupEntries, ...ungroupedEntries], 'title')
+    },
+
     getGroupedBoilerplates: (state) => {
       if (Object.keys(state.boilerplates).length === 0) {
         return []

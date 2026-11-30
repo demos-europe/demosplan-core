@@ -173,26 +173,61 @@ export default {
   computed: {
     ...mapState('Boilerplates', ['getBoilerplatesRequestFired', 'moduleRegistered']),
 
-    ...mapGetters('Boilerplates', ['getGroupedBoilerplates']),
+    ...mapGetters('Boilerplates', ['getBoilerplateEntries']),
 
     ...mapState('StatementSegment', {
       segments: 'items',
     }),
 
+    /**
+     * One flat option list: boilerplates without a group and group rows (not selectable)
+     * followed by their boilerplates, all sorted alphabetically.
+     */
     displayedBoilerplates () {
-      const displayed = JSON.parse(JSON.stringify(this.getGroupedBoilerplates))
+      const options = []
+      let previousWasGroup = false
 
-      displayed.forEach(group => {
-        if (this.boilerPlateType !== '') {
-          if (typeof this.boilerPlateType === 'string') {
-            group.boilerplates = group.boilerplates.filter(bp => bp.category.includes(this.boilerPlateType))
-          } else if (Array.isArray(this.boilerPlateType)) {
-            group.boilerplates = group.boilerplates.filter(bp => this.boilerPlateType.some(el => bp.category.includes(el)))
+      this.getBoilerplateEntries.forEach(entry => {
+        if (!entry.isGroup) {
+          if (this.matchesBoilerplateType(entry)) {
+            options.push({ ...entry, separatorBefore: previousWasGroup })
+            previousWasGroup = false
           }
+
+          return
         }
+
+        const children = entry.boilerplates.filter(bp => this.matchesBoilerplateType(bp))
+
+        if (children.length === 0) {
+          return
+        }
+
+        /*
+         * The search text of a group row contains its children and vice versa,
+         * so the group row stays visible as soon as one of its children matches.
+         */
+        options.push({
+          id: `group_${entry.id}`,
+          title: entry.title,
+          isGroupRow: true,
+          separatorBefore: options.length > 0,
+          searchText: [entry.title, ...children.map(child => child.title)].join(' '),
+          $isDisabled: true,
+        })
+        children.forEach(child => options.push({
+          ...child,
+          isGroupChild: true,
+          searchText: `${child.title} ${entry.title}`,
+        }))
+        previousWasGroup = true
       })
 
-      return displayed
+      if (options.length === 0) {
+        return []
+      }
+
+      return [{ groupName: Translator.trans('boilerplates.more'), boilerplates: options }]
     },
 
     displayedBoilerplateType () {
@@ -218,6 +253,22 @@ export default {
     addBoilerplateText (textFromTextArea, boilerplateId) {
       this.textToBeAdded = textFromTextArea
       this.boilerplateIdToBeAdded = boilerplateId || ''
+    },
+
+    matchesBoilerplateType (boilerplate) {
+      if (this.boilerPlateType === '') {
+        return true
+      }
+
+      if (typeof this.boilerPlateType === 'string') {
+        return boilerplate.category.includes(this.boilerPlateType)
+      }
+
+      if (Array.isArray(this.boilerPlateType)) {
+        return this.boilerPlateType.some(type => boilerplate.category.includes(type))
+      }
+
+      return true
     },
 
     insertBoilerPlate () {

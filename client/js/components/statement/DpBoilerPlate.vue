@@ -24,19 +24,32 @@
         :group-label="groupLabel"
         :group-select="groupSelect"
         :group-values="groupValues"
-        :options="boilerPlates"
+        :options="filteredBoilerPlates"
         :sub-slots="['option', 'singleLabel', 'tag']"
+        :use-default-search="false"
         label="title"
         track-by="id"
         @input="addToTextArea"
+        @search-change="searchTerm = $event"
       >
         <template v-slot:option="{ props }">
           <span v-if="props.option.$isLabel">
             {{ props.option.$groupLabel }}
           </span>
+          <span
+            v-else-if="props.option.isGroupRow"
+            class="font-semibold text-sm text-default block"
+            :class="{ 'border-t border-neutral pt-2 mt-1': props.option.separatorBefore }"
+          >
+            {{ props.option.title }}
+          </span>
           <div
             v-else
             class="flex items-center gap-1"
+            :class="{
+              'pl-3': props.option.isGroupChild,
+              'border-t border-neutral pt-2 mt-1': props.option.separatorBefore,
+            }"
           >
             <span
               v-tooltip="props.option.title"
@@ -143,12 +156,37 @@ export default {
 
   data () {
     return {
+      searchTerm: '',
       selectedBoilerPlate: '',
       previewValue: '',
     }
   },
 
   computed: {
+    /*
+     * The built-in search of the multiselect re-sorts the matches by label length, which would
+     * put group rows behind their children. So the options are filtered here, keeping their order.
+     */
+    filteredBoilerPlates () {
+      const term = this.searchTerm.trim().toLowerCase()
+
+      if (term === '') {
+        return this.boilerPlates
+      }
+
+      // Flat options without groups
+      if (this.groupValues === '') {
+        return this.boilerPlates.filter(option => this.getSearchLabel(option).toLowerCase().includes(term))
+      }
+
+      return this.boilerPlates
+        .map(group => ({
+          ...group,
+          [this.groupValues]: group[this.groupValues].filter(option => this.getSearchLabel(option).toLowerCase().includes(term)),
+        }))
+        .filter(group => group[this.groupValues].length > 0)
+    },
+
     tooltipOptions () {
       return {
         classes: 'z-modal',
@@ -163,7 +201,13 @@ export default {
       this.$emit('boilerplateText:added', this.previewValue, data.id)
     },
 
+    // Text the multiselect searches in; group rows and their children share their titles
+    getSearchLabel (option) {
+      return option.searchText ?? option.title
+    },
+
     resetBoilerPlateMultiSelect () {
+      this.searchTerm = ''
       this.selectedBoilerPlate = ''
       this.previewValue = ''
     },
