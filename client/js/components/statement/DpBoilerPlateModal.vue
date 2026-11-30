@@ -30,7 +30,7 @@
           />
           <div
             id="boilerplateModalSegmentTags"
-            class="flex flex-wrap gap-1 items-center"
+            class="flex flex-wrap gap-1 items-center max-h-8 overflow-y-auto overflow-x-hidden"
           >
             <span
               v-if="segmentTags.length === 0"
