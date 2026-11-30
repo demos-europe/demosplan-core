@@ -22,6 +22,7 @@ use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
+use Throwable;
 
 class LanguageToolService
 {
@@ -152,7 +153,7 @@ class LanguageToolService
         try {
             $item = $this->cache->getItem(self::CIRCUIT_BREAKER_KEY);
             $this->cache->save($item->set(true)->expiresAfter(self::CIRCUIT_BREAKER_TTL));
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // Best effort: a cache failure must not replace the LanguageTool error.
         }
     }

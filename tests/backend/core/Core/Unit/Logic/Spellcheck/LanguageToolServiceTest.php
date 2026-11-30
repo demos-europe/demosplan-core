@@ -15,8 +15,9 @@ namespace Tests\Core\Core\Unit\Logic\Spellcheck;
 use demosplan\DemosPlanCoreBundle\Exception\LanguageToolUnavailableException;
 use demosplan\DemosPlanCoreBundle\Logic\Spellcheck\LanguageToolService;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Cache\CacheItemPoolInterface;
 use PHPUnit\Framework\TestCase;
+use Psr\Cache\CacheItemPoolInterface;
+use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
@@ -177,7 +178,7 @@ class LanguageToolServiceTest extends TestCase
             public function getItem(mixed $key): CacheItem
             {
                 if ($this->failing) {
-                    throw new \RuntimeException('Error while reading line from the server.');
+                    throw new RuntimeException('Error while reading line from the server.');
                 }
 
                 return parent::getItem($key);
