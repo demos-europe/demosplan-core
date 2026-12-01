@@ -37,25 +37,6 @@ class AccessChecker
     }
 
     /**
-     * Mirrors StatementResourceType::isAvailable().
-     */
-    public function isAvailable(): bool
-    {
-        return $this->hasAssessmentPermission()
-            || $this->currentUser->hasPermission('area_search_submitter_in_procedures');
-    }
-
-    public function hasAssessmentPermission(): bool
-    {
-        return $this->currentUser->hasAnyPermissions(
-            'area_admin_assessmenttable',
-            'feature_json_api_statement',
-            // allow access for the consultation token admin list
-            'area_admin_consultations'
-        );
-    }
-
-    /**
      * Conditions a statement must fulfill to be accessible by the current user: it is not deleted,
      * neither a cluster member nor a segment, and belongs to an accessible procedure.
      *
@@ -111,6 +92,25 @@ class AccessChecker
         }
 
         return $conditions;
+    }
+
+    /**
+     * Mirrors StatementResourceType::isAvailable().
+     */
+    public function isAvailable(): bool
+    {
+        return $this->hasAssessmentPermission()
+            || $this->currentUser->hasPermission('area_search_submitter_in_procedures');
+    }
+
+    public function hasAssessmentPermission(): bool
+    {
+        return $this->currentUser->hasAnyPermissions(
+            'area_admin_assessmenttable',
+            'feature_json_api_statement',
+            // allow access for the consultation token admin list
+            'area_admin_consultations'
+        );
     }
 
     /**
