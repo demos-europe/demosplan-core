@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Logic\OAuth\AccessTokenLogContextBuilder;
 use demosplan\DemosPlanCoreBundle\Logic\User\OzgKeycloakClientFactory;
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
 use KnpU\OAuth2ClientBundle\Security\Authenticator\OAuth2Authenticator;
@@ -38,6 +39,7 @@ class AzureAuthenticator extends OAuth2Authenticator implements AuthenticationEn
         private readonly RouterInterface $router,
         private readonly AzureUserBadgeCreator $azureUserBadgeCreator,
         private readonly OzgKeycloakClientFactory $ozgKeycloakClientFactory,
+        private readonly AccessTokenLogContextBuilder $accessTokenLogContextBuilder,
     ) {
     }
 
@@ -56,6 +58,7 @@ class AzureAuthenticator extends OAuth2Authenticator implements AuthenticationEn
         $accessToken = $this->fetchAccessToken($client);
         $this->logger->info('Azure OAuth login attempt', [
             'clientSource' => $useCustomerConfig ? self::CLIENT_SOURCE_CUSTOMER_CONFIG : self::CLIENT_SOURCE_ENV,
+            'accessToken'  => $this->accessTokenLogContextBuilder->build($accessToken),
         ]);
 
         $userIdentifier = $accessToken->getToken();

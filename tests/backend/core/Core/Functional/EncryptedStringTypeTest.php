@@ -53,7 +53,9 @@ class EncryptedStringTypeTest extends TestCase
     public function testLogsWarningAndReturnsStoredValueWhenDecryptionFails(): void
     {
         $logger = $this->createLoggerMock();
-        $logger->expects(self::once())->method('warning');
+        $logger->expects(self::once())
+            ->method('warning')
+            ->with(self::anything(), self::callback(static fn (array $context): bool => str_starts_with($context['reason'] ?? '', 'Decryption failed')));
         EncryptedStringType::setLogger($logger);
 
         $foreignCiphertext = (new SecretEncryptor(base64_encode(sodium_crypto_secretbox_keygen())))->encrypt('client-secret');

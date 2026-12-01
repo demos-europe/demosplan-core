@@ -62,10 +62,13 @@ class EncryptedStringType extends StringType
 
         try {
             return $this->getEncryptor()->decrypt((string) $value);
-        } catch (CryptoException) {
+        } catch (CryptoException $e) {
             // Legacy plaintext value not yet encrypted — return as-is.
             // It will be encrypted on next persist/flush.
-            self::$logger?->warning('Encrypted column value could not be decrypted, returning stored value as-is');
+            self::$logger?->warning(
+                'Encrypted column value could not be decrypted, returning stored value as-is',
+                ['reason' => $e->getMessage()]
+            );
 
             return (string) $value;
         }
