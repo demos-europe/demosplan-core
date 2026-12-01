@@ -136,14 +136,32 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     public function buildAccessConditions(StatementResourceType $pathStartResourceType, bool $allowOriginals = false): array
     {
-        // The path prefix is empty if the statement itself is the start of the path.
-        $pathPrefix = 0 === $pathStartResourceType->getCount() ? [] : $pathStartResourceType->getAsNames();
-
         return $this->accessChecker->getAccessConditions(
-            $pathPrefix,
+            $this->getPathPrefix($pathStartResourceType),
             $allowOriginals,
             $this->isPlaceholderInclusionRequested()
         );
+    }
+
+    /**
+     * Returns the property names that `AccessChecker::getAccessConditions()` puts in front of each
+     * statement property it checks: `['statement']` when querying attachments (`statement.deleted`),
+     * `[]` when querying statements directly (`deleted`). The `[]` case needs the count check because
+     * `getAsNames()` throws a PathException on an EDT path object that has no property segments yet,
+     * like the resource type itself.
+     *
+     * @return list<string>
+     *
+     * @throws PathException
+     */
+    private function getPathPrefix(StatementResourceType $pathStart): array
+    {
+        $statementIsQueriedDirectly = 0 === $pathStart->getCount();
+        if ($statementIsQueriedDirectly) {
+            return [];
+        }
+
+        return $pathStart->getAsNames();
     }
 
     /**
