@@ -15,16 +15,24 @@
     <addon-wrapper
       :addon-props="{ tag: nodeElement }"
       hook-name="tag.edit.form"
+      class="w-9 flex justify-center"
     />
+    <div class="ml-1 w-9 flex justify-center">
+      <tag-description-popover
+        v-if="hasPermission('field_tag_description') && nodeElement.attributes.description"
+        :text="nodeElement.attributes.description"
+        :title="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
+      />
+    </div>
     <div
       v-if="hasPermission('feature_tag_default_assignee')"
       class="ml-1 flex-none w-10 break-words"
       v-text="defaultAssigneeName"
     />
-    <div class="ml-1 flex-none w-9 text-center">
+    <div class="ml-1 flex w-9 justify-center">
       <dp-contextual-help
         v-if="nodeElement.relationships?.boilerplate"
-        icon="file"
+        icon="puzzle-piece"
         :text="nodeElement.relationships.boilerplate.attributes.title"
       />
     </div>
@@ -109,6 +117,7 @@ import {
   DpInput,
 } from '@demos-europe/demosplan-ui'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
+import TagDescriptionPopover from './TagDescriptionPopover.vue'
 
 export default {
   name: 'TagListEditForm',
@@ -119,6 +128,7 @@ export default {
     DpContextualHelp,
     DpIcon,
     DpInput,
+    TagDescriptionPopover,
   },
 
   props: {

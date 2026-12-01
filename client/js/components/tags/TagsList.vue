@@ -2,6 +2,14 @@
   <div>
     <tags-list-header />
 
+    <dp-inline-notification
+      v-if="hasPermission('field_tag_description')"
+      class="my-2"
+      :message="Translator.trans('tag.description.notification.message')"
+      :title="Translator.trans('tag.description.notification.title')"
+      type="warning"
+    />
+
     <div class="flex items-center u-mb-0_5">
       <a
         :href="exportTagListUrl"
@@ -20,6 +28,21 @@
       :procedure-id="procedureId"
     />
 
+    <div
+      v-if="hasPermission('field_tag_description')"
+      class="flex items-center gap-1 mb-2"
+    >
+      <dp-toggle
+        v-model="showOnlyTagsWithoutDescription"
+        :aria-label="Translator.trans(descriptionFilterLabel)"
+        data-cy="tagsList:showOnlyTagsWithoutDescription"
+      />
+      <span
+        aria-hidden="true"
+        v-text="Translator.trans(descriptionFilterLabel)"
+      />
+    </div>
+
     <dp-tree-list
       v-if="transformedCategories"
       class="mb-4"
@@ -27,8 +50,8 @@
       :tree-data="transformedCategories"
       :options="{
         branchesSelectable: false,
-        dragAcrossBranches: true,
-        dragLeaves: true,
+        dragAcrossBranches: !showOnlyTagsWithoutDescription,
+        dragLeaves: !showOnlyTagsWithoutDescription,
         leavesSelectable: false,
         selectOn: {
           parentSelect: true,
@@ -39,26 +62,22 @@
       @end="handleTagReorder"
     >
       <template v-slot:header>
-        <div class="flex">
+        <div class="flex leading-4 items-center">
           <div class="ml-4 flex-1">
             {{ Translator.trans('topic.or.tag') }}
           </div>
 
-          <addon-wrapper hook-name="tag.extend.form" />
+          <addon-wrapper
+            hook-name="tag.extend.form"
+            :class="[hasPermission('field_tag_description') ? 'w-9' : 'w-11']"
+          />
 
           <div
-            v-if="hasPermission('feature_tag_default_assignee')"
-            class="ml-1 flex-none w-10"
+            v-for="header in headers"
+            :key="header.key"
+            :class="['ml-1 flex-none', header.class]"
           >
-            {{ Translator.trans('assignee') }}
-          </div>
-
-          <div class="ml-1 flex-none w-9">
-            {{ Translator.trans('boilerplates') }}
-          </div>
-
-          <div class="ml-1 flex-none w-8 text-right">
-            {{ Translator.trans('actions') }}
+            {{ Translator.trans(header.label) }}
           </div>
         </div>
       </template>
@@ -100,12 +119,15 @@
 
 <script>
 import {
+  DpInlineNotification,
   DpLoading,
   dpRpc,
+  DpToggle,
   DpTreeList,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
+import loadAddonComponents from '@DpJs/lib/addon/loadAddonComponents'
 import TagListEditForm from './TagListEditForm.vue'
 import TagsCreateForm from './TagsCreateForm.vue'
 import TagsImportForm from './TagsImportForm.vue'
@@ -115,7 +137,9 @@ export default {
 
   components: {
     AddonWrapper,
+    DpInlineNotification,
     DpLoading,
+    DpToggle,
     DpTreeList,
     TagsCreateForm,
     TagsImportForm,
@@ -139,7 +163,9 @@ export default {
   data () {
     return {
       dataIsRequested: false,
+      hasTopicalTags: false,
       isInEditState: '',
+      showOnlyTagsWithoutDescription: false,
     }
   },
 
@@ -150,6 +176,23 @@ export default {
     ...mapState('TagTopic', {
       TagTopic: 'items',
     }),
+
+    headers () {
+      const headers = [
+        { key: 'description', label: 'description', class: 'w-9', permission: 'field_tag_description' },
+        { key: 'defaultAssignee', label: 'assignee', class: 'w-10', permission: 'feature_tag_default_assignee' },
+        { key: 'boilerplate', label: 'boilerplates', class: 'w-9' },
+        { key: 'actions', label: 'actions', class: 'w-8 text-right' },
+      ]
+
+      return headers.filter(header => !header.permission || hasPermission(header.permission))
+    },
+
+    descriptionFilterLabel () {
+      return this.hasTopicalTags ?
+        'tag.filter.without.description.topical' :
+        'tag.filter.without.description'
+    },
 
     exportTagListUrl () {
       return Routing.generate('DemosPlan_statement_administration_tags_export', {
@@ -163,7 +206,10 @@ export default {
         .sort((a, b) => a.attributes.title.localeCompare(b.attributes.title, undefined, { numeric: true, sensitivity: 'base' }))
         .map(category => {
           const { attributes, id, relationships, type } = category
-          const tags = category.relationships?.tags?.data.length > 0 ? Object.values(category.relationships.tags.list()) : []
+          const allTags = category.relationships?.tags?.data.length > 0 ? Object.values(category.relationships.tags.list()) : []
+          const tags = this.showOnlyTagsWithoutDescription ?
+            allTags.filter(tag => !tag.attributes.description) :
+            allTags
 
           return {
             id,
@@ -184,6 +230,8 @@ export default {
             type,
           }
         })
+        // While filtering, hide topics that have no tags left to show
+        .filter(category => !this.showOnlyTagsWithoutDescription || category.children.length > 0)
     },
   },
 
@@ -327,9 +375,15 @@ export default {
       const tagAttributes = hasDefaultAssignee ?
         ['boilerplate', 'defaultAssignee', 'sortIndex', 'title'] :
         ['boilerplate', 'sortIndex', 'title']
+
+      if (hasPermission('field_tag_description')) {
+        tagAttributes.push('description')
+      }
+
       const include = hasDefaultAssignee ?
         'tags,tags.boilerplate,tags.defaultAssignee' :
         'tags,tags.boilerplate'
+
       const fields = {
         Tag: tagAttributes.join(),
         TagTopic: topicAttributes.join(),
@@ -419,8 +473,13 @@ export default {
     },
   },
 
-  mounted () {
+  async mounted () {
     this.loadTagsAndTopics()
+
+    // The topical tags addon registers this hook, so a non-empty result means the addon is enabled
+    const addons = await loadAddonComponents('tag.extend.form')
+
+    this.hasTopicalTags = addons.length > 0
   },
 }
 </script>
