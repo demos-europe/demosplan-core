@@ -45,9 +45,14 @@ class StatementStateProvider implements ProviderInterface
 
     private function provideSingle(string $id): ?StatementResource
     {
+        // Checked before loading, as loading may have side effects (e.g. reports the statement as viewed).
+        // A statement the user may not access is reported as not found.
+        if (!$this->accessChecker->canAccessStatement($id)) {
+            return null;
+        }
+
         $statement = $this->statementService->getStatement($id);
-        // A statement of a procedure the user may not access is reported as not found.
-        if (null === $statement || !$this->accessChecker->canAccessStatement($statement)) {
+        if (null === $statement) {
             return null;
         }
 

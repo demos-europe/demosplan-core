@@ -103,7 +103,11 @@ class StatementResourceApiTest extends AbstractApiTest
 
     private function createStatementInProcedure(Procedure $procedure): Statement
     {
-        return StatementFactory::createOne(['procedure' => $procedure])->_real();
+        // Regular statements always have an original statement.
+        return StatementFactory::createOne([
+            'procedure' => $procedure,
+            'original'  => StatementFactory::createOne(['procedure' => $procedure]),
+        ])->_real();
     }
 
     /**

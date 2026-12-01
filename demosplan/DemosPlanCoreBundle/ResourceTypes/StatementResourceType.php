@@ -136,32 +136,14 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     public function buildAccessConditions(StatementResourceType $pathStartResourceType, bool $allowOriginals = false): array
     {
-        $allowedProcedureIds = $this->accessChecker->getAllowedProcedureIds();
-        if ([] === $allowedProcedureIds) {
-            return [$this->conditionFactory->false()];
-        }
+        // The path prefix is empty if the statement itself is the start of the path.
+        $pathPrefix = 0 === $pathStartResourceType->getCount() ? [] : $pathStartResourceType->getAsNames();
 
-        $conditions = [
-            // Statement resources can never be deleted
-            $this->conditionFactory->propertyHasValue(false, $pathStartResourceType->deleted),
-            $this->conditionFactory->propertyIsNull($pathStartResourceType->headStatement->id),
-            $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, $pathStartResourceType->procedure->id),
-            // filter out segments
-            $this->conditionFactory->propertyIsNull($pathStartResourceType->parentStatementOfSegment),
-        ];
-        if (!$this->isPlaceholderInclusionRequested()) {
-            // statement placeholders are not considered actual statement resources, unless the
-            // read-only Stellungnahmeliste explicitly asked to include them
-            $conditions[] = $this->conditionFactory->propertyIsNull($pathStartResourceType->movedStatement);
-        }
-        if (!$allowOriginals) {
-            // Normally the path to the relationship would suffice for a NULL check, but the ES
-            // provides the 'original.id' path only hence we need the path to the ID to support
-            // ES queries beside Doctrine.
-            $conditions[] = $this->conditionFactory->propertyIsNotNull($pathStartResourceType->original->id);
-        }
-
-        return $conditions;
+        return $this->accessChecker->getAccessConditions(
+            $pathPrefix,
+            $allowOriginals,
+            $this->isPlaceholderInclusionRequested()
+        );
     }
 
     /**
