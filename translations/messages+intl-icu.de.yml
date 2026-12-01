@@ -2372,7 +2372,6 @@ layout.info: '<br><b>Hinweis zu Darstellungen:</b><br>Darstellungen werden im Te
 legend: "Legende"
 legend.not_available: "Legende nicht verfügbar"
 legend.none_for_visible_layers: "Für die eingeblendeten Kartenebenen ist keine Legende verfügbar."
-legend.overlay_layers: "Kartenebenen"
 like: "Unterstützung"
 liked.by: "Unterstützt von"
 liked.by.persons: |

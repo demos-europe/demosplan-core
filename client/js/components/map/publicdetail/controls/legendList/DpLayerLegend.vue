@@ -175,7 +175,7 @@ export default {
 
     legendSections () {
       return [
-        { layerType: 'overlay', title: Translator.trans('legend.overlay_layers') },
+        { layerType: 'overlay', title: Translator.trans('gislayer') },
         { layerType: 'base', title: Translator.trans('map.base') },
       ].map(section => {
         const images = this.visibleLegendsByLayerType[section.layerType]
