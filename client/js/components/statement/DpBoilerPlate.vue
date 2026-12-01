@@ -62,18 +62,24 @@
           </span>
           <div
             v-else
-            :class="{
-              'pl-4': props.option.isGroupChild,
-              'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore,
-            }"
+            :class="{ 'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore }"
             class="flex items-center gap-2"
           >
-            <span
-              v-tooltip="props.option.title"
-              class="o-hellip min-w-0 grow"
-            >
-              {{ props.option.title }}
-            </span>
+            <div class="flex items-center gap-1 min-w-0 grow">
+              <!-- Invisible icon keeps boilerplates of a group in line with the group name -->
+              <dp-icon
+                v-if="props.option.isGroupChild"
+                aria-hidden="true"
+                class="invisible shrink-0"
+                icon="folder"
+              />
+              <span
+                v-tooltip="props.option.title"
+                class="o-hellip min-w-0 grow"
+              >
+                {{ props.option.title }}
+              </span>
+            </div>
             <dp-badge
               v-if="showVerifiedBadge(props.option)"
               class="shrink-0"
