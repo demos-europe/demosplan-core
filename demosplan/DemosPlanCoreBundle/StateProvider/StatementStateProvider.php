@@ -14,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\StateProvider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
@@ -26,6 +27,7 @@ class StatementStateProvider implements ProviderInterface
 {
     public function __construct(
         private readonly AccessChecker $accessChecker,
+        private readonly CurrentUserInterface $currentUser,
         private readonly StatementRepository $statementRepository,
         private readonly StatementService $statementService,
     ) {
