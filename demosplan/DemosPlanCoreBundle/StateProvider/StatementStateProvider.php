@@ -14,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\StateProvider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
+use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
@@ -26,6 +27,7 @@ class StatementStateProvider implements ProviderInterface
 {
     public function __construct(
         private readonly AccessChecker $accessChecker,
+        private readonly CurrentUserInterface $currentUser,
         private readonly StatementRepository $statementRepository,
         private readonly StatementService $statementService,
     ) {
@@ -58,6 +60,25 @@ class StatementStateProvider implements ProviderInterface
             return null;
         }
 
-        return StatementResource::fromEntity($statement, $this->statementService->getProcessingStatus($statement));
+        return StatementResource::fromEntity(
+            $statement,
+            $this->statementService->getProcessingStatus($statement),
+            $this->currentUser->hasPermission('feature_read_source_statement_via_api'),
+            $this->canReadFiles(),
+            $this->accessChecker->hasAssessmentPermission()
+        );
+    }
+
+    /**
+     * Same permissions the legacy File resource type requires to read the file hash.
+     */
+    private function canReadFiles(): bool
+    {
+        return $this->currentUser->hasAnyPermissions(
+            'area_admin_assessmenttable',
+            'area_admin_original_statement_list',
+            'area_admin_statement_list',
+            'area_admin_import'
+        );
     }
 }
