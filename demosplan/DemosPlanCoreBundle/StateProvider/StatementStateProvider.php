@@ -14,16 +14,19 @@ namespace demosplan\DemosPlanCoreBundle\StateProvider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
-use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
+use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
+use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Webmozart\Assert\Assert;
 
 class StatementStateProvider implements ProviderInterface
 {
     public function __construct(
-        private readonly CurrentUserInterface $currentUser,
+        private readonly AccessChecker $accessChecker,
+        private readonly StatementRepository $statementRepository,
         private readonly StatementService $statementService,
     ) {
     }
@@ -32,7 +35,7 @@ class StatementStateProvider implements ProviderInterface
     {
         Assert::same($operation->getClass(), StatementResource::class);
 
-        if (!$this->isAvailable()) {
+        if (!$this->accessChecker->isAvailable()) {
             throw new AccessDeniedHttpException('Access denied: insufficient permissions to access statements');
         }
 
@@ -43,16 +46,15 @@ class StatementStateProvider implements ProviderInterface
         return null;
     }
 
-    public function isAvailable(): bool
-    {
-        return $this->hasAssessmentPermission()
-            || $this->currentUser->hasPermission('area_search_submitter_in_procedures');
-    }
-
     private function provideSingle(string $id): ?StatementResource
     {
-        $statement = $this->statementService->getStatement($id);
-        if (null === $statement) {
+        try {
+            $statement = $this->statementRepository->getEntityByIdentifier(
+                $id,
+                $this->accessChecker->getAccessConditions(),
+                ['id']
+            );
+        } catch (InvalidArgumentException) {
             return null;
         }
 
@@ -74,16 +76,6 @@ class StatementStateProvider implements ProviderInterface
             'area_admin_original_statement_list',
             'area_admin_statement_list',
             'area_admin_import'
-        );
-    }
-
-    private function hasAssessmentPermission(): bool
-    {
-        return $this->currentUser->hasAnyPermissions(
-            'area_admin_assessmenttable',
-            'feature_json_api_statement',
-            // allow access for the consultation token admin list
-            'area_admin_consultations'
         );
     }
 }

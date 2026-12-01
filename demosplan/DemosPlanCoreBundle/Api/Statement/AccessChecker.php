@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * This file is part of the package demosplan.
+ *
+ * (c) 2010-present DEMOS plan GmbH, for more information see the license file.
+ *
+ * All rights reserved
+ */
+
+namespace demosplan\DemosPlanCoreBundle\Api\Statement;
+
+use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
+use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
+use demosplan\DemosPlanCoreBundle\ResourceTypes\StatementResourceType;
+use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
+use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
+use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
+
+/**
+ * Access rules moved from the 2.0 {@link StatementResourceType}, which now delegates to this class.
+ * Also used by the 3.0 {@link StatementStateProvider}.
+ */
+class AccessChecker
+{
+    public function __construct(
+        private readonly CurrentUserInterface $currentUser,
+        private readonly CurrentProcedureService $currentProcedureService,
+        private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
+        private readonly DqlConditionFactory $conditionFactory,
+    ) {
+    }
+
+    /**
+     * Conditions a statement must fulfill to be accessible by the current user: it is not deleted,
+     * neither a cluster member nor a segment, and belongs to an accessible procedure.
+     *
+     * @param list<string> $pathPrefix          path from the entity the conditions are applied to
+     *                                          to the statement, e.g. `['statement']` for an
+     *                                          attachment; empty if the statement is queried itself
+     * @param bool         $allowOriginals      whether original statements (statements without
+     *                                          an original) are accessible too
+     * @param bool         $includePlaceholders whether placeholders left behind by moved
+     *                                          statements are accessible too
+     *
+     * @return list<ClauseFunctionInterface<bool>>
+     */
+    public function getAccessConditions(array $pathPrefix = [], bool $allowOriginals = false, bool $includePlaceholders = false): array
+    {
+        $procedure = $this->currentProcedureService->getProcedure();
+        if (!$procedure instanceof Procedure) {
+            return [$this->conditionFactory->false()];
+        }
+
+        $configuredProcedures = $procedure
+            ->getSettings()
+            ->getAllowedSegmentAccessProcedures()
+            ->getValues();
+
+        $currentUser = $this->currentUser->getUser();
+        $allowedProcedureIds = $this->procedureAccessEvaluator->filterNonOwnedProcedureIds(
+            $currentUser,
+            ...$configuredProcedures
+        );
+        $allowedProcedureIds[] = $procedure->getId();
+
+        $conditions = [
+            // Statement resources can never be deleted
+            $this->conditionFactory->propertyHasValue(false, [...$pathPrefix, 'deleted']),
+            $this->conditionFactory->propertyIsNull([...$pathPrefix, 'headStatement', 'id']),
+            [] === $allowedProcedureIds
+                ? $this->conditionFactory->false()
+                : $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, [...$pathPrefix, 'procedure', 'id']),
+            // filter out segments
+            $this->conditionFactory->propertyIsNull([...$pathPrefix, 'parentStatementOfSegment']),
+        ];
+        if (!$includePlaceholders) {
+            // statement placeholders are not considered actual statement resources, unless the
+            // read-only Stellungnahmeliste explicitly asked to include them
+            $conditions[] = $this->conditionFactory->propertyIsNull([...$pathPrefix, 'movedStatement']);
+        }
+        if (!$allowOriginals) {
+            // Normally the path to the relationship would suffice for a NULL check, but the ES
+            // provides the 'original.id' path only hence we need the path to the ID to support
+            // ES queries beside Doctrine.
+            $conditions[] = $this->conditionFactory->propertyIsNotNull([...$pathPrefix, 'original', 'id']);
+        }
+
+        return $conditions;
+    }
+
+    public function isAvailable(): bool
+    {
+        return $this->hasAssessmentPermission()
+            || $this->currentUser->hasPermission('area_search_submitter_in_procedures');
+    }
+
+    public function hasAssessmentPermission(): bool
+    {
+        return $this->currentUser->hasAnyPermissions(
+            'area_admin_assessmenttable',
+            'feature_json_api_statement',
+            // allow access for the consultation token admin list
+            'area_admin_consultations'
+        );
+    }
+}
