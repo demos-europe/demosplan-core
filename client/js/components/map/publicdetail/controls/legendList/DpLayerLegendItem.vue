@@ -39,11 +39,11 @@ export default {
   computed: {
     ...mapGetters('Layers', ['element']),
 
-    ...mapState('Layers', ['loadedLegends']),
+    ...mapState('Layers', ['loadedLegendUrls']),
 
     // GetLegendGraphic fails for some services; only show images that actually loaded
     hasLoaded () {
-      return this.loadedLegends.includes(this.legend.url)
+      return this.loadedLegendUrls.includes(this.legend.url)
     },
 
     layerName () {

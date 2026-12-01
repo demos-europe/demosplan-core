@@ -428,7 +428,7 @@ describe('Layers legends', () => {
     // Module state is a shared object, so reset everything the legend tests rely on
     StubStore.commit('Layers/updateApiData', JSON.parse(JSON.stringify(layersApiResponse)))
     StubStore.commit('Layers/updateState', { key: 'legends', value: [] })
-    StubStore.commit('Layers/updateState', { key: 'loadedLegends', value: [] })
+    StubStore.commit('Layers/updateState', { key: 'loadedLegendUrls', value: [] })
     StubStore.commit('Layers/updateState', { key: 'layerStates', value: {} })
   })
 
@@ -437,7 +437,7 @@ describe('Layers legends', () => {
       StubStore.commit('Layers/markLegendAsLoaded', 'https://example.com/legend.png')
       StubStore.commit('Layers/markLegendAsLoaded', 'https://example.com/legend.png')
 
-      expect(StubStore.state.Layers.loadedLegends).toEqual(['https://example.com/legend.png'])
+      expect(StubStore.state.Layers.loadedLegendUrls).toEqual(['https://example.com/legend.png'])
     })
   })
 

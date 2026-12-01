@@ -154,7 +154,7 @@ export default {
       visibleLegendsByLayerType: 'visibleLegendsByLayerType',
     }),
 
-    ...mapState('Layers', ['loadedLegends']),
+    ...mapState('Layers', ['loadedLegendUrls']),
 
     buttonTitle () {
       if (!this.hasLegend) {
@@ -183,7 +183,7 @@ export default {
         return {
           ...section,
           files: this.visibleLegendFiles.filter(file => this.layerType(file.id) === section.layerType),
-          hasLoadedImages: images.some(legend => this.loadedLegends.includes(legend.url)),
+          hasLoadedImages: images.some(legend => this.loadedLegendUrls.includes(legend.url)),
           images,
         }
       })

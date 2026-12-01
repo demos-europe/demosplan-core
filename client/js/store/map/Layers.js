@@ -45,8 +45,7 @@ const LayersStore = {
   state: {
     originalApiData: {},
     legends: [],
-    // Urls of legend images that loaded successfully
-    loadedLegends: [],
+    loadedLegendUrls: [],
     currentSorting: 'mapOrder',
     activeLayerId: '',
     hoverLayerId: '',
@@ -219,8 +218,8 @@ const LayersStore = {
      * @returns {void}
      */
     markLegendAsLoaded (state, legendUrl) {
-      if (!state.loadedLegends.includes(legendUrl)) {
-        state.loadedLegends.push(legendUrl)
+      if (!state.loadedLegendUrls.includes(legendUrl)) {
+        state.loadedLegendUrls.push(legendUrl)
       }
     },
 
