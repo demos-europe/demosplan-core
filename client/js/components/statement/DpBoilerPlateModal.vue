@@ -93,9 +93,9 @@
           ref="boilerplateDropdown"
           :title="Translator.trans('boilerplates.category', { category: Translator.trans(boilerPlateType) })"
           :boiler-plates="displayedBoilerplates"
-          group-values="boilerplates"
-          group-label="groupName"
+          :group-label="hasMatchingSection ? 'groupName' : ''"
           :group-select="false"
+          :group-values="hasMatchingSection ? 'boilerplates' : ''"
           @boilerplate-text:added="addBoilerplateText"
         />
       </div>
@@ -209,12 +209,19 @@ export default {
       segments: 'items',
     }),
 
-    // Section "matching" (linked to the segment tags) first, then "more"
+    /*
+     * Section "matching" (linked to the segment tags) first, then "more".
+     * Without a matching section (e.g. no segment) the options are one flat list without headings.
+     */
     displayedBoilerplates () {
       const sections = []
       const matching = this.matchingBoilerplates
       const matchingIds = new Set(matching.map(bp => bp.id))
       const more = this.getMoreOptions(matchingIds)
+
+      if (!this.hasMatchingSection) {
+        return more
+      }
 
       if (matching.length > 0) {
         sections.push({ groupName: Translator.trans('boilerplates.matching'), boilerplates: matching })
@@ -231,6 +238,11 @@ export default {
       }
 
       return sections
+    },
+
+    // True if the segment has tags, so the section "matching" is shown (with boilerplates or a hint)
+    hasMatchingSection () {
+      return this.matchingBoilerplates.length > 0 || this.segmentTags.length > 0
     },
 
     noMatchingHint () {
