@@ -14,7 +14,7 @@
     class="segment-list-row"
     :class="{'segment-list-row--assigned': isAssignedToMe && !isLocked, 'fullscreen': isFullscreen, 'rounded-lg': !isFullscreen}"
   >
-    <div class="flex flex-col justify-start basis-1/5 pt-2 pl-2">
+    <div class="flex flex-col justify-start pt-2 pl-2">
       <!-- Negative margins align the id with the segment text and the claim/lock icons; no bottom offset, so the buttons are not clicked by mistake -->
       <dp-popover
         :aria-label="`#${segment.attributes.externId} ${Translator.trans('details.show')}`"
@@ -166,13 +166,13 @@
       />
     </div>
     <text-content-renderer
-      class="segment-list-col--l overflow-word-break c-styled-html"
+      class="py-2 overflow-word-break c-styled-html"
       :text="visibleSegmentText"
     />
-    <div class="segment-list-col--s">
+    <div class="py-2 flex items-center justify-center">
       <button
         v-if="!isFullscreen"
-        class="segment-list-toggle-button btn--blank mx-auto"
+        class="segment-list-toggle-button btn--blank"
         :class="{'reverse': !isCollapsed}"
         :aria-label="Translator.trans('aria.expand')"
         @click="isCollapsed = !isCollapsed"
@@ -187,7 +187,7 @@
         />
       </button>
     </div>
-    <div class="segment-list-col--l overflow-word-break">
+    <div class="py-2 overflow-word-break">
       <image-modal
         ref="imageModal"
         data-cy="recommendation:imgModal"
@@ -448,10 +448,10 @@
         @secondary-action="abort"
       />
     </div>
-    <div class="segment-list-col--m text-right shrink-2 px-2">
+    <div class="py-2 text-right px-2">
       <div
         class="segment-list-toolbar"
-        :class=" isAssignedToMe ? '' : 'segment-list-toolbar--dark'"
+        :class="isAssignedToMe && !isLocked ? '' : 'segment-list-toolbar--dark'"
       >
         <button
           v-tooltip="{
@@ -1136,7 +1136,12 @@ export default {
         })
     },
 
-    closeRecommendationModalAfterInsert () {
+    closeRecommendationModalAfterInsert (recommendation) {
+      // Also sets recommendationEmbedded, which the editor shows with boilerplate linking
+      if (typeof recommendation === 'string') {
+        this.updateRecommendation(recommendation)
+      }
+
       this.toggleRecommendationModal()
       dplan.notify.notify('confirm', Translator.trans('recommendation.pasted'))
     },
