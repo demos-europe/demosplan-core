@@ -17,7 +17,8 @@
     <div class="flex overflow-hidden max-h-[50vh]">
       <div
         v-if="isSegmentAvailable"
-        class="w-1/3 pr-4 overflow-hidden flex flex-col flex-none"
+        :class="isTagsExpanded ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'"
+        class="w-1/3 pr-4 flex flex-col flex-none"
       >
         <h4>{{ Translator.trans('segment') }}</h4>
         <div class="pt-3 pb-3 mb-3 border-t border-b border-neutral flex-none">
@@ -30,7 +31,10 @@
           />
           <div
             id="boilerplateModalSegmentTags"
-            class="flex flex-wrap gap-1 items-center max-h-8 overflow-y-auto overflow-x-hidden"
+            :ref="setTagListElement"
+            :class="{ 'overflow-hidden': !isTagsExpanded }"
+            :style="collapsedTagListStyle"
+            class="flex flex-wrap gap-1 items-center"
           >
             <span
               v-if="segmentTags.length === 0"
@@ -49,14 +53,35 @@
                 v-for="tag in segmentTags"
                 :key="`tag_${tag.id}`"
                 class="inline-block max-w-full text-sm py-0.5 px-2 rounded-md bg-surface border border-neutral text-status-neutral overflow-hidden text-ellipsis whitespace-nowrap"
+                data-tag-chip
               >
                 {{ tag.attributes.title }}
               </span>
             </template>
+            <button
+              v-if="isTagsExpanded && hiddenTagCount > 0"
+              aria-controls="boilerplateModalSegmentTags"
+              aria-expanded="true"
+              class="btn--blank o-link--default text-sm font-semibold"
+              type="button"
+              @click="toggleTags"
+            >
+              {{ Translator.trans('segment.tags.show.less') }}
+            </button>
           </div>
+          <button
+            v-if="!isTagsExpanded && hiddenTagCount > 0"
+            aria-controls="boilerplateModalSegmentTags"
+            aria-expanded="false"
+            class="btn--blank o-link--default text-sm font-semibold mt-1"
+            type="button"
+            @click="toggleTags"
+          >
+            {{ Translator.trans('segment.tags.show.more', { count: hiddenTagCount }) }}
+          </button>
         </div>
         <h4>{{ Translator.trans('segment.text') }}</h4>
-        <div class="max-h-full overflow-y-auto overflow-x-hidden flex-1">
+        <div :class="isTagsExpanded ? '' : 'min-h-0 flex-1 overflow-y-auto overflow-x-hidden'">
           <text-content-renderer
             class="c-styled-html"
             :text="segments[previewSegmentId].attributes.text"
@@ -164,6 +189,12 @@ export default {
       boilerplateIdToBeAdded: '',
       // True if an addon styles the tags (topical vs. non-topical)
       hasStyledTags: false,
+      // Number of segment tags that do not fit into the first row
+      hiddenTagCount: 0,
+      // All segment tags are shown instead of only the first row
+      isTagsExpanded: false,
+      // Height of the first row of segment tags, measured in the browser
+      tagRowHeight: 0,
       // The boilerplate text emitted from dp-boiler-plate, then emitted to TipTapTextEditor.vue on click of 'insert' button
       textToBeAdded: '',
     }
@@ -242,6 +273,15 @@ export default {
       }
 
       return boilerplateString
+    },
+
+    // Limits the tag list to its first row while it is collapsed
+    collapsedTagListStyle () {
+      if (this.isTagsExpanded || this.tagRowHeight === 0) {
+        return null
+      }
+
+      return { maxHeight: `${this.tagRowHeight}px` }
     },
 
     isSegmentAvailable () {
@@ -333,8 +373,45 @@ export default {
      * the element that opened it when it closes, which happens after the 200ms close
      * animation — so anything that wants focus afterwards has to wait for this.
      */
+    /*
+     * Counts the tags that wrap into a second row. The browser can only measure them while the modal
+     * is visible, so this runs whenever the list is resized or its content changes.
+     */
+    measureTags () {
+      if (!this.tagListElement) {
+        return
+      }
+
+      const chips = [...this.tagListElement.querySelectorAll('[data-tag-chip], .tag')]
+
+      if (chips.length === 0) {
+        this.hiddenTagCount = 0
+
+        return
+      }
+
+      /*
+       * The collapsed list is clipped, so its own size does not change when the chips finish their layout.
+       * Observing the chips themselves makes sure the row height is measured again.
+       */
+      chips.forEach(chip => this.tagListResizeObserver?.observe(chip))
+
+      /*
+       * Layout sizes (offset*) instead of getBoundingClientRect(): the modal opens with a scale animation,
+       * which would shrink the measured values.
+       */
+      const firstRowTop = chips[0].offsetTop
+
+      this.hiddenTagCount = chips.filter(chip => chip.offsetTop > firstRowTop).length
+
+      if (chips[0].offsetHeight > 0) {
+        this.tagRowHeight = chips[0].offsetHeight
+      }
+    },
+
     onModalToggled (isOpen) {
       if (!isOpen) {
+        this.isTagsExpanded = false
         this.$emit('closed')
       }
     },
@@ -346,11 +423,44 @@ export default {
       this.toggleModal()
     },
 
+    // Observes the tag list, so the hidden tags are counted again when its size or content changes
+    setTagListElement (element) {
+      if (element === this.tagListElement) {
+        return
+      }
+
+      this.stopObservingTagList()
+      this.tagListElement = element
+
+      if (!element) {
+        return
+      }
+
+      this.tagListResizeObserver = new ResizeObserver(this.measureTags)
+      this.tagListResizeObserver.observe(element)
+      this.tagListMutationObserver = new MutationObserver(this.measureTags)
+      this.tagListMutationObserver.observe(element, { childList: true, subtree: true })
+      this.measureTags()
+    },
+
+    stopObservingTagList () {
+      this.tagListResizeObserver?.disconnect()
+      this.tagListMutationObserver?.disconnect()
+    },
+
     toggleModal () {
       if (hasPermission('area_admin_boilerplates')) {
         this.$refs.boilerPlateModal.toggle()
       }
     },
+
+    toggleTags () {
+      this.isTagsExpanded = !this.isTagsExpanded
+    },
+  },
+
+  beforeUnmount () {
+    this.stopObservingTagList()
   },
 
   created () {
