@@ -16,13 +16,14 @@ use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
+use demosplan\DemosPlanCoreBundle\ResourceTypes\StatementResourceType;
+use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
 
 /**
- * Decides which statements the current user may access via the statement API.
- *
- * Shared by the legacy `StatementResourceType` and the API Platform based statement resource.
+ * Access rules moved from the 2.0 {@link StatementResourceType}, which now delegates to this class.
+ * Also used by the 3.0 {@link StatementStateProvider}.
  */
 class AccessChecker
 {
@@ -92,9 +93,6 @@ class AccessChecker
         return $conditions;
     }
 
-    /**
-     * Mirrors StatementResourceType::isAvailable().
-     */
     public function isAvailable(): bool
     {
         return $this->hasAssessmentPermission()
