@@ -48,6 +48,9 @@ services:
         autowire: true
         autoconfigure: true
 
+    # Counts the SQL statements of a test, see Tests\Base\Doctrine\QueryCounting\QueryCountTrait
+    Tests\Base\Doctrine\QueryCounting\QueryCountingMiddleware: ~
+
     Tests\CoreApplication\Permissions\Permissions:
         autowire: true
 

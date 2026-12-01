@@ -12,11 +12,17 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\StateProvider;
 
+use ApiPlatform\Doctrine\Orm\State\CollectionProvider as DoctrineCollectionProvider;
+use ApiPlatform\Doctrine\Orm\State\Options as DoctrineOptions;
+use ApiPlatform\Metadata\CollectionOperationInterface;
 use ApiPlatform\Metadata\Operation;
+use ApiPlatform\State\Pagination\PaginatorInterface;
 use ApiPlatform\State\ProviderInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use demosplan\DemosPlanCoreBundle\Api\Common\MappingPaginator;
 use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use InvalidArgumentException;
@@ -28,6 +34,7 @@ class StatementStateProvider implements ProviderInterface
     public function __construct(
         private readonly AccessChecker $accessChecker,
         private readonly CurrentUserInterface $currentUser,
+        private readonly DoctrineCollectionProvider $doctrineCollectionProvider,
         private readonly StatementRepository $statementRepository,
         private readonly StatementService $statementService,
     ) {
@@ -39,6 +46,10 @@ class StatementStateProvider implements ProviderInterface
 
         if (!$this->accessChecker->isAvailable()) {
             throw new AccessDeniedHttpException('Access denied: insufficient permissions to access statements');
+        }
+
+        if ($operation instanceof CollectionOperationInterface) {
+            return $this->provideCollection($operation, $uriVariables, $context);
         }
 
         if (isset($uriVariables['id'])) {
@@ -60,9 +71,54 @@ class StatementStateProvider implements ProviderInterface
             return null;
         }
 
+        return $this->mapToResource($statement, $this->statementService->getProcessingStatus($statement));
+    }
+
+    /**
+     * Lets API Platform's Doctrine provider load the statements, so access control
+     * ({@see Extension\StatementDoctrineAccessExtension}) and the order are applied automatically.
+     * Results are paginated via `page`/`itemsPerPage` (max 100 per page); `pagination=false` returns everything.
+     *
+     * @return PaginatorInterface<StatementResource>|list<StatementResource>
+     */
+    private function provideCollection(Operation $operation, array $uriVariables, array $context): PaginatorInterface|array
+    {
+        // handleLinks has to be set or API Platform throws an error, but we don't need it to do anything here.
+        $operation = $operation->withStateOptions(new DoctrineOptions(
+            entityClass: Statement::class,
+            handleLinks: static function (): void {
+                // Intentionally empty: API Platform requires handleLinks to be set,
+                // but no link handling is needed here.
+            }
+        ));
+
+        $result = $this->doctrineCollectionProvider->provide($operation, $uriVariables, $context);
+
+        // Materialized here (rather than left lazy) so the processing statuses can be loaded for all
+        // statements at once. For a paginator this costs no extra query: its iterator is cached, so
+        // the MappingPaginator below reuses the already fetched result.
+        $statements = $result instanceof PaginatorInterface || !is_array($result)
+            ? iterator_to_array($result)
+            : $result;
+        $processingStatuses = $this->statementService->getProcessingStatuses(array_values($statements));
+
+        $map = fn (Statement $statement): StatementResource => $this->mapToResource(
+            $statement,
+            $processingStatuses[$statement->getId()] ?? null
+        );
+
+        if ($result instanceof PaginatorInterface) {
+            return new MappingPaginator($result, $map);
+        }
+
+        return array_map($map, $statements);
+    }
+
+    private function mapToResource(Statement $statement, ?string $status): StatementResource
+    {
         return StatementResource::fromEntity(
             $statement,
-            $this->statementService->getProcessingStatus($statement),
+            $status,
             $this->currentUser->hasPermission('feature_read_source_statement_via_api'),
             $this->canReadFiles(),
             $this->accessChecker->hasAssessmentPermission()

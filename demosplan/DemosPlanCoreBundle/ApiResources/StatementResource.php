@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
@@ -25,7 +26,16 @@ use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
 
 #[ApiResource(
     shortName: 'Statement',
-    operations: [new Get(uriTemplate: '/Statement/{id}')],
+    operations: [
+        new GetCollection(
+            uriTemplate: '/Statement',
+            paginationEnabled: true,
+            paginationMaximumItemsPerPage: 100,
+            paginationClientEnabled: true,
+            paginationClientItemsPerPage: true,
+        ),
+        new Get(uriTemplate: '/Statement/{id}'),
+    ],
     formats: ['jsonapi'],
     routePrefix: '/3.0',
     provider: StatementStateProvider::class,
