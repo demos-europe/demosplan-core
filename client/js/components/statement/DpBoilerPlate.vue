@@ -20,7 +20,7 @@
       <dp-multiselect
         id="boilerplateSelect"
         v-model="selectedBoilerPlate"
-        class="inline-block"
+        class="inline-block [&_.multiselect\_\_content-wrapper]:pt-0.5 [&_.multiselect\_\_content-wrapper]:shadow-sm [&_.multiselect\_\_option--disabled]:bg-white"
         :group-label="groupLabel"
         :group-select="groupSelect"
         :group-values="groupValues"
@@ -35,31 +35,38 @@
         <template v-slot:option="{ props }">
           <span
             v-if="props.option.$isLabel"
-            class="block"
-            :class="{ 'border-t border-neutral pt-2 mt-1': props.index !== 0 }"
+            :class="{ '-mx-2 px-2 border-t border-neutral mt-1 pt-3': props.index !== 0 }"
+            class="block font-semibold text-default leading-3 pb-1"
           >
             {{ props.option.$groupLabel }}
           </span>
           <span
             v-else-if="props.option.isHint"
-            class="block text-sm text-neutral-dark-1 whitespace-normal"
+            class="block italic text-muted"
           >
             {{ props.option.title }}
           </span>
+          <!-- The multiselect handles keyboard navigation itself, group rows can only be toggled by click -->
+          <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
           <span
             v-else-if="props.option.isGroupRow"
-            class="font-semibold text-sm text-default block"
-            :class="{ 'border-t border-neutral pt-2 mt-1': props.option.separatorBefore }"
+            :class="{ 'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore }"
+            class="flex items-center gap-1 text-muted cursor-pointer pointer-events-auto"
+            @click="toggleGroup(props.option.groupId)"
           >
+            <dp-icon
+              :icon="isGroupCollapsed(props.option.groupId) ? 'folder' : 'folder-open'"
+              class="shrink-0"
+            />
             {{ props.option.title }}
           </span>
           <div
             v-else
-            class="flex items-center gap-1"
             :class="{
-              'pl-3': props.option.isGroupChild,
-              'border-t border-neutral pt-2 mt-1': props.option.separatorBefore,
+              'pl-4': props.option.isGroupChild,
+              'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore,
             }"
+            class="flex items-center gap-2"
           >
             <span
               v-tooltip="props.option.title"
@@ -107,12 +114,13 @@
 </template>
 
 <script>
-import { CleanHtml, DpBadge, DpLabel, DpMultiselect, Tooltip } from '@demos-europe/demosplan-ui'
+import { CleanHtml, DpBadge, DpIcon, DpLabel, DpMultiselect, Tooltip } from '@demos-europe/demosplan-ui'
 
 export default {
   name: 'DpBoilerPlate',
   components: {
     DpBadge,
+    DpIcon,
     DpLabel,
     DpMultiselect,
   },
@@ -166,6 +174,8 @@ export default {
 
   data () {
     return {
+      // Ids of the groups whose boilerplates are hidden
+      collapsedGroupIds: [],
       searchTerm: '',
       selectedBoilerPlate: '',
       previewValue: '',
@@ -180,19 +190,15 @@ export default {
     filteredBoilerPlates () {
       const term = this.searchTerm.trim().toLowerCase()
 
-      if (term === '') {
-        return this.boilerPlates
-      }
-
       // Flat options without groups
       if (this.groupValues === '') {
-        return this.boilerPlates.filter(option => this.getSearchLabel(option).toLowerCase().includes(term))
+        return this.boilerPlates.filter(option => this.isOptionVisible(option, term))
       }
 
       return this.boilerPlates
         .map(group => ({
           ...group,
-          [this.groupValues]: group[this.groupValues].filter(option => this.getSearchLabel(option).toLowerCase().includes(term)),
+          [this.groupValues]: group[this.groupValues].filter(option => this.isOptionVisible(option, term)),
         }))
         .filter(group => group[this.groupValues].length > 0)
     },
@@ -216,10 +222,35 @@ export default {
       return option.searchText ?? option.title
     },
 
+    isGroupCollapsed (groupId) {
+      return this.collapsedGroupIds.includes(groupId)
+    },
+
+    /*
+     * Without a search term, boilerplates of collapsed groups are hidden.
+     * While searching, all matches are shown so none gets lost.
+     */
+    isOptionVisible (option, term) {
+      if (term === '') {
+        return !(option.isGroupChild && this.isGroupCollapsed(option.groupId))
+      }
+
+      return this.getSearchLabel(option).toLowerCase().includes(term)
+    },
+
     resetBoilerPlateMultiSelect () {
+      this.collapsedGroupIds = []
       this.searchTerm = ''
       this.selectedBoilerPlate = ''
       this.previewValue = ''
+    },
+
+    toggleGroup (groupId) {
+      if (this.isGroupCollapsed(groupId)) {
+        this.collapsedGroupIds = this.collapsedGroupIds.filter(id => id !== groupId)
+      } else {
+        this.collapsedGroupIds = [...this.collapsedGroupIds, groupId]
+      }
     },
 
     showVerifiedBadge (option) {

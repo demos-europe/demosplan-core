@@ -63,7 +63,7 @@
           />
         </div>
       </div>
-      <div :class="isSegmentAvailable ? 'max-h-full overflow-y-auto overflow-x-hidden flex-auto' : 'w-full'">
+      <div :class="isSegmentAvailable ? 'max-h-full overflow-y-auto overflow-x-hidden flex-auto px-1 pb-1' : 'w-full'">
         <dp-boiler-plate
           ref="boilerplateDropdown"
           :title="Translator.trans('boilerplates.category', { category: Translator.trans(boilerPlateType) })"
@@ -288,6 +288,7 @@ export default {
          */
         options.push({
           id: `group_${entry.id}`,
+          groupId: entry.id,
           title: entry.title,
           isGroupRow: true,
           separatorBefore: options.length > 0,
@@ -296,6 +297,7 @@ export default {
         })
         children.forEach(child => options.push({
           ...child,
+          groupId: entry.id,
           isGroupChild: true,
           searchText: `${child.title} ${entry.title}`,
         }))
