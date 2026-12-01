@@ -13,15 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Api\Statement;
 
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
-use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
-use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
-use Webmozart\Assert\Assert;
 
 /**
  * Decides which statements the current user may access via the statement API.
@@ -59,36 +56,6 @@ class AccessChecker
     }
 
     /**
-     * The current procedure plus the procedures it grants segment access to, as far as the current
-     * user may see them.
-     *
-     * @return list<string> empty if there is no current procedure
-     */
-    public function getAllowedProcedureIds(): array
-    {
-        $procedure = $this->currentProcedureService->getProcedure();
-        if (!$procedure instanceof Procedure) {
-            return [];
-        }
-
-        $configuredProcedures = array_filter(
-            $procedure->getSettings()->getAllowedSegmentAccessProcedures()->getValues(),
-            static fn (ProcedureInterface $configuredProcedure): bool => $configuredProcedure instanceof Procedure
-        );
-
-        $user = $this->currentUser->getUser();
-        Assert::isInstanceOf($user, User::class);
-
-        $allowedProcedureIds = $this->procedureAccessEvaluator->filterNonOwnedProcedureIds(
-            $user,
-            ...$configuredProcedures
-        );
-        $allowedProcedureIds[] = $procedure->getId();
-
-        return array_values($allowedProcedureIds);
-    }
-
-    /**
      * Conditions a statement must fulfill to be accessible by the current user: it is not deleted,
      * neither a cluster member nor a segment, and belongs to an accessible procedure.
      *
@@ -104,17 +71,30 @@ class AccessChecker
      */
     public function getAccessConditions(array $pathPrefix = [], bool $allowOriginals = false, bool $includePlaceholders = false): array
     {
-        $allowedProcedureIds = $this->getAllowedProcedureIds();
-        if ([] === $allowedProcedureIds) {
+        $procedure = $this->currentProcedureService->getProcedure();
+        if (!$procedure instanceof Procedure) {
             return [$this->conditionFactory->false()];
         }
+
+        $configuredProcedures = $procedure
+            ->getSettings()
+            ->getAllowedSegmentAccessProcedures()
+            ->getValues();
+
+        $currentUser = $this->currentUser->getUser();
+        $allowedProcedureIds = $this->procedureAccessEvaluator->filterNonOwnedProcedureIds(
+            $currentUser,
+            ...$configuredProcedures
+        );
+        $allowedProcedureIds[] = $procedure->getId();
 
         $conditions = [
             // Statement resources can never be deleted
             $this->conditionFactory->propertyHasValue(false, [...$pathPrefix, 'deleted']),
-            // cluster members are not accessible on their own
             $this->conditionFactory->propertyIsNull([...$pathPrefix, 'headStatement', 'id']),
-            $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, [...$pathPrefix, 'procedure', 'id']),
+            [] === $allowedProcedureIds
+                ? $this->conditionFactory->false()
+                : $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, [...$pathPrefix, 'procedure', 'id']),
             // filter out segments
             $this->conditionFactory->propertyIsNull([...$pathPrefix, 'parentStatementOfSegment']),
         ];

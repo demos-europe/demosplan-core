@@ -77,7 +77,6 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->loginTestUser();
         $statement = $this->createStatement($this->createProcedure());
 
-        self::assertSame([], $this->sut->getAllowedProcedureIds());
         self::assertFalse($this->sut->canAccessStatement($statement->getId()));
     }
 
@@ -88,7 +87,6 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($procedure);
         $statement = $this->createStatement($procedure);
 
-        self::assertSame([$procedure->getId()], $this->sut->getAllowedProcedureIds());
         self::assertTrue($this->sut->canAccessStatement($statement->getId()));
     }
 
@@ -113,7 +111,6 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($current);
         $statementOfNotOwned = $this->createStatement($notOwned);
 
-        self::assertSame([$current->getId()], $this->sut->getAllowedProcedureIds());
         self::assertFalse($this->sut->canAccessStatement($statementOfNotOwned->getId()));
     }
 
@@ -125,7 +122,6 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($current);
         $statementOfOwned = $this->createStatement($owned);
 
-        self::assertEqualsCanonicalizing([$current->getId(), $owned->getId()], $this->sut->getAllowedProcedureIds());
         self::assertTrue($this->sut->canAccessStatement($statementOfOwned->getId()));
     }
 
