@@ -120,6 +120,17 @@ class OcxPermissionGateTest extends UnitTestCase
         self::assertNull($this->sut->getApiTokenContext());
     }
 
+    public function testListenerKeepsTheContextOnSubRequests(): void
+    {
+        $context = new OcxRequestContext();
+        $this->sut->setApiTokenContext($context);
+
+        (new ConfigureApiTokenContextListener($this->sut))
+            ->onKernelController($this->controllerEvent(new Request(), HttpKernelInterface::SUB_REQUEST));
+
+        self::assertSame($context, $this->sut->getApiTokenContext());
+    }
+
     /**
      * The real evaluator with a fixed permission set; `initPermissions()` would pull in roles and
      * the database.
@@ -151,13 +162,13 @@ class OcxPermissionGateTest extends UnitTestCase
         return $permissions;
     }
 
-    private function controllerEvent(Request $request): ControllerEvent
+    private function controllerEvent(Request $request, int $requestType = HttpKernelInterface::MAIN_REQUEST): ControllerEvent
     {
         return new ControllerEvent(
             $this->createMock(HttpKernelInterface::class),
             static fn () => null,
             $request,
-            HttpKernelInterface::MAIN_REQUEST,
+            $requestType,
         );
     }
 }

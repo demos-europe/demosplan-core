@@ -79,12 +79,12 @@ class OcxIssueApiTokenCommand extends CoreCommand
 
         try {
             $customer = $this->tokenService->resolveCustomer($orga, $customer);
+            $token = $this->tokenService->issue($user, $customer, (string) $input->getOption('name'));
         } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
-        $token = $this->tokenService->issue($user, $customer, (string) $input->getOption('name'));
 
         $io->success('Issued a token for '.$user->getLogin().'.');
         $io->writeln('Hand this token to the sender. It is not stored and cannot be shown again:');

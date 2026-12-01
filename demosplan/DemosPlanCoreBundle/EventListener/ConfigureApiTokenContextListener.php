@@ -36,6 +36,9 @@ readonly class ConfigureApiTokenContextListener
 
     public function onKernelController(ControllerEvent $event): void
     {
+        if (!$event->isMainRequest()) {
+            return;
+        }
         $context = $event->getRequest()->attributes->get(ApiTokenContextInterface::REQUEST_ATTRIBUTE);
         if (!$this->permissions instanceof Permissions) {
             if ($context instanceof ApiTokenContextInterface) {

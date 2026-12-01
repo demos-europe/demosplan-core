@@ -35,9 +35,14 @@ class OcxApiTokenService
 
     /**
      * @return string the full token; only its hash is stored, so it cannot be shown again
+     *
+     * @throws InvalidArgumentException if the user is not a technical user
      */
     public function issue(User $user, Customer $customer, string $name): string
     {
+        if (!$this->isTechnicalUser($user)) {
+            throw new InvalidArgumentException('API tokens are only issued for technical users without roles.');
+        }
         $generated = $this->secretService->generate(
             OcxApiToken::literalPrefix(),
             fn (string $prefix): bool => null !== $this->tokenRepository->findByPrefix($prefix),
@@ -69,7 +74,7 @@ class OcxApiTokenService
             return null;
         }
 
-        if ($token->isRevoked() || $token->getUser()->isDeleted()) {
+        if ($token->isRevoked() || $token->getUser()->isDeleted() || !$this->isTechnicalUser($token->getUser())) {
             return null;
         }
 
@@ -119,5 +124,13 @@ class OcxApiTokenService
         }
 
         return $customers->first();
+    }
+
+    /**
+     * A token's rights come from the OCX request context alone; a user with roles would carry more.
+     */
+    private function isTechnicalUser(User $user): bool
+    {
+        return $user->getRoleInCustomers()->isEmpty();
     }
 }

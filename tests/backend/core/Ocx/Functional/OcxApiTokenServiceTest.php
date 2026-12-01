@@ -14,10 +14,12 @@ namespace Tests\Core\Ocx\Functional;
 
 use DateTime;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadProcedureData;
+use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
 use demosplan\DemosPlanCoreBundle\Entity\Ocx\OcxApiToken;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\Ocx\OcxApiTokenService;
 use demosplan\DemosPlanCoreBundle\Logic\Ocx\OcxApiUserCreator;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Base\FunctionalTestCase;
 
@@ -92,6 +94,26 @@ class OcxApiTokenServiceTest extends FunctionalTestCase
     public function testTokenOfDeletedUserResolvesNoUser(): void
     {
         $this->user->setDeleted(true);
+        $this->getEntityManager()->flush();
+
+        self::assertNull($this->sut->findActiveToken($this->token));
+    }
+
+    public function testNoTokenIsIssuedForAUserWithRoles(): void
+    {
+        $regularUser = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
+        self::assertFalse($regularUser->getRoleInCustomers()->isEmpty());
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->sut->issue($regularUser, $this->findToken()->getCustomer(), 'test');
+    }
+
+    public function testTokenOfUserWhoGainedARoleResolvesNoUser(): void
+    {
+        $role = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY)
+            ->getRoleInCustomers()->first()->getRole();
+        $this->user->addDplanrole($role, $this->findToken()->getCustomer());
         $this->getEntityManager()->flush();
 
         self::assertNull($this->sut->findActiveToken($this->token));
