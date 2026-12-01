@@ -16,7 +16,6 @@ use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
-use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
 
@@ -32,7 +31,6 @@ class AccessChecker
         private readonly CurrentProcedureService $currentProcedureService,
         private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
         private readonly DqlConditionFactory $conditionFactory,
-        private readonly StatementRepository $statementRepository,
     ) {
     }
 
@@ -111,19 +109,5 @@ class AccessChecker
             // allow access for the consultation token admin list
             'area_admin_consultations'
         );
-    }
-
-    /**
-     * Checks the statement with the given ID against {@link getAccessConditions()}.
-     *
-     * Works on the ID, so a statement can be rejected before it is loaded (and, for example,
-     * reported as viewed).
-     */
-    public function canAccessStatement(string $statementId): bool
-    {
-        $conditions = $this->getAccessConditions();
-        $conditions[] = $this->conditionFactory->propertyHasValue($statementId, ['id']);
-
-        return [] !== $this->statementRepository->getEntities($conditions, [], 0, 1);
     }
 }

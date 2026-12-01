@@ -17,6 +17,8 @@ use ApiPlatform\State\ProviderInterface;
 use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
+use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
+use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Webmozart\Assert\Assert;
 
@@ -24,6 +26,7 @@ class StatementStateProvider implements ProviderInterface
 {
     public function __construct(
         private readonly AccessChecker $accessChecker,
+        private readonly StatementRepository $statementRepository,
         private readonly StatementService $statementService,
     ) {
     }
@@ -45,14 +48,13 @@ class StatementStateProvider implements ProviderInterface
 
     private function provideSingle(string $id): ?StatementResource
     {
-        // Checked before loading, as loading may have side effects (e.g. reports the statement as viewed).
-        // A statement the user may not access is reported as not found.
-        if (!$this->accessChecker->canAccessStatement($id)) {
-            return null;
-        }
-
-        $statement = $this->statementService->getStatement($id);
-        if (null === $statement) {
+        try {
+            $statement = $this->statementRepository->getEntityByIdentifier(
+                $id,
+                $this->accessChecker->getAccessConditions(),
+                ['id']
+            );
+        } catch (InvalidArgumentException) {
             return null;
         }
 

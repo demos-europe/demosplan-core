@@ -77,7 +77,7 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->loginTestUser();
         $statement = $this->createStatement($this->createProcedure());
 
-        self::assertFalse($this->sut->canAccessStatement($statement->getId()));
+        self::assertNotContains($statement->getId(), $this->accessibleIds());
     }
 
     public function testCurrentProcedureIsAllowed(): void
@@ -87,7 +87,7 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($procedure);
         $statement = $this->createStatement($procedure);
 
-        self::assertTrue($this->sut->canAccessStatement($statement->getId()));
+        self::assertContains($statement->getId(), $this->accessibleIds());
     }
 
     public function testStatementOfOtherProcedureIsNotAccessible(): void
@@ -96,7 +96,7 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($this->createProcedure());
         $foreignStatement = $this->createStatement($this->createProcedure());
 
-        self::assertFalse($this->sut->canAccessStatement($foreignStatement->getId()));
+        self::assertNotContains($foreignStatement->getId(), $this->accessibleIds());
     }
 
     /**
@@ -111,7 +111,7 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($current);
         $statementOfNotOwned = $this->createStatement($notOwned);
 
-        self::assertFalse($this->sut->canAccessStatement($statementOfNotOwned->getId()));
+        self::assertNotContains($statementOfNotOwned->getId(), $this->accessibleIds());
     }
 
     public function testAllowedSegmentAccessProcedureOwnedByUserIsIncluded(): void
@@ -122,7 +122,7 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($current);
         $statementOfOwned = $this->createStatement($owned);
 
-        self::assertTrue($this->sut->canAccessStatement($statementOfOwned->getId()));
+        self::assertContains($statementOfOwned->getId(), $this->accessibleIds());
     }
 
     public function testStatementsAreNotAccessibleIfDeletedClusterMemberSegmentOrOriginal(): void
@@ -142,9 +142,9 @@ class AccessCheckerTest extends FunctionalTestCase
             'placeholder'    => $this->createStatement($procedure, ['movedStatement' => $this->createStatement($procedure)]),
         ];
 
-        self::assertTrue($this->sut->canAccessStatement($accessible->getId()));
+        self::assertContains($accessible->getId(), $this->accessibleIds());
         foreach ($notAccessible as $reason => $statement) {
-            self::assertFalse($this->sut->canAccessStatement($statement->getId()), $reason);
+            self::assertNotContains($statement->getId(), $this->accessibleIds(), $reason);
         }
     }
 
@@ -155,15 +155,14 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->setCurrentProcedure($procedure);
         $original = StatementFactory::createOne(['procedure' => $procedure])->_real();
         $placeholder = $this->createStatement($procedure, ['movedStatement' => $this->createStatement($procedure)]);
-        $repository = self::getContainer()->get(StatementRepository::class);
 
-        $withoutOriginals = $repository->getEntities($this->sut->getAccessConditions(), []);
-        $withOriginals = $repository->getEntities($this->sut->getAccessConditions([], true, true), []);
+        $withoutOriginals = $this->accessibleIds();
+        $withOriginals = $this->accessibleIds(allowOriginals: true, includePlaceholders: true);
 
-        self::assertNotContains($original->getId(), $this->ids($withoutOriginals));
-        self::assertNotContains($placeholder->getId(), $this->ids($withoutOriginals));
-        self::assertContains($original->getId(), $this->ids($withOriginals));
-        self::assertContains($placeholder->getId(), $this->ids($withOriginals));
+        self::assertNotContains($original->getId(), $withoutOriginals);
+        self::assertNotContains($placeholder->getId(), $withoutOriginals);
+        self::assertContains($original->getId(), $withOriginals);
+        self::assertContains($placeholder->getId(), $withOriginals);
     }
 
     public function testConditionsSupportPathPrefix(): void
@@ -191,6 +190,16 @@ class AccessCheckerTest extends FunctionalTestCase
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
         ], $attributes))->_real();
+    }
+
+    /**
+     * @return list<string> the IDs of all statements matching the access conditions
+     */
+    private function accessibleIds(bool $allowOriginals = false, bool $includePlaceholders = false): array
+    {
+        $conditions = $this->sut->getAccessConditions([], $allowOriginals, $includePlaceholders);
+
+        return $this->ids(self::getContainer()->get(StatementRepository::class)->getEntities($conditions, []));
     }
 
     /**
