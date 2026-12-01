@@ -18,6 +18,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use DemosEurope\DemosplanAddon\Contracts\ResourceType\StatementResourceTypeInterface;
 use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocumentVersion;
@@ -31,7 +32,6 @@ use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\ReadableEsResour
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\Map\CoordinateJsonConverter;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedurePhaseDefinitionService;
-use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftsListJsonMigrator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftsListJsonPositionMigrator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementDeleter;
@@ -84,7 +84,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
         private readonly DraftsListJsonMigrator $draftsListJsonMigrator,
         private readonly DraftsListJsonPositionMigrator $draftsListJsonPositionMigrator,
         private readonly JsonApiEsService $jsonApiEsService,
-        private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
+        private readonly AccessChecker $accessChecker,
         private readonly QueryStatement $esQuery,
         private readonly StatementService $statementService,
         private readonly StatementDeleter $statementDeleter,
@@ -137,30 +137,16 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     public function buildAccessConditions(StatementResourceType $pathStartResourceType, bool $allowOriginals = false): array
     {
-        $procedure = $this->currentProcedureService->getProcedure();
-        if (!$procedure instanceof Procedure) {
+        $allowedProcedureIds = $this->accessChecker->getAllowedProcedureIds();
+        if ([] === $allowedProcedureIds) {
             return [$this->conditionFactory->false()];
         }
-
-        $configuredProcedures = $procedure
-            ->getSettings()
-            ->getAllowedSegmentAccessProcedures()
-            ->getValues();
-
-        $currentUser = $this->currentUser->getUser();
-        $allowedProcedureIds = $this->procedureAccessEvaluator->filterNonOwnedProcedureIds(
-            $currentUser,
-            ...$configuredProcedures
-        );
-        $allowedProcedureIds[] = $procedure->getId();
 
         $conditions = [
             // Statement resources can never be deleted
             $this->conditionFactory->propertyHasValue(false, $pathStartResourceType->deleted),
             $this->conditionFactory->propertyIsNull($pathStartResourceType->headStatement->id),
-            [] === $allowedProcedureIds
-                ? $this->conditionFactory->false()
-                : $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, $pathStartResourceType->procedure->id),
+            $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, $pathStartResourceType->procedure->id),
             // filter out segments
             $this->conditionFactory->propertyIsNull($pathStartResourceType->parentStatementOfSegment),
         ];
@@ -194,8 +180,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     public function isAvailable(): bool
     {
-        return $this->hasAssessmentPermission()
-            || $this->currentUser->hasPermission('area_search_submitter_in_procedures');
+        return $this->accessChecker->isAvailable();
     }
 
     public function isUpdateAllowed(): bool
@@ -626,11 +611,6 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     private function hasAssessmentPermission(): bool
     {
-        return $this->currentUser->hasAnyPermissions(
-            'area_admin_assessmenttable',
-            'feature_json_api_statement',
-            // allow access for the consultation token admin list
-            'area_admin_consultations'
-        );
+        return $this->accessChecker->hasAssessmentPermission();
     }
 }
