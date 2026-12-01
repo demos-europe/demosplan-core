@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFacto
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
+use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
@@ -101,21 +102,63 @@ class StatementResourceApiTest extends AbstractApiTest
         self::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
     }
 
-    private function createStatementInProcedure(Procedure $procedure): Statement
+    public function testGetReturnsAssigneeAsClaim(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $assignee = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
+        $statement = $this->createStatementInProcedure($procedure, $assignee);
+
+        $response = $this->requestStatement($statement, $procedure, self::PERMISSIONS, '?include=assignee');
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $content = Json::decodeToArray($response->getContent());
+        self::assertSame(['type' => 'Claim', 'id' => $assignee->getId()], $content['data']['relationships']['assignee']['data']);
+        $included = $content['included'][0];
+        self::assertSame('Claim', $included['type']);
+        self::assertSame($assignee->getName(), $included['attributes']['name']);
+        self::assertSame((string) $assignee->getOrgaName(), $included['attributes']['orgaName']);
+    }
+
+    public function testGetReturnsEmptyAssigneeWithoutClaim(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure);
+
+        $response = $this->requestStatement($statement, $procedure);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $content = Json::decodeToArray($response->getContent());
+        self::assertEmpty($content['data']['relationships']['assignee']['data'] ?? null);
+    }
+
+    public function testGetHidesAssigneeWithoutAssessmentPermission(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure, $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY));
+
+        $response = $this->requestStatement($statement, $procedure, ['area_search_submitter_in_procedures']);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $content = Json::decodeToArray($response->getContent());
+        self::assertEmpty($content['data']['relationships']['assignee']['data'] ?? null);
+    }
+
+    private function createStatementInProcedure(Procedure $procedure, ?User $assignee = null): Statement
     {
         // Regular statements always have an original statement.
         return StatementFactory::createOne([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
+            'assignee'  => $assignee,
         ])->_real();
     }
 
     /**
      * @param list<string> $permissions
      */
-    private function requestStatement(Statement $statement, ?Procedure $procedure, array $permissions = self::PERMISSIONS): Response
+    private function requestStatement(Statement $statement, ?Procedure $procedure, array $permissions = self::PERMISSIONS, string $query = ''): Response
     {
-        return $this->sendSegmentRequest('/api/3.0/Statement/'.$statement->getId(), $procedure, $permissions);
+        return $this->sendSegmentRequest('/api/3.0/Statement/'.$statement->getId().$query, $procedure, $permissions);
     }
 
     private function createProcedureAllowingSegmentAccessTo(Procedure $allowedProcedure): Procedure

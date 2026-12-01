@@ -64,7 +64,8 @@ class StatementStateProvider implements ProviderInterface
             $statement,
             $this->statementService->getProcessingStatus($statement),
             $this->currentUser->hasPermission('feature_read_source_statement_via_api'),
-            $this->canReadFiles()
+            $this->canReadFiles(),
+            $this->accessChecker->hasAssessmentPermission()
         );
     }
 

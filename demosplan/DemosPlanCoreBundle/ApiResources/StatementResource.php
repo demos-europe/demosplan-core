@@ -19,6 +19,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
+use demosplan\DemosPlanCoreBundle\Api\Claim\ClaimResource;
 use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
 
@@ -93,6 +94,13 @@ class StatementResource
     public array $sourceAttachment = [];
 
     /**
+     * The user the statement is claimed by. Null unless requested via {@link fromEntity()}.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public ?ClaimResource $assignee = null;
+
+    /**
+     * @param bool $withAssignee          whether to fill {@link $assignee}
      * @param bool $withSourceAttachments whether to fill {@link $sourceAttachment}
      * @param bool $withSourceFile        whether the attachments should contain their file (only used with $withSourceAttachments)
      */
@@ -101,6 +109,7 @@ class StatementResource
         ?string $status = null,
         bool $withSourceAttachments = false,
         bool $withSourceFile = false,
+        bool $withAssignee = false,
     ): self {
         $resource = new self();
         $resource->id = $statement->getId();
@@ -122,6 +131,11 @@ class StatementResource
         $resource->status = $status;
         if ($withSourceAttachments) {
             $resource->sourceAttachment = self::mapSourceAttachments($statement, $withSourceFile);
+        }
+
+        $assignee = $statement->getAssignee();
+        if ($withAssignee && null !== $assignee) {
+            $resource->assignee = ClaimResource::fromEntity($assignee);
         }
 
         return $resource;
