@@ -14,6 +14,7 @@ namespace Tests\Core\Statement\Functional;
 
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
+use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureIntegration\RecommendationPushOutcome;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureIntegration\RecommendationPushService;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
@@ -124,6 +125,32 @@ class RecommendationPushServiceTest extends UnitTestCase
         $result = $this->sut->push($this->procedure('procedure-1'), 'statement-1', '<p>x</p>');
 
         self::assertSame(RecommendationPushOutcome::FAILED_NOT_UPDATABLE, $result->outcome);
+    }
+
+    public function testRejectsAStatementClaimedByAPlanner(): void
+    {
+        $statement = $this->assessableStatement('procedure-1');
+        $statement->setAssignee($this->createMock(User::class));
+        $this->assertNotUpdatable($statement);
+    }
+
+    public function testRejectsAClusterMember(): void
+    {
+        $statement = $this->assessableStatement('procedure-1');
+        $statement->setHeadStatement($this->assessableStatement('procedure-1'));
+        $this->assertNotUpdatable($statement);
+    }
+
+    private function assertNotUpdatable(Statement $statement): void
+    {
+        $statement->setRecommendation('<p>Bestehende Abwägung</p>');
+        $this->statementRepository->method('find')->willReturn($statement);
+        $this->entityManager->expects(self::never())->method('flush');
+
+        $result = $this->sut->push($this->procedure('procedure-1'), 'statement-1', '<p>x</p>');
+
+        self::assertSame(RecommendationPushOutcome::FAILED_NOT_UPDATABLE, $result->outcome);
+        self::assertStringContainsString('Bestehende Abwägung', $statement->getRecommendation());
     }
 
     private function procedure(string $id): Procedure

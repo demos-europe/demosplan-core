@@ -23,7 +23,8 @@ use Psr\Log\LoggerInterface;
  * Applies a recommendation pushed by another system to one statement of a procedure.
  *
  * The target is resolved by primary key and then validated, never searched, so every mismatch is a
- * reportable failure. An empty recommendation is skipped so it cannot erase a value on this side.
+ * reportable failure. Like in the assessment table, a statement claimed by a planner or belonging
+ * to a cluster is not updatable. An empty recommendation is skipped so it cannot erase a value on this side.
  * Each call flushes on its own, so one entry is one transaction and a later failure does not undo it.
  * Callers must not apply the same target twice in one run: every changed
  * {@see Statement::setRecommendation()} records another recommendation version.
@@ -57,7 +58,8 @@ readonly class RecommendationPushService
         }
 
         $externId = $statement->getExternId();
-        if (!$statement->isAssessmentTableRow()) {
+        // not StatementService's lock checks: the OCX gate denies their permissions, so they never lock
+        if (!$statement->isAssessmentTableRow() || null !== $statement->getAssignee() || $statement->isInCluster()) {
             return new RecommendationPushResult(RecommendationPushOutcome::FAILED_NOT_UPDATABLE, $targetId, $externId);
         }
 
