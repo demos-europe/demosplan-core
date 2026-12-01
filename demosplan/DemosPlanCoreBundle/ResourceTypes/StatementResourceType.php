@@ -18,10 +18,10 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use DemosEurope\DemosplanAddon\Contracts\ResourceType\StatementResourceTypeInterface;
 use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
 use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocumentVersion;
-use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicateInternIdException;
@@ -31,7 +31,6 @@ use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\ReadableEsResour
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\Map\CoordinateJsonConverter;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedurePhaseDefinitionService;
-use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftsListJsonMigrator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftsListJsonPositionMigrator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementDeleter;
@@ -84,7 +83,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
         private readonly DraftsListJsonMigrator $draftsListJsonMigrator,
         private readonly DraftsListJsonPositionMigrator $draftsListJsonPositionMigrator,
         private readonly JsonApiEsService $jsonApiEsService,
-        private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
+        private readonly AccessChecker $accessChecker,
         private readonly QueryStatement $esQuery,
         private readonly StatementService $statementService,
         private readonly StatementDeleter $statementDeleter,
@@ -137,46 +136,32 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     public function buildAccessConditions(StatementResourceType $pathStartResourceType, bool $allowOriginals = false): array
     {
-        $procedure = $this->currentProcedureService->getProcedure();
-        if (!$procedure instanceof Procedure) {
-            return [$this->conditionFactory->false()];
-        }
-
-        $configuredProcedures = $procedure
-            ->getSettings()
-            ->getAllowedSegmentAccessProcedures()
-            ->getValues();
-
-        $currentUser = $this->currentUser->getUser();
-        $allowedProcedureIds = $this->procedureAccessEvaluator->filterNonOwnedProcedureIds(
-            $currentUser,
-            ...$configuredProcedures
+        return $this->accessChecker->getAccessConditions(
+            $this->getPathPrefix($pathStartResourceType),
+            $allowOriginals,
+            $this->isPlaceholderInclusionRequested()
         );
-        $allowedProcedureIds[] = $procedure->getId();
+    }
 
-        $conditions = [
-            // Statement resources can never be deleted
-            $this->conditionFactory->propertyHasValue(false, $pathStartResourceType->deleted),
-            $this->conditionFactory->propertyIsNull($pathStartResourceType->headStatement->id),
-            [] === $allowedProcedureIds
-                ? $this->conditionFactory->false()
-                : $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, $pathStartResourceType->procedure->id),
-            // filter out segments
-            $this->conditionFactory->propertyIsNull($pathStartResourceType->parentStatementOfSegment),
-        ];
-        if (!$this->isPlaceholderInclusionRequested()) {
-            // statement placeholders are not considered actual statement resources, unless the
-            // read-only Stellungnahmeliste explicitly asked to include them
-            $conditions[] = $this->conditionFactory->propertyIsNull($pathStartResourceType->movedStatement);
-        }
-        if (!$allowOriginals) {
-            // Normally the path to the relationship would suffice for a NULL check, but the ES
-            // provides the 'original.id' path only hence we need the path to the ID to support
-            // ES queries beside Doctrine.
-            $conditions[] = $this->conditionFactory->propertyIsNotNull($pathStartResourceType->original->id);
+    /**
+     * Returns the property names that `AccessChecker::getAccessConditions()` puts in front of each
+     * statement property it checks: `['statement']` when querying attachments (`statement.deleted`),
+     * `[]` when querying statements directly (`deleted`). The `[]` case needs the count check because
+     * `getAsNames()` throws a PathException on an EDT path object that has no property segments yet,
+     * like the resource type itself.
+     *
+     * @return list<string>
+     *
+     * @throws PathException
+     */
+    private function getPathPrefix(StatementResourceType $pathStart): array
+    {
+        $statementIsQueriedDirectly = 0 === $pathStart->getCount();
+        if ($statementIsQueriedDirectly) {
+            return [];
         }
 
-        return $conditions;
+        return $pathStart->getAsNames();
     }
 
     /**
@@ -194,8 +179,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     public function isAvailable(): bool
     {
-        return $this->hasAssessmentPermission()
-            || $this->currentUser->hasPermission('area_search_submitter_in_procedures');
+        return $this->accessChecker->isAvailable();
     }
 
     public function isUpdateAllowed(): bool
@@ -626,11 +610,6 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      */
     private function hasAssessmentPermission(): bool
     {
-        return $this->currentUser->hasAnyPermissions(
-            'area_admin_assessmenttable',
-            'feature_json_api_statement',
-            // allow access for the consultation token admin list
-            'area_admin_consultations'
-        );
+        return $this->accessChecker->hasAssessmentPermission();
     }
 }
