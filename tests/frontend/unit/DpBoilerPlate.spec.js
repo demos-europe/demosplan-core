@@ -153,6 +153,73 @@ describe('DpBoilerPlate', () => {
       expect(getIds(wrapper)).toEqual(['child-1'])
     })
 
+    // Mimics the markup of the multiselect: the search input points to the option of its keyboard pointer
+    const renderMultiselect = (wrapper, { activeOptionId, isOpen = true }) => {
+      const activeAttribute = activeOptionId ? `aria-activedescendant="${activeOptionId}"` : ''
+
+      // The key handler sits on the container around the multiselect
+      wrapper.element.querySelector('.flex-shrink-0').insertAdjacentHTML('beforeend', `
+        <div class="${isOpen ? 'multiselect multiselect--active' : 'multiselect'}">
+          <input id="boilerplateSelect" class="multiselect__input" ${activeAttribute}>
+          <ul>
+            <li id="boilerplateSelect-0"><span data-group-id="group-1"></span></li>
+            <li id="boilerplateSelect-1"><span></span></li>
+          </ul>
+        </div>
+      `)
+    }
+
+    const pressEnter = wrapper => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+
+      wrapper.element.querySelector('.multiselect__input').dispatchEvent(event)
+
+      return event
+    }
+
+    it('toggles the group of the keyboard pointer on enter', () => {
+      const wrapper = mountGrouped()
+
+      renderMultiselect(wrapper, { activeOptionId: 'boilerplateSelect-0' })
+      const inputListener = vi.fn()
+
+      wrapper.element.querySelector('.multiselect__input').addEventListener('keydown', inputListener)
+      const event = pressEnter(wrapper)
+
+      expect(wrapper.vm.isGroupCollapsed('group-1')).toBe(true)
+      expect(event.defaultPrevented).toBe(true)
+      // The search input must not see the event, it would reset its pointer
+      expect(inputListener).not.toHaveBeenCalled()
+    })
+
+    it('uses the first option as long as the pointer did not move', () => {
+      const wrapper = mountGrouped()
+
+      renderMultiselect(wrapper, {})
+      pressEnter(wrapper)
+
+      expect(wrapper.vm.isGroupCollapsed('group-1')).toBe(true)
+    })
+
+    it('does nothing on enter if the pointer is not on a group row', () => {
+      const wrapper = mountGrouped()
+
+      renderMultiselect(wrapper, { activeOptionId: 'boilerplateSelect-1' })
+      const event = pressEnter(wrapper)
+
+      expect(wrapper.vm.isGroupCollapsed('group-1')).toBe(false)
+      expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('does nothing on enter if the list is closed', () => {
+      const wrapper = mountGrouped()
+
+      renderMultiselect(wrapper, { activeOptionId: 'boilerplateSelect-0', isOpen: false })
+      pressEnter(wrapper)
+
+      expect(wrapper.vm.isGroupCollapsed('group-1')).toBe(false)
+    })
+
     it('searches in searchText if given, otherwise in the title', () => {
       const wrapper = mountGrouped()
 

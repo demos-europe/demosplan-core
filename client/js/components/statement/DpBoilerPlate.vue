@@ -10,7 +10,15 @@
 <template>
   <div class="flex flex-col h-full">
     <!-- Select boilerplate -->
-    <div class="pb-1 mb-2 flex-shrink-0">
+    <!-- The keys are delegated from the search input of the multiselect, the wrapper itself is not interactive -->
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+    <div
+      class="pb-1 mb-2 flex-shrink-0"
+      @focusin="syncActiveGroup"
+      @keydown="syncActiveGroup"
+      @keydown.capture="onKeydownCapture"
+      @mouseover="syncActiveGroup"
+    >
       <dp-label
         class="mb-2"
         for="boilerplateSelect"
@@ -20,7 +28,7 @@
       <dp-multiselect
         id="boilerplateSelect"
         v-model="selectedBoilerPlate"
-        class="inline-block [&_.multiselect\_\_content-wrapper]:pt-0.5 [&_.multiselect\_\_content-wrapper]:shadow-sm [&_.multiselect\_\_option--disabled]:bg-white"
+        class="inline-block [&_.multiselect\_\_content-wrapper]:pt-0.5 [&_.multiselect\_\_content-wrapper]:shadow-sm [&_.multiselect\_\_option--disabled]:bg-white [&_.multiselect\_\_option--disabled:has([data-active-group])]:bg-neutral-light-4"
         :group-label="groupLabel"
         :group-select="groupSelect"
         :group-values="groupValues"
@@ -46,12 +54,18 @@
           >
             {{ props.option.title }}
           </span>
-          <!-- The multiselect handles keyboard navigation itself, group rows can only be toggled by click -->
+          <!-- By keyboard the group row is toggled with Enter, see onKeydownCapture -->
           <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
           <span
             v-else-if="props.option.isGroupRow"
-            :class="{ 'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore }"
-            class="flex items-center gap-1 text-muted cursor-pointer pointer-events-auto"
+            :class="{
+              'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore,
+              'text-interactive-hover': isGroupActive(props.option.groupId),
+              'text-muted': !isGroupActive(props.option.groupId),
+            }"
+            :data-active-group="isGroupActive(props.option.groupId) ? '' : null"
+            :data-group-id="props.option.groupId"
+            class="flex items-center gap-1 cursor-pointer pointer-events-auto"
             @click="toggleGroup(props.option.groupId)"
           >
             <dp-icon
@@ -180,6 +194,8 @@ export default {
 
   data () {
     return {
+      // Id of the group row the keyboard pointer of the multiselect is on
+      activeGroupId: '',
       // Ids of the groups whose boilerplates are hidden
       collapsedGroupIds: [],
       searchTerm: '',
@@ -228,6 +244,27 @@ export default {
       return option.searchText ?? option.title
     },
 
+    /*
+     * The multiselect marks the option of its keyboard pointer with the id of the search input,
+     * but only after the pointer moved. Before that, the pointer is on the first option.
+     */
+    getActiveGroupId () {
+      const input = this.$el.querySelector('.multiselect__input')
+
+      if (!input) {
+        return ''
+      }
+
+      const optionId = input.getAttribute('aria-activedescendant') || `${input.id}-0`
+      const option = this.$el.querySelector(`[id="${optionId}"]`)
+
+      return option?.querySelector('[data-group-id]')?.dataset.groupId ?? ''
+    },
+
+    isGroupActive (groupId) {
+      return this.activeGroupId === groupId
+    },
+
     isGroupCollapsed (groupId) {
       return this.collapsedGroupIds.includes(groupId)
     },
@@ -244,11 +281,39 @@ export default {
       return this.getSearchLabel(option).toLowerCase().includes(term)
     },
 
+    /*
+     * Group rows are disabled options, so the multiselect ignores Enter on them.
+     * Enter toggles the group the keyboard pointer is on, as long as the list is open.
+     * Runs in the capture phase and stops the event, because the search input handles Enter itself
+     * (and resets its pointer) before the event could bubble up.
+     */
+    onKeydownCapture (event) {
+      if (event.key !== 'Enter') {
+        return
+      }
+
+      const groupId = this.getActiveGroupId()
+
+      if (groupId !== '' && this.$el.querySelector('.multiselect--active')) {
+        event.preventDefault()
+        event.stopPropagation()
+        this.toggleGroup(groupId)
+      }
+    },
+
     resetBoilerPlateMultiSelect () {
+      this.activeGroupId = ''
       this.collapsedGroupIds = []
       this.searchTerm = ''
       this.selectedBoilerPlate = ''
       this.previewValue = ''
+    },
+
+    // Waits for the multiselect, which updates its pointer after the event
+    syncActiveGroup () {
+      this.$nextTick(() => {
+        this.activeGroupId = this.getActiveGroupId()
+      })
     },
 
     toggleGroup (groupId) {
