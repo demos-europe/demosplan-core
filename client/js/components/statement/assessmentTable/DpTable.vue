@@ -287,10 +287,10 @@
 
 <script>
 import { CleanHtml, DpLoading, DpPager, handleResponseMessages, Stickier } from '@demos-europe/demosplan-ui'
+import { computed, defineAsyncComponent } from 'vue'
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import AssessmentTableFilter from '@DpJs/components/statement/assessmentTable/AssessmentTableFilter.vue'
 import changeUrlforPager from './utils/changeUrlforPager'
-import { computed, defineAsyncComponent } from 'vue'
 import DpAssessmentTableCard from '@DpJs/components/statement/assessmentTable/DpAssessmentTableCard.vue'
 import ExportModal from '@DpJs/components/statement/assessmentTable/ExportModal.vue'
 import { scrollTo } from 'vue-scrollto'
