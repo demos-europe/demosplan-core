@@ -6,5 +6,9 @@ tus:
     # Cache TTL - how long incomplete uploads are remembered
     cache_ttl: '%tus_cache_ttl%'
 
-    # Directory for finished uploads
-    upload_dir: '%kernel.project_dir%/public/uploads'
+    # Directory for uploads in progress
+    upload_dir: '%tus_upload_dir%'
+
+when@test:
+    parameters:
+        tus_upload_dir: '%kernel.cache_dir%/tus-uploads'
