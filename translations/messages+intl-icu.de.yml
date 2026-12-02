@@ -2647,6 +2647,7 @@ notspecified: "k.A."
 nr: "Nr."
 warning.not.obscured.text.in.fragment: "Bitte beachten Sie, dass die Schwärzung des Textes nicht auf den Text in den Datensätzen übertragen wird. Gegebenenfalls müssen auch dort sensible Daten geschwärzt werden."
 warning.not.obscured.text.in.statement: "Bitte beachten Sie, dass die Schwärzung des Textes nicht auf den Text in der Stellungnahme übertragen wird. Gegebenenfalls müssen auch dort sensible Daten geschwärzt werden."
+obscure.title: "Dieser Text wurde als geschwärzt markiert, um Datenschutzrichtlinien zu entsprechen."
 oeb.about.landuseplanning: "Öffentlichkeitsbeteiligung - Was ist Bauleitplanung?"
 oeb.about.project: "Öffentlichkeitsbeteiligung - Wie funktioniert demosplan?"
 of.Statement.belonging.to.Procedure: 'der Stellungnahmen zum Verfahren'
