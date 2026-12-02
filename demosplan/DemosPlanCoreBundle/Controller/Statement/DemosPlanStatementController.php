@@ -1088,6 +1088,7 @@ class DemosPlanStatementController extends BaseController
 
             // save
             $inData['procedureId'] = $procedure;
+            $this->draftStatementHandler->assertDraftStatementsAccessible([$inData['r_ident'] ?? ''], $procedure);
             $storageResult = $this->draftStatementHandler->updateDraftStatement($inData);
 
             if (false !== $storageResult && \array_key_exists('id', $storageResult)
@@ -1261,6 +1262,8 @@ class DemosPlanStatementController extends BaseController
         string $backRoute,
         string $breadcrumbTitleKey,
     ): Response {
+        $this->draftStatementHandler->assertDraftStatementsAccessible([$statementID], $procedure);
+
         try {
             // Add breadcrumb item
             $breadcrumb->addItem([
@@ -1497,6 +1500,7 @@ class DemosPlanStatementController extends BaseController
             $this->permissions->checkPermission(
                 'feature_statements_released_group_submit'
             );
+            $draftStatementHandler->assertDraftStatementsAccessible([$statementID], $procedure);
             // Storage Formulardaten übergeben
             $storageResult = $draftStatementHandler->publishHandler(
                 [$statementID]
@@ -1540,6 +1544,7 @@ class DemosPlanStatementController extends BaseController
             $this->permissions->checkPermission(
                 'feature_statements_released_group_submit'
             );
+            $draftStatementHandler->assertDraftStatementsAccessible([$statementID], $procedure);
             // Storage Formulardaten übergeben
             $storageResult = $draftStatementHandler->unpublishHandler(
                 [$statementID]
@@ -1573,6 +1578,7 @@ class DemosPlanStatementController extends BaseController
     public function getDraftStatementAjax(DocumentHandler $documentHandler, LocationReferenceSplitService $locationReferenceSplitService, StatementHandler $statementHandler, string $procedureId, $draftStatementId): JsonResponse
     {
         try {
+            $this->draftStatementHandler->assertDraftStatementsAccessible([$draftStatementId], $procedureId);
             $draftStatement = $statementHandler->getDraftStatement($draftStatementId);
 
             // prepare the response
