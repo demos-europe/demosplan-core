@@ -14,7 +14,7 @@
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
     <div
       class="pb-1 mb-2 flex-shrink-0"
-      @focusin="syncActiveGroup"
+      @focus.capture="syncActiveGroup"
       @keydown="syncActiveGroup"
       @keydown.capture="onKeydownCapture"
       @mouseover="syncActiveGroup"
