@@ -88,8 +88,17 @@ class StatementResource
     #[ApiProperty(readable: true, writable: false)]
     public ?string $submitType = null;
 
+    /**
+     * Null if the user may not read the memo, see {@link fromEntity()}.
+     */
     #[ApiProperty(readable: true, writable: false)]
-    public string $memo = '';
+    public ?string $memo = null;
+
+    /**
+     * The custom field values of the statement. Set by the provider, only for users who may see them.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public ?array $customFields = null;
 
     #[ApiProperty(readable: true, writable: false)]
     public ?string $status = null;
@@ -158,6 +167,7 @@ class StatementResource
     public ?ClaimResource $assignee = null;
 
     /**
+     * @param bool $withMemo              whether to fill {@link $memo}; defaults to true, because the memo of the parent statement of a segment is not permission-gated
      * @param bool $withAssessmentFields  whether to fill the fields only users with the assessment permission may see:
      *                                    {@link $assignee}, {@link $originalId} and the document, element and paragraph titles
      * @param bool $withSourceAttachments whether to fill {@link $sourceAttachment}
@@ -169,6 +179,7 @@ class StatementResource
         bool $withSourceAttachments = false,
         bool $withSourceFile = false,
         bool $withAssessmentFields = false,
+        bool $withMemo = true,
     ): self {
         $resource = new self();
         $resource->id = $statement->getId();
@@ -186,7 +197,7 @@ class StatementResource
         $resource->submitDate = $statement->getSubmitObject()?->format(DATE_ATOM);
         $resource->submitName = $statement->getMeta()->getSubmitName();
         $resource->submitType = $statement->getSubmitType();
-        $resource->memo = $statement->getMemo();
+        $resource->memo = $withMemo ? $statement->getMemo() : null;
         $resource->status = $status;
         $resource->isCluster = $statement->isClusterStatement();
         $resource->isPlaceholder = $statement->isPlaceholder();

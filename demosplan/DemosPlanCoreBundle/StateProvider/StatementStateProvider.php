@@ -127,15 +127,22 @@ class StatementStateProvider implements ProviderInterface
         $withSourceAttachments = $this->currentUser->hasPermission('feature_read_source_statement_via_api');
         $withSourceFile = $this->canReadFiles();
         $withAssessmentFields = $this->accessChecker->hasAssessmentPermission();
+        $withMemo = $this->currentUser->hasPermission('field_statement_memo');
+        // As in the 2.0 resource, the custom fields are part of the assessment data.
+        $withCustomFields = $withAssessmentFields && $this->currentUser->hasPermission('field_statements_custom_fields');
 
-        return function (Statement $statement) use ($extras, $withSourceAttachments, $withSourceFile, $withAssessmentFields): StatementResource {
+        return function (Statement $statement) use ($extras, $withSourceAttachments, $withSourceFile, $withAssessmentFields, $withMemo, $withCustomFields): StatementResource {
             $resource = StatementResource::fromEntity(
                 $statement,
                 $extras[$statement->getId()]->status,
                 $withSourceAttachments,
                 $withSourceFile,
-                $withAssessmentFields
+                $withAssessmentFields,
+                $withMemo
             );
+            if ($withCustomFields) {
+                $resource->customFields = $statement->getCustomFields()?->toJson();
+            }
             $resource->segmentsCount = $extras[$statement->getId()]->segmentsCount;
             $resource->text = $this->htmlSanitizer->purify($statement->getTextShort());
 

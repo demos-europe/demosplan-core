@@ -25,10 +25,12 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
+use Tests\Core\JsonApi\StatementSegment\SegmentCustomFieldTestTrait;
 use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
 
 class StatementResourceApiTest extends AbstractApiTest
 {
+    use SegmentCustomFieldTestTrait;
     use StatementSegmentApiTestTrait;
 
     private const PERMISSIONS = ['feature_json_api_statement'];
@@ -186,6 +188,25 @@ class StatementResourceApiTest extends AbstractApiTest
         self::assertStringNotContainsString('script', $attributes['text']);
         self::assertSame($statement->getOriginalId(), $attributes['originalId']);
         self::assertSame('Element', $attributes['elementTitle']);
+    }
+
+    public function testGetReturnsMemoAndCustomFieldsOnlyWithTheirPermissions(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure, null, [
+            'memo'         => 'A private note',
+            'customFields' => $this->buildCustomFieldValues(['11111111-1111-4111-8111-111111111111' => 'option']),
+        ]);
+
+        $without = Json::decodeToArray($this->requestStatement($statement, $procedure)->getContent())['data']['attributes'];
+        $with = Json::decodeToArray(
+            $this->requestStatement($statement, $procedure, [...self::PERMISSIONS, 'field_statement_memo', 'field_statements_custom_fields'])->getContent()
+        )['data']['attributes'];
+
+        self::assertArrayNotHasKey('memo', $without);
+        self::assertArrayNotHasKey('customFields', $without);
+        self::assertSame('A private note', $with['memo']);
+        self::assertSame('11111111-1111-4111-8111-111111111111', $with['customFields'][0]['id']);
     }
 
     public function testGetHidesAssessmentFieldsWithoutAssessmentPermission(): void
