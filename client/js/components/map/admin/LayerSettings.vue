@@ -783,7 +783,13 @@ export default {
       }
 
       // A trailing '?' or '&' carries no parameter, but makes services reject the request
-      this.url = this.url.trim().replace(/[?&]+$/, '')
+      let cleanedUrl = this.url.trim()
+
+      while (cleanedUrl.endsWith('?') || cleanedUrl.endsWith('&')) {
+        cleanedUrl = cleanedUrl.slice(0, -1)
+      }
+
+      this.url = cleanedUrl
 
       if (!this.validateWmsWmtsUrl()) {
         return
