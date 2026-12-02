@@ -129,9 +129,10 @@ class ServiceImporter implements ServiceImporterInterface
     {
         // Release the database session row lock before the blocking RabbitMQ call (up to 600s).
         // Without this, concurrent requests from the same browser hit a lock wait timeout.
-        SessionLockReleaser::release($this->requestStack);
-
-        return $this->pdfCreator->createPdf($content, $pictures);
+        return SessionLockReleaser::run(
+            $this->requestStack,
+            fn () => $this->pdfCreator->createPdf($content, $pictures)
+        );
     }
 
     /**
@@ -149,13 +150,9 @@ class ServiceImporter implements ServiceImporterInterface
     {
         // Release the MySQL session row lock before the blocking RabbitMQ call (up to 300s).
         // Without this, concurrent requests from the same browser hit a lock wait timeout.
-        SessionLockReleaser::release($this->requestStack);
-
-        return $this->docxImporter->importDocx(
-            $file,
-            $elementId,
-            $procedure,
-            $category
+        return SessionLockReleaser::run(
+            $this->requestStack,
+            fn () => $this->docxImporter->importDocx($file, $elementId, $procedure, $category)
         );
     }
 
