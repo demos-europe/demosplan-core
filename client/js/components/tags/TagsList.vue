@@ -3,7 +3,7 @@
     <tags-list-header />
 
     <dp-inline-notification
-      v-if="hasPermission('field_tag_description')"
+      v-if="canViewTagDescription"
       class="my-2"
       :message="Translator.trans('tag.description.notification.message')"
       :title="Translator.trans('tag.description.notification.title')"
@@ -29,7 +29,7 @@
     />
 
     <div
-      v-if="hasPermission('field_tag_description')"
+      v-if="canViewTagDescription"
       class="flex items-center gap-1 mb-2"
     >
       <dp-toggle
@@ -50,6 +50,11 @@
       :tree-data="transformedCategories"
       :options="{
         branchesSelectable: false,
+         <!--
+          Drag and drop is disabled while the description filter is on: the drag index is a position
+          in the filtered list, but reordering applies it to the topic's full tag list, so tags would
+          end up in the wrong place.
+        -->
         dragAcrossBranches: !showOnlyTagsWithoutDescription,
         dragLeaves: !showOnlyTagsWithoutDescription,
         leavesSelectable: false,
@@ -69,7 +74,7 @@
 
           <addon-wrapper
             hook-name="tag.extend.form"
-            :class="[hasPermission('field_tag_description') ? 'w-9' : 'w-11']"
+            :class="[canViewTagDescription ? 'w-9' : 'w-11']"
           />
 
           <div
@@ -176,6 +181,10 @@ export default {
     ...mapState('TagTopic', {
       TagTopic: 'items',
     }),
+
+    canViewTagDescription () {
+      return hasPermission('field_tag_description')
+    },
 
     headers () {
       const headers = [

@@ -39,9 +39,9 @@
           </div>
 
           <div class="overflow-y-auto max-h-12 break-words whitespace-pre-line">
-          <span class="block px-4 pb-4">
-            {{ nodeElement.attributes.description }}
-          </span>
+            <span class="block px-4 pb-4">
+              {{ nodeElement.attributes.description }}
+            </span>
           </div>
         </div>
       </dp-popover>
