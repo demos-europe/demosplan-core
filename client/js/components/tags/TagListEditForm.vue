@@ -31,17 +31,17 @@
           />
         </template>
         <div class="w-13">
-          <div class="pl-4 pr-5 pt-4 pb-3">
+          <div class="px-4 pt-4 pb-3">
             <h3
               class="m-0 text-base font-semibold"
-              v-text="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
+              v-text="Translator.trans('tag.description.popover.title', {
+                tag: nodeElement.attributes.title
+              })"
             />
           </div>
 
-          <div class="overflow-y-auto max-h-12 break-words whitespace-pre-line">
-            <span class="block px-4 pb-4">
-              {{ nodeElement.attributes.description }}
-            </span>
+          <div class="max-h-12 overflow-y-auto break-words whitespace-pre-line px-4 pb-4">
+            {{ nodeElement.attributes.description }}
           </div>
         </div>
       </dp-popover>

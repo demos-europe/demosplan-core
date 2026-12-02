@@ -48,16 +48,7 @@
       class="mb-4"
       align-toggle="center"
       :tree-data="transformedCategories"
-      :options="{
-        branchesSelectable: false,
-        dragAcrossBranches: !showOnlyTagsWithoutDescription,
-        dragLeaves: !showOnlyTagsWithoutDescription,
-        leavesSelectable: false,
-        selectOn: {
-          parentSelect: true,
-          childDeselect: true
-        }
-      }"
+      :options="treeListOptions"
       :branch-identifier="isBranch"
       @end="handleTagReorder"
     >
@@ -236,6 +227,26 @@ export default {
         })
         // While filtering, hide topics that have no tags left to show
         .filter(category => !this.showOnlyTagsWithoutDescription || category.children.length > 0)
+    },
+
+    treeListOptions () {
+      /*
+       * Drag and drop is disabled while the description filter is active: the tree then only shows a subset
+       * of the tags, so the drop index reported by the tree refers to the filtered list and would be saved
+       * as a wrong sort position for the complete list of tags in that topic.
+       */
+      const isDragAndDropEnabled = !this.showOnlyTagsWithoutDescription
+
+      return {
+        branchesSelectable: false,
+        dragAcrossBranches: isDragAndDropEnabled,
+        dragLeaves: isDragAndDropEnabled,
+        leavesSelectable: false,
+        selectOn: {
+          parentSelect: true,
+          childDeselect: true,
+        },
+      }
     },
   },
 
