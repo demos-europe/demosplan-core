@@ -13,11 +13,13 @@ declare(strict_types=1);
 namespace Tests\Core\Core\Unit\Utilities\Twig;
 
 use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
+use demosplan\DemosPlanCoreBundle\Twig\Extension\ResponsiveExtension;
 use demosplan\DemosPlanCoreBundle\Twig\Extension\TemplateDelimiterExtension;
 use demosplan\DemosPlanCoreBundle\Twig\Extension\WysiwygExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Psr\Log\NullLogger;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 
@@ -69,6 +71,14 @@ class TemplateDelimiterExtensionTest extends TestCase
     public function testTextTemplatesAreNotEscaped(): void
     {
         self::assertSame('{{ 7*7 }}', $this->render('{{ value }}', ['value' => '{{ 7*7 }}'], 'mail.txt.twig'));
+    }
+
+    public function testResponsiveOutputHasNoAdjacentOpeningBraces(): void
+    {
+        $twig = new Environment(new ArrayLoader([]));
+        $extension = new ResponsiveExtension($this->createMock(ContainerInterface::class), new NullLogger());
+
+        self::assertSame('&lt;b&gt;{'.self::ZWSP.'{ 7*7 }}', $extension->responsiveFilter($twig, '<b>{{ 7*7 }}'));
     }
 
     public function testWysiwygOutputHasNoAdjacentOpeningBraces(): void
