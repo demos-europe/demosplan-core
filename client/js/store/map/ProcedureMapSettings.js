@@ -106,7 +106,10 @@ export default {
                 showOnlyOverlayCategory: data.showOnlyOverlayCategory ?? false,
                 mapExtent: convertExtentToFlatArray(data.mapExtent) ?? defaultMapExtent, // Maximum extent of the map
                 boundingBox: convertExtentToFlatArray(data.boundingBox) ?? defaultBoundingBox, // Extent on load of the map
-                scales: data.scales?.map(scale => ({ label: `1:${scale.toLocaleString('de-DE')}`, value: scale })) ?? [],
+                // Sorted descending so an unedited save keeps the order MapAdminScales displays
+                scales: [...(data.scales ?? [])]
+                  .sort((a, b) => b - a)
+                  .map(scale => ({ label: `1:${scale.toLocaleString('de-DE')}`, value: scale })),
                 territory: data.territory ?? {},
               },
               id: response.data.included[0].id,
