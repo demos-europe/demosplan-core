@@ -25,6 +25,7 @@ use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
+use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Webmozart\Assert\Assert;
@@ -35,6 +36,7 @@ class StatementStateProvider implements ProviderInterface
         private readonly AccessChecker $accessChecker,
         private readonly CurrentUserInterface $currentUser,
         private readonly DoctrineCollectionProvider $doctrineCollectionProvider,
+        private readonly HTMLSanitizer $htmlSanitizer,
         private readonly StatementRepository $statementRepository,
         private readonly StatementService $statementService,
     ) {
@@ -116,13 +118,16 @@ class StatementStateProvider implements ProviderInterface
 
     private function mapToResource(Statement $statement, ?string $status): StatementResource
     {
-        return StatementResource::fromEntity(
+        $resource = StatementResource::fromEntity(
             $statement,
             $status,
             $this->currentUser->hasPermission('feature_read_source_statement_via_api'),
             $this->canReadFiles(),
             $this->accessChecker->hasAssessmentPermission()
         );
+        $resource->text = $this->htmlSanitizer->purify($statement->getTextShort());
+
+        return $resource;
     }
 
     /**
