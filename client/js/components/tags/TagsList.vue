@@ -50,11 +50,6 @@
       :tree-data="transformedCategories"
       :options="{
         branchesSelectable: false,
-         <!--
-          Drag and drop is disabled while the description filter is on: the drag index is a position
-          in the filtered list, but reordering applies it to the topic's full tag list, so tags would
-          end up in the wrong place.
-        -->
         dragAcrossBranches: !showOnlyTagsWithoutDescription,
         dragLeaves: !showOnlyTagsWithoutDescription,
         leavesSelectable: false,
@@ -75,6 +70,7 @@
           <addon-wrapper
             hook-name="tag.extend.form"
             :class="[canViewTagDescription ? 'w-9' : 'w-11']"
+            @addons:loaded="addonNames => hasTopicalTags = addonNames.includes('TopicalTagLoader')"
           />
 
           <div
@@ -132,7 +128,6 @@ import {
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
-import loadAddonComponents from '@DpJs/lib/addon/loadAddonComponents'
 import TagListEditForm from './TagListEditForm.vue'
 import TagsCreateForm from './TagsCreateForm.vue'
 import TagsImportForm from './TagsImportForm.vue'
@@ -385,7 +380,7 @@ export default {
         ['boilerplate', 'defaultAssignee', 'sortIndex', 'title'] :
         ['boilerplate', 'sortIndex', 'title']
 
-      if (hasPermission('field_tag_description')) {
+      if (this.canViewTagDescription) {
         tagAttributes.push('description')
       }
 
@@ -482,13 +477,8 @@ export default {
     },
   },
 
-  async mounted () {
+  mounted () {
     this.loadTagsAndTopics()
-
-    // The topical tags addon registers this hook, so a non-empty result means the addon is enabled
-    const addons = await loadAddonComponents('tag.extend.form')
-
-    this.hasTopicalTags = addons.length > 0
   },
 }
 </script>
