@@ -39,11 +39,11 @@ class WysiwygExtension extends ExtensionBase
      *
      * @param string $text
      * @param array  $additionalAllowedTags
-     * @param bool   $purify
+     * @param bool   $purify                only pass false for trusted UI markup (e.g. form elements) that the purifier would remove
      *
      * @return string
      */
-    public function wysiwygFilter($text, $additionalAllowedTags = [], $purify = false)
+    public function wysiwygFilter($text, $additionalAllowedTags = [], $purify = true)
     {
         return TemplateDelimiterExtension::escapeDelimiters(
             $this->htmlSanitizer->wysiwygFilter($text, $additionalAllowedTags, $purify)
