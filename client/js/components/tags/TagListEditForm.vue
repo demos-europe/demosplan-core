@@ -18,11 +18,33 @@
       class="w-9 flex justify-center"
     />
     <div class="ml-1 w-9 flex justify-center">
-      <tag-description-popover
+      <dp-popover
         v-if="hasPermission('field_tag_description') && nodeElement.attributes.description"
         :text="nodeElement.attributes.description"
         :title="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
-      />
+        variant="subtle"
+      >
+        <template v-slot:trigger>
+          <dp-icon
+            aria-hidden="true"
+            icon="file-text"
+          />
+        </template>
+        <div class="w-13">
+          <div class="pl-4 pr-5 pt-4 pb-3">
+            <h3
+              class="m-0 text-base font-semibold"
+              v-text="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
+            />
+          </div>
+
+          <div class="overflow-y-auto max-h-12 break-words whitespace-pre-line">
+          <span class="block px-4 pb-4">
+            {{ nodeElement.attributes.description }}
+          </span>
+          </div>
+        </div>
+      </dp-popover>
     </div>
     <div
       v-if="hasPermission('feature_tag_default_assignee')"
@@ -115,9 +137,9 @@ import {
   DpContextualHelp,
   DpIcon,
   DpInput,
+  DpPopover,
 } from '@demos-europe/demosplan-ui'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
-import TagDescriptionPopover from './TagDescriptionPopover.vue'
 
 export default {
   name: 'TagListEditForm',
@@ -128,7 +150,7 @@ export default {
     DpContextualHelp,
     DpIcon,
     DpInput,
-    TagDescriptionPopover,
+    DpPopover,
   },
 
   props: {
