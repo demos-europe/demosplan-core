@@ -88,11 +88,5 @@ export default {
       this.$refs.mapModal.toggle()
     },
   },
-
-  mounted () {
-    this.$root.$on('toggleMapModal', (drawingData) => {
-      this.toggleModal(drawingData)
-    })
-  },
 }
 </script>

@@ -101,6 +101,7 @@
         :current-user-id="currentUserId"
         :inaccessible-procedures="inaccessibleProcedures"
         :procedure-id="procedureId"
+        @statement:move-to-procedure="handleMoveToProcedure"
       />
       <div
         v-if="items.length > 0"
@@ -1776,18 +1777,12 @@ export default {
     },
   },
 
-  beforeUnmount () {
-    this.$root.$off('statement:moveToProcedure', this.handleMoveToProcedure)
-  },
-
   mounted () {
     /*
      * Defer to after the whole tree (incl. the root app) is mounted, since dplan.notify is only
      * set in the root's mounted hook, which runs after this child's mounted.
      */
     this.$nextTick(() => this.notifyClusterResolved())
-
-    this.$root.$on('statement:moveToProcedure', this.handleMoveToProcedure)
 
     if (lscache.get(`${this.procedureId}:navigation:source`)) {
       lscache.remove(`${this.procedureId}:navigation:source`)
