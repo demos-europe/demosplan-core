@@ -318,6 +318,24 @@ export default {
       this.fullTextLoaded = false
     },
 
+    /**
+     * Called by the parent once the entity is saved; field is the key returned by the save request
+     * @param field {String}
+     */
+    syncSavedText (field) {
+      if (field !== this.fieldKey) {
+        return
+      }
+
+      if (this.fullTextFetchRoute !== '') {
+        this.update(() => {
+          this.isEditing = false
+        }, true)
+      } else if (this.isShortened === false) {
+        this.shortText = this.fullText
+      }
+    },
+
     transformObscureTag (value) {
       this.transformedText = value
     },
@@ -419,19 +437,6 @@ export default {
     }
 
     this.uneditedFullText = this.shortText
-
-    // Update texts after entity save
-    this.$root.$on('entityTextSaved:' + this.entityId, (updatedData) => {
-      if (updatedData.entityId === this.entityId && updatedData.field === this.fieldKey) {
-        if (this.fullTextFetchRoute !== '') {
-          this.update(() => {
-            this.isEditing = false
-          }, true)
-        } else if (this.fullTextFetchRoute === '' && this.isShortened === false) {
-          this.shortText = this.fullText
-        }
-      }
-    })
   },
 }
 </script>
