@@ -728,10 +728,7 @@ class DemosPlanMapController extends BaseController
             $profilerName = 'getFeatureInfo';
             $this->profilerStart($profilerName);
 
-            // If project has several kind of getFeatureInfo-Requests
-            $query = $request->query->all();
-            $query['infotype'] = 'plain';
-            $response = $getFeatureInfoService->getFeatureInfoByType($query);
+            $response = $getFeatureInfoService->getPlanningAreaFeatureInfo($request->query->all());
 
             $this->profilerStop($profilerName);
 

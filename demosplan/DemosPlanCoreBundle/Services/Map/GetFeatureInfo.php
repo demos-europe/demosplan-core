@@ -21,6 +21,7 @@ use demosplan\DemosPlanCoreBundle\Traits\IsProfilableTrait;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use Exception;
 use SimpleXMLElement;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class GetFeatureInfo
@@ -79,6 +80,8 @@ class GetFeatureInfo
         GlobalConfigInterface $config,
         HttpCall $httpCall,
         private readonly StatementGeoService $statementGeoService,
+        #[Autowire('%map_getfeatureinfo_url_planning_area%')]
+        private readonly string $planningAreaUrl,
     ) {
         $this->globalConfig = $config;
 
@@ -304,10 +307,6 @@ class GetFeatureInfo
 
                 $type = 'vorranggebiet';
                 break;
-            case 'plain':
-                $featureInfoUrl = array_key_exists('url', $requestparameter) ? $requestparameter['url'] : '';
-                $type = 'plain';
-                break;
             default:
                 return '';
         }
@@ -370,12 +369,26 @@ class GetFeatureInfo
                         $this->getLogger()->warning('Response getFeatureInfo '.$type.' failed: '.DemosPlanTools::varExport($response, true));
                     }
                     break;
-                case 'plain':
-                    return $response;
             }
         }
 
         return $return;
+    }
+
+    /**
+     * Queries the planning area WMS configured in `map_getfeatureinfo_url_planning_area`.
+     *
+     * @param array<string, mixed> $requestparameter only `params` is used
+     *
+     * @return array{body: string, responseCode: int}
+     *
+     * @throws Exception
+     */
+    public function getPlanningAreaFeatureInfo(array $requestparameter): array
+    {
+        parse_str((string) ($requestparameter['params'] ?? ''), $query);
+
+        return $this->sendGetFeatureInfoRequest($this->planningAreaUrl, $query);
     }
 
     /** Setze den Request ab.
