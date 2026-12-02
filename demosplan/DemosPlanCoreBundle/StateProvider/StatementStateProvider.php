@@ -29,10 +29,31 @@ use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Webmozart\Assert\Assert;
 
 class StatementStateProvider implements ProviderInterface
 {
+    /**
+     * The relations the statement list reads. API Platform joins and selects them together with the
+     * statements (its eager loading) instead of loading them one statement at a time. Its eager loading
+     * works from the serializer context key `attributes`, which holds the names of the relations of the
+     * Doctrine entity; there is no way yet to derive them from the resource class, see
+     * https://github.com/api-platform/core/issues/8765. Remove this once API Platform supports it.
+     *
+     * The original statement is not listed on purpose: loaded lazily it costs one query per statement,
+     * joined it costs two (its own meta data and GDPR consent are loaded one by one).
+     */
+    private const EAGER_LOADED_RELATIONS = [
+        'assignee'     => [],
+        'document'     => [],
+        'element'      => [],
+        'gdprConsent'  => [],
+        'meta'         => [],
+        'organisation' => [],
+        'paragraph'    => [],
+    ];
+
     public function __construct(
         private readonly AccessChecker $accessChecker,
         private readonly CurrentUserInterface $currentUser,
@@ -94,6 +115,8 @@ class StatementStateProvider implements ProviderInterface
                 // but no link handling is needed here.
             }
         ));
+
+        $context[AbstractNormalizer::ATTRIBUTES] = self::EAGER_LOADED_RELATIONS;
 
         $result = $this->doctrineCollectionProvider->provide($operation, $uriVariables, $context);
 
