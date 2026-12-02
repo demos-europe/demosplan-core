@@ -11,8 +11,12 @@
   <div
     :id="`segment_${segment.id}`"
     ref="statementSegment"
-    class="segment-list-row"
-    :class="{'segment-list-row--assigned': isAssignedToMe && !isLocked, 'fullscreen': isFullscreen, 'rounded-lg': !isFullscreen}"
+    class="segment-list-row bg-surface"
+    :class="{
+      'segment-list-row--assigned border border-neutral border-l-4 border-l-interactive': isAssignedToMe && !isLocked,
+      'fullscreen': isFullscreen,
+      'rounded-lg': !isFullscreen
+    }"
     @mouseenter="isHover = true"
     @mouseleave="isHover = false"
   >
@@ -406,8 +410,7 @@
     </div>
     <div class="py-2 text-right px-2">
       <div
-        class="segment-list-toolbar"
-        :class="isAssignedToMe && !isLocked ? '' : 'segment-list-toolbar--dark'"
+        class="segment-list-toolbar bg-surface-medium"
       >
         <button
           v-tooltip="{

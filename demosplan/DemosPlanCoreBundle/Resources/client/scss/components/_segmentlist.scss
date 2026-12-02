@@ -14,14 +14,6 @@
         display: grid;
         grid-template-columns: 140px minmax(0, 1fr) 48px minmax(0, 1fr) 64px;
 
-        &:not(.segment-list-row--assigned) {
-            background-color: $dp-color-white;
-        }
-
-        &--assigned {
-            background-color: $dp-color-selection-bg;
-        }
-
         &--assigned + .segment-list-row--assigned:not(.fullscreen) {
             margin-top: $inuit-base-spacing-unit--tiny;
         }
@@ -60,13 +52,8 @@
     }
 
     &-toolbar {
-        background: $dp-color-white;
         border-radius: $dp-rounded-large; // 5px
         padding: 5px;
-
-        &.segment-list-toolbar--dark {
-            background: $dp-color-neutral-light-3;
-        }
 
         &__badge {
             font-size: $dp-font-size-smallest;
@@ -85,11 +72,8 @@
             // Prevent comment count badge from jumping on hover (since a border is added to the icon)
             border: 1px solid transparent;
             color: $dp-color-neutral-base;
-
-            .segment-list-toolbar--dark & {
-                background: $dp-color-white;
-                border-radius: $dp-rounded-medium;
-            }
+            background: $dp-color-white;
+            border-radius: $dp-rounded-medium;
 
             &:last-child {
                 margin: 0;
