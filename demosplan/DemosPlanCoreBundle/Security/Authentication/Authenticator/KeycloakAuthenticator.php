@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Logic\OAuth\AccessTokenLogContextBuilder;
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
 use KnpU\OAuth2ClientBundle\Security\Authenticator\OAuth2Authenticator;
 use Psr\Log\LoggerInterface;
@@ -33,6 +34,7 @@ class KeycloakAuthenticator extends OAuth2Authenticator implements Authenticatio
         private readonly LoggerInterface $logger,
         private readonly RouterInterface $router,
         private readonly KeycloakUserBadgeCreator $keycloakUserBadgeCreator,
+        private readonly AccessTokenLogContextBuilder $accessTokenLogContextBuilder,
     ) {
     }
 
@@ -46,7 +48,9 @@ class KeycloakAuthenticator extends OAuth2Authenticator implements Authenticatio
     {
         $client = $this->clientRegistry->getClient('keycloak');
         $accessToken = $this->fetchAccessToken($client);
-        $this->logger->info('oauthAuthenticator: login attempt', ['accessToken' => $accessToken]);
+        $this->logger->info('oauthAuthenticator: login attempt', [
+            'accessToken' => $this->accessTokenLogContextBuilder->build($accessToken),
+        ]);
 
         $userIdentifier = $accessToken->getToken();
         $resourceOwner = $client->fetchUserFromToken($accessToken);
