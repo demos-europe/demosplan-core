@@ -447,7 +447,6 @@ export default {
             // Because of Browser-Ajax-Security, we have to pipe the getfeatureInfo-Request through our server
             dpApi.get(Routing.generate('DemosPlan_map_get_planning_area', { procedure: this.procedureId }), {
               params: remappedPrUrl,
-              url: this.getFeatureInfoUrlPlanningArea,
             })
               .then(responsePr => {
                 /*
@@ -1381,7 +1380,6 @@ export default {
               // Because of Browser-Ajax-Security, we have to pipe the getfeatureInfo-Request through our server
               dpApi.get(Routing.generate('DemosPlan_map_get_planning_area', { procedure: this.procedureId }), {
                 params: remappedPrUrlMarkLocation,
-                url: this.getFeatureInfoUrlPlanningArea,
               })
                 .then(responsePr => {
                   // If we can't check the procedure we want to get the featureInfos anyway
