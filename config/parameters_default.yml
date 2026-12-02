@@ -404,6 +404,8 @@ parameters:
     map_getfeatureinfo_url2_v3_layer: ""
     map_getfeatureinfo_url2_v4: ""
     map_getfeatureinfo_url2_v4_layer: ""
+    # WMS used to check whether a clicked coordinate lies in the procedure's planning area
+    map_getfeatureinfo_url_planning_area: ""
 
     # Should information from Destatis and OpengeoDB be used?
     # Information about Datasources could be found in
