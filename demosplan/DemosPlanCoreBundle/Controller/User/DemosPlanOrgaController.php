@@ -190,8 +190,13 @@ class DemosPlanOrgaController extends BaseController
      */
     #[DplanPermissions(['area_manage_orgadata', 'feature_orga_logo_edit'])]
     #[Route(path: '/organisation/branding/edit/{orgaId}', name: 'DemosPlan_orga_branding_edit', options: ['expose' => true])]
-    public function editOrgaBranding(Request $request, FileUploadService $fileUploadService, OrgaTypeRepository $orgaTypeRepository, $orgaId)
+    public function editOrgaBranding(Request $request, CurrentUserService $currentUser, FileUploadService $fileUploadService, OrgaTypeRepository $orgaTypeRepository, $orgaId)
     {
+        $accessPreventionRedirect = $this->preventInvalidOrgaAccess((string) $orgaId, $currentUser->getUser());
+        if ($accessPreventionRedirect instanceof RedirectResponse) {
+            return $accessPreventionRedirect;
+        }
+
         $requestPost = $request->request;
 
         if (0 < (is_countable($requestPost) ? count($requestPost) : 0)) { // always true
