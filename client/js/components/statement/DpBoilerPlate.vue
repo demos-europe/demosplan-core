@@ -28,7 +28,7 @@
       <dp-multiselect
         id="boilerplateSelect"
         v-model="selectedBoilerPlate"
-        class="inline-block [&_.multiselect\_\_content-wrapper]:pt-0.5 [&_.multiselect\_\_content-wrapper]:shadow-sm [&_.multiselect\_\_option--disabled]:bg-white [&_.multiselect\_\_option--disabled:has([data-active-group])]:bg-neutral-light-4"
+        class="inline-block [&_.multiselect\_\_content-wrapper]:pt-0.5 [&_.multiselect\_\_content-wrapper]:shadow-sm [&_.multiselect\_\_option--disabled]:bg-white [&_.multiselect\_\_option--disabled:has([data-active-group])]:bg-neutral-light-4 [&_.multiselect\_\_option--highlight]:text-interactive-hover"
         :group-label="groupLabel"
         :group-select="groupSelect"
         :group-values="groupValues"
