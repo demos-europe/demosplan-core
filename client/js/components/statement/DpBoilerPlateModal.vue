@@ -23,11 +23,11 @@
         <h4>{{ Translator.trans('segment') }}</h4>
         <div class="pt-3 pb-3 mb-3 border-t border-b border-neutral flex-none">
           <dp-label
+            :text="Translator.trans('segment.tags')"
+            :tooltip="hasStyledTags ? Translator.trans('tag.styling.hint') : ''"
             bold
             class="mb-2"
             for="boilerplateModalSegmentTags"
-            :text="Translator.trans('segment.tags')"
-            :tooltip="hasStyledTags ? Translator.trans('tag.styling.hint') : ''"
           />
           <div
             id="boilerplateModalSegmentTags"
@@ -44,8 +44,8 @@
             </span>
             <addon-wrapper
               v-else-if="hasStyledTags"
-              hook-name="tag.style.segment.recommendation"
               :addon-props="{ tags: segmentTags, isLocked: true }"
+              hook-name="tag.style.segment.recommendation"
               wrapper-classes="flex flex-wrap gap-1 items-center min-w-0"
             />
             <template v-else>
@@ -380,11 +380,6 @@ export default {
       this.resetAndClose()
     },
 
-    /**
-     * Emitted only once the modal is really gone. The native <dialog> hands focus back to
-     * the element that opened it when it closes, which happens after the 200ms close
-     * animation — so anything that wants focus afterwards has to wait for this.
-     */
     /*
      * Counts the tags that wrap into a second row. The browser can only measure them while the modal
      * is visible, so this runs whenever the list is resized or its content changes.
@@ -421,6 +416,11 @@ export default {
       }
     },
 
+    /**
+     * Emitted only once the modal is really gone. The native <dialog> hands focus back to
+     * the element that opened it when it closes, which happens after the 200ms close
+     * animation — so anything that wants focus afterwards has to wait for this.
+     */
     onModalToggled (isOpen) {
       if (!isOpen) {
         this.isTagsExpanded = false
@@ -483,6 +483,10 @@ export default {
     loadAddonComponents('tag.style.segment.recommendation')
       .then(addons => {
         this.hasStyledTags = addons.length > 0
+      })
+      // Without the addon the tags are shown unstyled
+      .catch(() => {
+        this.hasStyledTags = false
       })
 
     this.getTagBoilerplateIds()
