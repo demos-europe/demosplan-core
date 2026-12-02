@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- map layer admin shows the CORS hint only when the capabilities request itself fails; an unusable service response gets its own message
+- trailing `?` and `&` are removed from map layer URLs when entered and when saved
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
 - Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
   JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission

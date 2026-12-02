@@ -577,8 +577,12 @@ export default {
         return dplan.notify.notify('error', Translator.trans('maplayer.capabilities.invalid.type'))
       }
 
+      let responseReceived = false
+
       externalApi(url)
         .then(response => {
+          responseReceived = true
+
           return response.text()
         })
         .then(capabilities => {
@@ -594,7 +598,10 @@ export default {
         })
         .catch(() => {
           dplan.notify.error(Translator.trans('maplayer.capabilities.fetch.error'))
-          dplan.notify.notify('warning', Translator.trans('maplayer.capabilities.fetch.warning.cors.policy'))
+          // The CORS hint only applies if the request itself failed; otherwise the service answered with something unusable
+          const hintKey = responseReceived ? 'maplayer.capabilities.fetch.warning.invalid.response' : 'maplayer.capabilities.fetch.warning.cors.policy'
+
+          dplan.notify.notify('warning', Translator.trans(hintKey))
           this.clearSelections()
           this.serviceError = true
         })
@@ -774,6 +781,9 @@ export default {
 
         return
       }
+
+      // A trailing '?' or '&' carries no parameter, but makes services reject the request
+      this.url = this.url.trim().replace(/[?&]+$/, '')
 
       if (!this.validateWmsWmtsUrl()) {
         return
