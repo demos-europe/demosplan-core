@@ -1313,8 +1313,6 @@ export default {
 
             if (this.$refs[field]) {
               updatedField = field
-              //  Handle components that use <dp-edit-field>
-              this.$refs[field].finishEditing?.()
 
               //  Handle components that have a loading state by themselves
               if (hasOwnProp(this.$refs[field].$data, 'loading')) {
@@ -1328,13 +1326,13 @@ export default {
           }
 
           this.markEntityUpdated(this.statementId)
-          // Used in DpEditField to disable editing
-          this.$root.$emit('saveSuccess', this.statementId, 'statement')
+          // Ref names don't always match the saved field (e.g. elementId / elements), so close all edit fields of the card
+          Object.values(this.$refs).flat().forEach(ref => ref?.finishEditing?.())
 
           return updatedField
         })
         .then(updatedField => {
-          this.$root.$emit('entityTextSaved:' + this.statementId, { entityId: this.statementId, field: updatedField }) // Used in EditableText.vue to update short and full texts
+          this.$refs[updatedField]?.syncSavedText?.(updatedField)
         })
     },
 
