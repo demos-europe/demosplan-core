@@ -204,18 +204,7 @@ class DemosPlanOrgaController extends BaseController
             $data = $this->handleRequestForSingleOrga($requestPost);
             $data['logo'] = $fileUploadService->prepareFilesUpload($request, 'r_orgaLogo');
 
-            if (isset($data['logo'])
-                && ('' !== $data['logo'] || ('' === $data['logo'] && $deleteLogo))
-            ) {
-                $updatedOrganisation = $this->userHandler->updateOrga($orgaId, $data);
-                if ($updatedOrganisation instanceof Orga) {
-                    if ('' === $data['logo']) {
-                        $this->getMessageBag()->add('confirm', 'confirm.file.deleted');
-                    } else {
-                        $this->getMessageBag()->add('confirm', 'confirm.file.uploaded');
-                    }
-                }
-            }
+            $this->updateOrgaLogo($orgaId, $data, $deleteLogo);
 
             // reload of page to prevent repeated form submission
             return $this->redirectToRoute('DemosPlan_orga_branding_edit', ['orgaId' => $orgaId]);
@@ -230,6 +219,24 @@ class DemosPlanOrgaController extends BaseController
                 'title'        => 'user.edit.orga.branding',
             ]
         );
+    }
+
+    /**
+     * @throws MessageBagException
+     */
+    private function updateOrgaLogo(string $orgaId, array $data, bool $deleteLogo): void
+    {
+        if (!isset($data['logo']) || ('' === $data['logo'] && !$deleteLogo)) {
+            return;
+        }
+
+        $updatedOrganisation = $this->userHandler->updateOrga($orgaId, $data);
+        if (!$updatedOrganisation instanceof Orga) {
+            return;
+        }
+
+        $message = '' === $data['logo'] ? 'confirm.file.deleted' : 'confirm.file.uploaded';
+        $this->getMessageBag()->add('confirm', $message);
     }
 
     /**
