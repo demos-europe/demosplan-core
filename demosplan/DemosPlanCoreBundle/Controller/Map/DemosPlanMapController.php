@@ -733,7 +733,7 @@ class DemosPlanMapController extends BaseController
             $this->profilerStop($profilerName);
 
             $planningArea = 'all';
-            if (200 == $response['responseCode'] && false === stripos('<ExceptionReport', (string) $response['body'])) {
+            if (200 == $response['responseCode'] && false === stripos((string) $response['body'], '<ExceptionReport')) {
                 $xml = new SimpleXMLElement($response['body'], null, null, 'http://www.opengis.net/wfs');
                 $xml->registerXPathNamespace('wfs', 'http://www.opengis.net/wfs');
                 $xml->registerXPathNamespace('gml', 'http://www.opengis.net/gml');
