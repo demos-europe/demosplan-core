@@ -13,10 +13,12 @@ declare(strict_types=1);
 namespace Tests\Core\Tools;
 
 use demosplan\DemosPlanCoreBundle\Tools\SessionLockReleaser;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\HttpFoundation\Session\Storage\MockFileSessionStorage;
 use Tests\Base\UnitTestCase;
 
 class SessionLockReleaserTest extends UnitTestCase
@@ -45,6 +47,65 @@ class SessionLockReleaserTest extends UnitTestCase
         SessionLockReleaser::release($requestStack);
 
         self::assertTrue($session->isStarted());
+    }
+
+    public function testRunReleasesSessionDuringCallAndReopensItAfterwards(): void
+    {
+        [$requestStack, $session] = $this->createStackWithStartedSession(false);
+        $startedDuringCall = null;
+
+        $result = SessionLockReleaser::run($requestStack, static function () use ($session, &$startedDuringCall): string {
+            $startedDuringCall = $session->isStarted();
+
+            return 'result';
+        });
+
+        self::assertSame('result', $result);
+        self::assertFalse($startedDuringCall);
+        self::assertTrue($session->isStarted());
+    }
+
+    public function testRunReopensSessionWhenCallThrows(): void
+    {
+        [$requestStack, $session] = $this->createStackWithStartedSession(false);
+
+        try {
+            SessionLockReleaser::run($requestStack, static function (): void {
+                throw new RuntimeException('blocking call failed');
+            });
+            self::fail('Exception expected');
+        } catch (RuntimeException) {
+            self::assertTrue($session->isStarted());
+        }
+    }
+
+    public function testRunSkipsSyntheticRequest(): void
+    {
+        [$requestStack, $session] = $this->createStackWithStartedSession(true);
+        $startedDuringCall = null;
+
+        SessionLockReleaser::run($requestStack, static function () use ($session, &$startedDuringCall): void {
+            $startedDuringCall = $session->isStarted();
+        });
+
+        self::assertTrue($startedDuringCall);
+        self::assertTrue($session->isStarted());
+    }
+
+    public function testFlashMessageAddedAfterRunSurvivesSessionRestart(): void
+    {
+        $session = new Session(new MockFileSessionStorage(sys_get_temp_dir().'/session-lock-releaser-test'));
+        $session->start();
+        $flashBag = $session->getFlashBag();
+        $request = new Request();
+        $request->setSession($session);
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        SessionLockReleaser::run($requestStack, static fn (): string => 'blocking call');
+        $flashBag->add('confirm', 'confirm.import');
+
+        self::assertSame(['confirm' => ['confirm.import']], $session->getFlashBag()->all());
     }
 
     /**

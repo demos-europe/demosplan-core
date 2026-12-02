@@ -38,4 +38,38 @@ final class SessionLockReleaser
 
         $requestStack->getSession()->save();
     }
+
+    /**
+     * Runs a long blocking call without holding the session lock and reopens the session afterwards.
+     * A closed session drops flash messages that are added to its bag before it is restarted.
+     *
+     * @template T
+     *
+     * @param callable(): T $blockingCall
+     *
+     * @return T
+     */
+    public static function run(RequestStack $requestStack, callable $blockingCall): mixed
+    {
+        self::release($requestStack);
+
+        try {
+            return $blockingCall();
+        } finally {
+            self::reopen($requestStack);
+        }
+    }
+
+    private static function reopen(RequestStack $requestStack): void
+    {
+        $request = $requestStack->getCurrentRequest();
+        if (!$request instanceof Request || $request->attributes->getBoolean(self::SYNTHETIC_REQUEST_ATTRIBUTE)) {
+            return;
+        }
+
+        $session = $requestStack->getSession();
+        if (!$session->isStarted()) {
+            $session->start();
+        }
+    }
 }

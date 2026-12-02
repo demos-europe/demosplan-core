@@ -1290,8 +1290,7 @@ class FileService implements FileServiceInterface
             // Without this, concurrent requests from the same browser will hit a
             // "Lock wait timeout exceeded" error if the scan takes longer than
             // innodb_lock_wait_timeout (default 50s).
-            SessionLockReleaser::release($this->requestStack);
-            $this->virusCheck($symfonyFile);
+            SessionLockReleaser::run($this->requestStack, fn () => $this->virusCheck($symfonyFile));
         }
 
         // save file into files path
