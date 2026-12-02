@@ -90,15 +90,15 @@
 
                         <dp-autofill-submitter-data
                             :request="JSON.parse('{{ {
-                                role: app.request.get('r_role')|default(''),
-                                organisation: app.request.get('r_orga_name')|default(''),
-                                department: app.request.get('r_orga_department_name')|default(''),
-                                name: app.request.get('r_author_name')|default(''),
-                                email: app.request.get('r_orga_email')|default(''),
-                                street: app.request.get('r_orga_street')|default(''),
-                                nr: app.request.get('r_houseNumber')|default(''),
-                                postalCode: app.request.get('r_orga_postalcode')|default(''),
-                                city: app.request.get('r_orga_city')|default('')
+                                role: app.request.get('r_role')|default,
+                                organisation: app.request.get('r_orga_name')|default,
+                                department: app.request.get('r_orga_department_name')|default,
+                                name: app.request.get('r_author_name')|default,
+                                email: app.request.get('r_orga_email')|default,
+                                street: app.request.get('r_orga_street')|default,
+                                nr: app.request.get('r_houseNumber')|default,
+                                postalCode: app.request.get('r_orga_postalcode')|default,
+                                city: app.request.get('r_orga_city')|default
                             }|json_encode|e('js', 'utf-8') }}')"
                             :submitters="JSON.parse('{{ templateVars.submitters|default|e('js', 'utf-8') }}')"
                             procedure-id="{{ templateVars.table.procedure.id|default }}"
