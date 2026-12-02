@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Logic\OAuth\AccessTokenLogContextBuilder;
 use demosplan\DemosPlanCoreBundle\Logic\User\OzgKeycloakClientFactory;
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
 use KnpU\OAuth2ClientBundle\Security\Authenticator\OAuth2Authenticator;
@@ -29,12 +30,16 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
 
 class AzureAuthenticator extends OAuth2Authenticator implements AuthenticationEntryPointInterface
 {
+    private const CLIENT_SOURCE_CUSTOMER_CONFIG = 'customer-config';
+    private const CLIENT_SOURCE_ENV = 'env';
+
     public function __construct(
         private readonly ClientRegistry $clientRegistry,
         private readonly LoggerInterface $logger,
         private readonly RouterInterface $router,
         private readonly AzureUserBadgeCreator $azureUserBadgeCreator,
         private readonly OzgKeycloakClientFactory $ozgKeycloakClientFactory,
+        private readonly AccessTokenLogContextBuilder $accessTokenLogContextBuilder,
     ) {
     }
 
@@ -46,11 +51,15 @@ class AzureAuthenticator extends OAuth2Authenticator implements AuthenticationEn
 
     public function authenticate(Request $request): Passport
     {
-        $client = $this->ozgKeycloakClientFactory->isCurrentCustomerAzure()
+        $useCustomerConfig = $this->ozgKeycloakClientFactory->isCurrentCustomerAzure();
+        $client = $useCustomerConfig
             ? $this->ozgKeycloakClientFactory->createAzureClientForCurrentCustomer()
             : $this->clientRegistry->getClient('azure');
         $accessToken = $this->fetchAccessToken($client);
-        $this->logger->info('Azure OAuth login attempt', ['accessToken' => $accessToken]);
+        $this->logger->info('Azure OAuth login attempt', [
+            'clientSource' => $useCustomerConfig ? self::CLIENT_SOURCE_CUSTOMER_CONFIG : self::CLIENT_SOURCE_ENV,
+            'accessToken'  => $this->accessTokenLogContextBuilder->build($accessToken),
+        ]);
 
         $userIdentifier = $accessToken->getToken();
         $resourceOwner = $client->fetchUserFromToken($accessToken);
