@@ -18,12 +18,13 @@ use ApiPlatform\Metadata\CollectionOperationInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\Pagination\PaginatorInterface;
 use ApiPlatform\State\ProviderInterface;
+use Closure;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Api\Common\MappingPaginator;
 use demosplan\DemosPlanCoreBundle\Api\Statement\AccessChecker;
+use demosplan\DemosPlanCoreBundle\Api\Statement\StatementEnrichment;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
-use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
 use InvalidArgumentException;
@@ -37,8 +38,8 @@ class StatementStateProvider implements ProviderInterface
         private readonly CurrentUserInterface $currentUser,
         private readonly DoctrineCollectionProvider $doctrineCollectionProvider,
         private readonly HTMLSanitizer $htmlSanitizer,
+        private readonly StatementEnrichment $enrichment,
         private readonly StatementRepository $statementRepository,
-        private readonly StatementService $statementService,
     ) {
     }
 
@@ -73,7 +74,7 @@ class StatementStateProvider implements ProviderInterface
             return null;
         }
 
-        return $this->mapToResource($statement, $this->statementService->getProcessingStatus($statement));
+        return ($this->createMapper([$statement]))($statement);
     }
 
     /**
@@ -96,18 +97,14 @@ class StatementStateProvider implements ProviderInterface
 
         $result = $this->doctrineCollectionProvider->provide($operation, $uriVariables, $context);
 
-        // Materialized here (rather than left lazy) so the processing statuses can be loaded for all
+        // Materialized here (rather than left lazy) so the calculated fields can be loaded for all
         // statements at once. For a paginator this costs no extra query: its iterator is cached, so
         // the MappingPaginator below reuses the already fetched result.
         $statements = $result instanceof PaginatorInterface || !is_array($result)
             ? iterator_to_array($result)
             : $result;
-        $processingStatuses = $this->statementService->getProcessingStatuses(array_values($statements));
 
-        $map = fn (Statement $statement): StatementResource => $this->mapToResource(
-            $statement,
-            $processingStatuses[$statement->getId()] ?? null
-        );
+        $map = $this->createMapper(array_values($statements));
 
         if ($result instanceof PaginatorInterface) {
             return new MappingPaginator($result, $map);
@@ -116,18 +113,34 @@ class StatementStateProvider implements ProviderInterface
         return array_map($map, $statements);
     }
 
-    private function mapToResource(Statement $statement, ?string $status): StatementResource
+    /**
+     * Loads everything the mapping needs once (the calculated fields for all given statements and the
+     * permissions) and returns the function that maps a single statement.
+     *
+     * @param list<Statement> $statements
+     *
+     * @return Closure(Statement): StatementResource
+     */
+    private function createMapper(array $statements): Closure
     {
-        $resource = StatementResource::fromEntity(
-            $statement,
-            $status,
-            $this->currentUser->hasPermission('feature_read_source_statement_via_api'),
-            $this->canReadFiles(),
-            $this->accessChecker->hasAssessmentPermission()
-        );
-        $resource->text = $this->htmlSanitizer->purify($statement->getTextShort());
+        $extras = $this->enrichment->forStatements($statements);
+        $withSourceAttachments = $this->currentUser->hasPermission('feature_read_source_statement_via_api');
+        $withSourceFile = $this->canReadFiles();
+        $withAssessmentFields = $this->accessChecker->hasAssessmentPermission();
 
-        return $resource;
+        return function (Statement $statement) use ($extras, $withSourceAttachments, $withSourceFile, $withAssessmentFields): StatementResource {
+            $resource = StatementResource::fromEntity(
+                $statement,
+                $extras[$statement->getId()]->status,
+                $withSourceAttachments,
+                $withSourceFile,
+                $withAssessmentFields
+            );
+            $resource->segmentsCount = $extras[$statement->getId()]->segmentsCount;
+            $resource->text = $this->htmlSanitizer->purify($statement->getTextShort());
+
+            return $resource;
+        };
     }
 
     /**

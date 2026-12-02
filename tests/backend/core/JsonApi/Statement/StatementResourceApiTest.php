@@ -16,7 +16,9 @@ use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Document\ElementsFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\SegmentFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Workflow\PlaceFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
@@ -118,6 +120,26 @@ class StatementResourceApiTest extends AbstractApiTest
         self::assertSame('Claim', $included['type']);
         self::assertSame($assignee->getName(), $included['attributes']['name']);
         self::assertSame((string) $assignee->getOrgaName(), $included['attributes']['orgaName']);
+    }
+
+    public function testGetReturnsStatusAndNumberOfSegments(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure);
+        foreach ([true, false] as $solved) {
+            SegmentFactory::createOne([
+                'procedure'                => $procedure,
+                'parentStatementOfSegment' => $statement,
+                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => $solved])->_real(),
+            ]);
+        }
+
+        $response = $this->requestStatement($statement, $procedure);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $attributes = Json::decodeToArray($response->getContent())['data']['attributes'];
+        self::assertSame('processing', $attributes['status']);
+        self::assertSame(2, $attributes['segmentsCount']);
     }
 
     public function testGetReturnsEmptyAssigneeWithoutClaim(): void

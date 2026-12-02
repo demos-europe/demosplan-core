@@ -94,6 +94,12 @@ class StatementResource
     #[ApiProperty(readable: true, writable: false)]
     public ?string $status = null;
 
+    /**
+     * Set by the provider, which counts the segments of all statements of a page at once.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public int $segmentsCount = 0;
+
     #[ApiProperty(readable: true, writable: false)]
     public bool $isCluster = false;
 
