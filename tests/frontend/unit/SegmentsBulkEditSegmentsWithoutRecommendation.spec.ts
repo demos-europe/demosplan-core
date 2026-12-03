@@ -6,12 +6,62 @@
  *
  * All rights reserved
  */
+import { MockInstance, vi } from 'vitest'
 import { dpApi } from '@demos-europe/demosplan-ui'
 import SegmentsBulkEdit from '@DpJs/components/procedure/SegmentsBulkEdit/SegmentsBulkEdit.vue'
 
-const { methods } = SegmentsBulkEdit
+type Method = (this: object, ...args: never[]) => unknown
 
-const createSegment = (id, recommendation, assigneeId = null) => ({
+interface Segment {
+  attributes: { externId: string, recommendation: string, text: string },
+  id: string,
+  relationships: Record<string, unknown>,
+}
+
+interface IncludedResource {
+  attributes: { firstname: string, lastname: string },
+  id: string,
+  type: string,
+}
+
+interface TableRow {
+  assigneeName: string,
+  id: string,
+}
+
+interface RecommendationAction {
+  isTextAttached: boolean,
+  text: string,
+}
+
+interface Context {
+  actions: { addRecommendations: RecommendationAction },
+  getAssigneeNames: Method,
+  getRecommendationEdit: Method,
+  hasSegmentsWithoutRecommendationError: boolean,
+  isLoadingSegmentsWithoutRecommendation: boolean,
+  isLockingPlaceSelected: boolean,
+  pagination: { currentPage: number },
+  procedureId: string,
+  requestId: number,
+  segments: string[],
+  segmentsWithoutRecommendation: TableRow[],
+  toTableRow: Method,
+}
+
+interface GetParams {
+  filter: { idIsOneOf: { condition: { value: string[] } } },
+}
+
+// The library types do not know the `get` function that dpApi has at runtime
+interface DpApiWithGet {
+  get: (url: string, params: GetParams) => Promise<unknown>,
+}
+
+// The component is written in the Options API, so its methods are called with a plain object as `this`
+const { methods } = SegmentsBulkEdit as unknown as { methods: Record<string, Method> }
+
+const createSegment = (id: string, recommendation: string, assigneeId: string | null = null): Segment => ({
   id,
   attributes: { externId: `M-${id}`, recommendation, text: `Text ${id}` },
   relationships: {
@@ -20,11 +70,11 @@ const createSegment = (id, recommendation, assigneeId = null) => ({
   },
 })
 
-const createResponse = (segments, included = []) => ({ data: { data: segments, included } })
+const createResponse = (segments: Segment[], included: IncludedResource[] = []) => ({ data: { data: segments, included } })
 
-const createDeferred = () => {
-  let resolve
-  const promise = new Promise(resolvePromise => {
+const createDeferred = <T>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(resolvePromise => {
     resolve = resolvePromise
   })
 
@@ -32,7 +82,7 @@ const createDeferred = () => {
 }
 
 describe('SegmentsBulkEdit.getRecommendationEdit', () => {
-  const getEdit = (text, isTextAttached) => methods.getRecommendationEdit.call({
+  const getEdit = (text: string, isTextAttached: boolean) => methods.getRecommendationEdit.call({
     actions: { addRecommendations: { isTextAttached, text } },
   })
 
@@ -53,12 +103,13 @@ describe('SegmentsBulkEdit.getRecommendationEdit', () => {
 })
 
 describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
-  let getSpy
+  let getSpy: MockInstance<DpApiWithGet['get']>
 
-  const createContext = (overrides = {}) => ({
+  const createContext = (overrides: Partial<Context> = {}): Context => ({
     actions: { addRecommendations: { isTextAttached: true, text: '' } },
     getAssigneeNames: methods.getAssigneeNames,
     getRecommendationEdit: methods.getRecommendationEdit,
+    hasSegmentsWithoutRecommendationError: false,
     isLoadingSegmentsWithoutRecommendation: false,
     isLockingPlaceSelected: true,
     pagination: { currentPage: 3 },
@@ -70,15 +121,19 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
     ...overrides,
   })
 
-  const load = context => methods.loadSegmentsWithoutRecommendation.call(context)
+  const load = (context: Context) => methods.loadSegmentsWithoutRecommendation.call(context) as Promise<void>
+
+  const getRequestedIds = (callIndex: number) => getSpy.mock.calls[callIndex][1].filter.idIsOneOf.condition.value
 
   beforeEach(() => {
-    getSpy = vi.spyOn(dpApi, 'get')
-    globalThis.Routing = {
-      generate: vi.fn((route, params) => `${route}/${params.statementId}/${params.segment}`),
-      getBaseUrl: () => '',
-    }
-    globalThis.dplan = { notify: { notify: vi.fn() } }
+    getSpy = vi.spyOn(dpApi as unknown as DpApiWithGet, 'get')
+    Object.assign(globalThis, {
+      Routing: {
+        generate: vi.fn((route: string, params: { statementId: string, segment: string }) => `${route}/${params.statementId}/${params.segment}`),
+        getBaseUrl: () => '',
+      },
+      dplan: { notify: { notify: vi.fn() } },
+    })
   })
 
   afterEach(() => {
@@ -113,16 +168,18 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
   it('combines the results of several chunks of ids', async () => {
     const ids = Array.from({ length: 201 }, (unused, index) => `s${index}`)
 
-    getSpy.mockImplementation((url, { filter }) => Promise.resolve(createResponse(
+    const respondWithChunk = (url: string, { filter }: GetParams) => Promise.resolve(createResponse(
       filter.idIsOneOf.condition.value.map((id, index) => createSegment(id, index % 2 === 0 ? '' : '<p>Antwort</p>')),
-    )))
+    ))
+
+    getSpy.mockImplementation(respondWithChunk)
     const context = createContext({ segments: ids })
 
     await load(context)
 
     expect(getSpy).toHaveBeenCalledTimes(2)
-    expect(getSpy.mock.calls[0][1].filter.idIsOneOf.condition.value).toHaveLength(200)
-    expect(getSpy.mock.calls[1][1].filter.idIsOneOf.condition.value).toEqual(['s200'])
+    expect(getRequestedIds(0)).toHaveLength(200)
+    expect(getRequestedIds(1)).toEqual(['s200'])
     // Chunk 1 has 100 empty segments (even positions), chunk 2 has its single one at position 0
     expect(context.segmentsWithoutRecommendation).toHaveLength(101)
   })
@@ -162,8 +219,8 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
   })
 
   it('ignores the response of an older request after a newer one was started', async () => {
-    const older = createDeferred()
-    const newer = createDeferred()
+    const older = createDeferred<ReturnType<typeof createResponse>>()
+    const newer = createDeferred<ReturnType<typeof createResponse>>()
 
     getSpy.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
     const context = createContext()
