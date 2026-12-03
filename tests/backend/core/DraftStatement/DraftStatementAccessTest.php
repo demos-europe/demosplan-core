@@ -98,6 +98,20 @@ class DraftStatementAccessTest extends FunctionalTestCase
         $this->sut->assertDraftStatementsAccessible([$draftId], $this->procedure->getId());
     }
 
+    public function testAssertRejectsListContainingInaccessibleDraft(): void
+    {
+        // Arrange
+        $user = $this->loginTestUser();
+        $ownDraftId = $this->createDraft($this->procedure, $user->getOrga(), $user);
+        $otherDraftId = $this->createDraft($this->procedure, $this->newOrga(), $this->newUser());
+
+        // Assert
+        $this->expectException(AccessDeniedException::class);
+
+        // Act
+        $this->sut->assertDraftStatementsAccessible([$ownDraftId, $otherDraftId], $this->procedure->getId());
+    }
+
     private function newOrga(): Orga
     {
         /** @var Orga $orga */

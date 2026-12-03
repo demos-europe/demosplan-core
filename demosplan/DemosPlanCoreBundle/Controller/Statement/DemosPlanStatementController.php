@@ -311,6 +311,8 @@ class DemosPlanStatementController extends BaseController
                 return $this->redirectToRoute('DemosPlan_statement_list_draft', $redirectParameters);
             }
 
+            $draftStatementHandler->assertDraftStatementsAccessible((array) ($inData['item_check'] ?? []), $procedureId);
+
             $user = $this->currentUser->getUser();
 
             if ($requestPost->has('pdfExport')) {
