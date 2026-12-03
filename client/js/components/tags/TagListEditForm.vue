@@ -61,7 +61,6 @@
           icon="puzzle-piece"
           :text="nodeElement.relationships.boilerplate.attributes.title"
         />
-        <!-- The tooltip is only shown on hover, so the boilerplate title is provided to screen readers here -->
         <span
           class="sr-only"
           v-text="`${Translator.trans('boilerplate')}: ${nodeElement.relationships.boilerplate.attributes.title}`"

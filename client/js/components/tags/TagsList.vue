@@ -5,6 +5,7 @@
     <dp-inline-notification
       v-if="canViewTagDescription"
       class="my-2"
+      data-cy="tagsList:descriptionNotification"
       :message="Translator.trans('tag.description.notification.message')"
       :title="Translator.trans('tag.description.notification.title')"
       type="warning"
@@ -13,6 +14,7 @@
     <div class="flex items-center u-mb-0_5">
       <a
         :href="exportTagListUrl"
+        data-cy="tagsList:export"
         download
       >
         <i
@@ -26,6 +28,7 @@
     <tags-create-form
       :is-master-procedure="isMasterProcedure"
       :procedure-id="procedureId"
+      data-cy="tagsList:createForm"
     />
 
     <div
@@ -39,6 +42,7 @@
       />
       <span
         aria-hidden="true"
+        data-cy="tagsList:showOnlyTagsWithoutDescriptionLabel"
         v-text="Translator.trans(descriptionFilterLabel)"
       />
     </div>
@@ -50,17 +54,22 @@
       :tree-data="transformedCategories"
       :options="treeListOptions"
       :branch-identifier="isBranch"
+      data-cy="tagsList:treeList"
       @end="handleTagReorder"
     >
       <template v-slot:header>
         <div class="flex leading-4 items-center h-full">
-          <div class="ml-4 flex-1">
+          <div
+            class="ml-4 flex-1"
+            data-cy="tagsList:header:title"
+          >
             {{ Translator.trans('topic.or.tag') }}
           </div>
 
           <addon-wrapper
             hook-name="tag.extend.form"
             :class="{ 'w-9': canViewTagDescription }"
+            data-cy="tagsList:header:addon"
             @addons:loaded="addonNames => hasTopicalTags = addonNames.includes('TopicalTagLoader')"
           />
 
@@ -68,6 +77,7 @@
             v-for="header in headers"
             :key="header.key"
             :class="['ml-1 flex-none', header.class]"
+            :data-cy="`tagsList:header:${header.key}`"
           >
             {{ Translator.trans(header.label) }}
           </div>
@@ -79,6 +89,7 @@
           :node-element="nodeElement"
           :is-in-edit-state="isInEditState"
           :procedure-id="procedureId"
+          :data-cy="`tagsList:topic:${nodeElement.id}`"
           type="TagTopic"
           @abort="closeEditForm"
           @delete="deleteItem"
@@ -91,6 +102,7 @@
           :node-element="nodeElement"
           :is-in-edit-state="isInEditState"
           :procedure-id="procedureId"
+          :data-cy="`tagsList:tag:${nodeElement.id}`"
           type="Tag"
           @abort="closeEditForm"
           @delete="deleteItem"
@@ -100,11 +112,15 @@
       </template>
     </dp-tree-list>
 
-    <dp-loading v-else />
+    <dp-loading
+      v-else
+      data-cy="tagsList:loading"
+    />
 
     <tags-import-form
       class="mb-1"
       :procedure-id="procedureId"
+      data-cy="tagsList:importForm"
     />
   </div>
 </template>
@@ -172,6 +188,13 @@ export default {
       return hasPermission('field_tag_description')
     },
 
+
+    descriptionFilterLabel () {
+      return this.hasTopicalTags ?
+        'tag.filter.without.description.topical' :
+        'tag.filter.without.description'
+    },
+
     headers () {
       const headers = [
         { key: 'description', label: 'description', class: 'w-9', permission: 'field_tag_description' },
@@ -181,12 +204,6 @@ export default {
       ]
 
       return headers.filter(header => !header.permission || hasPermission(header.permission))
-    },
-
-    descriptionFilterLabel () {
-      return this.hasTopicalTags ?
-        'tag.filter.without.description.topical' :
-        'tag.filter.without.description'
     },
 
     exportTagListUrl () {
