@@ -29,7 +29,7 @@
           />
         </template>
         <div class="w-13">
-          <div class="pl-4 pr-5 py-4">
+          <div class="pl-4 pr-5 pb-4">
             <h3
               class="m-0 text-base font-semibold"
               v-text="Translator.trans('tag.description.popover.title', {
