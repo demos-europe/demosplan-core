@@ -241,7 +241,7 @@ class OcxDelivery extends CoreEntity
     }
 
     /**
-     * @param list<array<string, mixed>>                                  $results
+     * @param list<array<string, mixed>>                                   $results
      * @param array{created: int, updated: int, skipped: int, failed: int} $counts
      */
     public function setResults(array $results, array $counts): void
