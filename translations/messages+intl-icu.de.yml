@@ -4283,7 +4283,6 @@ tag.description.notification.title: "Beschreibungen steuern die automatische Ver
 tag.description.popover.title: "Beschreibung: {tag}"
 tag.description.show: "Beschreibung von „{tag}“ anzeigen"
 tag.filter.without.description: "Nur Schlagworte ohne Beschreibung anzeigen"
-tag.filter.without.description.topical: "Nur thematische Schlagworte ohne Beschreibung anzeigen"
 tag.move.toTopic: "in Thema verschieben"
 tag.move.toTopic.error: "Beim Schlagwort(e) Verschieben ist ein Fehler aufgetreten."
 tag.topic.create.error: "Beim Erstellen des Themas ist ein Fehler aufgetreten."

@@ -37,13 +37,13 @@
     >
       <dp-toggle
         v-model="showOnlyTagsWithoutDescription"
-        :aria-label="Translator.trans(descriptionFilterLabel)"
+        :aria-label="descriptionFilterLabel"
         data-cy="tagsList:showOnlyTagsWithoutDescription"
       />
       <span
         aria-hidden="true"
         data-cy="tagsList:showOnlyTagsWithoutDescriptionLabel"
-        v-text="Translator.trans(descriptionFilterLabel)"
+        v-text="descriptionFilterLabel"
       />
     </div>
 
@@ -70,7 +70,7 @@
             hook-name="tag.extend.form"
             :class="{ 'w-9': canViewTagDescription }"
             data-cy="tagsList:header:addon"
-            @addons:loaded="addonNames => hasTopicalTags = addonNames.includes('TopicalTagLoader')"
+            @tag-filter:set="setAddonTagFilter"
           />
 
           <div
@@ -139,6 +139,7 @@ import TagListEditForm from './TagListEditForm.vue'
 import TagsCreateForm from './TagsCreateForm.vue'
 import TagsImportForm from './TagsImportForm.vue'
 import TagsListHeader from './TagsListHeader.vue'
+
 export default {
   name: 'TagsList',
 
@@ -169,8 +170,14 @@ export default {
 
   data () {
     return {
+      /*
+       * Additional tag filter provided by an addon via the event 'tagFilter:set'. It is applied together with
+       * the check for a missing description, so that only tags included by the addon are shown, and it
+       * replaces the label of the filter toggle.
+       * Shape: { includesTag: Function(tag): Boolean, label: String }
+       */
+      addonTagFilter: null,
       dataIsRequested: false,
-      hasTopicalTags: false,
       isInEditState: '',
       showOnlyTagsWithoutDescription: false,
     }
@@ -188,11 +195,8 @@ export default {
       return hasPermission('field_tag_description')
     },
 
-
     descriptionFilterLabel () {
-      return this.hasTopicalTags ?
-        'tag.filter.without.description.topical' :
-        'tag.filter.without.description'
+      return this.addonTagFilter?.label ?? Translator.trans('tag.filter.without.description')
     },
 
     headers () {
@@ -220,8 +224,7 @@ export default {
           const { attributes, id, relationships, type } = category
           const allTags = category.relationships?.tags?.data.length > 0 ? Object.values(category.relationships.tags.list()) : []
           const tags = this.showOnlyTagsWithoutDescription ?
-            allTags.filter(tag => !tag.attributes.description) :
-            allTags
+            allTags.filter(tag => this.matchesDescriptionAndAddonFilter(tag)) : allTags
 
           return {
             id,
@@ -437,6 +440,18 @@ export default {
       })
     },
 
+    /**
+     * A tag matches if it has no description. If an addon has set a tag filter (see addonTagFilter), the tag
+     * also has to be included by that filter. Without an addon filter, every tag without a description matches.
+     */
+    matchesDescriptionAndAddonFilter (tag) {
+      if (tag.attributes.description) {
+        return false
+      }
+
+      return this.addonTagFilter?.includesTag(tag) ?? true
+    },
+
     // Persist new tag order within a topic — optimistic update + rollback on failure
     reorderTagInTopic (parentId, tagId, newIndex) {
       const topic = this.TagTopic[parentId]
@@ -498,6 +513,10 @@ export default {
         .then(() => {
           this.closeEditForm()
         })
+    },
+
+    setAddonTagFilter ({ includesTag, label }) {
+      this.addonTagFilter = { includesTag, label }
     },
 
     setEditState ({ id }) {
