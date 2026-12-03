@@ -1879,6 +1879,9 @@ class DemosPlanStatementController extends BaseController
      */
     protected function deleteStatement(TranslatorInterface $translator, $_route, $procedure, bool $released, string $draftStatementId): RedirectResponse
     {
+        // checked outside of the try block, otherwise a denied access would be reported as a regular delete error
+        $this->draftStatementHandler->assertDraftStatementsAccessible([$draftStatementId], $procedure);
+
         try {
             if ($released) {
                 $this->permissions->checkPermission(
@@ -1929,6 +1932,7 @@ class DemosPlanStatementController extends BaseController
         $this->permissions->checkPermission(
             'feature_statements_draft_release'
         );
+        $this->draftStatementHandler->assertDraftStatementsAccessible($statementIds, $procedure);
 
         $storageResult = false;
         $redirectRoute = 'DemosPlan_statement_list_draft';
@@ -2017,6 +2021,7 @@ class DemosPlanStatementController extends BaseController
         );
         $requestPost = $request->request;
         $draftStatementHandler = $this->draftStatementHandler;
+        $draftStatementHandler->assertDraftStatementsAccessible([$statementId], $procedure->getId());
 
         // Storage Formulardaten uebergeben
         $storageResult = $draftStatementHandler->rejectHandler($statementId, $requestPost->get('reject_reason'));
@@ -2144,6 +2149,7 @@ class DemosPlanStatementController extends BaseController
         }
 
         if ($isStatementValid) {
+            $this->draftStatementHandler->assertDraftStatementsAccessible($requestPost->all('item_check'), $procedure);
             $receiverId = $requestPost->get('r_receiver', '');
             // if r_receiver has to be required we need a value to submit form
             if ('none' === $receiverId) {
