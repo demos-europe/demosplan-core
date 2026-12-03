@@ -14,7 +14,7 @@
       multiple
       :options="options"
       track-by="id"
-      @input="(changedValue) => $emit('change', changedValue, name)"
+      @update:model-value="(changedValue) => $emit('change', changedValue, name)"
     >
       <template v-slot:option="{ props }">
         {{ props.option.name }}

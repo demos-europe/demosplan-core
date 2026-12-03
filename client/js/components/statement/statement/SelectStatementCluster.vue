@@ -41,7 +41,7 @@
       :custom-label="option =>`${option.externId ? option.externId : ''} ${option.name ? option.name : ''}`"
       :options="clusterList"
       track-by="id"
-      @input="closeMultiselect"
+      @update:model-value="closeMultiselect"
     >
       <template v-slot:option="{ props }">
         <strong>{{ props.option.externId ? props.option.externId : '' }}</strong>
