@@ -54,10 +54,11 @@
           >
             {{ props.option.title }}
           </span>
-          <!-- By keyboard the group row is toggled with Enter, see onKeydownCapture -->
-          <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
+          <!-- By keyboard the group row is toggled with Enter, see onKeydownCapture. It is not focusable itself, the search input keeps the focus -->
+          <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/interactive-supports-focus, vuejs-accessibility/no-static-element-interactions -->
           <span
             v-else-if="props.option.isGroupRow"
+            :aria-expanded="!isGroupCollapsed(props.option.groupId)"
             :class="{
               'border-t border-neutral -mt-0.5 pt-1': props.option.separatorBefore,
               'text-interactive-hover': isGroupActive(props.option.groupId),
@@ -66,6 +67,7 @@
             :data-active-group="isGroupActive(props.option.groupId) ? '' : null"
             :data-group-id="props.option.groupId"
             class="flex items-center gap-1 cursor-pointer pointer-events-auto"
+            role="button"
             @click="toggleGroup(props.option.groupId)"
           >
             <dp-icon

@@ -58,26 +58,17 @@
                 {{ tag.attributes.title }}
               </span>
             </template>
-            <button
-              v-if="isTagsExpanded && hiddenTagCount > 0"
-              aria-controls="boilerplateModalSegmentTags"
-              aria-expanded="true"
-              class="btn--blank o-link--default text-sm font-semibold"
-              type="button"
-              @click="toggleTags"
-            >
-              {{ Translator.trans('segment.tags.show.less') }}
-            </button>
           </div>
+          <!-- One persistent button, so the focus is kept when toggling -->
           <button
-            v-if="!isTagsExpanded && hiddenTagCount > 0"
+            v-if="hiddenTagCount > 0"
+            :aria-expanded="isTagsExpanded ? 'true' : 'false'"
             aria-controls="boilerplateModalSegmentTags"
-            aria-expanded="false"
             class="btn--blank o-link--default text-sm font-semibold mt-1"
             type="button"
             @click="toggleTags"
           >
-            {{ Translator.trans('segment.tags.show.more', { count: hiddenTagCount }) }}
+            {{ isTagsExpanded ? Translator.trans('segment.tags.show.less') : Translator.trans('segment.tags.show.more', { count: hiddenTagCount }) }}
           </button>
         </div>
         <h4>{{ Translator.trans('segment.text') }}</h4>
