@@ -297,47 +297,49 @@
             data-cy="segmentsBulkEdit:lockWithoutRecommendation"
           >
             <dp-loading v-if="isLoadingSegmentsWithoutRecommendation" />
-            <template v-else-if="segmentsWithoutRecommendation.length > 0">
+            <!-- The hint is also shown if loading the segments failed, because they may be affected anyway -->
+            <template v-else-if="segmentsWithoutRecommendation.length > 0 || hasSegmentsWithoutRecommendationError">
               <p class="font-semibold mb-3">
                 {{ Translator.trans('segments.bulk.edit.place.locked.no.recommendation.hint') }}
               </p>
-              <p class="mb-2">
-                {{ Translator.trans('segments.bulk.edit.place.locked.no.recommendation.headline', { count: segmentsWithoutRecommendation.length }) }}
-              </p>
-              <dp-data-table
-                :header-fields="headerFields"
-                :items="segmentsWithoutRecommendationOnPage"
-                column-width-storage-key="segmentsBulkEditSegmentsWithoutRecommendation"
-                data-cy="segmentsBulkEdit:segmentsWithoutRecommendation"
-                track-by="id"
-                is-truncatable
-              >
-                <template v-slot:externId="rowData">
-                  <a
-                    :href="rowData.href"
-                    data-cy="segmentsBulkEdit:segmentsWithoutRecommendationLink"
-                    rel="noopener"
-                    target="_blank"
-                  >
-                    {{ rowData.externId }}
-                  </a>
-                </template>
-                <template v-slot:text="rowData">
-                  <div v-cleanhtml="rowData.text" />
-                </template>
-              </dp-data-table>
-              <dp-pager
-                v-if="segmentsWithoutRecommendation.length > pagination.limits[0]"
-                :key="`segmentsWithoutRecommendationPager_${segmentsWithoutRecommendation.length}_${pagination.perPage}`"
-                :current-page="pagination.currentPage"
-                :limits="pagination.limits"
-                :per-page="pagination.perPage"
-                :total-items="segmentsWithoutRecommendation.length"
-                :total-pages="totalPages"
-                class="mt-2 flex justify-end"
-                @page-change="handlePageChange"
-                @size-change="handleSizeChange"
-              />
+              <template v-if="segmentsWithoutRecommendation.length > 0">
+                <p class="mb-2">
+                  {{ Translator.trans('segments.bulk.edit.place.locked.no.recommendation.headline', { count: segmentsWithoutRecommendation.length }) }}
+                </p>
+                <dp-data-table
+                  :header-fields="headerFields"
+                  :items="segmentsWithoutRecommendationOnPage"
+                  data-cy="segmentsBulkEdit:segmentsWithoutRecommendation"
+                  track-by="id"
+                  is-truncatable
+                >
+                  <template v-slot:externId="rowData">
+                    <a
+                      :href="rowData.href"
+                      data-cy="segmentsBulkEdit:segmentsWithoutRecommendationLink"
+                      rel="noopener"
+                      target="_blank"
+                    >
+                      {{ rowData.externId }}
+                    </a>
+                  </template>
+                  <template v-slot:text="rowData">
+                    <div v-cleanhtml="rowData.text" />
+                  </template>
+                </dp-data-table>
+                <dp-pager
+                  v-if="segmentsWithoutRecommendation.length > pagination.limits[0]"
+                  :key="`segmentsWithoutRecommendationPager_${segmentsWithoutRecommendation.length}_${pagination.perPage}`"
+                  :current-page="pagination.currentPage"
+                  :limits="pagination.limits"
+                  :per-page="pagination.perPage"
+                  :total-items="segmentsWithoutRecommendation.length"
+                  :total-pages="totalPages"
+                  class="mt-2 flex justify-end"
+                  @page-change="handlePageChange"
+                  @size-change="handleSizeChange"
+                />
+              </template>
             </template>
           </div>
         </div>
@@ -592,6 +594,7 @@ export default {
         { colWidth: '200px', field: 'assigneeName', label: Translator.trans('assignee') },
         { colWidth: '600px', field: 'text', label: Translator.trans('segment') },
       ],
+      hasSegmentsWithoutRecommendationError: false,
       isLoading: true,
       isLoadingSegmentsWithoutRecommendation: false,
       lockedCount: 0,
@@ -882,6 +885,7 @@ export default {
       const recommendationEdit = this.getRecommendationEdit()
 
       this.segmentsWithoutRecommendation = []
+      this.hasSegmentsWithoutRecommendationError = false
       this.pagination.currentPage = 1
 
       // Recommendations are edited before the place is set, so every segment has one afterwards
@@ -929,12 +933,18 @@ export default {
           return
         }
 
-        this.segmentsWithoutRecommendation = loadedSegments
-          .filter(segment => recommendationEdit === 'empties' || isEmptyHtml(segment.attributes.recommendation))
-          .map(segment => this.toTableRow(segment, assigneeNames))
+        const affectedSegments = recommendationEdit === 'empties' ?
+          loadedSegments :
+          loadedSegments.filter(segment => isEmptyHtml(segment.attributes.recommendation))
+
+        this.segmentsWithoutRecommendation = affectedSegments.map(segment => this.toTableRow(segment, assigneeNames))
       } catch (error) {
         console.error(error)
         dplan.notify.notify('error', Translator.trans('error.api.generic'))
+
+        if (requestId === this.requestId) {
+          this.hasSegmentsWithoutRecommendationError = true
+        }
       } finally {
         if (requestId === this.requestId) {
           this.isLoadingSegmentsWithoutRecommendation = false
