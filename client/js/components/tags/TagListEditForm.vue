@@ -15,11 +15,15 @@
     <addon-wrapper
       :addon-props="{ tag: nodeElement }"
       hook-name="tag.edit.form"
-      class="w-9 flex justify-center"
+      class="w-9 flex"
+      :class="[canViewTagDescription ? 'justify-center' : 'justify-start']"
     />
-    <div class="ml-1 w-9 flex justify-center">
+    <div
+      v-if="canViewTagDescription"
+      class="ml-1 w-9 flex justify-center"
+    >
       <dp-popover
-        v-if="hasPermission('field_tag_description') && nodeElement.attributes.description"
+        v-if="nodeElement.attributes.description"
         variant="subtle"
       >
         <template v-slot:trigger>
@@ -189,6 +193,10 @@ export default {
   },
 
   computed: {
+    canViewTagDescription () {
+      return hasPermission('field_tag_description')
+    },
+
     defaultAssigneeName () {
       const assignee = this.nodeElement.relationships?.defaultAssignee
 

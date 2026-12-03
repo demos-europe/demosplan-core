@@ -53,14 +53,14 @@
       @end="handleTagReorder"
     >
       <template v-slot:header>
-        <div class="flex leading-4 items-center">
+        <div class="flex leading-4 items-center h-full">
           <div class="ml-4 flex-1">
             {{ Translator.trans('topic.or.tag') }}
           </div>
 
           <addon-wrapper
             hook-name="tag.extend.form"
-            :class="[canViewTagDescription ? 'w-9' : 'w-11']"
+            :class="{ 'w-9': canViewTagDescription }"
             @addons:loaded="addonNames => hasTopicalTags = addonNames.includes('TopicalTagLoader')"
           />
 
