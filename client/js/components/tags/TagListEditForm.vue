@@ -4,7 +4,7 @@
       v-if="isInEditState === nodeElement.id"
       :id="`edit-${type}-${nodeElement.id}`"
       v-model="unsavedItem.title"
-      aria-labelledby="categoryOrTagLabel"
+      :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
       class="flex-1"
     />
     <div
@@ -15,15 +15,17 @@
     <addon-wrapper
       :addon-props="{ tag: nodeElement }"
       hook-name="tag.edit.form"
-      class="w-9 flex"
-      :class="[canViewTagDescription ? 'justify-center' : 'justify-start']"
+      class="flex w-9"
+      :class="[ canViewTagDescription ? 'justify-center' : 'justify-start' ]"
     />
     <div
       v-if="canViewTagDescription"
-      class="ml-1 w-9 flex justify-center"
+      class="flex justify-center w-9 ml-1"
     >
       <dp-popover
         v-if="nodeElement.attributes.description"
+        :aria-label="Translator.trans('tag.description.show', { tag: nodeElement.attributes.title })"
+        :panel-label="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
         variant="subtle"
       >
         <template v-slot:trigger>
@@ -54,18 +56,25 @@
       v-text="defaultAssigneeName"
     />
     <div class="ml-1 flex w-9 justify-center">
-      <dp-contextual-help
-        v-if="nodeElement.relationships?.boilerplate"
-        icon="puzzle-piece"
-        :text="nodeElement.relationships.boilerplate.attributes.title"
-      />
+      <template v-if="nodeElement.relationships?.boilerplate">
+        <dp-contextual-help
+          icon="puzzle-piece"
+          :text="nodeElement.relationships.boilerplate.attributes.title"
+        />
+        <!-- The tooltip is only shown on hover, so the boilerplate title is provided to screen readers here -->
+        <span
+          class="sr-only"
+          v-text="`${Translator.trans('boilerplate')}: ${nodeElement.relationships.boilerplate.attributes.title}`"
+        />
+      </template>
     </div>
     <div class="ml-1 flex-none justify-center w-8 flex">
       <button
         v-if="isInEditState !== nodeElement.id && nodeElement.type !== 'Tag'"
-        :aria-label="Translator.trans('item.edit')"
+        :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
         class="btn--blank o-link--default"
         :data-cy="`tags:edit${type}`"
+        type="button"
         @click="editItem"
       >
         <dp-icon
@@ -75,7 +84,7 @@
       </button>
       <a
         v-if="isInEditState !== nodeElement.id && nodeElement.type === 'Tag'"
-        :aria-label="Translator.trans('item.edit')"
+        :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
         class="btn--blank o-link--default"
         :data-cy="`tags:edit${type}`"
         :href="Routing.generate('DemosPlan_statement_administration_tag', { tag: nodeElement.id, procedure: procedureId })"
@@ -87,9 +96,10 @@
       </a>
       <button
         v-if="isInEditState !== nodeElement.id"
-        :aria-label="Translator.trans('delete')"
+        :aria-label="Translator.trans('delete.entity', { entity: nodeElement.attributes.title })"
         class="btn--blank o-link--default"
-        :data-cy="`tags:abortEdit${type}`"
+        :data-cy="`tags:delete${type}`"
+        type="button"
         @click="deleteItem"
       >
         <dp-icon
@@ -105,6 +115,7 @@
           :aria-label="Translator.trans('save')"
           class="btn--blank o-link--default u-mr-0_25"
           :data-cy="`tags:save${type}`"
+          type="button"
           @click="saveItem"
         >
           <dp-icon
@@ -116,6 +127,7 @@
           class="btn--blank o-link--default"
           :data-cy="`tags:abortEdit${type}`"
           :aria-label="Translator.trans('abort')"
+          type="button"
           @click="abort"
         >
           <dp-icon
