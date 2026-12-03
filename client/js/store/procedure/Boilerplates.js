@@ -55,8 +55,12 @@ const BoilerplatesStore = {
 
           return true
         })
-        // Without access to the tags there are no matching boilerplates, the modal still works
-        .catch(() => false)
+        // Without the tags there are no matching boilerplates, the modal still works. Reset the flag to retry next time
+        .catch(() => {
+          commit('getTagBoilerplateIdsFired', false)
+
+          return false
+        })
     },
 
     getBoilerPlates: ({ commit }, procedureId) => {
