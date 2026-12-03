@@ -20,8 +20,6 @@
     <div class="ml-1 w-9 flex justify-center">
       <dp-popover
         v-if="hasPermission('field_tag_description') && nodeElement.attributes.description"
-        :text="nodeElement.attributes.description"
-        :title="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
         variant="subtle"
       >
         <template v-slot:trigger>
@@ -31,7 +29,7 @@
           />
         </template>
         <div class="w-13">
-          <div class="px-4 pt-4 pb-3">
+          <div class="pl-4 pr-5 py-4">
             <h3
               class="m-0 text-base font-semibold"
               v-text="Translator.trans('tag.description.popover.title', {
