@@ -21,9 +21,14 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Entity\User\UserRoleInCustomer;
+use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceType;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
+use Doctrine\ORM\Exception\ORMException;
+use Doctrine\ORM\OptimisticLockException;
+use Doctrine\ORM\TransactionRequiredException;
 use EDT\PathBuilding\End;
+use EDT\Querying\Contracts\PathException;
 
 /**
  * @template-extends DplanResourceType<UserInterface>
@@ -74,9 +79,19 @@ final class UserResourceType extends DplanResourceType implements UserResourceTy
         );
     }
 
+    public function isGetAllowed(): bool
+    {
+        return $this->isDirectAccessAllowed();
+    }
+
+    public function isListAllowed(): bool
+    {
+        return $this->isDirectAccessAllowed();
+    }
+
     public function isUpdateAllowed(): bool
     {
-        return $this->currentUser->hasAllPermissions(
+        return $this->isDirectAccessAllowed() && $this->currentUser->hasAllPermissions(
             'feature_user_edit',
             // only allow writing of properties if users can be moved from one
             // orga/department to another (which is currently only needed if the
@@ -85,6 +100,43 @@ final class UserResourceType extends DplanResourceType implements UserResourceTy
         );
     }
 
+    /**
+     * Inside a procedure, users are only reachable as relationships of resources in that procedure.
+     * Assignee candidates are listed via {@link AssignableUserResourceType}.
+     */
+    private function isDirectAccessAllowed(): bool
+    {
+        if (!$this->isAvailable()) {
+            return false;
+        }
+
+        return $this->currentUser->hasPermission('area_manage_users')
+            || !$this->isAuthorizedInCurrentProcedure();
+    }
+
+    /**
+     * @throws ORMException
+     * @throws OptimisticLockException
+     * @throws TransactionRequiredException
+     */
+    private function isAuthorizedInCurrentProcedure(): bool
+    {
+        $currentProcedure = $this->currentProcedureService->getProcedure();
+
+        return $currentProcedure instanceof Procedure
+            && $this->procedureService->isUserAuthorized($currentProcedure->getId());
+    }
+
+    private function canReadContactData(User $user): bool
+    {
+        return $this->currentUser->hasPermission('area_manage_users')
+            || $user->getId() === $this->currentUser->getUser()->getId();
+    }
+
+    /**
+     * @throws CustomerNotFoundException
+     * @throws PathException
+     */
     protected function getAccessConditions(): array
     {
         // Without this permission users can use their own User resource only.
@@ -102,19 +154,12 @@ final class UserResourceType extends DplanResourceType implements UserResourceTy
                 $this->conditionFactory->propertyHasValue(false, $this->deleted),
             ];
         }
-        $currentProcedure = $this->currentProcedureService->getProcedure();
-
-        $user = $this->currentUser->getUser();
-        $userAuthorized = $currentProcedure instanceof Procedure
-            ? $this->procedureService->isUserAuthorized($currentProcedure->getId())
-            : false;
-        if ($userAuthorized) {
-            // allow access to all users when working inside a procedure to request assignees of statements or segments
-            // TODO: split into AssigneeResourceType to differentiate between claiming and normal (more restricted) user accesses
+        if ($this->isAuthorizedInCurrentProcedure()) {
+            // users referenced by resources of the procedure (statement authors, comment submitters, voters)
             return [];
         }
 
-        return [$this->conditionFactory->propertyHasValue($user->getId(), $this->id)];
+        return [$this->conditionFactory->propertyHasValue($this->currentUser->getUser()->getId(), $this->id)];
     }
 
     protected function getProperties(): array
@@ -126,8 +171,10 @@ final class UserResourceType extends DplanResourceType implements UserResourceTy
                 ->readable(true)->filterable()->sortable(),
             $this->createAttribute($this->lastname)
                 ->readable(true)->filterable()->sortable(),
-            $this->createAttribute($this->login)->readable(true),
-            $this->createAttribute($this->email)->readable(true),
+            $this->createAttribute($this->login)
+                ->readable(true, fn (User $user): ?string => $this->canReadContactData($user) ? $user->getLogin() : null),
+            $this->createAttribute($this->email)
+                ->readable(true, fn (User $user): ?string => $this->canReadContactData($user) ? $user->getEmail() : null),
             $this->createAttribute($this->deleted)->filterable()->sortable(),
             $this->createAttribute($this->roleInCustomers)->filterable()->sortable(),
             $this->createAttribute($this->profileCompleted)
