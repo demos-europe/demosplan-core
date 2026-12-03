@@ -25,9 +25,9 @@
           <dp-label
             :text="Translator.trans('segment.tags')"
             :tooltip="hasStyledTags ? Translator.trans('tag.styling.hint') : ''"
-            bold
             class="mb-2"
             for="boilerplateModalSegmentTags"
+            bold
           />
           <div
             id="boilerplateModalSegmentTags"
