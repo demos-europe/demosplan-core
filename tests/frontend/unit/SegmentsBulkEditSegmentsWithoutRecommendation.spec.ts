@@ -13,62 +13,72 @@ import SegmentsBulkEdit from '@DpJs/components/procedure/SegmentsBulkEdit/Segmen
 type Method = (this: object, ...args: never[]) => unknown
 
 interface Segment {
-  attributes: { externId: string, recommendation: string, text: string },
-  id: string,
-  relationships: Record<string, unknown>,
+  attributes: { externId: string, recommendation: string, text: string }
+  id: string
+  relationships: Record<string, unknown>
 }
 
 interface IncludedResource {
-  attributes: { firstname: string, lastname: string },
-  id: string,
-  type: string,
+  attributes: { firstname: string, lastname: string }
+  id: string
+  type: string
+}
+
+interface SegmentOptions {
+  assigneeId: string | null
+  id: string
+  recommendation: string
 }
 
 interface TableRow {
-  assigneeName: string,
-  id: string,
+  assigneeName: string
+  id: string
 }
 
 interface RecommendationAction {
-  isTextAttached: boolean,
-  text: string,
+  isTextAttached: boolean
+  text: string
 }
 
 interface Context {
-  actions: { addRecommendations: RecommendationAction },
-  getAssigneeNames: Method,
-  getRecommendationEdit: Method,
-  hasSegmentsWithoutRecommendationError: boolean,
-  isLoadingSegmentsWithoutRecommendation: boolean,
-  isLockingPlaceSelected: boolean,
-  pagination: { currentPage: number },
-  procedureId: string,
-  requestId: number,
-  segments: string[],
-  segmentsWithoutRecommendation: TableRow[],
-  toTableRow: Method,
+  actions: { addRecommendations: RecommendationAction }
+  getAssigneeNames: Method
+  getRecommendationEdit: Method
+  hasSegmentsWithoutRecommendationError: boolean
+  isLoadingSegmentsWithoutRecommendation: boolean
+  isLockingPlaceSelected: boolean
+  pagination: { currentPage: number }
+  procedureId: string
+  requestId: number
+  segments: string[]
+  segmentsWithoutRecommendation: TableRow[]
+  toTableRow: Method
 }
 
 interface GetParams {
-  filter: { idIsOneOf: { condition: { value: string[] } } },
+  filter: { idIsOneOf: { condition: { value: string[] } } }
 }
 
 // The library types do not know the `get` function that dpApi has at runtime
 interface DpApiWithGet {
-  get: (url: string, params: GetParams) => Promise<unknown>,
+  get: (url: string, params: GetParams) => Promise<unknown>
 }
 
 // The component is written in the Options API, so its methods are called with a plain object as `this`
 const { methods } = SegmentsBulkEdit as unknown as { methods: Record<string, Method> }
 
-const createSegment = (id: string, recommendation: string, assigneeId: string | null = null): Segment => ({
-  id,
-  attributes: { externId: `M-${id}`, recommendation, text: `Text ${id}` },
-  relationships: {
-    ...(assigneeId ? { assignee: { data: { id: assigneeId, type: 'AssignableUser' } } } : {}),
-    parentStatement: { data: { id: `statement-${id}`, type: 'Statement' } },
-  },
-})
+const createSegment = (overrides: Partial<SegmentOptions> = {}): Segment => {
+  const { assigneeId, id, recommendation } = { assigneeId: null, id: 's1', recommendation: '', ...overrides }
+
+  return {
+    id,
+    attributes: { externId: `M-${id}`, recommendation, text: `Text ${id}` },
+    relationships: {
+      ...(assigneeId ? { assignee: { data: { id: assigneeId, type: 'AssignableUser' } } } : {}),
+      parentStatement: { data: { id: `statement-${id}`, type: 'Statement' } },
+    },
+  }
+}
 
 const createResponse = (segments: Segment[], included: IncludedResource[] = []) => ({ data: { data: segments, included } })
 
@@ -152,9 +162,9 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
 
   it('lists only segments with an empty recommendation, including empty editor content', async () => {
     getSpy.mockResolvedValue(createResponse([
-      createSegment('s1', ''),
-      createSegment('s2', '<p></p>'),
-      createSegment('s3', '<p>Antwort</p>'),
+      createSegment({ id: 's1' }),
+      createSegment({ id: 's2', recommendation: '<p></p>' }),
+      createSegment({ id: 's3', recommendation: '<p>Antwort</p>' }),
     ]))
     const context = createContext({ segments: ['s1', 's2', 's3'] })
 
@@ -166,10 +176,10 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
   })
 
   it('combines the results of several chunks of ids', async () => {
-    const ids = Array.from({ length: 201 }, (unused, index) => `s${index}`)
+    const ids = Array.from({ length: 201 }, (_unused, index) => `s${index}`)
 
     const respondWithChunk = (url: string, { filter }: GetParams) => Promise.resolve(createResponse(
-      filter.idIsOneOf.condition.value.map((id, index) => createSegment(id, index % 2 === 0 ? '' : '<p>Antwort</p>')),
+      filter.idIsOneOf.condition.value.map((id, index) => createSegment({ id, recommendation: index % 2 === 0 ? '' : '<p>Antwort</p>' })),
     ))
 
     getSpy.mockImplementation(respondWithChunk)
@@ -196,8 +206,8 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
 
   it('lists every segment when the same bulk edit replaces the recommendations with an empty text', async () => {
     getSpy.mockResolvedValue(createResponse([
-      createSegment('s1', '<p>Antwort</p>'),
-      createSegment('s2', '<p>Antwort</p>'),
+      createSegment({ id: 's1', recommendation: '<p>Antwort</p>' }),
+      createSegment({ id: 's2', recommendation: '<p>Antwort</p>' }),
     ]))
     const context = createContext({ actions: { addRecommendations: { isTextAttached: false, text: '' } } })
 
@@ -208,7 +218,7 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
 
   it('resolves the assignee name from the included resources', async () => {
     getSpy.mockResolvedValue(createResponse(
-      [createSegment('s1', '', 'user-1'), createSegment('s2', '')],
+      [createSegment({ id: 's1', assigneeId: 'user-1' }), createSegment({ id: 's2' })],
       [{ id: 'user-1', type: 'AssignableUser', attributes: { firstname: 'Motoko', lastname: 'Kusanagi' } }],
     ))
     const context = createContext()
@@ -228,9 +238,9 @@ describe('SegmentsBulkEdit.loadSegmentsWithoutRecommendation', () => {
     const olderLoad = load(context)
     const newerLoad = load(context)
 
-    newer.resolve(createResponse([createSegment('new', '')]))
+    newer.resolve(createResponse([createSegment({ id: 'new' })]))
     await newerLoad
-    older.resolve(createResponse([createSegment('old', '')]))
+    older.resolve(createResponse([createSegment({ id: 'old' })]))
     await olderLoad
 
     expect(context.segmentsWithoutRecommendation.map(row => row.id)).toEqual(['new'])
