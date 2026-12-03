@@ -54,8 +54,8 @@ nelmio_security:
         paths:
             '^/.*':
                 corp: '%demosplan_corp_policy%'
-                coep: credentialless
-                coop: same-origin-allow-popups
+                coep: unsafe-none
+                coop: same-origin
 
     permissions_policy:
         enabled: true
