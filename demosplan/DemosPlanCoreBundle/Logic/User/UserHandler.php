@@ -78,7 +78,6 @@ use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Regex;
 use Symfony\Component\Validator\ConstraintViolationInterface;
-use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
@@ -2392,14 +2391,13 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     private function validateEmailAddress(Orga $currentOrga, string $emailAddress, int $mandatoryErrors): int
     {
         $currentSubdomain = $this->customerService->getCurrentCustomer()->getSubdomain();
-        $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
 
-        if ($currentOrga->hasType(OrgaType::PUBLIC_AGENCY, $currentSubdomain) && 0 < $validator->validate($emailAddress, [new NotBlank()])->count()) {
+        if ($currentOrga->hasType(OrgaType::PUBLIC_AGENCY, $currentSubdomain) && 0 < $this->validator->validate($emailAddress, [new NotBlank()])->count()) {
             $this->getMessageBag()->add('error', 'error.missing.emailAddress');
             ++$mandatoryErrors;
         }
 
-        if (0 < $validator->validate($emailAddress, [new Email()])->count()) {
+        if (0 < $this->validator->validate($emailAddress, [new Email()])->count()) {
             $this->getMessageBag()->add('error', 'error.email.invalid');
             ++$mandatoryErrors;
         }
@@ -2412,8 +2410,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
      */
     private function validateSlugName(string $slugName, int $mandatoryErrors): int
     {
-        $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
-        if (0 < $validator->validate($slugName, [new Length(['min' => 0, 'max' => 250])])->count()) {
+        if (0 < $this->validator->validate($slugName, [new Length(['min' => 0, 'max' => 250])])->count()) {
             $this->getMessageBag()->add('error', 'error.length.slugName', ['count' => 250]);
             ++$mandatoryErrors;
         }

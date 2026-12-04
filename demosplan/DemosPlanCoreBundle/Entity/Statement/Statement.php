@@ -78,23 +78,14 @@ use Gedmo\Mapping\Annotation as Gedmo;
 use Symfony\Component\Validator\Constraints as Assert;
 use UnexpectedValueException;
 
-/**
- * @ClaimConstraint()
- *
- * @CorrectDateOrderConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @ConsistentAnonymousOrgaConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @FormDefinitionConstraint()
- *
- * @MatchingSubmitTypesConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @OriginalReferenceConstraint()
- *
- * @PrePersistUniqueInternIdConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @SimilarStatementSubmittersSameProcedureConstraint(groups={"Default", "manual_create"})
- */
+#[ClaimConstraint]
+#[CorrectDateOrderConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[ConsistentAnonymousOrgaConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[FormDefinitionConstraint]
+#[MatchingSubmitTypesConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[OriginalReferenceConstraint]
+#[PrePersistUniqueInternIdConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[SimilarStatementSubmittersSameProcedureConstraint(groups: ['Default', 'manual_create'])]
 #[ORM\Table(name: '_statement')]
 #[ORM\UniqueConstraint(name: 'internId_procedure', columns: ['_st_intern_id', '_p_id'])]
 #[ORM\InheritanceType('SINGLE_TABLE')]
