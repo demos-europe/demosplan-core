@@ -20,7 +20,7 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\EventSubscriber\TwoFactorSetupRequirementSubscriber;
 use demosplan\DemosPlanCoreBundle\Logic\User\TwoFactorRequirementResolver;
 use demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\ApiAuthenticator;
-use Lexik\Bundle\JWTAuthenticationBundle\Security\Authentication\Token\JWTUserToken;
+use Lexik\Bundle\JWTAuthenticationBundle\Security\Authenticator\Token\JWTPostAuthenticationToken;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -104,7 +104,7 @@ class TwoFactorSetupRequirementSubscriberTest extends FunctionalTestCase
     public function testJwtTokenIsSkipped(): void
     {
         $user = $this->createUser([true]);
-        $token = new JWTUserToken([], $user, 'raw-jwt');
+        $token = new JWTPostAuthenticationToken($user, 'api', [], 'raw-jwt');
 
         $this->sut->onLogin($this->createEvent($user, $this->createRequest(), null, $token));
 

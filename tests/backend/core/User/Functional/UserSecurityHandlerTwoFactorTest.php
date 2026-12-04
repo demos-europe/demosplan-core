@@ -30,6 +30,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\NullLogger;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Provider\Totp\TotpAuthenticator;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Tests\Base\FunctionalTestCase;
 
@@ -210,7 +211,7 @@ class UserSecurityHandlerTwoFactorTest extends FunctionalTestCase
 
     private function validTotpCode(): string
     {
-        return TOTP::createFromSecret(self::TOTP_SECRET)->now();
+        return TOTP::createFromSecret(self::TOTP_SECRET, new NativeClock())->now();
     }
 
     /**
