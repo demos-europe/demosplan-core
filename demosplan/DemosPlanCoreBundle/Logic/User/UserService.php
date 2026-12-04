@@ -513,13 +513,7 @@ class UserService implements UserServiceInterface
             $showListBefore = $orgaBefore->getShowlistForCustomer($currentCustomer);
             $twoFactorRequiredBefore = $orgaBefore->isTwoFactorRequired();
 
-            // Throw exception if update would lead to duplicate gwId
-            if (array_key_exists('gwId', $data) && $data['gwId'] != $orgaBefore->getGwId()) {
-                $existingGwIdOrga = $this->orgaRepository->findBy(['gwId' => $data['gwId']]);
-                if (!is_null($existingGwIdOrga) && [] !== $existingGwIdOrga) {
-                    throw new DuplicateGwIdException();
-                }
-            }
+            $this->assertGwIdStaysUnique($orgaBefore, $data);
 
             if (array_key_exists('slug', $data)
                 && !$this->permissions->hasPermission('feature_orga_slug')) {
@@ -547,14 +541,8 @@ class UserService implements UserServiceInterface
             $orga = $this->orgaService->updateOrgaNotifications($orga, $data);
             $orga = $this->orgaService->updateOrgaSubmissionType($orga, $data);
 
-            try {
-                $data['name'] = $orga->getName();
-                $this->orgaService->addReport($orga->getId(), $data, $showListBefore, $twoFactorRequiredBefore);
-            } catch (ViolationsException $e) {
-                $this->logger->warning('Add Report in updateOrga() failed due to Violation: ', [$e, $e->getViolationsAsStrings()]);
-            } catch (Exception $e) {
-                $this->logger->warning('Add Report in updateOrga() failed Message: ', [$e]);
-            }
+            $data['name'] = $orga->getName();
+            $this->addOrgaUpdateReport($orga, $data, $showListBefore, $twoFactorRequiredBefore);
 
             return $orga;
         } catch (DuplicateGwIdException $e) {
@@ -571,6 +559,32 @@ class UserService implements UserServiceInterface
         } catch (Exception $e) {
             $this->logger->error('Fehler bem Update der Orga: ', [$e]);
             throw $e;
+        }
+    }
+
+    /**
+     * @throws DuplicateGwIdException
+     */
+    private function assertGwIdStaysUnique(Orga $orgaBefore, array $data): void
+    {
+        if (!array_key_exists('gwId', $data) || $data['gwId'] == $orgaBefore->getGwId()) {
+            return;
+        }
+
+        $existingGwIdOrga = $this->orgaRepository->findBy(['gwId' => $data['gwId']]);
+        if (!is_null($existingGwIdOrga) && [] !== $existingGwIdOrga) {
+            throw new DuplicateGwIdException();
+        }
+    }
+
+    private function addOrgaUpdateReport(Orga $orga, array $data, bool $showListBefore, bool $twoFactorRequiredBefore): void
+    {
+        try {
+            $this->orgaService->addReport($orga->getId(), $data, $showListBefore, $twoFactorRequiredBefore);
+        } catch (ViolationsException $e) {
+            $this->logger->warning('Add Report in updateOrga() failed due to Violation: ', [$e, $e->getViolationsAsStrings()]);
+        } catch (Exception $e) {
+            $this->logger->warning('Add Report in updateOrga() failed Message: ', [$e]);
         }
     }
 

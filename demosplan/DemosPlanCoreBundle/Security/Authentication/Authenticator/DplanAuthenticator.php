@@ -18,7 +18,6 @@ use demosplan\DemosPlanCoreBundle\Event\RequestValidationWeakEvent;
 use demosplan\DemosPlanCoreBundle\EventDispatcher\TraceableEventDispatcher;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGateway;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserMapperInterface;
-use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\ValueObject\Credentials;
 use Exception;
 use Psr\Log\LoggerInterface;
@@ -77,7 +76,6 @@ abstract class DplanAuthenticator extends AbstractAuthenticator
         MessageBagInterface $messageBag,
         TraceableEventDispatcher $eventDispatcher,
         UrlGeneratorInterface $urlGenerator,
-        private readonly UserService $userService,
     ) {
         $this->userMapper = $authenticator;
         $this->eventDispatcher = $eventDispatcher;

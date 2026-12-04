@@ -1437,7 +1437,6 @@ class DocxExporter
      */
     public function getCellsForCitizen(Statement $statement, bool $anonym): array
     {
-        $permissions = $this->permissions;
         $result = [];
         $meta = $statement->getMeta();
 

@@ -1272,7 +1272,7 @@ class DemosPlanAssessmentTableController extends BaseController
 
     private function getSortingDirections(): array
     {
-        $sortingDirections = [
+        return [
             [
                 'value'       => 'submitDate',
                 'translation' => 'date.submitted',
@@ -1290,7 +1290,5 @@ class DemosPlanAssessmentTableController extends BaseController
                 'translation' => 'priority',
             ],
         ];
-
-        return $sortingDirections;
     }
 }
