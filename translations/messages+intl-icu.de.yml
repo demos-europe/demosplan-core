@@ -1085,6 +1085,7 @@ drawing.configurations: "Einstellungen der Planzeichnung"
 drawing.download: "Planzeichnung herunterladen"
 drawing.edit: "Planzeichnung bearbeiten"
 drawing.explanation: "Planzeichenerklärung"
+drawing.explanation.download: "Planzeichenerklärung herunterladen"
 drawing.explanation.upload: 'Planzeichenerklärung hochladen'
 drawing.explanation.uploaded: 'Planzeichenerklärung ist hochgeladen'
 drawing.gislayer.edit: "Planzeichnung: Kartenebene editieren"
@@ -2376,8 +2377,8 @@ layer: "Kartenebene"
 layers: "Layer"
 layout.info: '<br><b>Hinweis zu Darstellungen:</b><br>Darstellungen werden im Text referenziert und direkt unter der zugehörigen Stellungnahme oder Einwendung angezeigt. Der Verweis im Text enthält die jeweilige Stellungnahme-ID sowie den Typ: „Stel" (Stellungnahme/Einwendung) oder „Erw" (Erwiderung) und eine Nummerierung (z.B. M12_Darstellung_Erw_001). Mit einem Klick auf den Verweis können Sie direkt zur Darstellung springen.'
 legend: "Legende"
-legend.download: "Legende herunterladen"
 legend.not_available: "Legende nicht verfügbar"
+legend.none_for_visible_layers: "Für die eingeblendeten Kartenebenen ist keine Legende verfügbar."
 like: "Unterstützung"
 liked.by: "Unterstützt von"
 liked.by.persons: |
@@ -3977,6 +3978,8 @@ statement.moveto.procedure.fragments.not.claimed.warning: "Sie können diese Ste
 statement.move.disabled.segmented: "Diese Stellungnahme kann nicht verschoben werden, da sie bereits aufgeteilt wurde."
 statement.moved: "Die Stellungnahme wurde in das Verfahren „{name}“ verschoben."
 statement.moved.link: "Zur Stellungnahme im neuen Verfahren"
+statement.negative_report.confirm: "Sie haben Fehlanzeige gewählt. Alle weiteren Eingaben und Anhänge dieser Stellungnahme werden verworfen. Möchten Sie fortfahren?"
+statement.negative_report.hint: "Sie haben Fehlanzeige gewählt. Beim Speichern werden alle weiteren Eingaben und Anhänge dieser Stellungnahme verworfen. Wechseln Sie zu „Stellung nehmen“, um sie zu behalten."
 statement.moved.inaccessible.foreign.procedure: "Stellungnahme in Verfahren ohne Zugriff"
 statement.movedFrom.filter.label: "Verschobene Stellungnahmen in dieses Verfahren"
 statement.movedTo.filter.label: "Verschobene Stellungnahmen aus diesem Verfahren"
