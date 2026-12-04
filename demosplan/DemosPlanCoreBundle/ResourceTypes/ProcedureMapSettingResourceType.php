@@ -262,6 +262,8 @@ class ProcedureMapSettingResourceType extends DplanResourceType
         foreach (array_keys($coordinates) as $key) {
             Assert::oneOf($key, $expectedKeys, 'Unexpected key in coordinates array');
         }
+        Assert::numeric($coordinates['latitude'] ?? null, 'Latitude must be numeric');
+        Assert::numeric($coordinates['longitude'] ?? null, 'Longitude must be numeric');
 
         return implode(',', [
             $coordinates['latitude'],
