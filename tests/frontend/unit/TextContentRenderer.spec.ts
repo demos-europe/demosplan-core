@@ -7,6 +7,7 @@
  * All rights reserved
  */
 
+import { DpLoading } from '@demos-europe/demosplan-ui'
 import { shallowMount } from '@vue/test-utils'
 import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
 import { toTextContentHtml } from '@DpJs/lib/shared/textContentHtml'
@@ -34,6 +35,7 @@ describe('TextContentRenderer', () => {
       props: { text: '' },
     })
 
+    expect(wrapper.findComponent(DpLoading).exists()).toBe(true)
     expect(wrapper.find('[data-cy="textWrapper"]').exists()).toBe(false)
   })
 })
