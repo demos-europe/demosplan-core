@@ -20,7 +20,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
-use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\EventListener\SetHttpTestPermissionsListener;
 use demosplan\DemosPlanCoreBundle\Exception\OcxProblemException;
 use demosplan\DemosPlanCoreBundle\Logic\Ocx\OcxApiTokenService;
@@ -65,9 +65,8 @@ class OcxIntakeApiTest extends FunctionalTestCase
         [$owner, $this->tokens[self::OWNER_KEY]] = $this->getContainer()->get(OcxApiUserCreator::class)
             ->create($this->procedure->getOrga(), $customer, 'test');
         $this->ownerId = $owner->getId();
-        $foreign = $this->findForeignUser();
-        $this->tokens[self::FOREIGN_KEY] = $this->getContainer()->get(OcxApiTokenService::class)
-            ->issue($foreign, $customer, 'test');
+        [$foreign, $this->tokens[self::FOREIGN_KEY]] = $this->getContainer()->get(OcxApiUserCreator::class)
+            ->create($this->findForeignOrga(), $customer, 'test');
         $this->tokens[self::OTHER_CUSTOMER_KEY] = $this->getContainer()->get(OcxApiTokenService::class)
             ->issue($owner, $this->findOtherCustomer($customer), 'test');
 
@@ -752,19 +751,14 @@ class OcxIntakeApiTest extends FunctionalTestCase
         self::fail('No second fixture customer found');
     }
 
-    private function findForeignUser(): User
+    private function findForeignOrga(): Orga
     {
-        $ownerOrgaId = $this->procedure->getOrgaId();
-        foreach ($this->getEntityManager()->getRepository(User::class)->findAll() as $user) {
-            $orgaId = $user->getOrga()?->getId();
-            if (null === $orgaId || $user->isDeleted() || '' === (string) $user->getLogin()) {
-                continue;
-            }
-            if ($orgaId !== $ownerOrgaId) {
-                return $user;
+        foreach ($this->getEntityManager()->getRepository(Orga::class)->findAll() as $orga) {
+            if ($orga->getId() !== $this->procedure->getOrgaId() && !$orga->getDepartments()->isEmpty()) {
+                return $orga;
             }
         }
 
-        self::fail('No fixture user found');
+        self::fail('No fixture organisation found');
     }
 }
