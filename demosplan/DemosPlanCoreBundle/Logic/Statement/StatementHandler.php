@@ -140,6 +140,18 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
 {
     use RefreshElasticsearchIndexTrait;
 
+    // Column titles of the tag import file, the columns are located by these titles
+    private const TAG_IMPORT_COLUMN_ASSIGNEE = 'Bearbeiter*in';
+    private const TAG_IMPORT_COLUMN_BOILERPLATE = 'Textbausteininhalt';
+    private const TAG_IMPORT_COLUMN_TAG = 'Schlagwortname';
+    private const TAG_IMPORT_COLUMN_TOPIC = 'Thema';
+    private const TAG_IMPORT_COLUMN_USE_BOILERPLATE = 'Textbaustein (ja/nein)';
+    // Positions in files whose titles do not match (legacy layout without assignee column)
+    private const TAG_IMPORT_LEGACY_BOILERPLATE_COLUMN = 3;
+    private const TAG_IMPORT_LEGACY_TAG_COLUMN = 1;
+    private const TAG_IMPORT_LEGACY_TOPIC_COLUMN = 0;
+    private const TAG_IMPORT_LEGACY_USE_BOILERPLATE_COLUMN = 2;
+
     /** @var DraftStatementService */
     protected $draftStatementService;
 
@@ -257,6 +269,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         private readonly TagTopicRepository $tagTopicRepository,
         private readonly ManagerRegistry $doctrine,
         private readonly LocationReferenceSplitService $locationReferenceSplitService,
+        private readonly TagImportAssigneeResolver $tagImportAssigneeResolver,
     ) {
         parent::__construct($messageBag);
         $this->assignService = $assignService;
@@ -2360,23 +2373,11 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         $newTags = $event->getTags();
 
         if (empty($newTags)) {
-            while ($records->valid()) {
-                $dataset = $records->current();
-                // Do not use line if all fields are empty
-                if (array_reduce($dataset, static fn ($carry, $item) => $carry && '' === $item, true)) {
-                    $records->next();
-                    continue;
-                }
-                $newTagData = [
-                    'topic'          => $dataset[0] ?? '',
-                    'tag'            => $dataset[1] ?? '',
-                    'useBoilerplate' => isset($dataset[2]) && 'ja' === $dataset[2],
-                    'boilerplate'    => $dataset[3] ?? '',
-                ];
-                $newTags[] = $newTagData;
-                $records->next();
-            }
+            $newTags = $this->parseTagImportRecords($records, $columnTitles);
         }
+
+        // Validate the assignees of all rows before anything is persisted
+        $assignees = $this->tagImportAssigneeResolver->resolveAssignees($newTags, $procedureId);
 
         // Create objects
         $lastTopic = null;
@@ -2386,7 +2387,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         $topics = [];
         $newTagsAndOrMatchingExistingTags = [];
 
-        foreach ($newTags as $tagData) {
+        foreach ($newTags as $index => $tagData) {
             $currentTopicTitle = $tagData['topic'];
             $currentTagTitle = $tagData['tag'];
             // Create topic if not already present
@@ -2424,6 +2425,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
             if ($existingTagInTopic instanceof Tag) {
                 // Tag already exists in target topic - add to event array but skip boilerplate processing
                 $newTagsAndOrMatchingExistingTags[] = $existingTagInTopic;
+                $this->applyImportedAssigneeToExistingTag($existingTagInTopic, $assignees[$index] ?? null);
             } else {
                 // Tag doesn't exist in target topic - proceed with import using integrated boilerplate handling
                 $tag = $this->handleTagImportWithBoilerplate(
@@ -2438,6 +2440,10 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 // Only add tag to event array if it was successfully created (not null due to conflicts)
                 if ($tag instanceof Tag) {
                     $newTagsAndOrMatchingExistingTags[] = $tag;
+                    // Only newly created tags get the assignee, existing tags stay untouched
+                    if (isset($assignees[$index])) {
+                        $this->tagService->setDefaultAssignee($tag, $assignees[$index]);
+                    }
                 }
             }
         }
@@ -2446,6 +2452,93 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
             new ExcelImporterPrePersistTagsEvent(tags: $newTagsAndOrMatchingExistingTags),
             ExcelImporterPrePersistTagsEventInterface::class
         );
+    }
+
+    /**
+     * Parses the records of an imported tag list. All columns are located by their header, so the order of
+     * the columns does not matter and files without the optional assignee column keep working.
+     * If a header is missing, the position of the legacy layout is used.
+     *
+     * @param array<int, string> $columnTitles
+     *
+     * @return list<array{topic: string, tag: string, assignee: string, useBoilerplate: bool, boilerplate: string, rowNumber: int}>
+     */
+    private function parseTagImportRecords(ArrayIterator $records, array $columnTitles): array
+    {
+        $topicColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_TOPIC)
+            ?? self::TAG_IMPORT_LEGACY_TOPIC_COLUMN;
+        $tagColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_TAG)
+            ?? self::TAG_IMPORT_LEGACY_TAG_COLUMN;
+        $assigneeColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_ASSIGNEE);
+        $useBoilerplateColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_USE_BOILERPLATE)
+            ?? self::TAG_IMPORT_LEGACY_USE_BOILERPLATE_COLUMN;
+        $boilerplateColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_BOILERPLATE)
+            ?? self::TAG_IMPORT_LEGACY_BOILERPLATE_COLUMN;
+
+        $tags = [];
+        // The header is row 1 of the spreadsheet
+        $rowNumber = 1;
+        while ($records->valid()) {
+            $dataset = $records->current();
+            $records->next();
+            ++$rowNumber;
+
+            // Do not use line if all fields are empty
+            if (array_reduce($dataset, static fn ($carry, $item) => $carry && '' === $item, true)) {
+                continue;
+            }
+
+            $tags[] = [
+                'topic'          => $dataset[$topicColumn] ?? '',
+                'tag'            => $dataset[$tagColumn] ?? '',
+                'assignee'       => null === $assigneeColumn ? '' : trim($dataset[$assigneeColumn] ?? ''),
+                'useBoilerplate' => isset($dataset[$useBoilerplateColumn]) && 'ja' === $dataset[$useBoilerplateColumn],
+                'boilerplate'    => $dataset[$boilerplateColumn] ?? '',
+                'rowNumber'      => $rowNumber,
+            ];
+        }
+
+        return $tags;
+    }
+
+    /**
+     * An existing tag without a default assignee gets the imported one. If the tag already has a
+     * different default assignee, it stays untouched and the user is informed, without naming the assignee.
+     */
+    private function applyImportedAssigneeToExistingTag(Tag $tag, ?User $importedAssignee): void
+    {
+        if (!$importedAssignee instanceof User) {
+            return;
+        }
+
+        $currentAssignee = $tag->getDefaultAssignee();
+        if (null === $currentAssignee) {
+            $this->tagService->setDefaultAssignee($tag, $importedAssignee);
+
+            return;
+        }
+
+        if ($currentAssignee->getId() !== $importedAssignee->getId()) {
+            $this->getMessageBag()->add('error', 'tags.import.conflict.assignee.already.set', [
+                'tagTitle' => $tag->getTitle(),
+            ]);
+        }
+    }
+
+    /**
+     * @param array<int, string> $columnTitles
+     *
+     * @return int|null index of the column with the given title (trimmed, case-insensitive) or null if missing
+     */
+    private function findTagImportColumn(array $columnTitles, string $title): ?int
+    {
+        foreach ($columnTitles as $index => $columnTitle) {
+            if (mb_strtolower(trim((string) $columnTitle)) === mb_strtolower($title)) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 
     /**
