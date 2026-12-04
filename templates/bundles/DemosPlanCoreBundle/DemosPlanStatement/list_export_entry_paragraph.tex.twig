@@ -46,7 +46,7 @@
         \includegraphics{{ statement.mapFile|getFile('hash')|latexGetImageDimensions }}{{ '{' }}{{ statement.mapFile|getFile('hash') }}{{ '}' }}
         \caption {Kartenauschnitt}
         \label{{ '{' }}fig1{{ '}' }}
-        %fileName:{{ statement.mapFile|getFile('name')|wysiwyg }}:{{ statement.mapFile|getFile('hash') }}%
+        %fileName:{{ statement.mapFile|getFile('name')|wysiwyg([], false) }}:{{ statement.mapFile|getFile('hash') }}%
         {{ procedure.settings.copyright|replace({'{currentYear}': 'now'|date('Y')})|latex|raw }}
         \end{figure}
     {% endif %}

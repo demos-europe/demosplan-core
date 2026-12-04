@@ -785,7 +785,7 @@
                                             showPlainHint: true
                                         } %}
                                         <p class="lbl__hint">
-                                            {{ "input.text.maxlength"|trans({ maxlength: 250, id: 'legalNotice_counter', "o-char-count": "o-char-count--m" })|wysiwyg('input') }}
+                                            {{ "input.text.maxlength"|trans({ maxlength: 250, id: 'legalNotice_counter', "o-char-count": "o-char-count--m" })|wysiwyg('input', false) }}
                                         </p>
                                         <input
                                             id="r_legalNotice"
@@ -1121,7 +1121,7 @@
                                             showPlainHint: true
                                         } %}
                                         <p class="lbl__hint">
-                                            {{ "input.text.maxlength"|trans({ maxlength: 200, id: 'counter' })|wysiwyg('input') }}
+                                            {{ "input.text.maxlength"|trans({ maxlength: 200, id: 'counter' })|wysiwyg('input', false) }}
                                         </p>
                                         <input
                                             id="counter_input"
