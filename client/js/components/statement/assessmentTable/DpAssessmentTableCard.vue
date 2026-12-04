@@ -415,7 +415,7 @@
                     class="u-5-of-6 relative"
                     href="#"
                     rel="noopener"
-                    @click.prevent.stop="toggleMapModal(JSON.parse(statement.polygon))"
+                    @click.prevent.stop="openMapModal(JSON.parse(statement.polygon))"
                   >
                     {{ Translator.trans('see') }}
                   </a>
@@ -822,6 +822,11 @@ export default {
     },
   },
 
+  inject: [
+    'movedStatement',
+    'openMapModal',
+  ],
+
   emits: [
     'statement:addToSelection',
     'statement:updated',
@@ -1053,6 +1058,14 @@ export default {
              this.statement.isSubmittedByCitizen
     },
 
+  },
+
+  watch: {
+    movedStatement (moveToProcedureParams) {
+      if (moveToProcedureParams) {
+        this.handleMoveToProcedure(moveToProcedureParams)
+      }
+    },
   },
 
   methods: {
@@ -1348,10 +1361,6 @@ export default {
       return formatDate(d)
     },
 
-    toggleMapModal (drawingData) {
-      this.$root.$emit('toggleMapModal', drawingData)
-    },
-
     toggleSelection () {
       if (this.isSelected === false) {
         const statement = {
@@ -1415,8 +1424,6 @@ export default {
   },
 
   mounted () {
-    this.$root.$on('statement:moveToProcedure', (moveToProcedureParams) => this.handleMoveToProcedure(moveToProcedureParams))
-
     // If the tab change has been triggered by filter modal (all filters applied on fragments) we have to lazy load fragments. We set an observer to observe current element scroll position. If element is in viewport or 50px below, the fragments will be fetched (the fetchStatementsFragments function will be triggered) and observer will be disconnected from this element.
     if (this.tab === 'fragments') {
       this.intersectionObserver = new IntersectionObserver((e) => {
