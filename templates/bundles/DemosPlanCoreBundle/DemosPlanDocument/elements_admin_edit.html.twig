@@ -113,7 +113,7 @@
                     {{ "category"|trans }} / {{ "heading"|trans }}*
                     {% if permissions.feature_admin_element_edit.enabled == true %}
                         <p class="lbl__hint">
-                            {{ "input.text.maxlength"|trans({ maxlength: 255, id: 'counter_category_title' })|wysiwyg('input') }}
+                            {{ "input.text.maxlength"|trans({ maxlength: 255, id: 'counter_category_title' })|wysiwyg('input', false) }}
                         </p>
                     {% endif %}
                 </label>
