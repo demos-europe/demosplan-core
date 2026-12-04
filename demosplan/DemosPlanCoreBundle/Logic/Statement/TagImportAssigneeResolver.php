@@ -111,7 +111,7 @@ class TagImportAssigneeResolver
 
     private function logInvalidAssignee(string $email, int $rowNumber, string $procedureId): void
     {
-        $reason = $this->userRepository->findNonDeletedUsersByEmailCaseInsensitive($email) === []
+        $reason = [] === $this->userRepository->findNonDeletedUsersByEmailCaseInsensitive($email)
             ? self::REASON_INVALID
             : self::REASON_NOT_AUTHORIZED;
 
