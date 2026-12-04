@@ -14,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator;
 
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\Services\CustomerServiceInterface;
+use demosplan\DemosPlanCoreBundle\Logic\OAuth\AccessTokenLogContextBuilder;
 use demosplan\DemosPlanCoreBundle\Logic\OAuth\OAuthTokenStorageService;
 use demosplan\DemosPlanCoreBundle\Logic\OAuth\PendingRequestCacheService;
 use demosplan\DemosPlanCoreBundle\Logic\OzgKeycloakUserDataMapper;
@@ -58,6 +59,7 @@ class OzgKeycloakAuthenticator extends AbstractOzgKeycloakAuthenticator implemen
         private readonly OzgKeycloakUserData $ozgKeycloakUserData,
         private readonly OzgKeycloakUserDataMapper $ozgKeycloakUserDataMapper,
         private readonly ParameterBagInterface $parameterBag,
+        private readonly AccessTokenLogContextBuilder $accessTokenLogContextBuilder,
     ) {
         parent::__construct(
             $logger,
@@ -80,7 +82,9 @@ class OzgKeycloakAuthenticator extends AbstractOzgKeycloakAuthenticator implemen
     {
         $client = $this->ozgKeycloakClientFactory->createForCurrentCustomer();
         $accessToken = $this->fetchAccessToken($client);
-        $this->logger->info('oauthAuthenticator: login attempt', ['accessToken' => $accessToken]);
+        $this->logger->info('oauthAuthenticator: login attempt', [
+            'accessToken' => $this->accessTokenLogContextBuilder->build($accessToken),
+        ]);
 
         // Execute user creation immediately instead of deferring it
         try {
@@ -92,7 +96,6 @@ class OzgKeycloakAuthenticator extends AbstractOzgKeycloakAuthenticator implemen
             $parser = new Parser(new JoseEncoder());
             $token = $parser->parse($accessToken->getToken());
             $decodedJwtPayload = $token->claims()->all();
-            $this->logger->info('oauthAuthenticator: raw token', [$decodedJwtPayload]);
 
             $customerSubdomain = $this->customerService->getCurrentCustomer()->getSubdomain();
             $keycloakClientId = $this->ozgKeycloakClientFactory->getClientIdForCurrentCustomer(

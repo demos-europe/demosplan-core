@@ -45,6 +45,8 @@ class WysiwygExtension extends ExtensionBase
      */
     public function wysiwygFilter($text, $additionalAllowedTags = [], $purify = false)
     {
-        return $this->htmlSanitizer->wysiwygFilter($text, $additionalAllowedTags, $purify);
+        return TemplateDelimiterExtension::escapeDelimiters(
+            $this->htmlSanitizer->wysiwygFilter($text, $additionalAllowedTags, $purify)
+        );
     }
 }

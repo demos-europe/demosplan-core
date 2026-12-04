@@ -145,6 +145,7 @@
       :view-mode="viewMode"
       @export-modal:toggle="tab => $refs.exportModal.toggleModal(tab)"
       @handle:sort-change="option => handleSortChange(option)"
+      @statements:copied="refreshAfterCopy"
     />
 
     <!-- Version History Slidebar -->
@@ -744,6 +745,11 @@ export default {
       }
     },
 
+    refreshAfterCopy () {
+      this.updatePagination(this.initPagination)
+      this.triggerApiCallForStatements()
+    },
+
     triggerApiCallForStatements () {
       this.setProperty({
         prop: 'isLoading',
@@ -863,14 +869,6 @@ export default {
             this.stickyHeader = new Stickier(this.$refs.filter.$refs.header, this.$refs.root, 0)
           })
       })
-
-    this.$root.$on('update:assessmentTable', () => {
-      this.triggerApiCallForStatements()
-    })
-
-    this.$root.$on('update:paginationAssessmentTable', () => {
-      this.updatePagination(this.initPagination)
-    })
   },
 
   beforeUnmount () {
