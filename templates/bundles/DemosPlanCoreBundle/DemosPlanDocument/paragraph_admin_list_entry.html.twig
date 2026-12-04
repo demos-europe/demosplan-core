@@ -10,7 +10,7 @@
                 <a
                     data-cy="documentParagraphTitle"
                     href="{{ path('DemosPlan_plandocument_administration_' ~ category ~ '_edit',{'documentID':document.id,'procedure':procedure}) }}"
-                    title="{{ document.title|striptags }}">
+                    title="{{ document.title|plaintext }}">
                     {{ document.title|wysiwyg }}
                 </a>
             </td>

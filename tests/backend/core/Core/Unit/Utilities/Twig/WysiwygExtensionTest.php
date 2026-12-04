@@ -94,7 +94,7 @@ class WysiwygExtensionTest extends UnitTestCase
 
     public function testAccessibilityAndTestAttributesAreKept(): void
     {
-        $text = '<a class="o-link--default" data-cy="terms" href="/x"><i class="fa fa-external-link" aria-hidden="true"></i> label</a>';
+        $text = '<a class="o-link--default" aria-label="Terms" data-cy="terms" href="/x"><i class="fa fa-external-link" aria-hidden="true"></i> label</a>';
 
         static::assertSame($text, $this->twigExtension->wysiwygFilter($text));
     }

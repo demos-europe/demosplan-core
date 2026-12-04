@@ -113,7 +113,7 @@ class HTMLSanitizer
     {
         $config = HTMLPurifier_Config::createDefault();
         $config->set('HTML.DefinitionID', 'dplan purifier');
-        $config->set('HTML.DefinitionRev', 2);
+        $config->set('HTML.DefinitionRev', 3);
         $config->set('Attr.AllowedFrameTargets', ['_blank']);
         $config->set('Attr.AllowedRel', ['noopener noreferrer nofollow']);
         $config->set('Cache.SerializerPath', $this->cacheDirectory);
@@ -134,6 +134,7 @@ class HTMLSanitizer
             );
             $def->addAttribute('i', 'aria-hidden', 'Enum#true,false');
             $def->addAttribute('span', 'aria-hidden', 'Enum#true,false');
+            $def->addAttribute('a', 'aria-label', 'Text');
             $def->addAttribute('a', 'data-cy', 'Text');
             $def->addAttribute('span', 'data-cy', 'Text');
         }

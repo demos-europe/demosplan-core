@@ -46,7 +46,7 @@ class WysiwygAttributeContextTest extends TestCase
             }
         }
 
-        self::assertSame([], $violations, 'Use |striptags or append |e(\'html_attr\') to |wysiwyg inside HTML tags');
+        self::assertSame([], $violations, 'Use |plaintext or append |e(\'html_attr\') to |wysiwyg inside HTML tags');
     }
 
     public function testDetectsUnescapedAttributeUse(): void
@@ -63,13 +63,17 @@ class WysiwygAttributeContextTest extends TestCase
         $sanitizer = $this->createMock(HTMLSanitizer::class);
         $sanitizer->method('wysiwygFilter')->willReturnArgument(0);
         $twig = new Environment(new ArrayLoader([
-            'toc.html.twig' => '<button aria-label="{{ title|striptags }}"></button>',
+            'toc.html.twig' => '<button aria-label="{{ title|plaintext }}"></button>',
         ]));
         $twig->addExtension(new WysiwygExtension($this->createMock(ContainerInterface::class), $sanitizer));
 
         self::assertSame(
             '<button aria-label="x&quot; :data-a=&quot;1"></button>',
             $twig->render('toc.html.twig', ['title' => 'x" :data-a="1'])
+        );
+        self::assertSame(
+            '<button aria-label="&quot;test&quot;"></button>',
+            $twig->render('toc.html.twig', ['title' => '<p>&quot;test&quot;</p>'])
         );
     }
 
