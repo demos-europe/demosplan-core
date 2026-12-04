@@ -36,7 +36,7 @@ class DraftStatementAccessTest extends FunctionalTestCase
         $this->sut = $this->getContainer()->get(DraftStatementHandler::class);
 
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $this->procedure = $procedure;
     }
 
@@ -65,7 +65,7 @@ class DraftStatementAccessTest extends FunctionalTestCase
         // Arrange
         $user = $this->loginTestUser();
         /** @var Procedure $otherProcedure */
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
         $draftId = $this->createDraft($otherProcedure, $user->getOrga(), $user);
 
         // Act / Assert
@@ -115,7 +115,7 @@ class DraftStatementAccessTest extends FunctionalTestCase
     private function newOrga(): Orga
     {
         /** @var Orga $orga */
-        $orga = OrgaFactory::createOne()->_real();
+        $orga = OrgaFactory::createOne();
 
         return $orga;
     }
@@ -123,7 +123,7 @@ class DraftStatementAccessTest extends FunctionalTestCase
     private function newUser(): User
     {
         /** @var User $user */
-        $user = UserFactory::createOne()->_real();
+        $user = UserFactory::createOne();
 
         return $user;
     }
@@ -135,6 +135,6 @@ class DraftStatementAccessTest extends FunctionalTestCase
             'organisation' => $organisation,
             'user'         => $user,
             'deleted'      => false,
-        ])->_real()->getId();
+        ])->getId();
     }
 }

@@ -101,11 +101,11 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
         $procedure = ProcedureFactory::createOne();
 
-        $this->linkUserToOrga($user->_real(), $orga->_real());
-        $this->linkProcedureToOrga($procedure->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
+        $this->linkProcedureToOrga($procedure, $orga);
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->userOwnsProcedureViaOrgaOfUserThatCreatedTheProcedure();
@@ -122,11 +122,11 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
         $procedure = ProcedureFactory::createOne();
 
-        $this->linkUserToOrga($user->_real(), $userOrga->_real());
-        $this->linkProcedureToOrga($procedure->_real(), $procedureOrga->_real());
+        $this->linkUserToOrga($user, $userOrga);
+        $this->linkProcedureToOrga($procedure, $procedureOrga);
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->userOwnsProcedureViaOrgaOfUserThatCreatedTheProcedure();
@@ -139,7 +139,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
     {
         // Arrange
         $user = UserFactory::createOne();
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->userOwnsProcedureViaOrgaOfUserThatCreatedTheProcedure();
@@ -160,13 +160,13 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $orga->_real());
-        $this->linkProcedureToOrga($procedure->_real(), $orga->_real());
-        $procedure->_real()->getAuthorizedUsers()->add($user->_real());
+        $this->linkUserToOrga($user, $orga);
+        $this->linkProcedureToOrga($procedure, $orga);
+        $procedure->getAuthorizedUsers()->add($user);
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->userIsExplicitlyAuthorized();
@@ -185,14 +185,14 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $orga->_real());
-        $this->linkUserToOrga($otherUser->_real(), $orga->_real());
-        $this->linkProcedureToOrga($procedure->_real(), $orga->_real());
-        $procedure->_real()->getAuthorizedUsers()->add($otherUser->_real());
+        $this->linkUserToOrga($user, $orga);
+        $this->linkUserToOrga($otherUser, $orga);
+        $this->linkProcedureToOrga($procedure, $orga);
+        $procedure->getAuthorizedUsers()->add($otherUser);
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->userIsExplicitlyAuthorized();
@@ -214,16 +214,16 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         // Arrange
         $user = UserFactory::createOne();
         $procedure = ProcedureFactory::createOne();
-        $procedure->_real()->getAuthorizedUsers()->add($user->_real());
+        $procedure->getAuthorizedUsers()->add($user);
         $this->getEntityManager()->flush();
-        $procedureId = $procedure->_real()->getId();
+        $procedureId = $procedure->getId();
         $this->getEntityManager()->clear();
 
         // Re-fetch so `authorizedUsers` is hydrated as a lazy Doctrine collection instead of
         // the `ArrayCollection` set up above.
         $hydratedProcedure = $this->getEntityManager()->find(Procedure::class, $procedureId);
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
         $condition = $factory->userIsExplicitlyAuthorized();
 
         $reindexer = $this->getContainer()->get(Reindexer::class);
@@ -241,12 +241,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
         $procedure = ProcedureFactory::createOne();
         $this->getEntityManager()->flush();
-        $procedureId = $procedure->_real()->getId();
+        $procedureId = $procedure->getId();
         $this->getEntityManager()->clear();
 
         $hydratedProcedure = $this->getEntityManager()->find(Procedure::class, $procedureId);
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
         $condition = $factory->userIsExplicitlyAuthorized();
 
         $reindexer = $this->getContainer()->get(Reindexer::class);
@@ -266,7 +266,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
 
         $this->getEntityManager()->flush();
 
@@ -274,7 +274,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $mockConfig = $this->createMock(GlobalConfigInterface::class);
         $mockConfig->method('hasProcedureUserRestrictedAccess')->willReturn(false);
 
-        $factory = $this->createFactory($user->_real(), $mockConfig);
+        $factory = $this->createFactory($user, $mockConfig);
 
         // Act
         $condition = $factory->isAuthorizedViaOrgaOrManually();
@@ -292,7 +292,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
 
         $this->getEntityManager()->flush();
 
@@ -300,7 +300,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $mockConfig = $this->createMock(GlobalConfigInterface::class);
         $mockConfig->method('hasProcedureUserRestrictedAccess')->willReturn(true);
 
-        $factory = $this->createFactory($user->_real(), $mockConfig);
+        $factory = $this->createFactory($user, $mockConfig);
 
         // Act
         $condition = $factory->isAuthorizedViaOrgaOrManually();
@@ -323,23 +323,23 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
 
         // User was originally in originalOrga
-        $this->linkUserToOrga($user->_real(), $originalOrga->_real());
+        $this->linkUserToOrga($user, $originalOrga);
 
         // Procedure created by originalOrga, user was authorized
-        $this->linkProcedureToOrga($procedure->_real(), $originalOrga->_real());
-        $procedure->_real()->getAuthorizedUsers()->add($user->_real());
+        $this->linkProcedureToOrga($procedure, $originalOrga);
+        $procedure->getAuthorizedUsers()->add($user);
         $this->getEntityManager()->flush();
 
         // User changes organization
-        $originalOrga->_real()->removeUser($user->_real());
-        $this->linkUserToOrga($user->_real(), $newOrga->_real());
+        $originalOrga->removeUser($user);
+        $this->linkUserToOrga($user, $newOrga);
         $this->getEntityManager()->flush();
 
         // Mock config with explicit auth enabled
         $mockConfig = $this->createMock(GlobalConfigInterface::class);
         $mockConfig->method('hasProcedureUserRestrictedAccess')->willReturn(true);
 
-        $factory = $this->createFactory($user->_real(), $mockConfig);
+        $factory = $this->createFactory($user, $mockConfig);
 
         // Act
         $condition = $factory->isAuthorizedViaOrgaOrManually();
@@ -347,8 +347,8 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         // Assert
         $this->assertNotNull($condition);
         $this->assertNotSame(
-            $user->_real()->getOrganisationId(),
-            $procedure->_real()->getOrga()->getId()
+            $user->getOrganisationId(),
+            $procedure->getOrga()->getId()
         );
     }
 
@@ -364,12 +364,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $planningOfficeOrga->_real());
-        $procedure->_real()->addPlanningOffice($planningOfficeOrga->_real());
+        $this->linkUserToOrga($user, $planningOfficeOrga);
+        $procedure->addPlanningOffice($planningOfficeOrga);
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->isAuthorizedViaPlanningAgency();
@@ -388,12 +388,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $userOrga->_real());
-        $procedure->_real()->addPlanningOffice($planningOfficeOrga->_real());
+        $this->linkUserToOrga($user, $userOrga);
+        $procedure->addPlanningOffice($planningOfficeOrga);
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->isAuthorizedViaPlanningAgency();
@@ -412,18 +412,18 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         // Arrange
         $planningOfficeOrga = OrgaFactory::createOne();
         $user = UserFactory::createOne();
-        $this->linkUserToOrga($user->_real(), $planningOfficeOrga->_real());
+        $this->linkUserToOrga($user, $planningOfficeOrga);
         $procedure = ProcedureFactory::createOne();
-        $procedure->_real()->addPlanningOffice($planningOfficeOrga->_real());
+        $procedure->addPlanningOffice($planningOfficeOrga);
         $this->getEntityManager()->flush();
-        $procedureId = $procedure->_real()->getId();
+        $procedureId = $procedure->getId();
         $this->getEntityManager()->clear();
 
         // Re-fetch so `planningOffices` is hydrated as a lazy Doctrine collection instead of
         // the `ArrayCollection` set up above.
         $hydratedProcedure = $this->getEntityManager()->find(Procedure::class, $procedureId);
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
         $condition = $factory->isAuthorizedViaPlanningAgency();
 
         $reindexer = $this->getContainer()->get(Reindexer::class);
@@ -441,16 +441,16 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $userOrga = OrgaFactory::createOne();
         $planningOfficeOrga = OrgaFactory::createOne();
         $user = UserFactory::createOne();
-        $this->linkUserToOrga($user->_real(), $userOrga->_real());
+        $this->linkUserToOrga($user, $userOrga);
         $procedure = ProcedureFactory::createOne();
-        $procedure->_real()->addPlanningOffice($planningOfficeOrga->_real());
+        $procedure->addPlanningOffice($planningOfficeOrga);
         $this->getEntityManager()->flush();
-        $procedureId = $procedure->_real()->getId();
+        $procedureId = $procedure->getId();
         $this->getEntityManager()->clear();
 
         $hydratedProcedure = $this->getEntityManager()->find(Procedure::class, $procedureId);
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
         $condition = $factory->isAuthorizedViaPlanningAgency();
 
         $reindexer = $this->getContainer()->get(Reindexer::class);
@@ -484,12 +484,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
         // User has no planning agency role
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $result = $factory->hasProcedureAccessingRole($this->getTestCustomer());
@@ -511,11 +511,11 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->isNotDeletedProcedure();
@@ -539,7 +539,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
     public function testIsEitherTemplateOrProcedureMatchesHydratedNonTemplateProcedureInPhp(): void
     {
         // Arrange
-        $procedure = ProcedureFactory::createOne(['master' => false])->_real();
+        $procedure = ProcedureFactory::createOne(['master' => false]);
         $procedureId = $procedure->getId();
         $this->getEntityManager()->flush();
         $this->getEntityManager()->clear();
@@ -564,7 +564,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
     public function testIsEitherTemplateOrProcedureDoesNotMatchHydratedTemplateProcedureInPhp(): void
     {
         // Arrange
-        $procedure = ProcedureFactory::createOne(['master' => true])->_real();
+        $procedure = ProcedureFactory::createOne(['master' => true]);
         $procedureId = $procedure->getId();
         $this->getEntityManager()->flush();
         $this->getEntityManager()->clear();
@@ -595,12 +595,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Set up relationships - user has org, but procedure doesn't
-        $this->linkUserToOrga($user->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
         // Procedure has no org set
 
         $this->getEntityManager()->flush();
 
-        $factory = $this->createFactory($user->_real());
+        $factory = $this->createFactory($user);
 
         // Act
         $condition = $factory->userOwnsProcedureViaOrgaOfUserThatCreatedTheProcedure();
@@ -619,14 +619,14 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
 
         // Set up relationships
-        $this->linkUserToOrga($user1->_real(), $orga->_real());
-        $this->linkUserToOrga($user2->_real(), $orga->_real());
-        $this->linkProcedureToOrga($procedure->_real(), $orga->_real());
+        $this->linkUserToOrga($user1, $orga);
+        $this->linkUserToOrga($user2, $orga);
+        $this->linkProcedureToOrga($procedure, $orga);
 
         $this->getEntityManager()->flush();
 
-        $factory1 = $this->createFactory($user1->_real());
-        $factory2 = $this->createFactory($user2->_real());
+        $factory1 = $this->createFactory($user1);
+        $factory2 = $this->createFactory($user2);
 
         // Act
         $condition1 = $factory1->userOwnsProcedureViaOrgaOfUserThatCreatedTheProcedure();
@@ -686,14 +686,14 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
         $masterTemplate = ProcedureFactory::createOne(['master' => true, 'masterTemplate' => true]);
 
-        $this->linkUserToOrga($user->_real(), $orga->_real());
-        $this->linkProcedureToOrga($masterTemplate->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
+        $this->linkProcedureToOrga($masterTemplate, $orga);
         $this->getEntityManager()->flush();
 
-        $this->assertCount(0, $masterTemplate->_real()->getAuthorizedUsers());
+        $this->assertCount(0, $masterTemplate->getAuthorizedUsers());
 
         // Act
-        $owns = $this->ownsProcedureUnderRestrictedAccess($user->_real(), $masterTemplate->_real());
+        $owns = $this->ownsProcedureUnderRestrictedAccess($user, $masterTemplate);
 
         // Assert
         $this->assertTrue($owns);
@@ -707,14 +707,14 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
         $blueprint = ProcedureFactory::createOne(['master' => true, 'masterTemplate' => false]);
 
-        $this->linkUserToOrga($user->_real(), $orga->_real());
-        $this->linkProcedureToOrga($blueprint->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
+        $this->linkProcedureToOrga($blueprint, $orga);
         $this->getEntityManager()->flush();
 
-        $this->assertCount(0, $blueprint->_real()->getAuthorizedUsers());
+        $this->assertCount(0, $blueprint->getAuthorizedUsers());
 
         // Act
-        $owns = $this->ownsProcedureUnderRestrictedAccess($user->_real(), $blueprint->_real());
+        $owns = $this->ownsProcedureUnderRestrictedAccess($user, $blueprint);
 
         // Assert
         $this->assertFalse($owns);
@@ -728,12 +728,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $user = UserFactory::createOne();
         $masterTemplate = ProcedureFactory::createOne(['master' => true, 'masterTemplate' => true]);
 
-        $this->linkUserToOrga($user->_real(), $userOrga->_real());
-        $this->linkProcedureToOrga($masterTemplate->_real(), $procedureOrga->_real());
+        $this->linkUserToOrga($user, $userOrga);
+        $this->linkProcedureToOrga($masterTemplate, $procedureOrga);
         $this->getEntityManager()->flush();
 
         // Act
-        $owns = $this->ownsProcedureUnderRestrictedAccess($user->_real(), $masterTemplate->_real());
+        $owns = $this->ownsProcedureUnderRestrictedAccess($user, $masterTemplate);
 
         // Assert
         $this->assertFalse($owns);
@@ -753,12 +753,12 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         $masterTemplate = ProcedureFactory::createOne(['master' => true, 'masterTemplate' => true]);
         $blueprint = ProcedureFactory::createOne(['master' => true, 'masterTemplate' => false]);
 
-        $this->linkUserToOrga($user->_real(), $orga->_real());
-        $this->linkProcedureToOrga($masterTemplate->_real(), $orga->_real());
-        $this->linkProcedureToOrga($blueprint->_real(), $orga->_real());
+        $this->linkUserToOrga($user, $orga);
+        $this->linkProcedureToOrga($masterTemplate, $orga);
+        $this->linkProcedureToOrga($blueprint, $orga);
         $this->getEntityManager()->flush();
 
-        $condition = $this->createFactory($user->_real(), $this->createRestrictedAccessConfig())
+        $condition = $this->createFactory($user, $this->createRestrictedAccessConfig())
             ->isAuthorizedViaOrgaOrManually();
 
         // Act
@@ -768,7 +768,7 @@ class OwnsProcedureConditionFactoryTest extends FunctionalTestCase
         );
 
         // Assert
-        $this->assertContains($masterTemplate->_real()->getId(), $matchedIds);
-        $this->assertNotContains($blueprint->_real()->getId(), $matchedIds);
+        $this->assertContains($masterTemplate->getId(), $matchedIds);
+        $this->assertNotContains($blueprint->getId(), $matchedIds);
     }
 }

@@ -25,7 +25,8 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementEmailSender;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class StatementEmailSenderTest extends FunctionalTestCase
 {
@@ -49,9 +50,9 @@ class StatementEmailSenderTest extends FunctionalTestCase
      */
     private $translator;
 
-    private Statement|Proxy|null $statement;
+    private ?Statement $statement;
 
-    private Procedure|Proxy|null $procedure;
+    private ?Procedure $procedure;
 
     protected function setUp(): void
     {
@@ -68,7 +69,7 @@ class StatementEmailSenderTest extends FunctionalTestCase
         $this->procedure = ProcedureFactory::createOne();
         $this->statement = StatementFactory::createOne(['procedure' =>  $this->procedure]);
         $user = UserFactory::createOne();
-        $this->currentUserService->setUser($user->_real());
+        $this->currentUserService->setUser($user);
 
         $statementId = $this->statement->getId();
         $subject = 'My subject';
@@ -76,7 +77,7 @@ class StatementEmailSenderTest extends FunctionalTestCase
         $sendEmailCC = 'not-formated-email';
         $emailAttachments = [];
 
-        $this->currentProcedureService->setProcedure($this->procedure->_real());
+        $this->currentProcedureService->setProcedure($this->procedure);
 
         $isEmailSent = $this->sut->sendStatementMail($statementId, $subject, $body, $sendEmailCC, $emailAttachments);
 
@@ -157,7 +158,7 @@ class StatementEmailSenderTest extends FunctionalTestCase
         $statementSubmitter = UserFactory::createOne(['email' => $statementSubmitterEmail]);
         $statementMeta = StatementMetaFactory::createOne(['statement' => $this->statement, 'orgaEmail' => $statementMetaOrgaEmail]);
         $statementMeta->setSubmitUId($statementSubmitter->getId());
-        $statementMeta->_save();
+        save($statementMeta);
     }
 
     private function setupInitialData(string $userEmail = 'myemail@test.de', string $publicStatement = Statement::INTERNAL, string $feedback = ''): void
@@ -166,14 +167,14 @@ class StatementEmailSenderTest extends FunctionalTestCase
         $this->procedure = ProcedureFactory::createOne();
 
         $user = UserFactory::createOne(['email' => $userEmail, 'password' => 'xxx']);
-        $user->_real()->setOrga($orga->_real());
-        $orga->_real()->addUser($user->_real());
+        $user->setOrga($orga);
+        $orga->addUser($user);
 
         $this->getEntityManager()->flush();
 
-        $this->statement = StatementFactory::createOne(['procedure' => $this->procedure, 'user' => $user->_real(), 'publicStatement' => $publicStatement, 'feedback' => $feedback]);
+        $this->statement = StatementFactory::createOne(['procedure' => $this->procedure, 'user' => $user, 'publicStatement' => $publicStatement, 'feedback' => $feedback]);
 
-        $this->currentUserService->setUser($user->_real());
-        $this->currentProcedureService->setProcedure($this->procedure->_real());
+        $this->currentUserService->setUser($user);
+        $this->currentProcedureService->setProcedure($this->procedure);
     }
 }

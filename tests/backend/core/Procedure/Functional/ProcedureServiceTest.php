@@ -2772,15 +2772,15 @@ Email:',
     public function testGetBoilerplatesOfCategoryExcludesPendingDeletion(): void
     {
         $entityManager = self::getContainer()->get('doctrine.orm.entity_manager');
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
 
         $category = new BoilerplateCategory();
         $category->setProcedure($procedure);
         $category->setTitle('excludesPendingDeletionCategory');
         $entityManager->persist($category);
 
-        $liveBoilerplate = BoilerplateFactory::createOne(['procedure' => $procedure])->_real();
-        $pendingDeletionBoilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'pendingDeletion' => true])->_real();
+        $liveBoilerplate = BoilerplateFactory::createOne(['procedure' => $procedure]);
+        $pendingDeletionBoilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'pendingDeletion' => true]);
         $category->addBoilerplate($liveBoilerplate);
         $category->addBoilerplate($pendingDeletionBoilerplate);
         $entityManager->flush();

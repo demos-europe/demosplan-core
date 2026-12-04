@@ -39,7 +39,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testNoVersionCreatedWhenTextUnchanged(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT]);
 
         $result = $this->sut->recordVersion($segment, self::SOME_TEXT, self::SOME_TEXT);
 
@@ -48,7 +48,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testNoVersionCreatedOnFirstRecommendationSet(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => ''])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => '']);
 
         $result = $this->sut->recordVersion($segment, '', 'first recommendation');
 
@@ -57,7 +57,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVersionCreatedOnRecommendationUpdate(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT]);
 
         $result = $this->sut->recordVersion($segment, self::OLD_TEXT, self::NEW_TEXT);
 
@@ -68,7 +68,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVersionNumberIncrements(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => 'text v3'])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => 'text v3']);
         RecommendationVersionFactory::createOne([
             'statement'          => $segment,
             'versionNumber'      => 1,
@@ -84,7 +84,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVersionCreatedWhenClearedRecommendationIsSetAgain(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => ''])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => '']);
         RecommendationVersionFactory::createOne([
             'statement'          => $segment,
             'versionNumber'      => 1,
@@ -100,7 +100,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVirtualVersionReturnedForStatementWithRecommendationButNoStoredVersions(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT]);
 
         $versions = $segment->getRecommendationVersions();
 
@@ -112,7 +112,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testEmptyCollectionReturnedForStatementWithoutRecommendation(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => ''])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => '']);
 
         $versions = $segment->getRecommendationVersions();
 
@@ -121,7 +121,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVirtualVersionAppendedToStoredVersions(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => 'current text'])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => 'current text']);
         RecommendationVersionFactory::createOne([
             'statement'          => $segment,
             'versionNumber'      => 1,
@@ -140,7 +140,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testSetRecommendationTriggersVersionRecording(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT]);
         // Ensure the postLoad listener has injected the service
         self::getContainer()->get('doctrine.orm.entity_manager')->refresh($segment);
 
@@ -161,11 +161,11 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
         // substitution code is needed here — recordVersionsForBulkEdit() reads the old
         // value via getRecommendation(), which already substitutes as of Step 2 — this
         // test proves that end to end rather than trusting the code trace.
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'procedure'      => $boilerplate->getProcedure(),
             'recommendation' => "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen",
-        ])->_real();
+        ]);
         self::getContainer()->get('doctrine.orm.entity_manager')->refresh($segment);
 
         $this->sut->recordVersionsForBulkEdit([$segment], ' Angehängter Text', true);

@@ -41,7 +41,7 @@ class SegmentCommentResourceTypeTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
         ProcedureSettingsFactory::createOne(['procedure' => $procedure]);
         /** @var Procedure $realProcedure */
-        $realProcedure = $procedure->_real();
+        $realProcedure = $procedure;
         $this->procedure = $realProcedure;
         $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($this->procedure);
     }
@@ -62,7 +62,7 @@ class SegmentCommentResourceTypeTest extends FunctionalTestCase
     {
         // Arrange
         /** @var Procedure $otherProcedure */
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
         $comment = $this->createComment($otherProcedure);
 
         // Act
@@ -75,13 +75,13 @@ class SegmentCommentResourceTypeTest extends FunctionalTestCase
     private function createComment(Procedure $procedure): SegmentComment
     {
         /** @var Place $place */
-        $place = PlaceFactory::createOne(['procedure' => $procedure])->_real();
+        $place = PlaceFactory::createOne(['procedure' => $procedure]);
         /** @var Segment $segment */
         $segment = SegmentFactory::createOne([
             'procedure'                => $procedure,
-            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $procedure])->_real(),
+            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $procedure]),
             'place'                    => $place,
-        ])->_real();
+        ]);
 
         $comment = new SegmentComment($segment, $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY), $place, 'comment');
         $this->getEntityManager()->persist($comment);

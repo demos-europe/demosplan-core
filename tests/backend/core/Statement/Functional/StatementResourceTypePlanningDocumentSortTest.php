@@ -92,7 +92,7 @@ class StatementResourceTypePlanningDocumentSortTest extends FunctionalTestCase
                 'procedure' => $procedure,
             ])->create();
 
-            $version = $this->paragraphVersionRepository->createVersion($paragraph->_real());
+            $version = $this->paragraphVersionRepository->createVersion($paragraph);
             $em->persist($version);
 
             return $version;
@@ -123,7 +123,7 @@ class StatementResourceTypePlanningDocumentSortTest extends FunctionalTestCase
 
         // Ensure the statement record satisfies all access conditions (original IS NOT NULL etc.)
         foreach ($stmts as $s) {
-            $real = $s->_real();
+            $real = $s;
             if (null === $real->getOriginal()) {
                 $real->setOriginal($real); // self-reference as original
                 $em->persist($real);
@@ -183,8 +183,8 @@ class StatementResourceTypePlanningDocumentSortTest extends FunctionalTestCase
         $paragraphAble = ParagraphFactory::new(['title' => self::PREFIX.'_PA_A1', 'element' => $elementAble, 'procedure' => $procedure])->create();
         $paragraphBeta = ParagraphFactory::new(['title' => self::PREFIX.'_PA_B1', 'element' => $elementBeta, 'procedure' => $procedure])->create();
 
-        $versionAble = $this->paragraphVersionRepository->createVersion($paragraphAble->_real());
-        $versionBeta = $this->paragraphVersionRepository->createVersion($paragraphBeta->_real());
+        $versionAble = $this->paragraphVersionRepository->createVersion($paragraphAble);
+        $versionBeta = $this->paragraphVersionRepository->createVersion($paragraphBeta);
         $em->persist($versionAble);
         $em->persist($versionBeta);
         $em->flush();
@@ -194,7 +194,7 @@ class StatementResourceTypePlanningDocumentSortTest extends FunctionalTestCase
         $statementOrphan = StatementFactory::new(['procedure' => $procedure])->create();
 
         foreach ([$statementAble, $statementBeta, $statementOrphan] as $s) {
-            $real = $s->_real();
+            $real = $s;
             if (null === $real->getOriginal()) {
                 $real->setOriginal($real);
                 $em->persist($real);

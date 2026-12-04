@@ -27,6 +27,8 @@ use demosplan\DemosPlanCoreBundle\Logic\Segment\SegmentBulkEditorService;
 use Doctrine\ORM\EntityManagerInterface;
 use Tests\Base\RpcApiTest;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class SegmentBulkEditorServiceTest extends RpcApiTest
 {
     private const DEADLINE_DATE = '2026-06-27';
@@ -79,17 +81,17 @@ class SegmentBulkEditorServiceTest extends RpcApiTest
     public function testUpdateSegmentsCustomFields(): void
     {
         $procedure = ProcedureFactory::createOne();
-        $segment1 = SegmentFactory::createOne()->setProcedure($procedure->_real());
-        $segment1->_save();
-        $segment2 = SegmentFactory::createOne()->setProcedure($procedure->_real());
-        $segment2->_save();
+        $segment1 = SegmentFactory::createOne()->setProcedure($procedure);
+        save($segment1);
+        $segment2 = SegmentFactory::createOne()->setProcedure($procedure);
+        save($segment2);
 
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color1')->create();
 
         $customField2 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color2')->create();
 
         $customField1Option1 = $customField1->getConfiguration()->getOptions()[0];
@@ -100,24 +102,18 @@ class SegmentBulkEditorServiceTest extends RpcApiTest
             ['id' => $customField2->getId(), 'value' => $customField2Option2->getId()],
         ];
 
-        $this->sut->updateSegments([$segment1->_real(), $segment2->_real()], [], [], $this->user, null, $customFieldsValuesToUpdate);
+        $this->sut->updateSegments([$segment1, $segment2], [], [], $this->user, null, $customFieldsValuesToUpdate);
 
         // Get custom field values as arrays for easier assertion
-        $segment1Values = [];
-        $segment1->_withoutAutoRefresh(function ($seg) use (&$segment1Values) {
-            $segment1Values = array_map(
-                static fn ($value) => $value->getValue(),
-                $seg->getCustomFields()->getCustomFieldsValues()
-            );
-        });
+        $segment1Values = array_map(
+            static fn ($value) => $value->getValue(),
+            $segment1->getCustomFields()->getCustomFieldsValues()
+        );
 
-        $segment2Values = [];
-        $segment2->_withoutAutoRefresh(function ($seg) use (&$segment2Values) {
-            $segment2Values = array_map(
-                static fn ($value) => $value->getValue(),
-                $seg->getCustomFields()->getCustomFieldsValues()
-            );
-        });
+        $segment2Values = array_map(
+            static fn ($value) => $value->getValue(),
+            $segment2->getCustomFields()->getCustomFieldsValues()
+        );
 
         self::assertContains($customField1Option1->getId(), $segment1Values);
         self::assertContains($customField2Option2->getId(), $segment1Values);
@@ -187,18 +183,18 @@ class SegmentBulkEditorServiceTest extends RpcApiTest
     public function testGetValidSegments()
     {
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $segmentOne = SegmentFactory::createOne();
         $segmentTwo = SegmentFactory::createOne();
 
         $segmentOne->setProcedure($procedure);
         $segmentTwo->setProcedure($procedure);
-        $segmentOne->_save();
-        $segmentTwo->_save();
+        save($segmentOne);
+        save($segmentTwo);
         /** @var Segment $segmentOneReal */
-        $segmentOneReal = $segmentOne->_real();
+        $segmentOneReal = $segmentOne;
         /** @var Segment $segmentTwoReal */
-        $segmentTwoReal = $segmentTwo->_real();
+        $segmentTwoReal = $segmentTwo;
 
         $segments = $this->sut->getValidSegments([$segmentOneReal->getId(),  $segmentTwoReal->getId()], $procedure->getId());
 
@@ -220,27 +216,27 @@ class SegmentBulkEditorServiceTest extends RpcApiTest
         $procedure = ProcedureFactory::createOne();
         $tagTopic = TagTopicFactory::createOne();
 
-        $tagTopic->setProcedure($procedure->_real());
-        $tagTopic->_save();
+        $tagTopic->setProcedure($procedure);
+        save($tagTopic);
 
         $tag1 = TagFactory::createOne([
             'title' => 'Unique Tag Title 1',
-            'topic' => $tagTopic->_real(),
+            'topic' => $tagTopic,
         ]);
         $tag2 = TagFactory::createOne([
             'title' => 'Unique Tag Title 2',
-            'topic' => $tagTopic->_real(),
+            'topic' => $tagTopic,
         ]);
 
-        $procedure->addTagTopic($tagTopic->_real());
-        $procedure->_save();
+        $procedure->addTagTopic($tagTopic);
+        save($procedure);
         /** @var Procedure $procedureReal */
-        $procedureReal = $procedure->_real();
+        $procedureReal = $procedure;
 
         /** @var Tag $tag1Real */
-        $tag1Real = $tag1->_real();
+        $tag1Real = $tag1;
         /** @var Tag $tag2Real */
-        $tag2Real = $tag2->_real();
+        $tag2Real = $tag2;
 
         $tags = $this->sut->getValidTags([$tag1Real->getId(), $tag2Real->getId()], $procedureReal->getId());
 
@@ -266,19 +262,19 @@ class SegmentBulkEditorServiceTest extends RpcApiTest
     {
         static::markSkippedForCIIntervention();
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $segmentOne = SegmentFactory::createOne();
         $segmentTwo = SegmentFactory::createOne();
         $segmentOne->setProcedure($procedure);
         $segmentTwo->setProcedure($procedure);
         $segmentOne->setRecommendation('Initial text 1');
         $segmentTwo->setRecommendation('Initial text 2');
-        $segmentOne->_save();
-        $segmentTwo->_save();
+        save($segmentOne);
+        save($segmentTwo);
         /** @var Segment $segmentOneReal */
-        $segmentOneReal = $segmentOne->_real();
+        $segmentOneReal = $segmentOne;
         /** @var Segment $segmentTwoReal */
-        $segmentTwoReal = $segmentTwo->_real();
+        $segmentTwoReal = $segmentTwo;
         $methodCallTime = new DateTime();
         $recommendationTextEdit = (object) [
             'text'   => 'My Text',

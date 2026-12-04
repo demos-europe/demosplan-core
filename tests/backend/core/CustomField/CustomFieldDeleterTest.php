@@ -26,6 +26,8 @@ use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldDeleter;
 use Tests\Base\UnitTestCase;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class CustomFieldDeleterTest extends UnitTestCase
 {
     /**
@@ -47,7 +49,7 @@ class CustomFieldDeleterTest extends UnitTestCase
         // Arrange
         $procedure = ProcedureFactory::createOne();
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color1')->create();
 
         $entityId = $customField1->getId();
@@ -82,7 +84,7 @@ class CustomFieldDeleterTest extends UnitTestCase
         $targetEntityClass = 'UnsupportedEntity';
         $procedure = ProcedureFactory::createOne();
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity($targetEntityClass)
             ->asRadioButton('Color1')->create();
 
@@ -101,7 +103,7 @@ class CustomFieldDeleterTest extends UnitTestCase
         $targetEntityClass = 'SEGMENT';
         $procedure = ProcedureFactory::createOne();
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity($targetEntityClass) // Target entity is SEGMENT
             ->asRadioButton('TestField', options: ['Option1', 'Option2'])
             ->create();
@@ -125,14 +127,14 @@ class CustomFieldDeleterTest extends UnitTestCase
 
         $customFieldsList1 = new CustomFieldValuesList();
         $customFieldsList1->addCustomFieldValue($customFieldValue1);
-        $segment1->_real()->setCustomFields($customFieldsList1);
-        $segment1->_save();
+        $segment1->setCustomFields($customFieldsList1);
+        save($segment1);
 
         $customFieldsList2 = new CustomFieldValuesList();
         $customFieldsList2->addCustomFieldValue($customFieldValue2);
-        $segment2->_real()->setCustomFields($customFieldsList2);
+        $segment2->setCustomFields($customFieldsList2);
 
-        $segment2->_save();
+        save($segment2);
 
         // Verify segments have the custom field values before deletion
         $segmentRepo = $this->getContainer()->get(SegmentRepository::class);
@@ -187,13 +189,13 @@ class CustomFieldDeleterTest extends UnitTestCase
 
         $customFieldsList1 = new CustomFieldValuesList();
         $customFieldsList1->addCustomFieldValue($customFieldValue1);
-        $orga1->_real()->setCustomFields($customFieldsList1);
-        $orga1->_save();
+        $orga1->setCustomFields($customFieldsList1);
+        save($orga1);
 
         $customFieldsList2 = new CustomFieldValuesList();
         $customFieldsList2->addCustomFieldValue($customFieldValue2);
-        $orga2->_real()->setCustomFields($customFieldsList2);
-        $orga2->_save();
+        $orga2->setCustomFields($customFieldsList2);
+        save($orga2);
 
         $orgaRepo = $this->getContainer()->get(OrgaRepository::class);
         $orgasWithField = $orgaRepo->findOrgasWithCustomField($customFieldId);
@@ -223,14 +225,14 @@ class CustomFieldDeleterTest extends UnitTestCase
     {
         // Arrange: procedure with statements
         $procedure = ProcedureFactory::createOne();
-        $statementOriginal = StatementFactory::createOne(['procedure' => $procedure->_real()]);
+        $statementOriginal = StatementFactory::createOne(['procedure' => $procedure]);
         StatementFactory::createOne([
-            'procedure' => $procedure->_real(),
-            'original'  => $statementOriginal->_real(),
+            'procedure' => $procedure,
+            'original'  => $statementOriginal,
         ]);
 
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity('STATEMENT')
             ->asMultiSelect('Color1')
             ->create();
@@ -248,7 +250,7 @@ class CustomFieldDeleterTest extends UnitTestCase
         $procedure = ProcedureFactory::createOne();
 
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity('STATEMENT')
             ->asMultiSelect('Color1')
             ->create();
