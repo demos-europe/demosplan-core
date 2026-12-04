@@ -176,7 +176,7 @@ class ServiceStorage implements MapServiceStorageInterface
             $gislayer['type'] = $data['r_type'];
         }
         if (array_key_exists('r_url', $data)) {
-            $gislayer['url'] = $data['r_url'];
+            $gislayer['url'] = $this->removeTrailingQueryDelimiters((string) $data['r_url']);
         }
         if (array_key_exists('r_layers', $data)) {
             $gislayer['layers'] = $data['r_layers'];
@@ -433,13 +433,14 @@ class ServiceStorage implements MapServiceStorageInterface
              * https://yaits.demos-deutschland.de/T23509
              **/
 
-            $originalPath = parse_url((string) $data['r_url'], \PHP_URL_PATH);
+            $rawUrl = $this->removeTrailingQueryDelimiters((string) $data['r_url']);
+            $originalPath = parse_url($rawUrl, \PHP_URL_PATH);
             $encodedPathSegments = array_map(
                 static fn (string $pathSegment) => rawurlencode($pathSegment), explode('/', $originalPath)
             );
 
             $encodedPath = implode('/', $encodedPathSegments);
-            $reformattedUrl = str_replace($originalPath, $encodedPath, (string) $data['r_url']);
+            $reformattedUrl = str_replace($originalPath, $encodedPath, $rawUrl);
 
             $gislayer['url'] = $reformattedUrl;
         }
@@ -618,6 +619,11 @@ class ServiceStorage implements MapServiceStorageInterface
     protected function getServiceGetFeatureInfo()
     {
         return $this->serviceGetFeatureInfo;
+    }
+
+    private function removeTrailingQueryDelimiters(string $url): string
+    {
+        return rtrim(trim($url), '?&');
     }
 
     /**
