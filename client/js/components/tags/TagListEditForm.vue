@@ -25,6 +25,7 @@
       <dp-popover
         v-if="nodeElement.attributes.description"
         :aria-label="Translator.trans('tag.description.show', { tag: nodeElement.attributes.title })"
+        close-button
         :panel-label="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
         variant="subtle"
       >
