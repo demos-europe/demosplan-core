@@ -573,13 +573,6 @@ parameters:
     #### project specific settings
 
 
-    ## Bobhh
-    # #refactor: Could soon be deleted when procedures in bobhh are always created via cockpit
-    lgv_plis_base_url: ''
-    lgv_xplanbox_base_url: ''
-    # #refactor: could be removed, intranet user may use internet now
-    gateway_url_intern: ''
-    xplan_layer_base_url: ''
     # Enables communication to XTA message broker
     # XBauleitplanung plugin will fetch messages from the XTA inbox (thus emptying it) and
     # try to create procedures from the messages

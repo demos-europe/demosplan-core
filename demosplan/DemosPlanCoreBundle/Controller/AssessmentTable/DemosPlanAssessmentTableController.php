@@ -1291,14 +1291,6 @@ class DemosPlanAssessmentTableController extends BaseController
             ],
         ];
 
-        // add another sort option for bobhh
-        if ($this->permissions->hasPermission('feature_assessmenttable_special_sorting')) {
-            $sortingDirections[] = [
-                'value'       => 'forPoliticians',
-                'translation' => 'forPoliticians',
-            ];
-        }
-
         return $sortingDirections;
     }
 }

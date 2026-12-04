@@ -2392,13 +2392,6 @@ class StatementService implements StatementServiceInterface
         if (self::FIELD_STATEMENT_PRIORITY === $sortProperty) {
             $esSort = [self::FIELD_STATEMENT_PRIORITY => $sortDirection];
         }
-        if ('forPoliticians' === $sortProperty) {
-            $esSort = [
-                'prioritySort'      => 'asc',
-                'elementTitle.sort' => 'asc',
-                'paragraphOrder'    => 'asc',
-            ];
-        }
         if ('elementsView' === $sortProperty) {
             $esSort = [
                 'elementOrder'   => 'asc',

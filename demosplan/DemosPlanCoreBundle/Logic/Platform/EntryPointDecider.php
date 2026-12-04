@@ -147,7 +147,7 @@ class EntryPointDecider implements EntryPointDeciderInterface
                 break;
 
             case $user->hasRole(Role::PUBLIC_AGENCY_SUPPORT):
-                $entrypointRoute->setRoute('DemosPlan_user_mastertoeblist');
+                $entrypointRoute->setRoute('DemosPlan_user_portal');
                 $this->logger->info('Entrypoint public agency support');
                 break;
 

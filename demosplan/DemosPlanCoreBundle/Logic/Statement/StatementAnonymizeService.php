@@ -111,11 +111,7 @@ class StatementAnonymizeService
     {
         $meta = $statement->getMeta();
         if ($meta instanceof StatementMeta) {
-            if (!$this->permissions->hasPermission('feature_keep_street_on_anonymize')
-                // see permission description for why the house number is checked
-                || '' === $meta->getHouseNumber()) {
-                $meta->setOrgaStreet('');
-            }
+            $meta->setOrgaStreet('');
             $meta->setHouseNumber('');
             $meta->setOrgaEmail('');
             $meta->setOrgaPostalCode('');

@@ -20,7 +20,6 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\DepartmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\FileInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\InstitutionTagInterface;
-use DemosEurope\DemosplanAddon\Contracts\Entities\MasterToebInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaStatusInCustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
@@ -298,11 +297,6 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
      */
     #[ORM\OneToMany(targetEntity: OrgaStatusInCustomer::class, mappedBy: 'orga', cascade: ['persist'])]
     protected $statusInCustomers;
-    /**
-     * @var MasterToebInterface|null
-     */
-    #[ORM\OneToOne(targetEntity: MasterToeb::class, mappedBy: 'orga')]
-    protected $masterToeb;
     /**
      * @var BrandingInterface|null
      */
@@ -1420,18 +1414,6 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         return $users->count() > 0
             ? $this->getUsers()->first()
             : null;
-    }
-
-    public function getMasterToeb(): ?MasterToeb
-    {
-        return $this->masterToeb;
-    }
-
-    public function setMasterToeb(?MasterToebInterface $masterToeb): self
-    {
-        $this->masterToeb = $masterToeb;
-
-        return $this;
     }
 
     public function hasType(string $orgaType, string $currentSubdomain): bool

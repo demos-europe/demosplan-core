@@ -25,7 +25,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Entity\User\UserPasswordHistory;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteAddressesOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteDraftStatementsOfDepartmentException;
-use demosplan\DemosPlanCoreBundle\Exception\CouldNotDetachMasterToebOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotWipeDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicateGwIdException;
@@ -86,11 +85,6 @@ class UserService implements UserServiceInterface
     protected $permissions;
 
     /**
-     * @var MasterToebService
-     */
-    protected $serviceMasterToeb;
-
-    /**
      * @var DraftStatementService
      */
     protected $draftStatementService;
@@ -114,7 +108,6 @@ class UserService implements UserServiceInterface
         DraftStatementService $draftStatementService,
         private readonly EntityHelper $entityHelper,
         private readonly GlobalConfigInterface $globalConfig,
-        MasterToebService $serviceMasterToeb,
         private readonly MessageBagInterface $messageBag,
         private readonly OrgaRepository $orgaRepository,
         OrgaService $orgaService,
@@ -137,7 +130,6 @@ class UserService implements UserServiceInterface
         $this->draftStatementService = $draftStatementService;
         $this->orgaService = $orgaService;
         $this->permissions = $permissions;
-        $this->serviceMasterToeb = $serviceMasterToeb;
     }
 
     /**
@@ -507,13 +499,12 @@ class UserService implements UserServiceInterface
      *
      * @param string $orgaId
      * @param array  $data
-     * @param bool   $updateMasterToeb
      *
      * @return Orga
      *
      * @throws Exception
      */
-    public function updateOrga($orgaId, $data, $updateMasterToeb = false)
+    public function updateOrga($orgaId, $data)
     {
         try {
             /** @var Orga $orgaBefore */
@@ -521,8 +512,6 @@ class UserService implements UserServiceInterface
             $currentCustomer = $this->customerService->getCurrentCustomer();
             $showListBefore = $orgaBefore->getShowlistForCustomer($currentCustomer);
             $twoFactorRequiredBefore = $orgaBefore->isTwoFactorRequired();
-            $emailBefore = $orgaBefore->getEmail2();
-            $emailCCBefore = $orgaBefore->getCcEmail2();
 
             // Throw exception if update would lead to duplicate gwId
             if (array_key_exists('gwId', $data) && $data['gwId'] != $orgaBefore->getGwId()) {
@@ -558,24 +547,6 @@ class UserService implements UserServiceInterface
             $orga = $this->orgaService->updateOrgaNotifications($orga, $data);
             $orga = $this->orgaService->updateOrgaSubmissionType($orga, $data);
 
-            // Update des Eintrags in der MasterTöbListe
-            if ($updateMasterToeb && $this->permissions->hasPermission('feature_mastertoeblist')) {
-                try {
-                    $masterToebEntry = $this->serviceMasterToeb->getMasterToebByOrgaId($orgaId);
-                    $masterToebUpdate = [];
-                    if (isset($data['email2']) && $data['email2'] != $emailBefore) {
-                        $masterToebUpdate['email'] = $data['email2'];
-                    }
-                    if (isset($data['ccEmail2']) && $data['ccEmail2'] != $emailCCBefore) {
-                        $masterToebUpdate['ccEmail'] = $data['ccEmail2'];
-                    }
-                    if ([] !== $masterToebUpdate && !is_null($masterToebEntry)) {
-                        $this->serviceMasterToeb->updateMasterToeb($masterToebEntry->getIdent(), $masterToebUpdate);
-                    }
-                } catch (Exception $e) {
-                    $this->logger->error('Update MasterToeb after OrgaUpdate failed ', [$e]);
-                }
-            }
             try {
                 $data['name'] = $orga->getName();
                 $this->orgaService->addReport($orga->getId(), $data, $showListBefore, $twoFactorRequiredBefore);
@@ -1163,26 +1134,6 @@ class UserService implements UserServiceInterface
     }
 
     /**
-     * Detaches all masterToeb entries of an department.
-     *
-     * @param Department $department The department, whose masterToeb entries will be detached
-     *
-     * @throws CouldNotDetachMasterToebOfDepartmentException
-     */
-    public function detachMasterToebOfDepartment(Department $department)
-    {
-        try {
-            $masterToeb = $this->serviceMasterToeb->getMasterToebByDepartmentId($department->getId());
-
-            if (null !== $masterToeb) {
-                $this->serviceMasterToeb->updateMasterToeb($masterToeb->getIdent(), ['department' => null]);
-            }
-        } catch (Exception $e) {
-            throw new CouldNotDetachMasterToebOfDepartmentException('', 0, $e);
-        }
-    }
-
-    /**
      * Delete unreleased and not submitted draftStatements of the given user.
      *
      * @param string $userId - Indicates the user whose draftStatements will be deleted
@@ -1530,7 +1481,6 @@ class UserService implements UserServiceInterface
     {
         $testUserXml = match ($project) {
             'bimschgsh', 'bobsh', 'planfestsh', 'robobsh' => UserMapperDataportGatewaySHStatic::AVAILABLE_USER,
-            'bobhh'                                       => UserMapperDataportGatewayHHStatic::AVAILABLE_USER,
             default                                       => [],
         };
 

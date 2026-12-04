@@ -1456,26 +1456,7 @@ class DocxExporter
                 .': '.$this->translator->trans('anonymous');
         }
 
-        // T14612 / T15489:
-        $houseNumber = '';
-        if ($permissions->hasPermission('feature_statement_meta_house_number_export')) {
-            $houseNumber = ' '.$meta->getHouseNumber();
-        }
-
         $result['postalAddressPartsOfAuthor'] = $this->getFormattedAddressCell($statement, $anonym);
-
-        // in Hamburg wird nur anonyme Ansicht verwendet, beim Bürger soll allerdings die Straße mit angegeben werden
-        if ($this->permissions->hasPermission('feature_keep_street_on_anonymize')) {
-            if ('' !== (string) $statement->getMeta()->getOrgaStreet()) {
-                $result['orgaName'] .= ', '.$statement->getMeta()->getOrgaStreet().$houseNumber;
-            }
-            // @improve this special cases should not be mixed with this permission check
-            // instead, single permissions should be used
-            // die Darstellung mit Namen wird in Hamburg  nicht abgerufen, deshalb werden Variablen nicht gefüllt
-            $result['submitName'] = '';
-            $result['address'] = '';
-            $result['votes'] = '';
-        }
 
         if ('' !== $statement->getOrgaEmail()) {
             $result['email'] = $this->translator->trans('email.address').': '.$statement->getOrgaEmail();

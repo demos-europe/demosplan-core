@@ -515,18 +515,14 @@ export default {
       const descPrefix = Translator.trans('descending').charAt(0).toUpperCase() + Translator.trans('descending').substring(1)
 
       this.sortingOptions.forEach(option => {
-        const hasSortingDirection = option.value !== 'forPoliticians'
-
         dropdownOptions.push({
           value: option.value,
-          label: hasSortingDirection ? ascPrefix + ' nach ' + Translator.trans(option.translation) : Translator.trans(option.translation),
+          label: ascPrefix + ' nach ' + Translator.trans(option.translation),
         })
-        if (hasSortingDirection) {
-          dropdownOptions.push({
-            value: '-' + option.value,
-            label: descPrefix + ' nach ' + Translator.trans(option.translation),
-          })
-        }
+        dropdownOptions.push({
+          value: '-' + option.value,
+          label: descPrefix + ' nach ' + Translator.trans(option.translation),
+        })
       })
 
       return dropdownOptions || []
