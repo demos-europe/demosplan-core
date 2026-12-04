@@ -152,6 +152,64 @@ class ServiceStorageTest extends FunctionalTestCase
         $this->sut->administrationNewHandler($procedureData, $this->testUser->getId());
     }
 
+    #[DataProvider('validCoordinateDataProvider')]
+    public function testAdministrationEditHandlerStoresValidCoordinate(string $coordinate): void
+    {
+        $data = [
+            'action'       => 'edit',
+            'r_ident'      => $this->testProcedure->getId(),
+            'r_coordinate' => $coordinate,
+        ];
+
+        $this->sut->administrationEditHandler($data, false);
+
+        /** @var Procedure $procedure */
+        $procedure = $this->find(Procedure::class, $this->testProcedure->getId());
+        static::assertSame($coordinate, $procedure->getSettings()->getCoordinate());
+    }
+
+    public static function validCoordinateDataProvider(): array
+    {
+        return [
+            'empty'   => [''],
+            'integer' => ['568000,5930000'],
+            'decimal' => ['568000.1,-5930000.25'],
+        ];
+    }
+
+    #[DataProvider('invalidCoordinateDataProvider')]
+    public function testAdministrationEditHandlerRejectsInvalidCoordinate(string $coordinate): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->sut->administrationEditHandler([
+            'action'       => 'edit',
+            'r_ident'      => $this->testProcedure->getId(),
+            'r_coordinate' => $coordinate,
+        ], false);
+    }
+
+    public static function invalidCoordinateDataProvider(): array
+    {
+        return [
+            'single value'       => ['568000'],
+            'three values'       => ['568000,5930000,1'],
+            'non-numeric'        => ['568000,abc'],
+            'trailing separator' => ['568000,5930000,'],
+        ];
+    }
+
+    #[DataProvider('invalidCoordinateDataProvider')]
+    public function testAdministrationGlobalGisHandlerRejectsInvalidCoordinate(string $coordinate): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->sut->administrationGlobalGisHandler(
+            ['action' => 'mapglobals', 'r_coordinate' => $coordinate],
+            $this->testProcedure->getId()
+        );
+    }
+
     private function getReferenceProcedureType(string $name): ProcedureType
     {
         return $this->fixtures->getReference($name);
