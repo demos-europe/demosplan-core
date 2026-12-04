@@ -661,7 +661,7 @@ class ParagraphServiceTest extends FunctionalTestCase
         $messageArray = $relatedReport->getMessageDecoded(false);
 
         $this->assertParagraphReportEntryMessageKeys($messageArray);
-        $this->assertParagraphReportEntryMessageValues($originParagraph->_real(), $messageArray, $originId);
+        $this->assertParagraphReportEntryMessageValues($originParagraph, $messageArray, $originId);
     }
 
     private function assertParagraphReportEntryMessageKeys(array $messageArray): void

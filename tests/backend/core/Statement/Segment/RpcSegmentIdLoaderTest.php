@@ -24,6 +24,8 @@ use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use stdClass;
 use Tests\Base\RpcApiTest;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 /**
  * Integration test for the segment.load.id RPC method used by the SegmentsList
  * frontend to resolve the full (unpaginated) segment ID set for bulk editing.
@@ -144,10 +146,10 @@ class RpcSegmentIdLoaderTest extends RpcApiTest
     {
         $orga = OrgaFactory::createOne();
         $user = UserFactory::createOne(['orga' => $orga, 'deleted' => false]);
-        $orga->_real()->addUser($user->_real());
-        $orga->_save();
+        $orga->addUser($user);
+        save($orga);
 
-        return $user->_real();
+        return $user;
     }
 
     private function createProcedureFor(User $user): Procedure
@@ -159,12 +161,12 @@ class RpcSegmentIdLoaderTest extends RpcApiTest
         ]);
         ProcedureSettingsFactory::createOne(['procedure' => $procedure]);
 
-        return $procedure->_real();
+        return $procedure;
     }
 
     private function createSegmentIn(Procedure $procedure): Segment
     {
-        return SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        return SegmentFactory::createOne(['procedure' => $procedure]);
     }
 
     /**

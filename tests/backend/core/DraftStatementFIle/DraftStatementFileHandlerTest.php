@@ -17,6 +17,8 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\DraftStatement
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementFileHandler;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class DraftStatementFileHandlerTest extends FunctionalTestCase
 {
     /** @var DraftStatementFileHandler */
@@ -41,10 +43,10 @@ class DraftStatementFileHandlerTest extends FunctionalTestCase
         $testFile = FileFactory::createOne();
         $fileId = $testFile->getId();
         $draftStatementFile = DraftStatementFileFactory::createOne();
-        $draftStatementFile->setFile($testFile->_real());
-        $draftStatementFile->_save();
+        $draftStatementFile->setFile($testFile);
+        save($draftStatementFile);
 
         $result = $this->sut->getDraftStatementRelatedToThisFile($fileId);
-        $this->assertSame([$draftStatementFile->_real()], $result);
+        $this->assertSame([$draftStatementFile], $result);
     }
 }

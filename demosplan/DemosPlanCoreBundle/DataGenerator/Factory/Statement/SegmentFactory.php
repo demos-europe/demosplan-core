@@ -15,28 +15,26 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Workflow\PlaceFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
 use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<Segment>
+ * @extends PersistentObjectFactory<Segment>
  *
- * @method        Segment|Proxy                              create(array|callable $attributes = [])
- * @method static Segment|Proxy                              createOne(array $attributes = [])
- * @method static Segment|Proxy                              find(object|array|mixed $criteria)
- * @method static Segment|Proxy                              findOrCreate(array $attributes)
- * @method static Segment|Proxy                              first(string $sortedField = 'id')
- * @method static Segment|Proxy                              last(string $sortedField = 'id')
- * @method static Segment|Proxy                              random(array $attributes = [])
- * @method static Segment|Proxy                              randomOrCreate(array $attributes = [])
- * @method static SegmentRepository|ProxyRepositoryDecorator repository()
- * @method static Segment[]|Proxy[]                          all()
- * @method static Segment[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static Segment[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static Segment[]|Proxy[]                          findBy(array $attributes)
- * @method static Segment[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static Segment[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @method        Segment                                                   create(array|callable $attributes = [])
+ * @method static Segment                                                   createOne(array $attributes = [])
+ * @method static Segment                                                   find(object|array|mixed $criteria)
+ * @method static Segment                                                   findOrCreate(array $attributes)
+ * @method static Segment                                                   first(string $sortedField = 'id')
+ * @method static Segment                                                   last(string $sortedField = 'id')
+ * @method static Segment                                                   random(array $attributes = [])
+ * @method static Segment                                                   randomOrCreate(array $attributes = [])
+ * @method static SegmentRepository                                         repository()
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] all()
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] createMany(int $number, array|callable $attributes = [])
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] createSequence(iterable|callable $sequence)
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] findBy(array $attributes)
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] randomRange(int $min, int $max, array $attributes = [])
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] randomSet(int $number, array $attributes = [])
  */
 final class SegmentFactory extends StatementFactory
 {

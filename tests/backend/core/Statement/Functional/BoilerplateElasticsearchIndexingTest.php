@@ -47,11 +47,11 @@ class BoilerplateElasticsearchIndexingTest extends FunctionalTestCase
 
     public function testTransformUsesSubstitutingRecommendationAccessor(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'procedure'      => $boilerplate->getProcedure(),
             'recommendation' => "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen",
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
 
         $document = $this->sut->transform($segment, ['recommendation' => []]);

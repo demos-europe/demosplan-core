@@ -41,14 +41,14 @@ class DocxExporterGroupedNumberingTest extends FunctionalTestCase
     {
         // Arrange
         $procedure = ProcedureFactory::createOne();
-        new ExportFieldsConfiguration($procedure->_real());
+        new ExportFieldsConfiguration($procedure);
         $statements = StatementFactory::createMany(3, ['procedure' => $procedure]);
 
         $subgroupA = new StatementEntityGroup('A');
-        $subgroupA->setEntry('1', $statements[0]->_real());
-        $subgroupA->setEntry('2', $statements[1]->_real());
+        $subgroupA->setEntry('1', $statements[0]);
+        $subgroupA->setEntry('2', $statements[1]);
         $subgroupB = new StatementEntityGroup('B');
-        $subgroupB->setEntry('3', $statements[2]->_real());
+        $subgroupB->setEntry('3', $statements[2]);
         $root = new StatementEntityGroup('root');
         $root->setSubgroup('a', $subgroupA);
         $root->setSubgroup('b', $subgroupB);
@@ -66,10 +66,10 @@ class DocxExporterGroupedNumberingTest extends FunctionalTestCase
     {
         // Arrange
         $procedure = ProcedureFactory::createOne();
-        new ExportFieldsConfiguration($procedure->_real());
+        new ExportFieldsConfiguration($procedure);
         $statement = StatementFactory::createOne(['procedure' => $procedure]);
         $group = new StatementEntityGroup('A');
-        $group->setEntry('1', $statement->_real());
+        $group->setEntry('1', $statement);
         $root = new StatementEntityGroup('root');
         $root->setSubgroup('a', $group);
 

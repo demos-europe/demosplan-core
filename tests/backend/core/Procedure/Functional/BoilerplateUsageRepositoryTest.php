@@ -35,7 +35,7 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testAddUsagePersistsUsage(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplate($segment);
 
         // act
@@ -52,7 +52,7 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testAddUsageIsIdempotent(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplate($segment);
 
         // act
@@ -67,11 +67,11 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testAddUsagesPersistsUsageForEachSegment(): void
     {
         // arrange
-        $segmentA = SegmentFactory::createOne()->_real();
+        $segmentA = SegmentFactory::createOne();
         $segmentB = SegmentFactory::createOne([
             'parentStatementOfSegment' => $segmentA->getParentStatementOfSegment(),
             'procedure'                => $segmentA->getProcedure(),
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplate($segmentA);
 
         // act
@@ -85,7 +85,7 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testAddUsagesIsIdempotentPerPair(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplate($segment);
         $existingUsage = $this->sut->addUsage($boilerplate, $segment);
 
@@ -101,7 +101,7 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testAddUsagesDeduplicatesRepeatedSegmentsInInput(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplate($segment);
 
         // act
@@ -115,12 +115,12 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testGetUsagesForBoilerplateReturnsUsagesOrderedByExternId(): void
     {
         // arrange
-        $segmentB = SegmentFactory::createOne(['externId' => 'M100-2'])->_real();
+        $segmentB = SegmentFactory::createOne(['externId' => 'M100-2']);
         $segmentA = SegmentFactory::createOne([
             'externId'                 => 'M100-1',
             'parentStatementOfSegment' => $segmentB->getParentStatementOfSegment(),
             'procedure'                => $segmentB->getProcedure(),
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplate($segmentB);
         $this->linkByTag($boilerplate, $segmentB);
         $this->linkByTag($boilerplate, $segmentA);
@@ -137,11 +137,11 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testGetUsagesForBoilerplateExcludesDeletedSegments(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $deletedSegment = SegmentFactory::createOne([
             'parentStatementOfSegment' => $segment->getParentStatementOfSegment(),
             'procedure'                => $segment->getProcedure(),
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplate($segment);
         $this->linkByTag($boilerplate, $segment);
         $this->linkByTag($boilerplate, $deletedSegment);
@@ -161,11 +161,11 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testCountUsagesForBoilerplateExcludesDeletedSegments(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $deletedSegment = SegmentFactory::createOne([
             'parentStatementOfSegment' => $segment->getParentStatementOfSegment(),
             'procedure'                => $segment->getProcedure(),
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplate($segment);
         $this->linkByTag($boilerplate, $segment);
         $this->linkByTag($boilerplate, $deletedSegment);
@@ -180,7 +180,7 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
 
     public function testCountUsagesForBoilerplateWithoutUsagesIsZero(): void
     {
-        $boilerplate = $this->createBoilerplate(SegmentFactory::createOne()->_real());
+        $boilerplate = $this->createBoilerplate(SegmentFactory::createOne());
 
         static::assertSame(0, $this->sut->countUsagesForBoilerplate($boilerplate->getId()));
     }
@@ -188,15 +188,15 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testGetUsagesForBoilerplateInitializesPlaces(): void
     {
         // arrange
-        $firstSegment = SegmentFactory::createOne()->_real();
+        $firstSegment = SegmentFactory::createOne();
         $procedure = $firstSegment->getProcedure();
         $segments = [$firstSegment];
         foreach (['Prüfung', 'Abgeschlossen'] as $placeName) {
             $segments[] = SegmentFactory::createOne([
                 'parentStatementOfSegment' => $firstSegment->getParentStatementOfSegment(),
                 'procedure'                => $procedure,
-                'place'                    => PlaceFactory::createOne(['name' => $placeName, 'procedure' => $procedure])->_real(),
-            ])->_real();
+                'place'                    => PlaceFactory::createOne(['name' => $placeName, 'procedure' => $procedure]),
+            ]);
         }
         $boilerplate = $this->createBoilerplate($firstSegment);
         foreach ($segments as $segment) {
@@ -221,7 +221,7 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testGetUsagesForBoilerplateReturnsEmptyArrayWithoutUsages(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplate($segment);
 
         // act
@@ -234,12 +234,12 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testGetUsagesForBoilerplateExcludesUsagesWithoutTag(): void
     {
         // arrange
-        $linkedSegment = SegmentFactory::createOne()->_real();
+        $linkedSegment = SegmentFactory::createOne();
         $legacySegment = SegmentFactory::createOne([
             'parentStatementOfSegment' => $linkedSegment->getParentStatementOfSegment(),
             'procedure'                => $linkedSegment->getProcedure(),
             'recommendation'           => '<p>Kopierter Text ohne Verknüpfung</p>',
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplate($linkedSegment);
         $this->linkByTag($boilerplate, $linkedSegment);
         $this->sut->addUsage($boilerplate, $legacySegment);
@@ -255,17 +255,17 @@ class BoilerplateUsageRepositoryTest extends FunctionalTestCase
     public function testCountUsagesForBoilerplateExcludesUsagesWithoutTagAndTagsOfOtherBoilerplates(): void
     {
         // arrange
-        $linkedSegment = SegmentFactory::createOne()->_real();
+        $linkedSegment = SegmentFactory::createOne();
         $otherBoilerplate = $this->createBoilerplate($linkedSegment);
         $legacySegment = SegmentFactory::createOne([
             'parentStatementOfSegment' => $linkedSegment->getParentStatementOfSegment(),
             'procedure'                => $linkedSegment->getProcedure(),
             'recommendation'           => '<p>Kopierter Text ohne Verknüpfung</p>',
-        ])->_real();
+        ]);
         $segmentWithOtherTag = SegmentFactory::createOne([
             'parentStatementOfSegment' => $linkedSegment->getParentStatementOfSegment(),
             'procedure'                => $linkedSegment->getProcedure(),
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplate($linkedSegment);
         $this->linkByTag($boilerplate, $linkedSegment);
         $this->linkByTag($otherBoilerplate, $segmentWithOtherTag);

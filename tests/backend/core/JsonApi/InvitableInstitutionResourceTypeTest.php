@@ -57,12 +57,12 @@ class InvitableInstitutionResourceTypeTest extends FunctionalTestCase
 
         $ownTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new(['customer' => $currentCustomer]),
-        ])->_real();
+        ]);
         $foreignTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new([
                 'customer' => CustomerFactory::new(['subdomain' => 'other-customer-'.uniqid()]),
             ]),
-        ])->_real();
+        ]);
 
         $institution->addAssignedTag($ownTag);
         $institution->addAssignedTag($foreignTag);
@@ -92,10 +92,10 @@ class InvitableInstitutionResourceTypeTest extends FunctionalTestCase
 
         $keptTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new(['customer' => $currentCustomer]),
-        ])->_real();
+        ]);
         $removedTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new(['customer' => $currentCustomer]),
-        ])->_real();
+        ]);
 
         $institution->addAssignedTag($keptTag);
         $institution->addAssignedTag($removedTag);

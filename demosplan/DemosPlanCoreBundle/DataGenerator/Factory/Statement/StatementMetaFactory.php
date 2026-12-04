@@ -13,48 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement;
 
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementMeta;
-use demosplan\DemosPlanCoreBundle\Repository\StatementMetaRepository;
-use Doctrine\ORM\EntityRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<StatementMeta>
- *
- * @method        StatementMeta|Proxy                              create(array|callable $attributes = [])
- * @method static StatementMeta|Proxy                              createOne(array $attributes = [])
- * @method static StatementMeta|Proxy                              find(object|array|mixed $criteria)
- * @method static StatementMeta|Proxy                              findOrCreate(array $attributes)
- * @method static StatementMeta|Proxy                              first(string $sortedField = 'id')
- * @method static StatementMeta|Proxy                              last(string $sortedField = 'id')
- * @method static StatementMeta|Proxy                              random(array $attributes = [])
- * @method static StatementMeta|Proxy                              randomOrCreate(array $attributes = [])
- * @method static StatementMetaRepository|ProxyRepositoryDecorator repository()
- * @method static StatementMeta[]|Proxy[]                          all()
- * @method static StatementMeta[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static StatementMeta[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static StatementMeta[]|Proxy[]                          findBy(array $attributes)
- * @method static StatementMeta[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static StatementMeta[]|Proxy[]                          randomSet(int $number, array $attributes = [])
- *
- * @phpstan-method        StatementMeta&Proxy<StatementMeta> create(array|callable $attributes = [])
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> createOne(array $attributes = [])
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> find(object|array|mixed $criteria)
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> findOrCreate(array $attributes)
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> first(string $sortedField = 'id')
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> last(string $sortedField = 'id')
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> random(array $attributes = [])
- * @phpstan-method static StatementMeta&Proxy<StatementMeta> randomOrCreate(array $attributes = [])
- * @phpstan-method static ProxyRepositoryDecorator<StatementMeta, EntityRepository> repository()
- * @phpstan-method static list<StatementMeta&Proxy<StatementMeta>> all()
- * @phpstan-method static list<StatementMeta&Proxy<StatementMeta>> createMany(int $number, array|callable $attributes = [])
- * @phpstan-method static list<StatementMeta&Proxy<StatementMeta>> createSequence(iterable|callable $sequence)
- * @phpstan-method static list<StatementMeta&Proxy<StatementMeta>> findBy(array $attributes)
- * @phpstan-method static list<StatementMeta&Proxy<StatementMeta>> randomRange(int $min, int $max, array $attributes = [])
- * @phpstan-method static list<StatementMeta&Proxy<StatementMeta>> randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<StatementMeta>
  */
-final class StatementMetaFactory extends PersistentProxyObjectFactory
+final class StatementMetaFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {
