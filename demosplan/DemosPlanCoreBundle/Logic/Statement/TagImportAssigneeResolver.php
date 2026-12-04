@@ -45,8 +45,16 @@ class TagImportAssigneeResolver
 
     /**
      * Validates the assignees of all given rows before anything is persisted.
-     * Empty values are valid and result in no assignee. If the current user is not
-     * allowed to manage default assignees, the assignee values are ignored.
+     * Empty values are valid and result in no assignee.
+     *
+     * The permission 'feature_tag_default_assignee' decides whether the feature exists at all. It is only
+     * enabled in some projects. Without it the default assignee is hidden everywhere: the tag API does not
+     * expose the relationship, and neither the edit form nor the segmentation suggestion show it.
+     * Therefore the assignee column is ignored completely without the permission (no validation, no
+     * assignment, no error). Setting it anyway would store an assignee that is invisible and not editable
+     * in the UI, and nothing would read it.
+     * In practice this only matters if someone fills the column in a project without the feature. The
+     * example file has an empty assignee column, so unmodified uploads are not affected.
      *
      * @param array<int|string, array<string, mixed>> $tagRows
      *

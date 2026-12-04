@@ -34,10 +34,10 @@ class TagImportAssigneeResolverTest extends FunctionalTestCase
     private const UNKNOWN_EMAIL = 'nobody@example.com';
 
     private ?TagImportAssigneeResolver $sut = null;
-    private MockObject&PermissionsInterface $permissions;
-    private MockObject&PiiAwareLogger $piiLogger;
-    private MockObject&ProcedureService $procedureService;
-    private User $authorizedUser;
+    private (MockObject&PermissionsInterface)|null $permissions = null;
+    private (MockObject&PiiAwareLogger)|null $piiLogger = null;
+    private (MockObject&ProcedureService)|null $procedureService = null;
+    private ?User $authorizedUser = null;
 
     protected function setUp(): void
     {
