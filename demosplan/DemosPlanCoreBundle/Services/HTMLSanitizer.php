@@ -115,7 +115,9 @@ class HTMLSanitizer
         $config->set('HTML.DefinitionID', 'dplan purifier');
         $config->set('HTML.DefinitionRev', 3);
         $config->set('Attr.AllowedFrameTargets', ['_blank']);
-        $config->set('Attr.AllowedRel', ['noopener noreferrer nofollow']);
+        $config->set('Attr.AllowedRel', ['noopener', 'noreferrer', 'nofollow']);
+        // purifier defaults plus data:, which only passes for verified png, gif and jpeg content (images embedded by the ODT importer)
+        $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true, 'ftp' => true, 'nntp' => true, 'news' => true, 'tel' => true, 'data' => true]);
         $config->set('Cache.SerializerPath', $this->cacheDirectory);
         $def = $config->maybeGetRawHTMLDefinition();
 

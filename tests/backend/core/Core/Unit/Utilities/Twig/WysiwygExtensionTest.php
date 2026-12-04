@@ -92,6 +92,22 @@ class WysiwygExtensionTest extends UnitTestCase
         static::assertSame('<a>x</a>', $this->twigExtension->wysiwygFilter('<a href="javascript:alert(1)">x</a>'));
     }
 
+    public function testLinkRelIsKept(): void
+    {
+        $text = '<a href="https://example.com" rel="noopener noreferrer nofollow">l</a>';
+
+        static::assertSame($text, $this->twigExtension->wysiwygFilter($text));
+    }
+
+    public function testEmbeddedImagesAreKeptOnlyForImageContent(): void
+    {
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+        static::assertSame('<img src="'.$png.'" alt="x" />', $this->twigExtension->wysiwygFilter('<img src="'.$png.'" alt="x">', ['img']));
+        static::assertSame('', $this->twigExtension->wysiwygFilter('<img src="data:text/html;base64,PHNjcmlwdD4=" alt="x">', ['img']));
+        static::assertSame('<a>x</a>', $this->twigExtension->wysiwygFilter('<a href="data:text/html;base64,PHNjcmlwdD4=">x</a>'));
+    }
+
     public function testAccessibilityAndTestAttributesAreKept(): void
     {
         $text = '<a class="o-link--default" aria-label="Terms" data-cy="terms" href="/x"><i class="fa fa-external-link" aria-hidden="true"></i> label</a>';
