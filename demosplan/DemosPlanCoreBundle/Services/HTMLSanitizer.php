@@ -78,7 +78,7 @@ class HTMLSanitizer
             )
             ->implode('');
 
-        $text = strip_tags($text, $allowedTags);
+        $text = strip_tags((string) $text, $allowedTags);
         $text = $this->sanitizeCssForPhpWord($text);
 
         if ($purify) {
