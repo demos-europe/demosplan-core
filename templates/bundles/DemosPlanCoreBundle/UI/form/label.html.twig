@@ -44,7 +44,7 @@
     {% endif %}
     {% if dataCounterHint|default %}
         <p class="{{ 'lbl__hint'|prefixClass(omitPrefix)}}">
-            {{ dataCounterHint|wysiwyg('input') }}
+            {{ dataCounterHint|wysiwyg('input', false) }}
         </p>
     {% endif %}
 
