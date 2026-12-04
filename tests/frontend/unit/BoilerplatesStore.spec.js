@@ -8,12 +8,21 @@
  */
 
 import BoilerplatesStore from '@DpJs/store/procedure/Boilerplates'
+import { dpApi } from '@demos-europe/demosplan-ui'
 import { vi } from 'vitest'
+
+vi.mock('@demos-europe/demosplan-ui', async (importOriginal) => ({
+  ...await importOriginal(),
+  dpApi: { get: vi.fn() },
+}))
 
 describe('Boilerplates store', () => {
   beforeAll(() => {
     globalThis.Translator = {
       trans: vi.fn(key => key),
+    }
+    globalThis.Routing = {
+      getBaseUrl: vi.fn(() => ''),
     }
   })
 
@@ -65,6 +74,80 @@ describe('Boilerplates store', () => {
       expect(noGroup.boilerplates).toEqual([
         expect.objectContaining({ id: 'bp3', verified: true }),
       ])
+    })
+  })
+
+  describe('getBoilerplateEntries', () => {
+    it('returns an empty list if no boilerplates are present', () => {
+      const state = { boilerplates: {}, groups: [] }
+
+      expect(BoilerplatesStore.getters.getBoilerplateEntries(state)).toEqual([])
+    })
+
+    it('sorts groups and ungrouped boilerplates together, and the boilerplates within a group', () => {
+      const state = {
+        boilerplates: {
+          z: buildBoilerplate('z', { verified: false, groupId: 'group1' }),
+          y: buildBoilerplate('y', { verified: false, groupId: 'group1' }),
+          x: buildBoilerplate('x', { verified: false }),
+          a: buildBoilerplate('a', { verified: false }),
+        },
+        groups: [
+          { id: 'group1', attributes: { title: 'Title m' } },
+        ],
+      }
+
+      const entries = BoilerplatesStore.getters.getBoilerplateEntries(state)
+
+      expect(entries.map(entry => entry.id)).toEqual(['a', 'group1', 'x'])
+      expect(entries[1].isGroup).toBe(true)
+      expect(entries[1].boilerplates.map(bp => bp.id)).toEqual(['y', 'z'])
+    })
+  })
+
+  describe('getTagBoilerplateIds', () => {
+    const createContext = (requestFired = false) => ({
+      commit: vi.fn(),
+      state: { getTagBoilerplateIdsRequestFired: requestFired },
+    })
+
+    beforeEach(() => {
+      dpApi.get.mockReset()
+    })
+
+    it('stores only tags which are linked to a boilerplate', async () => {
+      const context = createContext()
+
+      dpApi.get.mockResolvedValue({
+        data: {
+          data: [
+            { id: 'tag1', attributes: { boilerplateId: 'bp1' } },
+            { id: 'tag2' },
+          ],
+        },
+      })
+
+      const result = await BoilerplatesStore.actions.getTagBoilerplateIds(context)
+
+      expect(result).toBe(true)
+      expect(context.commit).toHaveBeenCalledWith('setTagBoilerplateIds', { tag1: 'bp1' })
+    })
+
+    it('does not throw but resolves to false if the request fails', async () => {
+      const context = createContext()
+
+      dpApi.get.mockRejectedValue(new Error('Forbidden'))
+
+      await expect(BoilerplatesStore.actions.getTagBoilerplateIds(context)).resolves.toBe(false)
+      expect(context.commit).not.toHaveBeenCalledWith('setTagBoilerplateIds', expect.anything())
+    })
+
+    it('does not fire the request twice', async () => {
+      const context = createContext(true)
+
+      await BoilerplatesStore.actions.getTagBoilerplateIds(context)
+
+      expect(dpApi.get).not.toHaveBeenCalled()
     })
   })
 })
