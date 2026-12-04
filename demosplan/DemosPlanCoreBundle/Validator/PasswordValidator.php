@@ -43,13 +43,11 @@ class PasswordValidator
 
     public function validate(string $password): ConstraintViolationListInterface
     {
-        $passwordRequirements = new PasswordRequirements(null,
-            null,
-            null,
-            $this->passwordMinLength,
-            true,
-            $this->passwordRequireCaseDiff,
-            $this->passwordRequireNumbers
+        $passwordRequirements = new PasswordRequirements(
+            minLength: $this->passwordMinLength,
+            requireLetters: true,
+            requireCaseDiff: $this->passwordRequireCaseDiff,
+            requireNumbers: $this->passwordRequireNumbers,
         );
 
         return $this->validator->validate($password, $passwordRequirements);
