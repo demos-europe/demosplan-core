@@ -2105,37 +2105,28 @@
         },
         {
             "name": "demos-europe/ocx",
-            "version": "0.1.4",
+            "version": "0.1.5",
             "source": {
                 "type": "git",
-                "url": "git@github.com:demos-europe/ocx.git",
-                "reference": "2e1eb9c5da6bdc6aeb05ac980c51e8a41cd39135"
+                "url": "https://github.com/demos-europe/ocx.git",
+                "reference": "c997963bdcdf77727bedb986081665dbce2ba73b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/demos-europe/ocx/zipball/2e1eb9c5da6bdc6aeb05ac980c51e8a41cd39135",
-                "reference": "2e1eb9c5da6bdc6aeb05ac980c51e8a41cd39135",
+                "url": "https://api.github.com/repos/demos-europe/ocx/zipball/c997963bdcdf77727bedb986081665dbce2ba73b",
+                "reference": "c997963bdcdf77727bedb986081665dbce2ba73b",
                 "shasum": ""
             },
             "type": "library",
-            "archive": {
-                "exclude": [
-                    "/node_modules",
-                    "/tools",
-                    "/package.json",
-                    "/package-lock.json",
-                    "/redocly.yaml"
-                ]
-            },
             "license": [
                 "Apache-2.0 AND CC-BY-4.0"
             ],
             "description": "Open Consultation Exchange: JSON Schemas and OpenAPI description (data only)",
             "support": {
-                "source": "https://github.com/demos-europe/ocx/tree/0.1.4",
+                "source": "https://github.com/demos-europe/ocx/tree/0.1.5",
                 "issues": "https://github.com/demos-europe/ocx/issues"
             },
-            "time": "2026-12-03T15:30:12+00:00"
+            "time": "2026-12-04T07:46:38+00:00"
         },
         {
             "name": "doctrine/annotations",
