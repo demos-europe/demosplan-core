@@ -15,7 +15,14 @@ namespace Tests\Core\Core\Unit\EventListener;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Controller\APIController;
 use DemosEurope\DemosplanAddon\Response\APIResponse;
+use demosplan\DemosPlanCoreBundle\EventListener\AccessProcedureListener;
+use demosplan\DemosPlanCoreBundle\EventListener\ApcuClearEventSubscriber;
+use demosplan\DemosPlanCoreBundle\EventListener\CheckPermissionEventSubscriber;
+use demosplan\DemosPlanCoreBundle\EventListener\ConfigurePermissionsListener;
 use demosplan\DemosPlanCoreBundle\EventListener\ExceptionEventSubscriber;
+use demosplan\DemosPlanCoreBundle\EventListener\ExpirationTimestampRequestListener;
+use demosplan\DemosPlanCoreBundle\EventListener\ReadOnlyProcedureRedirectListener;
+use demosplan\DemosPlanCoreBundle\EventSubscriber\TwoFactorSetupEnforcementSubscriber;
 use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedException;
 use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
 use demosplan\DemosPlanCoreBundle\Exception\ResourceNotFoundException;
@@ -26,6 +33,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use ReflectionClass;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -109,7 +118,32 @@ class ExceptionEventSubscriberTest extends TestCase
         self::assertArrayHasKey(KernelEvents::EXCEPTION, $events);
         self::assertArrayHasKey(KernelEvents::CONTROLLER, $events);
         self::assertSame('handleException', $events[KernelEvents::EXCEPTION]);
-        self::assertSame('trackController', $events[KernelEvents::CONTROLLER]);
+        self::assertSame(['trackController', ExceptionEventSubscriber::TRACK_CONTROLLER_PRIORITY], $events[KernelEvents::CONTROLLER]);
+    }
+
+    /**
+     * The controller must be known before AccessProcedureListener and friends can throw.
+     */
+    public function testControllerIsTrackedBeforeApplicationControllerListeners(): void
+    {
+        $highestOtherPriority = max(
+            $this->attributePriority(ConfigurePermissionsListener::class),
+            $this->attributePriority(AccessProcedureListener::class),
+            $this->attributePriority(ReadOnlyProcedureRedirectListener::class),
+            $this->attributePriority(ExpirationTimestampRequestListener::class),
+            TwoFactorSetupEnforcementSubscriber::getSubscribedEvents()[KernelEvents::CONTROLLER][1],
+            CheckPermissionEventSubscriber::getSubscribedEvents()[KernelEvents::CONTROLLER][1],
+            ApcuClearEventSubscriber::getSubscribedEvents()[KernelEvents::CONTROLLER][1],
+        );
+
+        self::assertGreaterThan($highestOtherPriority, ExceptionEventSubscriber::TRACK_CONTROLLER_PRIORITY);
+    }
+
+    private function attributePriority(string $class): int
+    {
+        $attribute = (new ReflectionClass($class))->getAttributes(AsEventListener::class)[0]->newInstance();
+
+        return $attribute->priority;
     }
 
     // ========== API Controller Debug Mode Tests ==========

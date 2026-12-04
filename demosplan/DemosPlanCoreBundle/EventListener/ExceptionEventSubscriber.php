@@ -34,6 +34,8 @@ use function is_array;
 
 class ExceptionEventSubscriber implements EventSubscriberInterface
 {
+    final public const TRACK_CONTROLLER_PRIORITY = 255;
+
     /** @var LoggerInterface */
     protected $logger;
 
@@ -273,6 +275,10 @@ class ExceptionEventSubscriber implements EventSubscriberInterface
      */
     public static function getSubscribedEvents(): array
     {
-        return [KernelEvents::EXCEPTION => 'handleException', KernelEvents::CONTROLLER => 'trackController'];
+        return [
+            KernelEvents::EXCEPTION  => 'handleException',
+            // before any other controller listener that may throw, so API requests get an API error
+            KernelEvents::CONTROLLER => ['trackController', self::TRACK_CONTROLLER_PRIORITY],
+        ];
     }
 }
