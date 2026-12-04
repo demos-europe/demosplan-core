@@ -14,6 +14,7 @@ namespace Tests\Core\Core\Unit\Utilities\Twig;
 
 use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
 use demosplan\DemosPlanCoreBundle\Twig\Extension\WysiwygExtension;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -29,8 +30,8 @@ class WysiwygAttributeContextTest extends TestCase
 {
     public function testWysiwygIsEscapedInsideHtmlTags(): void
     {
-        $root = dirname(__DIR__, 7);
-        $templateDirs = array_merge([$root.'/templates'], glob($root.'/projects/*/templates', GLOB_ONLYDIR) ?: []);
+        $root = DemosPlanPath::getRootPath();
+        $templateDirs = array_merge([$root.'templates'], glob($root.'projects/*/templates', GLOB_ONLYDIR) ?: []);
 
         $violations = [];
         foreach ($templateDirs as $dir) {
@@ -41,7 +42,7 @@ class WysiwygAttributeContextTest extends TestCase
                 }
                 $source = file_get_contents($file->getPathname());
                 foreach ($this->findUnescapedAttributeUses($source) as $line) {
-                    $violations[] = substr($file->getPathname(), strlen($root) + 1).':'.$line;
+                    $violations[] = substr($file->getPathname(), strlen($root)).':'.$line;
                 }
             }
         }
