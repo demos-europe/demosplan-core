@@ -153,12 +153,6 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     protected $externId = '';
 
     /**
-     * @var string
-     */
-    #[ORM\Column(name: '_p_plis_id', type: 'string', length: 36, nullable: false, options: ['fixed' => true, 'default' => ''])]
-    protected $plisId = '';
-
-    /**
      * @var bool
      *
      * @deprecated Will be removed once the phase key system is fully replaced by ProcedurePhaseDefinition.
@@ -743,30 +737,6 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     public function getExternId()
     {
         return $this->externId;
-    }
-
-    /**
-     * Set pPlisId.
-     *
-     * @param string $plisId
-     *
-     * @return Procedure
-     */
-    public function setPlisId($plisId)
-    {
-        $this->plisId = $plisId;
-
-        return $this;
-    }
-
-    /**
-     * Get pPlisId.
-     *
-     * @return string
-     */
-    public function getPlisId()
-    {
-        return $this->plisId;
     }
 
     /**

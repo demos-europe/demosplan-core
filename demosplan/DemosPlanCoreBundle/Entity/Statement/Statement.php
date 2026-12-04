@@ -1224,19 +1224,6 @@ class Statement extends CoreEntity implements UuidEntityInterface, StatementInte
     }
 
     /**
-     * Get prioritySort.
-     *
-     * Rewrites emptystrings with "zzz" in order to move them last
-     * in sorted elasticsearch lists.
-     *
-     * @return string
-     */
-    public function getPrioritySort()
-    {
-        return '' == $this->priority ? 'zzz' : $this->priority;
-    }
-
-    /**
      * Add Priority Area.
      *
      * @param PriorityAreaInterface $priorityArea

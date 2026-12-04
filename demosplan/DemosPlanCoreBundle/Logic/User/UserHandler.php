@@ -34,7 +34,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteAddressesOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteDraftStatementsOfDepartmentException;
-use demosplan\DemosPlanCoreBundle\Exception\CouldNotDetachMasterToebOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotWipeDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\DepartmentNotFoundException;
@@ -156,7 +155,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
         private readonly FileService $fileService,
         private readonly GlobalConfigInterface $globalConfig,
         MailService $mailService,
-        private readonly MasterToebService $masterToebService,
         MessageBagInterface $messageBag,
         OrgaHandler $orgaHandler,
         OrgaService $orgaService,
@@ -1169,7 +1167,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             }
             $data = $this->validateActivationInfo($data);
 
-            return $this->userService->updateOrga($orgaId, $data, true);
+            return $this->userService->updateOrga($orgaId, $data);
         } catch (DuplicateSlugException $e) {
             $this->getMessageBag()->add('error', 'error.organisation.duplicated.slug', ['slug' => $e->getDuplicatedSlug()]);
         } catch (ViolationsException) {
@@ -1828,14 +1826,12 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
                 $successfulDeletedAddresses = $this->orgaService->deleteAddressesOfOrga($organisationId);
                 $successfulDeletedDraftStatements = $this->draftStatementService->deleteDraftStatementsOfOrga($organisationId);
                 $successfulRemovedSettings = $this->contentService->deleteSettingsOfOrga($organisationId);
-                $successfulDeletedMasterToebs = $this->masterToebService->detachMasterToebOfOrga($organisationId);
-                $successfulDeletedMasterToebMail = $this->procedureService->deleteInstitutionMailOfOrga($organisationId);
+                $successfulDeletedInstitutionMail = $this->procedureService->deleteInstitutionMailOfOrga($organisationId);
 
                 if ($successfulRemovedSettings
                     && $successfulDeletedAddresses
                     && $successfulDeletedDraftStatements
-                    && $successfulDeletedMasterToebs
-                    && $successfulDeletedMasterToebMail
+                    && $successfulDeletedInstitutionMail
                     && $successfulDeletedDepartments) {
                     $result = $this->orgaService->wipeOrganisation($organisationId);
                     if ($result instanceof Orga) {
@@ -1901,7 +1897,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             if ($department->getUsers()->isEmpty()) {
                 $this->userService->deleteAddressesOfDepartment($department);
                 $this->userService->deleteDraftStatementsOfDepartment($department);
-                $this->userService->detachMasterToebOfDepartment($department);
 
                 return $this->userService->wipeDepartment($department);
             }
@@ -1911,8 +1906,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             $this->logger->error('Fehler beim Löschen der Adressen: ', [$e]);
         } catch (CouldNotDeleteDraftStatementsOfDepartmentException $e) {
             $this->logger->error('Fehler beim Löschen der draftStatements: ', [$e]);
-        } catch (CouldNotDetachMasterToebOfDepartmentException $e) {
-            $this->logger->error('Fehler beim Lösen des Departments vom masterToeb Eintrage: ', [$e]);
         } catch (CouldNotWipeDepartmentException $e) {
             $this->logger->error('Fehler beim Löschen der Abteilung: ', [$e]);
         } catch (Exception $e) {

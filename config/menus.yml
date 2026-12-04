@@ -170,18 +170,6 @@ sidemenu:
                 permission: 'area_report_invitable_institutionlistchanges'
                 link_attributes:
                     data-cy: 'publicAgencyListChange'
-            invitable_institution_master_report:
-                label: 'invitable_institution.master.report'
-                path: 'DemosPlan_user_mastertoeblist_report'
-                permission: 'area_report_mastertoeblist'
-                link_attributes:
-                    data-cy: 'publicAgencyMasterReport'
-            invitable_institution_master_merge:
-                label: 'invitable_institution.master.merge'
-                path: 'DemosPlan_user_mastertoeblist_merge'
-                permission: 'area_merge_mastertoeblist'
-                link_attributes:
-                    data-cy: 'mergeMasterToebList'
             context_help:
                 label: 'contextual.help'
                 path: 'dplan_contextual_help_list'
@@ -230,7 +218,7 @@ submenu_templates:
         path: 'DemosPlan_procedure_member_index'
         child_paths: ['DemosPlan_procedure_member_add']
         path_params: ['procedure']
-        permission: [ 'area_admin_invitable_institution','area_report_mastertoeblist', 'area_invite_unregistered_public_agencies' ]
+        permission: [ 'area_admin_invitable_institution', 'area_invite_unregistered_public_agencies' ]
         link_attributes:
             data-cy: 'procedureMember'
     authorized_users:
@@ -330,7 +318,7 @@ submenu_procedures:
         path: 'DemosPlan_procedure_member_index'
         child_paths: ['DemosPlan_procedure_member_add']
         path_params: ['procedure']
-        permission: ['area_admin_invitable_institution','area_report_mastertoeblist', 'area_invite_unregistered_public_agencies']
+        permission: ['area_admin_invitable_institution', 'area_invite_unregistered_public_agencies']
         link_attributes:
             data-cy: 'procedureMember'
     authorized_users:

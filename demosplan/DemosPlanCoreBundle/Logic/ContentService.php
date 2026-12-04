@@ -434,17 +434,6 @@ class ContentService
                 $settingExists = true;
                 break;
                 /*
-                 * Timestamp wann das Protokoll der Änderungen der Mastertöbliste von
-                 * dem User das letzte mal gesehen wurde
-                 */
-            case 'reportMastertoebRead':
-                $putData = [
-                    'content' => (string) $data['content'],
-                    'userId'  => $data['userId'],
-                ];
-                $settingExists = true;
-                break;
-                /*
                  * Notification-Flag, wenn Verfahrensträger(Organisation) per Email
                  * über neue Statements informiert werden will
                  */

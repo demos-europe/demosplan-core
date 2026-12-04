@@ -573,10 +573,6 @@ class ProcedureRepository extends SluggedRepository implements ArrayInterface, O
             $procedure->setDeletedDate(Carbon::now());
         }
 
-        if (array_key_exists('plisId', $data)) {
-            $procedure->setPlisId($data['plisId']);
-        }
-
         if (array_key_exists('desc', $data)) {
             $procedure->setDesc($data['desc']);
         }
