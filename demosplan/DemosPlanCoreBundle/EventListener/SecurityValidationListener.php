@@ -153,8 +153,19 @@ class SecurityValidationListener implements EventSubscriberInterface
             }
         }
 
+        // OCX attachments are binary and streamed to disk, so their body is neither read nor checked here
+        if ($this->isOcxAttachmentUpload($request)) {
+            return false;
+        }
+
         // Raw body
         return str_contains($request->getContent(), "\0");
+    }
+
+    private function isOcxAttachmentUpload(Request $request): bool
+    {
+        return 'PUT' === $request->getMethod()
+            && 1 === preg_match('~^/ocx/v\d+/deliveries/[^/]+/attachments/[^/]+$~', $request->getPathInfo());
     }
 
     /**
