@@ -170,12 +170,6 @@ sidemenu:
                 permission: 'area_report_invitable_institutionlistchanges'
                 link_attributes:
                     data-cy: 'publicAgencyListChange'
-            invitable_institution_master:
-                label: 'invitable_institution.master'
-                path: 'DemosPlan_user_mastertoeblist'
-                permission: 'area_manage_mastertoeblist'
-                link_attributes:
-                    data-cy: 'publicAgencyMaster'
             invitable_institution_master_report:
                 label: 'invitable_institution.master.report'
                 path: 'DemosPlan_user_mastertoeblist_report'
