@@ -17,6 +17,7 @@ import {
   DpDatetimePicker,
   DpInput,
   DpModal,
+  DpMultiselect,
   DpTextArea,
   dpValidate,
 } from '@demos-europe/demosplan-ui'
@@ -42,12 +43,6 @@ const DpEditor = defineAsyncComponent(async () => {
   const { DpEditor } = await import('@demos-europe/demosplan-ui')
 
   return DpEditor
-})
-
-const DpMultiselect = defineAsyncComponent(async () => {
-  const { DpMultiselect } = await import('@demos-europe/demosplan-ui')
-
-  return DpMultiselect
 })
 
 const ExportSettings = defineAsyncComponent(() =>

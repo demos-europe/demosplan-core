@@ -69,7 +69,7 @@
         :placeholder="Translator.trans('search.three.signs')"
         required
         track-by="id"
-        :value="currentUserOrga"
+        :model-value="currentUserOrga"
         @select="changeUserOrga"
       >
         <template v-slot:option="{ props }">
@@ -124,7 +124,7 @@
         :options="allowedRolesForOrga"
         required
         track-by="id"
-        :value="localUser.relationships.roles.data"
+        :model-value="localUser.relationships.roles.data"
         @remove="removeRole"
         @select="addRole"
       >
