@@ -3,8 +3,7 @@ framework:
     assets: ~
     #esi: true
     secret: '%env(APP_SECRET)%'
-    # Enable once the remaining custom @*Constraint validator docblocks are migrated to #[*Constraint] attributes.
-    #annotations: false
+    annotations: false
     handle_all_throwables: true
     form: ~
     csrf_protection: ~
