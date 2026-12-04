@@ -21,6 +21,7 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Repository\OrgaRepository;
 use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use Exception;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Helper\Table;
@@ -30,11 +31,9 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
 use Symfony\Component\Console\Question\Question;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 
+#[AsCommand(name: 'dplan:data:register-orga-for-customer', description: 'Registers an existing Orga (and all its users with their existing roles) from a source customer into a target customer in the same project.')]
 class RegisterOrgaForCustomerCommand extends CoreCommand
 {
-    protected static $defaultName = 'dplan:data:register-orga-for-customer';
-    protected static $defaultDescription = 'Registers an existing Orga (and all its users with their existing roles) from a source customer into a target customer in the same project.';
-
     /**
      * @var QuestionHelper
      */
