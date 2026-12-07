@@ -38,7 +38,7 @@
           linkButton: true,
           headings: [3, 4]
         }"
-        :value="organisation.dataProtection || ''"
+        :model-value="organisation.dataProtection || ''"
       />
     </div>
 
@@ -65,7 +65,7 @@
           linkButton: true,
           headings: [3, 4]
         }"
-        :value="organisation.imprint || ''"
+        :model-value="organisation.imprint || ''"
       />
     </div>
 
