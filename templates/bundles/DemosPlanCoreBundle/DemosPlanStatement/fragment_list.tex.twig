@@ -1,7 +1,7 @@
 {% extends '@DemosPlanCore/DemosPlanCore/pdfexport.tex.twig' %}
 {% block demosplanbundlecontent %}
     % Überschrift
-    \section*{{ '{' }}{{ templateVars.titleTransKey|default("fragments")|trans|latex|wysiwyg }}{{ '}' }}
+    \section*{{ '{' }}{{ templateVars.titleTransKey|default("fragments")|trans|latex|wysiwyg([], false) }}{{ '}' }}
     {% for fragment in templateVars.fragments|default([]) %}
         {% include '@DemosPlanCore/DemosPlanStatement/fragment_list_entry.tex.twig' %}
     {% endfor %}

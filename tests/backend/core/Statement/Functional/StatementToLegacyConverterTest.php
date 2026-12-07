@@ -19,6 +19,8 @@ use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementToLegacyConverter;
 use Doctrine\Common\Collections\Collection;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class StatementToLegacyConverterTest extends FunctionalTestCase
 {
     private ?StatementToLegacyConverter $statementToLegacyConverter;
@@ -33,9 +35,9 @@ class StatementToLegacyConverterTest extends FunctionalTestCase
     {
         $procedure = ProcedureFactory::createOne();
         $settings = ProcedureSettingsFactory::createOne(['procedure' => $procedure]);
-        $procedure->setSettings($settings->_real());
-        $procedure->_save();
-        $statement = StatementFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure->setSettings($settings);
+        save($procedure);
+        $statement = StatementFactory::createOne(['procedure' => $procedure]);
         $legacyStatement = $this->statementToLegacyConverter->convert($statement);
 
         static::assertIsArray($legacyStatement);

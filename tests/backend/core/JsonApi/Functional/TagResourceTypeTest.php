@@ -25,6 +25,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\JsonApiTest;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class TagResourceTypeTest extends JsonApiTest
 {
     private const NEW_TAG_TITLE = 'Neues Schlagwort';
@@ -70,7 +72,7 @@ class TagResourceTypeTest extends JsonApiTest
             Response::HTTP_NO_CONTENT
         );
 
-        self::assertSame($user->getId(), $tag->_real()->getDefaultAssignee()?->getId());
+        self::assertSame($user->getId(), $tag->getDefaultAssignee()?->getId());
     }
 
     public function testRemoveDefaultAssignee(): void
@@ -80,8 +82,8 @@ class TagResourceTypeTest extends JsonApiTest
         $tagTopic = TagTopicFactory::createOne(['procedure' => $procedure]);
         $tag = TagFactory::createOne(['topic' => $tagTopic]);
         $assignedUser = UserFactory::createOne();
-        $tag->_real()->setDefaultAssignee($assignedUser->_real());
-        $tag->_save();
+        $tag->setDefaultAssignee($assignedUser);
+        save($tag);
         $this->enablePermissions([
             'area_admin_statements_tag',
             'feature_json_api_update',
@@ -111,7 +113,7 @@ class TagResourceTypeTest extends JsonApiTest
             Response::HTTP_NO_CONTENT
         );
 
-        self::assertNull($tag->_real()->getDefaultAssignee());
+        self::assertNull($tag->getDefaultAssignee());
     }
 
     #[DataProvider('successfulDescriptionUpdates')]

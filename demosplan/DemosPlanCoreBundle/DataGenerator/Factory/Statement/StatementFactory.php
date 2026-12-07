@@ -14,31 +14,14 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedurePhaseDefinitionFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
-use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
+
+use function Zenstruck\Foundry\Persistence\refresh;
 
 /**
- * @extends PersistentProxyObjectFactory<Statement>
- *
- * @method        Statement|Proxy                              create(array|callable $attributes = [])
- * @method static Statement|Proxy                              createOne(array $attributes = [])
- * @method static Statement|Proxy                              find(object|array|mixed $criteria)
- * @method static Statement|Proxy                              findOrCreate(array $attributes)
- * @method static Statement|Proxy                              first(string $sortedField = 'id')
- * @method static Statement|Proxy                              last(string $sortedField = 'id')
- * @method static Statement|Proxy                              random(array $attributes = [])
- * @method static Statement|Proxy                              randomOrCreate(array $attributes = [])
- * @method static StatementRepository|ProxyRepositoryDecorator repository()
- * @method static Statement[]|Proxy[]                          all()
- * @method static Statement[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static Statement[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static Statement[]|Proxy[]                          findBy(array $attributes)
- * @method static Statement[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static Statement[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Statement>
  */
-class StatementFactory extends PersistentProxyObjectFactory
+class StatementFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {
@@ -88,6 +71,14 @@ class StatementFactory extends PersistentProxyObjectFactory
             'title'              => self::faker()->text(4096),
             'toSendPerMail'      => false,
         ];
+    }
+
+    protected function initialize(): static
+    {
+        return $this->afterPersist(static function (Statement $statement): void {
+            // reload once so the postLoad listeners inject their services, as for entities read from the database
+            refresh($statement);
+        });
     }
 
     public function withProcedure(ProcedureFactory $procedure): self

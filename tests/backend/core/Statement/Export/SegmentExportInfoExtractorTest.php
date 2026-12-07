@@ -44,7 +44,7 @@ class SegmentExportInfoExtractorTest extends FunctionalTestCase
 
     public function testReadsTheFiltersWithADotInTheirName(): void
     {
-        $topic = TagTopicFactory::createOne()->_real();
+        $topic = TagTopicFactory::createOne();
         $tagA = TagFactory::createOne(['title' => 'Noise', 'topic' => $topic]);
         $tagB = TagFactory::createOne(['title' => 'Traffic', 'topic' => $topic]);
         $place = PlaceFactory::createOne(['name' => 'Review']);
@@ -114,7 +114,7 @@ class SegmentExportInfoExtractorTest extends FunctionalTestCase
     {
         $this->loginTestUser();
         $this->enablePermissions([CustomFieldFilter::PERMISSION]);
-        $customField = $this->createSegmentCustomField(ProcedureFactory::createOne()->_real(), 'Priority', ['High', 'Medium', 'Low']);
+        $customField = $this->createSegmentCustomField(ProcedureFactory::createOne(), 'Priority', ['High', 'Medium', 'Low']);
         [$high, , $low] = $this->getOptionIds($customField);
 
         $info = $this->extract(http_build_query(['customField' => [$customField->getId() => [$high, $low]]]));
@@ -127,7 +127,7 @@ class SegmentExportInfoExtractorTest extends FunctionalTestCase
     {
         $this->loginTestUser();
         $this->enablePermissions([CustomFieldFilter::PERMISSION]);
-        $customField = $this->createSegmentCustomField(ProcedureFactory::createOne()->_real(), 'Priority', ['High']);
+        $customField = $this->createSegmentCustomField(ProcedureFactory::createOne(), 'Priority', ['High']);
         [$high] = $this->getOptionIds($customField);
 
         $info = $this->extract(http_build_query(['customField' => [
@@ -142,7 +142,7 @@ class SegmentExportInfoExtractorTest extends FunctionalTestCase
     {
         $this->loginTestUser();
         $this->disablePermissions([CustomFieldFilter::PERMISSION]);
-        $customField = $this->createSegmentCustomField(ProcedureFactory::createOne()->_real(), 'Priority', ['High']);
+        $customField = $this->createSegmentCustomField(ProcedureFactory::createOne(), 'Priority', ['High']);
         [$high] = $this->getOptionIds($customField);
 
         $info = $this->extract(http_build_query(['customField' => [$customField->getId() => [$high]]]));

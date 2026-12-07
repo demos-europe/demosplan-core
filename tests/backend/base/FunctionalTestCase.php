@@ -61,8 +61,8 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
 use Symfony\Component\Yaml\Yaml;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Test\Factories;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 /**
  * Base class for functional tests.
@@ -71,7 +71,6 @@ use Zenstruck\Foundry\Test\Factories;
  */
 class FunctionalTestCase extends WebTestCase
 {
-    use Factories;
     use MonoKernelTrait;
     // use resetDatabase is currently actually done by liip. In case of removing liip, its necessary to enable this or using DAMA
 
@@ -783,16 +782,16 @@ class FunctionalTestCase extends WebTestCase
         string $idSuffix,
         string $internIdSuffix,
         string $submitterNameSuffix,
-    ): Statement|Proxy {
+    ): Statement {
         $statement = StatementFactory::createOne();
         $statement->setExternId("statement_extern_id_$idSuffix");
-        $statement->_save();
+        save($statement);
         $statement->setInternId("statement_intern_id_$internIdSuffix");
-        $statement->_save();
+        save($statement);
         $statement->getMeta()->setOrgaName(\DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface::ANONYMOUS_USER_NAME);
-        $statement->_save();
+        save($statement);
         $statement->getMeta()->setAuthorName("statement_author_name_$submitterNameSuffix");
-        $statement->_save();
+        save($statement);
 
         return $statement;
     }
@@ -801,19 +800,17 @@ class FunctionalTestCase extends WebTestCase
      * Creates a minimal test segment for use in tests.
      * Moved here to avoid code duplication across multiple test files.
      */
-    protected function createMinimalTestSegment(Statement|Proxy $parentStatement, string $submitterNameSuffix): Segment|Proxy
+    protected function createMinimalTestSegment(Statement $parentStatement, string $submitterNameSuffix): Segment
     {
         $segment = SegmentFactory::createOne([
-            'parentStatementOfSegment' => $parentStatement->_real(),
+            'parentStatementOfSegment' => $parentStatement,
             'orderInProcedure'         => 1,
         ]);
 
-        $segment->setPlace(PlaceFactory::createOne([])->_real());
-        $segment->_withoutAutoRefresh(function ($seg) use ($submitterNameSuffix) {
-            $seg->getMeta()->setAuthorName("segment_author_name_$submitterNameSuffix");
-        });
-        $segment->_save();
+        $segment->setPlace(PlaceFactory::createOne([]));
+        $segment->getMeta()->setAuthorName("segment_author_name_$submitterNameSuffix");
+        save($segment);
 
-        return $segment->_real();
+        return $segment;
     }
 }

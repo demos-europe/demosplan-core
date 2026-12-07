@@ -25,7 +25,6 @@ use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Exception;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class UserAccessControlTest extends FunctionalTestCase
 {
@@ -34,9 +33,9 @@ class UserAccessControlTest extends FunctionalTestCase
      */
     protected $sut;
 
-    private User|Proxy|null $testUser;
-    private Orga|Proxy|null $testOrga;
-    private Customer|Proxy|null $testCustomer;
+    private ?User $testUser;
+    private ?Orga $testOrga;
+    private ?Customer $testCustomer;
     private ?Role $testRole;
     private ?RoleHandler $roleHandler;
 
@@ -59,9 +58,9 @@ class UserAccessControlTest extends FunctionalTestCase
 
         // Act
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
@@ -72,9 +71,9 @@ class UserAccessControlTest extends FunctionalTestCase
         self::assertInstanceOf(UserAccessControl::class, $userAccessControl);
         self::assertNotNull($userAccessControl->getId());
         self::assertSame($permission, $userAccessControl->getPermission());
-        self::assertSame($this->testUser->_real(), $userAccessControl->getUser());
-        self::assertSame($this->testOrga->_real(), $userAccessControl->getOrganisation());
-        self::assertSame($this->testCustomer->_real(), $userAccessControl->getCustomer());
+        self::assertSame($this->testUser, $userAccessControl->getUser());
+        self::assertSame($this->testOrga, $userAccessControl->getOrganisation());
+        self::assertSame($this->testCustomer, $userAccessControl->getCustomer());
         self::assertSame($this->testRole, $userAccessControl->getRole());
     }
 
@@ -84,16 +83,16 @@ class UserAccessControlTest extends FunctionalTestCase
         $permission = 'feature_statement_bulk_edit';
 
         $userAccessControl1 = new UserAccessControl();
-        $userAccessControl1->setUser($this->testUser->_real());
-        $userAccessControl1->setOrganisation($this->testOrga->_real());
-        $userAccessControl1->setCustomer($this->testCustomer->_real());
+        $userAccessControl1->setUser($this->testUser);
+        $userAccessControl1->setOrganisation($this->testOrga);
+        $userAccessControl1->setCustomer($this->testCustomer);
         $userAccessControl1->setRole($this->testRole);
         $userAccessControl1->setPermission($permission);
 
         $userAccessControl2 = new UserAccessControl();
-        $userAccessControl2->setUser($this->testUser->_real());
-        $userAccessControl2->setOrganisation($this->testOrga->_real());
-        $userAccessControl2->setCustomer($this->testCustomer->_real());
+        $userAccessControl2->setUser($this->testUser);
+        $userAccessControl2->setOrganisation($this->testOrga);
+        $userAccessControl2->setCustomer($this->testCustomer);
         $userAccessControl2->setRole($this->testRole);
         $userAccessControl2->setPermission($permission);
 
@@ -111,9 +110,9 @@ class UserAccessControlTest extends FunctionalTestCase
     {
         // Arrange - Use manual entity creation for now due to factory issues
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission('feature_statement_bulk_edit');
 
@@ -128,9 +127,9 @@ class UserAccessControlTest extends FunctionalTestCase
         // Assert - Verify relationships are maintained
         self::assertNotNull($persistedUserAccessControl);
         self::assertSame('feature_statement_bulk_edit', $persistedUserAccessControl->getPermission());
-        self::assertSame($this->testUser->_real(), $persistedUserAccessControl->getUser());
-        self::assertSame($this->testOrga->_real(), $persistedUserAccessControl->getOrganisation());
-        self::assertSame($this->testCustomer->_real(), $persistedUserAccessControl->getCustomer());
+        self::assertSame($this->testUser, $persistedUserAccessControl->getUser());
+        self::assertSame($this->testOrga, $persistedUserAccessControl->getOrganisation());
+        self::assertSame($this->testCustomer, $persistedUserAccessControl->getCustomer());
         self::assertSame($this->testRole, $persistedUserAccessControl->getRole());
     }
 
@@ -141,16 +140,16 @@ class UserAccessControlTest extends FunctionalTestCase
         $permission = 'feature_statement_bulk_edit';
 
         // Act
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
         // Assert
-        self::assertSame($this->testUser->_real(), $userAccessControl->getUser());
-        self::assertSame($this->testOrga->_real(), $userAccessControl->getOrganisation());
-        self::assertSame($this->testCustomer->_real(), $userAccessControl->getCustomer());
+        self::assertSame($this->testUser, $userAccessControl->getUser());
+        self::assertSame($this->testOrga, $userAccessControl->getOrganisation());
+        self::assertSame($this->testCustomer, $userAccessControl->getCustomer());
         self::assertSame($this->testRole, $userAccessControl->getRole());
         self::assertSame($permission, $userAccessControl->getPermission());
     }
@@ -179,9 +178,9 @@ class UserAccessControlTest extends FunctionalTestCase
         $permission = 'feature_statement_bulk_edit';
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($differentOrga->_real()); // Different org
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($differentOrga); // Different org
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 

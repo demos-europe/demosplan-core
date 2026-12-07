@@ -20,7 +20,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureDeletionLogService;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureDeletionLogRepository;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class ProcedureDeletionLogServiceTest extends FunctionalTestCase
 {
@@ -28,7 +27,7 @@ class ProcedureDeletionLogServiceTest extends FunctionalTestCase
 
     private ?ProcedureDeletionLogRepository $repository = null;
 
-    private Procedure|Proxy|null $procedure = null;
+    private ?Procedure $procedure = null;
 
     private ?User $testUser = null;
 
@@ -48,7 +47,7 @@ class ProcedureDeletionLogServiceTest extends FunctionalTestCase
         $countBefore = $this->countEntries(ProcedureDeletionLog::class);
 
         // Act
-        $this->sut->logSoftDelete($this->procedure->_real(), $this->testUser);
+        $this->sut->logSoftDelete($this->procedure, $this->testUser);
 
         // Assert
         static::assertSame($countBefore + 1, $this->countEntries(ProcedureDeletionLog::class));
@@ -72,7 +71,7 @@ class ProcedureDeletionLogServiceTest extends FunctionalTestCase
         $countBefore = $this->countEntries(ProcedureDeletionLog::class);
 
         // Act
-        $this->sut->logHardDelete($this->procedure->_real());
+        $this->sut->logHardDelete($this->procedure);
 
         // Assert
         static::assertSame($countBefore + 1, $this->countEntries(ProcedureDeletionLog::class));

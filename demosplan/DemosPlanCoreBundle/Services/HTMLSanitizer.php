@@ -21,6 +21,8 @@ class HTMLSanitizer
      */
     private $cacheDirectory;
 
+    private HTMLPurifier_Config $purifierConfig;
+
     public function __construct(private readonly HTMLPurifier $htmlPurifier, string $cacheDirectory)
     {
         // uses local file, no need for flysystem
@@ -76,7 +78,7 @@ class HTMLSanitizer
             )
             ->implode('');
 
-        $text = strip_tags($text, $allowedTags);
+        $text = strip_tags((string) $text, $allowedTags);
         $text = $this->sanitizeCssForPhpWord($text);
 
         if ($purify) {
@@ -102,11 +104,20 @@ class HTMLSanitizer
 
     public function purify(string $text): string
     {
+        $this->purifierConfig ??= $this->createPurifierConfig();
+
+        return $this->htmlPurifier->purify($text, $this->purifierConfig);
+    }
+
+    private function createPurifierConfig(): HTMLPurifier_Config
+    {
         $config = HTMLPurifier_Config::createDefault();
         $config->set('HTML.DefinitionID', 'dplan purifier');
-        $config->set('HTML.DefinitionRev', 1);
+        $config->set('HTML.DefinitionRev', 3);
         $config->set('Attr.AllowedFrameTargets', ['_blank']);
-        $config->set('Attr.AllowedRel', ['noopener noreferrer nofollow']);
+        $config->set('Attr.AllowedRel', ['noopener', 'noreferrer', 'nofollow']);
+        // data: only passes for verified png, gif and jpeg content (images embedded by the ODT importer)
+        $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true, 'tel' => true, 'data' => true]);
         $config->set('Cache.SerializerPath', $this->cacheDirectory);
         $def = $config->maybeGetRawHTMLDefinition();
 
@@ -123,8 +134,13 @@ class HTMLSanitizer
                 'Flow', // allowed children
                 'Common', // attribute collection
             );
+            $def->addAttribute('i', 'aria-hidden', 'Enum#true,false');
+            $def->addAttribute('span', 'aria-hidden', 'Enum#true,false');
+            $def->addAttribute('a', 'aria-label', 'Text');
+            $def->addAttribute('a', 'data-cy', 'Text');
+            $def->addAttribute('span', 'data-cy', 'Text');
         }
 
-        return $this->htmlPurifier->purify($text, $config);
+        return $config;
     }
 }

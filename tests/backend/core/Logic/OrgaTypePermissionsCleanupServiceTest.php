@@ -51,8 +51,8 @@ class OrgaTypePermissionsCleanupServiceTest extends FunctionalTestCase
         $this->municipalityRole = $roleHandler->getRoleByCode(RoleInterface::PLANNING_AGENCY_ADMIN);
         $this->planningAgencyRole = $roleHandler->getRoleByCode(RoleInterface::PRIVATE_PLANNING_AGENCY);
 
-        $this->orga = OrgaFactory::createOne()->_real();
-        $this->user = UserFactory::createOne()->_real();
+        $this->orga = OrgaFactory::createOne();
+        $this->user = UserFactory::createOne();
         $this->user->setOrga($this->orga);
         $this->user->addDplanRole($this->municipalityRole);
         $this->user->addDplanRole($this->planningAgencyRole);

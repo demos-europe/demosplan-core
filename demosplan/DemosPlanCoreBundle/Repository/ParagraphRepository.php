@@ -91,42 +91,17 @@ class ParagraphRepository extends FluentRepository implements ArrayInterface, Ob
     }
 
     /**
-     * Get a the maximum order value of all paragraphs of one element.
-     *
-     * @param string $elementId
-     *
-     * @return int
-     *
-     * @throws Exception
+     * Highest paragraph order within the element, 0 if it has no paragraphs.
      */
-    public function getMaxOrderFromElement($elementId)
+    public function getMaxOrderFromElement(string $elementId): int
     {
-        try {
-            $em = $this->getEntityManager();
-            $queryBuilder = $em->createQueryBuilder()
-                ->select('p.order')
-                ->from(Paragraph::class, 'p')
-                ->where('p.element = :elementId')
-                ->setParameter('elementId', $elementId)
-                ->orderBy('p.order', 'desc')
-                ->setMaxResults(1);
-
-            $query = $queryBuilder->getQuery();
-
-            $result = $query->getResult();
-
-            $maxOrder = 0;
-            if (is_array($result) && array_key_exists(0, $result)) {
-                $maxOrder = $result[0]['order'];
-            } else {
-                $this->getLogger()->warning('could not get max paragraph order', ['result' => $result]);
-            }
-
-            return $maxOrder;
-        } catch (Exception $e) {
-            $this->logger->warning('getOrderFromElement failed Message: ', [$e]);
-            throw $e;
-        }
+        return (int) $this->getEntityManager()->createQueryBuilder()
+            ->select('MAX(p.order)')
+            ->from(Paragraph::class, 'p')
+            ->where('p.element = :elementId')
+            ->setParameter('elementId', $elementId)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     /**

@@ -16,32 +16,12 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Bookmark;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
-use demosplan\DemosPlanCoreBundle\Repository\BookmarkRepository;
-use Doctrine\ORM\EntityRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<Bookmark>
- *
- * @method        Bookmark|Proxy                              create(array|callable $attributes = [])
- * @method static Bookmark|Proxy                              createOne(array $attributes = [])
- * @method static Bookmark|Proxy                              find(object|array|mixed $criteria)
- * @method static Bookmark|Proxy                              findOrCreate(array $attributes)
- * @method static BookmarkRepository|ProxyRepositoryDecorator repository()
- * @method static Bookmark[]|Proxy[]                          all()
- * @method static Bookmark[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- *
- * @phpstan-method        Bookmark&Proxy<Bookmark> create(array|callable $attributes = [])
- * @phpstan-method static Bookmark&Proxy<Bookmark> createOne(array $attributes = [])
- * @phpstan-method static Bookmark&Proxy<Bookmark> find(object|array|mixed $criteria)
- * @phpstan-method static Bookmark&Proxy<Bookmark> findOrCreate(array $attributes)
- * @phpstan-method static ProxyRepositoryDecorator<Bookmark, EntityRepository> repository()
- * @phpstan-method static list<Bookmark&Proxy<Bookmark>> all()
- * @phpstan-method static list<Bookmark&Proxy<Bookmark>> createMany(int $number, array|callable $attributes = [])
+ * @extends PersistentObjectFactory<Bookmark>
  */
-final class BookmarkFactory extends PersistentProxyObjectFactory
+final class BookmarkFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

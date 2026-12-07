@@ -33,7 +33,7 @@ class AssessmentTableServiceOutputSingleStatementTest extends FunctionalTestCase
 
         $user = $this->loginTestUser();
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create(['orga' => $user->getOrga()])->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create(['orga' => $user->getOrga()]);
         $this->procedure = $procedure;
         $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure);
     }
@@ -55,7 +55,7 @@ class AssessmentTableServiceOutputSingleStatementTest extends FunctionalTestCase
         // Arrange
         $statement = $this->createStatement($this->procedure, 'old memo');
         /** @var Procedure $otherProcedure */
-        $otherProcedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $otherProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $otherStatement = $this->createStatement($otherProcedure, 'other memo');
 
         // Act
@@ -88,7 +88,7 @@ class AssessmentTableServiceOutputSingleStatementTest extends FunctionalTestCase
             'procedure' => $procedure,
             'original'  => $original,
             'memo'      => $memo,
-        ])->_real();
+        ]);
 
         return $statement;
     }

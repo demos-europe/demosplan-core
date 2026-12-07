@@ -49,8 +49,8 @@ class SegmentSentViaMailAutoDiffSkipTest extends FunctionalTestCase
 
     public function testTrackChangesOnNormalFieldSkipsSentViaMailWithoutError(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $segment->setRecommendation('original recommendation');
         $this->getEntityManager()->flush();
 
@@ -78,8 +78,8 @@ class SegmentSentViaMailAutoDiffSkipTest extends FunctionalTestCase
 
     public function testSentViaMailEntryIsDisplayableWithoutError(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
 
         // Write a sentViaMail audit entry, then render it through the display service.
         // Regression guard: sentViaMail is a synthetic field with no getter, so the

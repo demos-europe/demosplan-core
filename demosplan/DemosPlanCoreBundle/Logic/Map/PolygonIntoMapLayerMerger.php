@@ -86,7 +86,7 @@ class PolygonIntoMapLayerMerger
                         $color_rgb[0],
                         $color_rgb[1],
                         $color_rgb[2],
-                        127 - $style['fillOpacity'] * 127
+                        (int) round(127 - $style['fillOpacity'] * 127)
                     );
                     $radius = $style['pointRadius'] * 2 * $this->resFactor;
                     imagefilledellipse($image, $dst_x, $dst_y, $radius, $radius, $color);
@@ -99,9 +99,9 @@ class PolygonIntoMapLayerMerger
                         $color_rgb[0],
                         $color_rgb[1],
                         $color_rgb[2],
-                        127 - $style['strokeOpacity'] * 127
+                        (int) round(127 - $style['strokeOpacity'] * 127)
                     );
-                    imagesetthickness($image, $style['strokeWidth'] * $this->resFactor);
+                    imagesetthickness($image, (int) round($style['strokeWidth'] * $this->resFactor));
 
                     $pts = $geometry->getPoints();
                     $numPoints = is_countable($pts) ? count($pts) : 0;
@@ -122,11 +122,11 @@ class PolygonIntoMapLayerMerger
 
                 case 'POLYGON':
                     $color_rgb = $this->html2rgb($style['strokeColor']);
-                    $lineColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], 127 - $style['strokeOpacity'] * 127);
+                    $lineColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], (int) round(127 - $style['strokeOpacity'] * 127));
                     $color_rgb = $this->html2rgb($style['fillColor']);
-                    $fillColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], 127 - $style['fillOpacity'] * 127);
+                    $fillColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], (int) round(127 - $style['fillOpacity'] * 127));
 
-                    imagesetthickness($image, $style['strokeWidth'] * $this->resFactor);
+                    imagesetthickness($image, (int) round($style['strokeWidth'] * $this->resFactor));
 
                     $polyPts = [];
 
@@ -140,8 +140,8 @@ class PolygonIntoMapLayerMerger
                         $polyPts[] = $dst_y;
                     }
 
-                    imagepolygon($image, $polyPts, count($polyPts) / 2, $lineColor);
-                    imagefilledpolygon($image, $polyPts, count($polyPts) / 2, $fillColor);
+                    imagepolygon($image, $polyPts, $lineColor);
+                    imagefilledpolygon($image, $polyPts, $fillColor);
                     break;
             }
         }

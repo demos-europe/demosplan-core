@@ -37,6 +37,8 @@ use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\refresh;
+
 class TwoFactorSetupRequirementSubscriberTest extends FunctionalTestCase
 {
     protected ?TwoFactorSetupRequirementSubscriber $sut = null;
@@ -199,13 +201,13 @@ class TwoFactorSetupRequirementSubscriberTest extends FunctionalTestCase
             OrgaFactory::createOne([
                 'deleted'           => false,
                 'twoFactorRequired' => $twoFactorRequired,
-                'users'             => [$user->_real()],
+                'users'             => [$user],
             ]);
         }
 
-        $user->_refresh();
+        refresh($user);
 
-        return $user->_real();
+        return $user;
     }
 
     private function createOrga(bool $twoFactorRequired): Orga
@@ -213,6 +215,6 @@ class TwoFactorSetupRequirementSubscriberTest extends FunctionalTestCase
         return OrgaFactory::createOne([
             'deleted'           => false,
             'twoFactorRequired' => $twoFactorRequired,
-        ])->_real();
+        ]);
     }
 }
