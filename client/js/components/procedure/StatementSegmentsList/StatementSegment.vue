@@ -247,24 +247,24 @@
           {{ `${Translator.trans('version')}: ${recommendationVersionNumber}` }}
         </span>
       </div>
-      <segment-tags
+      <div
         v-if="isAssignedToMe && !isLocked"
-        :segment-id="segment.id"
-        :tags="segmentTags"
-        @update="updateSegmentTags"
-      />
-      <div v-if="isAssignedToMe && !isLocked">
+        class="bg-surface flex flex-col gap-3 p-3 rounded-sm shadow-sm"
+      >
+        <segment-tags
+          :segment-id="segment.id"
+          :tags="segmentTags"
+          @update="updateSegmentTags"
+        />
         <dp-checkbox
           :id="'showWorkflowFields_' + segment.id"
           v-model="showWorkflowFields"
           :label="{
+            bold: true,
             text: Translator.trans('workflow.change.assignee.place')
           }"
         />
-        <div
-          v-if="showWorkflowFields"
-          class="my-2"
-        >
+        <div v-if="showWorkflowFields">
           <dp-label
             class="mb-0.5 mt-2"
             :text="Translator.trans('assignee')"
@@ -342,13 +342,11 @@
           :id="`showAdditionalFields_${segment.id}`"
           v-model="showAdditionalFields"
           :label="{
+            bold: true,
             text: Translator.trans('fields.more.edit')
           }"
         />
-        <div
-          v-if="showAdditionalFields"
-          class="my-2"
-        >
+        <div v-if="showAdditionalFields">
           <dp-datepicker
             v-if="hasPermission('field_statement_deadline')"
             :id="`deadline_${segment.id}`"
