@@ -230,6 +230,13 @@ class ProcedureRepository extends SluggedRepository implements ArrayInterface, O
             $procedure = clone $procedureMaster;
             $procedure->setFiles(null);
             $procedure->setMasterTemplate(false);
+            // the shallow clone still shares the blueprint's phase entities
+            $procedure->setPhaseObject(new ProcedurePhase($procedureMaster->getPhaseObject()->getPhaseDefinition()));
+            $procedure->getPhaseObject()->copyValuesFromPhase($procedureMaster->getPhaseObject());
+            $procedure->setPublicParticipationPhaseObject(new ProcedurePhase($procedureMaster->getPublicParticipationPhaseObject()->getPhaseDefinition()));
+            $procedure->getPublicParticipationPhaseObject()->copyValuesFromPhase(
+                $procedureMaster->getPublicParticipationPhaseObject()
+            );
             $em->persist($procedure); // persist procedure to get new UUID()
             // Copy Blaupausen Proceduresettings
             $procedureSettings = clone $procedureMaster->getSettings();
@@ -269,13 +276,6 @@ class ProcedureRepository extends SluggedRepository implements ArrayInterface, O
             $procedure->setInitialSlug();
             $procedure->setXtaPlanId($data['xtaPlanId'] ?? '');
             $procedure->setElements(new ArrayCollection());
-
-            $procedure->setPhaseObject(new ProcedurePhase($procedureMaster->getPhaseObject()->getPhaseDefinition()));
-            $procedure->getPhaseObject()->copyValuesFromPhase($procedureMaster->getPhaseObject());
-            $procedure->setPublicParticipationPhaseObject(new ProcedurePhase($procedureMaster->getPublicParticipationPhaseObject()->getPhaseDefinition()));
-            $procedure->getPublicParticipationPhaseObject()->copyValuesFromPhase(
-                $procedureMaster->getPublicParticipationPhaseObject()
-            );
 
             if (array_key_exists('phaseDefinition', $data) && null !== $data['phaseDefinition']) {
                 $procedure->getPhaseObject()->setPhaseDefinition($data['phaseDefinition']);
