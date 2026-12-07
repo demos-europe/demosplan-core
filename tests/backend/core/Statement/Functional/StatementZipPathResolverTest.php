@@ -21,15 +21,14 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\Export\StatementZipPathResolver;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class StatementZipPathResolverTest extends FunctionalTestCase
 {
     private const DOCX_EXTENSION = '.docx';
 
-    private Statement|Proxy|null $testStatement;
+    private ?Statement $testStatement;
 
-    private StatementMeta|Proxy|null $testStatementeMeta;
+    private ?StatementMeta $testStatementeMeta;
 
     /**
      * @var StatementZipPathResolver
@@ -42,15 +41,15 @@ class StatementZipPathResolverTest extends FunctionalTestCase
         $this->sut = $this->getContainer()->get(StatementZipPathResolver::class);
         $this->testStatement = StatementFactory::createOne();
         $this->testStatementeMeta = StatementMetaFactory::createOne();
-        $this->testStatement->setMeta($this->testStatementeMeta->_real());
+        $this->testStatement->setMeta($this->testStatementeMeta);
     }
 
     public function testResolveWithTrueDuplicate(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->sut->resolve([
-            [$this->testStatement->_real(), false],
-            [$this->testStatement->_real(), false],
+            [$this->testStatement, false],
+            [$this->testStatement, false],
         ], '');
     }
 
@@ -70,8 +69,8 @@ class StatementZipPathResolverTest extends FunctionalTestCase
         static::assertTrue($internalStatement->isSubmittedByOrganisation());
 
         $statements = $this->sut->resolve([
-            [$externalStatement->_real(), $externalStatement->isSubmittedByCitizen() && $censorCitizenData],
-            [$internalStatement->_real(), $internalStatement->isSubmittedByOrganisation() && $censorInstitutionData],
+            [$externalStatement, $externalStatement->isSubmittedByCitizen() && $censorCitizenData],
+            [$internalStatement, $internalStatement->isSubmittedByOrganisation() && $censorInstitutionData],
         ]);
 
         foreach ($statements as $key => $statement) {
@@ -104,8 +103,8 @@ class StatementZipPathResolverTest extends FunctionalTestCase
         $censoredB = $this->isCensored($statementB, $censorCitizenData, $censorInstitutionData);
 
         $statements = $this->sut->resolve([
-            [$statementA->_real(), $censoredA],
-            [$statementB->_real(), $censoredB],
+            [$statementA, $censoredA],
+            [$statementB, $censoredB],
         ]);
 
         $expectedAKey = $censoredA
@@ -133,8 +132,8 @@ class StatementZipPathResolverTest extends FunctionalTestCase
         $censoredB = $this->isCensored($statementB, $censorCitizenData, $censorInstitutionData);
 
         $statements = $this->sut->resolve([
-            [$statementA->_real(), $censoredA],
-            [$statementB->_real(), $censoredB],
+            [$statementA, $censoredA],
+            [$statementB, $censoredB],
         ], '');
 
         $expectedAKey = 'statement-extern-id-xyz-statement-author-name-xyz-statement-intern-id-xyz-'.$statementA->getId().self::DOCX_EXTENSION;
@@ -154,15 +153,15 @@ class StatementZipPathResolverTest extends FunctionalTestCase
         ];
     }
 
-    private function isCensored(Statement|Proxy $statement, bool $censorCitizenData, bool $censorInstitutionData): bool
+    private function isCensored(Statement $statement, bool $censorCitizenData, bool $censorInstitutionData): bool
     {
         return ($censorCitizenData && $statement->isSubmittedByCitizen())
             || ($censorInstitutionData && $statement->isSubmittedByOrganisation());
     }
 
-    private function assertStatementAtKey(string $expectedKey, Statement|Proxy $statement, array $statements): void
+    private function assertStatementAtKey(string $expectedKey, Statement $statement, array $statements): void
     {
         self::assertArrayHasKey($expectedKey, $statements);
-        self::assertSame($statement->_real(), $statements[$expectedKey]);
+        self::assertSame($statement, $statements[$expectedKey]);
     }
 }

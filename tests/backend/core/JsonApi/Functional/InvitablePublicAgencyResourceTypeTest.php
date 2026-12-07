@@ -51,9 +51,9 @@ class InvitablePublicAgencyResourceTypeTest extends JsonApiTest
     {
         parent::setUp();
 
-        $this->currentCustomer = CustomerFactory::createOne(['subdomain' => 'invitable-'.uniqid()])->_real();
+        $this->currentCustomer = CustomerFactory::createOne(['subdomain' => 'invitable-'.uniqid()]);
         $this->getContainer()->get(GlobalConfigInterface::class)->setSubdomain($this->currentCustomer->getSubdomain());
-        $this->publicAgencyType = OrgaTypeFactory::createOne(['name' => OrgaTypeInterface::PUBLIC_AGENCY])->_real();
+        $this->publicAgencyType = OrgaTypeFactory::createOne(['name' => OrgaTypeInterface::PUBLIC_AGENCY]);
         $procedureReference = $this->getProcedureReference(LoadProcedureData::TESTPROCEDURE);
         $this->procedure = $this->getApiEntityManager()->find(Procedure::class, $procedureReference->getId());
         $this->user = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
@@ -71,7 +71,7 @@ class InvitablePublicAgencyResourceTypeTest extends JsonApiTest
         $withDeletedInstitutionUser = $this->createInvitableOrga(RoleInterface::PUBLIC_AGENCY_COORDINATION, deleted: true);
         $withRoleInAnotherCustomer = $this->createInvitableOrga(
             RoleInterface::PUBLIC_AGENCY_WORKER,
-            roleCustomer: CustomerFactory::createOne(['subdomain' => 'other-'.uniqid()])->_real()
+            roleCustomer: CustomerFactory::createOne(['subdomain' => 'other-'.uniqid()])
         );
 
         // Act
@@ -114,7 +114,7 @@ class InvitablePublicAgencyResourceTypeTest extends JsonApiTest
     {
         // Arrange
         $listed = $this->createInvitableOrga(null);
-        $this->createInvitableOrga(null, acceptedInCustomer: CustomerFactory::createOne(['subdomain' => 'other-'.uniqid()])->_real());
+        $this->createInvitableOrga(null, acceptedInCustomer: CustomerFactory::createOne(['subdomain' => 'other-'.uniqid()]));
 
         // Act
         $response = $this->executeListRequest(InvitablePublicAgencyResourceType::getName(), $this->user, $this->procedure);
@@ -181,19 +181,19 @@ class InvitablePublicAgencyResourceTypeTest extends JsonApiTest
         ?Customer $roleCustomer = null,
         ?Customer $acceptedInCustomer = null,
     ): Orga {
-        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true])->_real();
+        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true]);
         $statusInCustomer = OrgaStatusInCustomerFactory::createOne([
             'orga'     => $orga,
             'customer' => $acceptedInCustomer ?? $this->currentCustomer,
             'orgaType' => $this->publicAgencyType,
             'status'   => OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
             'showlist' => true,
-        ])->_real();
+        ]);
         $orga->addStatusInCustomer($statusInCustomer);
 
         if (null !== $roleCode) {
             $role = $this->getContainer()->get(RoleHandler::class)->getUserRolesByCodes([$roleCode])[0];
-            $user = UserFactory::createOne(['deleted' => $deleted])->_real();
+            $user = UserFactory::createOne(['deleted' => $deleted]);
             $orga->addUser($user);
             $user->addDplanrole($role, $roleCustomer ?? $this->currentCustomer);
         }

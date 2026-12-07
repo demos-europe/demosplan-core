@@ -53,8 +53,8 @@ class ProcedureExtensionTest extends FunctionalTestCase
         $internalDefinition = ProcedurePhaseDefinitionFactory::createOne(['audience' => 'internal']);
         $externalDefinition = ProcedurePhaseDefinitionFactory::createOne(['audience' => 'external']);
 
-        $procedure->getPhaseObject()->setPhaseDefinition($internalDefinition->_real());
-        $procedure->getPublicParticipationPhaseObject()->setPhaseDefinition($externalDefinition->_real());
+        $procedure->getPhaseObject()->setPhaseDefinition($internalDefinition);
+        $procedure->getPublicParticipationPhaseObject()->setPhaseDefinition($externalDefinition);
 
         static::assertSame($internalDefinition->getName(), $this->sut->getPhaseDefinitionName($procedure));
         static::assertSame($externalDefinition->getName(), $this->sut->getPhaseDefinitionName($procedure, 'public'));
@@ -66,8 +66,8 @@ class ProcedureExtensionTest extends FunctionalTestCase
         $procedure = $this->getProcedure();
         $internalDefinition = ProcedurePhaseDefinitionFactory::createOne(['audience' => 'internal']);
         $externalDefinition = ProcedurePhaseDefinitionFactory::createOne(['audience' => 'external']);
-        $procedure->getPhaseObject()->setPhaseDefinition($internalDefinition->_real());
-        $procedure->getPublicParticipationPhaseObject()->setPhaseDefinition($externalDefinition->_real());
+        $procedure->getPhaseObject()->setPhaseDefinition($internalDefinition);
+        $procedure->getPublicParticipationPhaseObject()->setPhaseDefinition($externalDefinition);
 
         $user = $this->fixtures->getReference(LoadUserData::TEST_USER_INVITABLE_INSTITUTION_ONLY);
         $this->createSut($user);

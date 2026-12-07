@@ -946,7 +946,7 @@ class FileService implements FileServiceInterface
      */
     protected function getAbsolutePath($path)
     {
-        if (str_starts_with($path, '.')) {
+        if (null !== $path && str_starts_with($path, '.')) {
             $path = realpath($this->globalConfig->getInstanceAbsolutePath().'/'.$path);
         }
 

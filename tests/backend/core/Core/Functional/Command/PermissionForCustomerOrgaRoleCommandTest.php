@@ -33,7 +33,8 @@ use InvalidArgumentException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
 {
@@ -41,15 +42,15 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
     private const CUSTOMER_PREFIX = 'Customer ';
     private const ROLE_PREFIX = 'Role ';
 
-    protected CustomerService|Proxy|null $customerService;
-    protected OrgaService|Proxy|null $orgaService;
-    protected RoleService|Proxy|null $roleService;
-    protected AccessControlService|Proxy|null $accessControlService;
-    protected RoleHandler|Proxy|null $roleHandler;
-    protected Orga|Proxy|null $testOrga;
-    protected Role|Proxy|null $testRole;
-    protected Customer|Proxy|null $testCustomer;
-    protected OrgaType|Proxy|null $testOrgaType;
+    protected ?CustomerService $customerService;
+    protected ?OrgaService $orgaService;
+    protected ?RoleService $roleService;
+    protected ?AccessControlService $accessControlService;
+    protected ?RoleHandler $roleHandler;
+    protected ?Orga $testOrga;
+    protected ?Role $testRole;
+    protected ?Customer $testCustomer;
+    protected ?OrgaType $testOrgaType;
 
     public function setUp(): void
     {
@@ -63,7 +64,7 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
 
         $this->testOrgaType = OrgaTypeFactory::createOne();
         $this->testOrgaType->setName(OrgaTypeInterface::PLANNING_AGENCY);
-        $this->testOrgaType->_save();
+        save($this->testOrgaType);
 
         $this->testCustomer = CustomerFactory::createOne();
         $this->testOrga = OrgaFactory::createOne();
@@ -116,7 +117,7 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
     protected function assertStringsInCommandOutput(CommandTester $commandTester, bool $dryRun, string $expectedMessage): void
     {
         $commandTester->execute([
-            'customerIds'        => $this->testCustomer->_real()->getId(),
+            'customerIds'        => $this->testCustomer->getId(),
             '--roles'            => $this->testRole->getId(),
             'permission'         => 'CREATE_PROCEDURES_PERMISSION',
             self::DRY_RUN_OPTION => $dryRun,
@@ -124,14 +125,14 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
 
         $output = $commandTester->getDisplay();
         $this->assertStringContainsString($expectedMessage, $output);
-        $this->assertStringContainsString(self::CUSTOMER_PREFIX.$this->testCustomer->_real()->getId().' '.$this->testCustomer->_real()->getName(), $output);
+        $this->assertStringContainsString(self::CUSTOMER_PREFIX.$this->testCustomer->getId().' '.$this->testCustomer->getName(), $output);
         $this->assertStringContainsString(self::ROLE_PREFIX.$this->testRole->getId().' '.$this->testRole->getName(), $output);
     }
 
     protected function assertStringsInCommandOutputWithOrga(CommandTester $commandTester, bool $dryRun, string $expectedMessage, string $orgaId): void
     {
         $commandTester->execute([
-            'customerIds'        => $this->testCustomer->_real()->getId(),
+            'customerIds'        => $this->testCustomer->getId(),
             '--roles'            => $this->testRole->getId(),
             'permission'         => 'CREATE_PROCEDURES_PERMISSION',
             'orgaId'             => $orgaId,
@@ -140,14 +141,14 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
 
         $output = $commandTester->getDisplay();
         $this->assertStringContainsString($expectedMessage, $output);
-        $this->assertStringContainsString(self::CUSTOMER_PREFIX.$this->testCustomer->_real()->getId().' '.$this->testCustomer->_real()->getName(), $output);
+        $this->assertStringContainsString(self::CUSTOMER_PREFIX.$this->testCustomer->getId().' '.$this->testCustomer->getName(), $output);
         $this->assertStringContainsString(self::ROLE_PREFIX.$this->testRole->getId().' '.$this->testRole->getName(), $output);
     }
 
     protected function assertStringArraysInCommandOutput(CommandTester $commandTester, bool $dryRun, string $expectedMessage): void
     {
         $commandTester->execute([
-            'customerIds'        => sprintf('%s,%s', $this->testCustomer->_real()->getId(), $this->testCustomer->_real()->getId()),
+            'customerIds'        => sprintf('%s,%s', $this->testCustomer->getId(), $this->testCustomer->getId()),
             '--roles'            => sprintf('%s,%s', $this->testRole->getId(), $this->testRole->getId()),
             'permission'         => 'CREATE_PROCEDURES_PERMISSION',
             self::DRY_RUN_OPTION => $dryRun,
@@ -155,7 +156,7 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
 
         $output = $commandTester->getDisplay();
         $this->assertStringContainsString($expectedMessage, $output);
-        $this->assertStringContainsString(self::CUSTOMER_PREFIX.$this->testCustomer->_real()->getId().' '.$this->testCustomer->_real()->getName(), $output);
+        $this->assertStringContainsString(self::CUSTOMER_PREFIX.$this->testCustomer->getId().' '.$this->testCustomer->getName(), $output);
         $this->assertStringContainsString(self::ROLE_PREFIX.$this->testRole->getId().' '.$this->testRole->getName(), $output);
     }
 
@@ -208,7 +209,7 @@ class PermissionForCustomerOrgaRoleCommandTest extends FunctionalTestCase
         $this->expectExceptionMessage('Organization with ID "invalid-org-id" not found');
 
         $commandTester->execute([
-            'customerIds'        => $this->testCustomer->_real()->getId(),
+            'customerIds'        => $this->testCustomer->getId(),
             '--roles'            => $this->testRole->getId(),
             'permission'         => 'CREATE_PROCEDURES_PERMISSION',
             'orgaId'             => 'invalid-org-id',

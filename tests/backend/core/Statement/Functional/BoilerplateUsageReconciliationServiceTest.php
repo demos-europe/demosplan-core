@@ -45,8 +45,8 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testSavingATagCreatesAUsageForASegment(): void
     {
-        $boilerplate = BoilerplateFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $boilerplate = BoilerplateFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($segment);
 
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
@@ -61,8 +61,8 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
     {
         // Confirms the BoilerplateUsage widening from Segment to StatementInterface|
         // SegmentInterface actually works end to end, not just at the type level.
-        $boilerplate = BoilerplateFactory::createOne()->_real();
-        $statement = StatementFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $boilerplate = BoilerplateFactory::createOne();
+        $statement = StatementFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($statement);
 
         $statement->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
@@ -74,8 +74,8 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testRemovingATagRemovesTheUsage(): void
     {
-        $boilerplate = BoilerplateFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $boilerplate = BoilerplateFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $this->entityManager->flush();
@@ -89,8 +89,8 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testResavingUnchangedTagDoesNotChurnTheUsage(): void
     {
-        $boilerplate = BoilerplateFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $boilerplate = BoilerplateFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($segment);
         $embedded = "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>";
         $segment->setRecommendation($embedded);
@@ -107,10 +107,10 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testMultipleTagsCreateIndependentUsagesAndRemovingOneLeavesTheOtherIntact(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $boilerplateA = BoilerplateFactory::createOne(['procedure' => $procedure])->_real();
-        $boilerplateB = BoilerplateFactory::createOne(['procedure' => $procedure])->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $boilerplateA = BoilerplateFactory::createOne(['procedure' => $procedure]);
+        $boilerplateB = BoilerplateFactory::createOne(['procedure' => $procedure]);
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation(
             "<dp-boilerplate boilerplate-id=\"{$boilerplateA->getId()}\"></dp-boilerplate>"
@@ -130,7 +130,7 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testTagReferencingNonExistentBoilerplateCreatesNoUsageAndDoesNotThrow(): void
     {
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $this->entityManager->refresh($segment);
 
         $segment->setRecommendation('<dp-boilerplate boilerplate-id="does-not-exist"></dp-boilerplate>');
@@ -141,9 +141,9 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testTagReferencingBoilerplateFromADifferentProcedureCreatesNoUsage(): void
     {
-        $foreignBoilerplate = BoilerplateFactory::createOne()->_real();
+        $foreignBoilerplate = BoilerplateFactory::createOne();
         // Segment belongs to a different procedure than the boilerplate it references.
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $this->entityManager->refresh($segment);
 
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$foreignBoilerplate->getId()}\"></dp-boilerplate>");
@@ -154,8 +154,8 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testForeignProcedureTagIsFrozenIntoTheBoilerplateTextWhenSaved(): void
     {
-        $foreignBoilerplate = BoilerplateFactory::createOne(['text' => '<p>Text of the foreign boilerplate</p>'])->_real();
-        $segment = SegmentFactory::createOne()->_real();
+        $foreignBoilerplate = BoilerplateFactory::createOne(['text' => '<p>Text of the foreign boilerplate</p>']);
+        $segment = SegmentFactory::createOne();
         $this->entityManager->refresh($segment);
 
         $segment->setRecommendation(
@@ -174,9 +174,9 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testOnlyTheForeignTagIsFrozenWhenSavedNextToATagOfTheSameProcedure(): void
     {
-        $foreignBoilerplate = BoilerplateFactory::createOne(['text' => '<p>Text of the foreign boilerplate</p>'])->_real();
-        $ownBoilerplate = BoilerplateFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $ownBoilerplate->getProcedure()])->_real();
+        $foreignBoilerplate = BoilerplateFactory::createOne(['text' => '<p>Text of the foreign boilerplate</p>']);
+        $ownBoilerplate = BoilerplateFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $ownBoilerplate->getProcedure()]);
         $this->entityManager->refresh($segment);
 
         $segment->setRecommendation(
@@ -196,8 +196,8 @@ class BoilerplateUsageReconciliationServiceTest extends FunctionalTestCase
 
     public function testTagOfTheSameProcedureIsKeptWhenSaved(): void
     {
-        $boilerplate = BoilerplateFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $boilerplate = BoilerplateFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($segment);
 
         $segment->setRecommendation("Hallo <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");

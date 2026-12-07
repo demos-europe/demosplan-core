@@ -212,7 +212,7 @@ class StatementDeleterTest extends FunctionalTestCase
         static::assertInstanceOf(StatementAttribute::class, $attributesOfStatement[0]);
 
         // delete Statement
-        $result = $this->sut->deleteStatementObject($testStatement->_real());
+        $result = $this->sut->deleteStatementObject($testStatement);
         static::assertTrue($result);
 
         // still the same of amount of counties/municipalities/priorityAreas in the DB
@@ -383,11 +383,11 @@ class StatementDeleterTest extends FunctionalTestCase
         $ooo = $this->createMinimalTestStatement('original', 'originalId', 'originalAuthor');
 
         // Set relationships without triggering foundry cascade issues
-        $testStatement->setOriginal($ooo->_real());
-        $ooo->_real()->setChildren([$testStatement]);
+        $testStatement->setOriginal($ooo);
+        $ooo->setChildren([$testStatement]);
 
         // Force persist using entity manager
-        $em->persist($ooo->_real());
+        $em->persist($ooo);
         $em->flush();
         $em->persist($testStatement);
         $em->flush();
