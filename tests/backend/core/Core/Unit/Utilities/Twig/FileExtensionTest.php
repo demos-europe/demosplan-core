@@ -364,4 +364,40 @@ class FileExtensionTest extends UnitTestCase
     {
         static::assertEquals($expected, $this->twigExtension->convertPhpiniShorthandvaluesToBytes($input));
     }
+
+    public function testServerUploadLimitUsesTusLimitWhenLower(): void
+    {
+        $sut = $this->createExtensionWithTusLimit(1024);
+
+        static::assertSame(1024, $sut->getServerUploadLimit());
+    }
+
+    public function testServerUploadLimitFallsBackToPhpIniWithoutTusLimit(): void
+    {
+        $sut = $this->createExtensionWithTusLimit(0);
+        $phpIniLimit = (int) $sut->convertPhpiniShorthandvaluesToBytes(ini_get('upload_max_filesize'));
+
+        static::assertSame($phpIniLimit, $sut->getServerUploadLimit());
+    }
+
+    public function testFileuploadLabelShowsTusLimit(): void
+    {
+        $sut = $this->createExtensionWithTusLimit(2 * 1024 * 1024);
+
+        $html = $sut->fileupload();
+
+        static::assertStringContainsString('2 MB', $html);
+        static::assertStringContainsString(':max-file-size="2097152"', $html);
+    }
+
+    private function createExtensionWithTusLimit(int $tusMaxUploadSize): FileExtension
+    {
+        return new FileExtension(
+            $this->getContainer(),
+            $this->getContainer()->get(Environment::class),
+            $this->getContainer()->get(FileService::class),
+            'Infinity',
+            $tusMaxUploadSize
+        );
+    }
 }
