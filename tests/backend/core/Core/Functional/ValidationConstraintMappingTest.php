@@ -24,6 +24,7 @@ use demosplan\DemosPlanCoreBundle\Constraint\ExclusiveProcedureOrProcedureTypeCo
 use demosplan\DemosPlanCoreBundle\Constraint\FormDefinitionConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\IsNotOriginalStatementConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\IsOriginalStatementConstraint;
+use demosplan\DemosPlanCoreBundle\Constraint\IsValidStatementAttachmentType;
 use demosplan\DemosPlanCoreBundle\Constraint\MatchingSubmitTypesConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\OriginalReferenceConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\PostcodeConstraint;
@@ -46,6 +47,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureBehaviorDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureCoupleToken;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureUiDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\StatementFormDefinition;
+use demosplan\DemosPlanCoreBundle\Entity\StatementAttachment;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\ConsultationToken;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
@@ -105,6 +107,7 @@ class ValidationConstraintMappingTest extends FunctionalTestCase
             'Statement similar submitters'               => [Statement::class, SimilarStatementSubmittersSameProcedureConstraint::class, null, 'manual_create'],
             'StatementMeta::orgaPostalCode'              => [StatementMeta::class, PostcodeConstraint::class, 'orgaPostalCode', Statement::IMPORT_VALIDATION],
             'User department'                            => [User::class, UserWithMatchingDepartmentInOrgaConstraint::class, null, Constraint::DEFAULT_GROUP],
+            'StatementAttachment::type'                  => [StatementAttachment::class, IsValidStatementAttachmentType::class, 'type', Constraint::DEFAULT_GROUP],
             'Video::file'                                => [Video::class, VideoFileConstraint::class, 'file', Constraint::DEFAULT_GROUP],
             'StatementIdsInProcedureVO'                  => [StatementIdsInProcedureVO::class, StatementIdsInProcedureConstraint::class, null, Constraint::DEFAULT_GROUP],
         ];

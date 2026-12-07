@@ -3,7 +3,8 @@ framework:
     assets: ~
     #esi: true
     secret: '%env(APP_SECRET)%'
-    annotations: false
+    # Enable once the remaining custom @*Constraint validator docblocks are migrated to #[*Constraint] attributes.
+    #annotations: false
     handle_all_throwables: true
     form: ~
     csrf_protection: ~
@@ -23,8 +24,7 @@ framework:
         cookie_samesite: '%cookie_samesite%'
         gc_maxlifetime: '%env(int:SESSION_LIFETIME)%'
 
-    fragments:       ~
-    #fragments: true
+    fragments: false
     http_method_override: false
     php_errors:
         log: true
