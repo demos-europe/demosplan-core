@@ -61,7 +61,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testPropagatesTextChangeToEveryLinkedSegment(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $first = $this->createLinkedSegment($boilerplate);
         $second = $this->createLinkedSegment($boilerplate);
 
@@ -93,7 +93,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testStillUpdatesWhenAnotherUserHasClaimedTheSegment(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $segment = $this->createLinkedSegment($boilerplate);
         $segment->setAssignee($this->getUserReference('testUser2'));
         $this->entityManager->flush();
@@ -107,7 +107,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testBoilerplateWithoutUsagesIsSavedWithoutVersionsOrReindexing(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $this->segmentPersister->expects(self::never())->method('replaceMany');
         $this->statementPersister->expects(self::never())->method('replaceMany');
 
@@ -120,7 +120,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testIgnoresDeletedSegments(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $segment = $this->createLinkedSegment($boilerplate);
         $segment->setDeleted(true);
         $this->entityManager->flush();
@@ -135,7 +135,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testRollsBackEverythingWhenWritingAHistoryEntryFails(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $boilerplateId = $boilerplate->getId();
         $segment = $this->createLinkedSegment($boilerplate);
         $segmentId = $segment->getId();
@@ -162,7 +162,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testKeepsTheSavedChangeAndLogsWhenReindexingFails(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $boilerplateId = $boilerplate->getId();
         $segment = $this->createLinkedSegment($boilerplate);
         $this->segmentPersister->method('replaceMany')->willThrowException(new Exception('elasticsearch down'));
@@ -184,7 +184,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testUpdatingTheTextThroughTheProcedureServicePropagatesIt(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $segment = $this->createLinkedSegment($boilerplate);
 
         $boilerplateVO = new BoilerplateVO($boilerplate);
@@ -201,7 +201,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testUpdatingOnlyTheTitleThroughTheProcedureServiceCreatesNoHistory(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['title' => 'Alter Titel', 'text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['title' => 'Alter Titel', 'text' => 'Alter Text']);
         $segment = $this->createLinkedSegment($boilerplate);
 
         $boilerplateVO = new BoilerplateVO($boilerplate);
@@ -221,7 +221,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
      */
     public function testStoredHistoryEntriesReverseToTheOriginalRenderedText(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Erster Absatz'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Erster Absatz']);
         $segment = $this->createLinkedSegment($boilerplate);
 
         $boilerplate->setText('Zweiter Absatz');
@@ -259,7 +259,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
      */
     public function testIndexedRecommendationContainsTheCurrentBoilerplateText(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $segment = $this->createLinkedSegment($boilerplate);
         $accessor = self::getContainer()->get(NullablePropertyAccessor::class);
 
@@ -299,7 +299,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testReindexesPlainStatementsWithTheStatementPersister(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $statement = $this->createLinkedStatement($boilerplate);
         $this->segmentPersister->expects(self::never())->method('replaceMany');
         $this->statementPersister->expects(self::once())->method('replaceMany')
@@ -318,7 +318,7 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     public function testReindexesSegmentsAndStatementsEachWithTheirOwnPersister(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Text']);
         $this->createLinkedSegment($boilerplate);
         $this->createLinkedStatement($boilerplate);
         $this->segmentPersister->expects(self::once())->method('replaceMany')
@@ -332,10 +332,11 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
 
     private function createLinkedStatement(Boilerplate $boilerplate): Statement
     {
-        $statement = StatementFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $statement = StatementFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($statement);
         $statement->setRecommendation("Vorher <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> nachher");
         $this->entityManager->flush();
+        $this->entityManager->refresh($boilerplate);
 
         return $statement;
     }
@@ -345,10 +346,11 @@ class BoilerplateTextChangePropagatorTest extends FunctionalTestCase
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation("Vorher <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> nachher");
         $this->entityManager->flush();
+        $this->entityManager->refresh($boilerplate);
 
         return $segment;
     }

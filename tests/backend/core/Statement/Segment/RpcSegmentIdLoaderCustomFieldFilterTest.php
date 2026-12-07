@@ -53,7 +53,7 @@ class RpcSegmentIdLoaderCustomFieldFilterTest extends FunctionalTestCase
         $this->nextExternId = 1;
         $this->loginTestUser();
         $this->enablePermissions(['feature_json_api_statement_segment', 'field_segments_custom_fields']);
-        $this->procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $this->procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         self::getContainer()->get(CurrentProcedureService::class)->setProcedure($this->procedure);
 
         $this->priority = $this->createSegmentCustomField($this->procedure, 'Priority', ['High', 'Medium', 'Low']);
@@ -286,12 +286,12 @@ class RpcSegmentIdLoaderCustomFieldFilterTest extends FunctionalTestCase
         $attributes = [
             'procedure'                => $this->procedure,
             'externId'                 => (string) $this->nextExternId++,
-            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $this->procedure])->_real(),
+            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $this->procedure]),
         ];
         if ([] !== $valuesByFieldId) {
             $attributes['customFields'] = $this->buildCustomFieldValues($valuesByFieldId);
         }
 
-        return SegmentFactory::createOne($attributes)->_real();
+        return SegmentFactory::createOne($attributes);
     }
 }

@@ -45,10 +45,10 @@ class TagTopicRepositoryTest extends FunctionalTestCase
         TagFactory::createOne(['topic' => $topic, 'title' => self::TAG_TITLE_WITHOUT_DESCRIPTION]);
         $newProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
 
-        $this->sut->copy($procedureTemplate->getId(), $newProcedure->_real());
+        $this->sut->copy($procedureTemplate->getId(), $newProcedure);
 
         $descriptionsByTitle = [];
-        foreach ($newProcedure->_real()->getTags() as $copiedTag) {
+        foreach ($newProcedure->getTags() as $copiedTag) {
             $descriptionsByTitle[$copiedTag->getTitle()] = $copiedTag->getDescription();
         }
         ksort($descriptionsByTitle);

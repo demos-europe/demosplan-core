@@ -46,16 +46,16 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     public function testReturnsSegmentRowWithAssigneePlaceAndLockState(): void
     {
         // arrange
-        $assignee = UserFactory::createOne(['firstname' => 'Motoko', 'lastname' => 'Kusanagi'])->_real();
+        $assignee = UserFactory::createOne(['firstname' => 'Motoko', 'lastname' => 'Kusanagi']);
         $segment = SegmentFactory::createOne([
             'externId' => 'M31-2',
             'assignee' => $assignee,
-        ])->_real();
+        ]);
         $place = PlaceFactory::createOne([
             'name'      => 'Abgeschlossen',
             'locked'    => true,
             'procedure' => $segment->getProcedure(),
-        ])->_real();
+        ]);
         $segment->setPlace($place);
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure());
         $this->linkByTag($boilerplate, $segment);
@@ -81,8 +81,8 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
         // arrange
         // disablePermissions() re-initialises all permissions and would drop the usage-list permission from setUp
         $this->currentUserService->getPermissions()->disablePermissions(['feature_segment_lock_by_workflow_place']);
-        $segment = SegmentFactory::createOne()->_real();
-        $place = PlaceFactory::createOne(['locked' => true, 'procedure' => $segment->getProcedure()])->_real();
+        $segment = SegmentFactory::createOne();
+        $place = PlaceFactory::createOne(['locked' => true, 'procedure' => $segment->getProcedure()]);
         $segment->setPlace($place);
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure());
         $this->linkByTag($boilerplate, $segment);
@@ -99,7 +99,7 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     public function testRecommendationShowsSubstitutedBoilerplateText(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure(), 'Inhalt des Textbausteins');
         // setRecommendation() reconciles the usage from the tag itself, so no explicit addUsage() here
         $segment->setRecommendation(
@@ -120,7 +120,7 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     public function testReturnsPlainStatementRowWithoutPlace(): void
     {
         // arrange
-        $statement = StatementFactory::createOne(['externId' => 'M40'])->_real();
+        $statement = StatementFactory::createOne(['externId' => 'M40']);
         $boilerplate = $this->createBoilerplateFor($statement->getProcedure());
         $this->linkByTag($boilerplate, $statement);
         $this->getEntityManager()->flush();
@@ -143,7 +143,7 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     {
         // arrange
         $this->disablePermissions(['feature_boilerplate_usage_list']);
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure());
         $this->linkByTag($boilerplate, $segment);
         $this->getEntityManager()->flush();
@@ -158,10 +158,10 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     public function testReturnsEmptyArrayForBoilerplateOfAnotherProcedure(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure());
         $this->linkByTag($boilerplate, $segment);
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
         $this->getEntityManager()->flush();
 
         // act
@@ -175,7 +175,7 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     {
         // arrange
         $this->disablePermissions(['feature_boilerplate_usage_list']);
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure());
         $this->linkByTag($boilerplate, $segment);
         $this->getEntityManager()->flush();
@@ -187,10 +187,10 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     public function testUsageCountIsZeroForNewAndForeignBoilerplate(): void
     {
         // arrange
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $boilerplate = $this->createBoilerplateFor($segment->getProcedure());
         $this->linkByTag($boilerplate, $segment);
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
         $this->getEntityManager()->flush();
 
         // act & assert
@@ -201,12 +201,12 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
     public function testIgnoresLegacyUsageWithoutTagInRowsAndCount(): void
     {
         // arrange
-        $linkedSegment = SegmentFactory::createOne()->_real();
+        $linkedSegment = SegmentFactory::createOne();
         $legacySegment = SegmentFactory::createOne([
             'parentStatementOfSegment' => $linkedSegment->getParentStatementOfSegment(),
             'procedure'                => $linkedSegment->getProcedure(),
             'recommendation'           => '<p>Kopierter Text ohne Verknüpfung</p>',
-        ])->_real();
+        ]);
         $boilerplate = $this->createBoilerplateFor($linkedSegment->getProcedure());
         $this->linkByTag($boilerplate, $linkedSegment);
         $this->boilerplateUsageRepository->addUsage($boilerplate, $legacySegment);
@@ -224,7 +224,7 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
 
     private function createBoilerplateFor(object $procedure, string $text = 'Textbaustein'): Boilerplate
     {
-        return BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => $text])->_real();
+        return BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => $text]);
     }
 
     /**
@@ -239,5 +239,6 @@ class BoilerplateUsageDisplayTest extends FunctionalTestCase
         );
         $this->getEntityManager()->flush();
         $this->boilerplateUsageRepository->addUsage($boilerplate, $statementOrSegment);
+        $this->getEntityManager()->refresh($boilerplate);
     }
 }

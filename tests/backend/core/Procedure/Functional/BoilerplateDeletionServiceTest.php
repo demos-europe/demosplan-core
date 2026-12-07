@@ -67,16 +67,17 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
 
     public function testMaterializesSingleUsageAndDeletesTheBoilerplate(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $boilerplateId = $boilerplate->getId();
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation("Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate> mit Grüßen");
         $this->entityManager->flush();
 
+        $this->entityManager->refresh($boilerplate);
         $result = $this->sut->materializeAndDelete($boilerplate);
 
         static::assertTrue($result);
@@ -105,16 +106,17 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
         $boilerplate = BoilerplateFactory::createOne([
             'title' => 'Mein Textbaustein',
             'text'  => 'Aktueller Textbausteininhalt',
-        ])->_real();
+        ]);
         $boilerplateId = $boilerplate->getId();
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate>");
         $this->entityManager->flush();
 
+        $this->entityManager->refresh($boilerplate);
         $this->sut->materializeAndDelete($boilerplate);
 
         $recommendationChanges = $this->getEntries(
@@ -135,18 +137,19 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
 
     public function testMaterializesEveryUsageOfAMultiplyUsedBoilerplate(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Gemeinsamer Inhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Gemeinsamer Inhalt']);
         $boilerplateId = $boilerplate->getId();
         $procedure = $boilerplate->getProcedure();
         $statement = StatementFactory::new(['procedure' => $procedure]);
-        $segmentA = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement])->_real();
-        $segmentB = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement])->_real();
+        $segmentA = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement]);
+        $segmentB = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement]);
         $this->entityManager->refresh($segmentA);
         $this->entityManager->refresh($segmentB);
         $segmentA->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate>");
         $segmentB->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate>");
         $this->entityManager->flush();
 
+        $this->entityManager->refresh($boilerplate);
         $result = $this->sut->materializeAndDelete($boilerplate);
 
         static::assertTrue($result);
@@ -157,15 +160,15 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
 
     public function testMaterializesOnlyTheTargetBoilerplateLeavingOtherTagsLiveInTheSameRecommendation(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $boilerplateToDelete = BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => 'Wird geloescht'])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $boilerplateToDelete = BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => 'Wird geloescht']);
         $boilerplateToDeleteId = $boilerplateToDelete->getId();
-        $boilerplateToKeep = BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => 'Bleibt verknuepft'])->_real();
+        $boilerplateToKeep = BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => 'Bleibt verknuepft']);
         $boilerplateToKeepId = $boilerplateToKeep->getId();
         $segment = SegmentFactory::createOne([
             'procedure'                => $procedure,
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $procedure]),
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation(
             "A: <dp-boilerplate boilerplate-id=\"{$boilerplateToDeleteId}\"></dp-boilerplate>, "
@@ -173,6 +176,7 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
         );
         $this->entityManager->flush();
 
+        $this->entityManager->refresh($boilerplateToDelete);
         $result = $this->sut->materializeAndDelete($boilerplateToDelete);
 
         static::assertTrue($result);
@@ -190,9 +194,10 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
 
     public function testDeletesImmediatelyWhenTheBoilerplateHasNoUsages(): void
     {
-        $boilerplate = BoilerplateFactory::createOne()->_real();
+        $boilerplate = BoilerplateFactory::createOne();
         $boilerplateId = $boilerplate->getId();
 
+        $this->entityManager->refresh($boilerplate);
         $result = $this->sut->materializeAndDelete($boilerplate);
 
         static::assertTrue($result);
@@ -201,13 +206,14 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
 
     public function testWorksForAPlainStatementUsageNotOnlySegments(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Inhalt fuer Statement'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Inhalt fuer Statement']);
         $boilerplateId = $boilerplate->getId();
-        $statement = StatementFactory::createOne(['procedure' => $boilerplate->getProcedure()])->_real();
+        $statement = StatementFactory::createOne(['procedure' => $boilerplate->getProcedure()]);
         $this->entityManager->refresh($statement);
         $statement->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate>");
         $this->entityManager->flush();
 
+        $this->entityManager->refresh($boilerplate);
         $result = $this->sut->materializeAndDelete($boilerplate);
 
         static::assertTrue($result);
@@ -222,18 +228,19 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
      */
     public function testLegacyUsageWithoutATagLeavesTheTextAndHistoryUntouched(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $boilerplateId = $boilerplate->getId();
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation('Direkt eingefuegter Text ohne Referenz');
         $this->entityManager->persist(new BoilerplateUsage($boilerplate, $segment));
         $this->entityManager->flush();
         $this->entityManager->refresh($boilerplate);
 
+        $this->entityManager->refresh($boilerplate);
         $result = $this->sut->materializeAndDelete($boilerplate);
 
         static::assertTrue($result);
@@ -266,13 +273,13 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
      */
     public function testAbortsTheEntireDeletionWhenMaterializingOneUsageFails(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Gemeinsamer Inhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Gemeinsamer Inhalt']);
         $boilerplateId = $boilerplate->getId();
         $procedure = $boilerplate->getProcedure();
         $statement = StatementFactory::new(['procedure' => $procedure]);
-        $segmentA = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement])->_real();
-        $segmentB = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement])->_real();
-        $segmentC = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement])->_real();
+        $segmentA = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement]);
+        $segmentB = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement]);
+        $segmentC = SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $statement]);
         foreach ([$segmentA, $segmentB, $segmentC] as $segment) {
             $this->entityManager->refresh($segment);
             $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate>");
@@ -311,6 +318,7 @@ class BoilerplateDeletionServiceTest extends FunctionalTestCase
         );
 
         try {
+            $this->entityManager->refresh($boilerplate);
             $sutWithFailingCollaborator->materializeAndDelete($boilerplate);
             self::fail('Expected the simulated failure to propagate.');
         } catch (Exception) {

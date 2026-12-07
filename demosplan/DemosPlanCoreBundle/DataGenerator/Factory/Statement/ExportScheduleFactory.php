@@ -14,31 +14,12 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement;
 
 use DateTime;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\ExportSchedule;
-use demosplan\DemosPlanCoreBundle\Repository\ScheduledExportRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<ExportSchedule>
- *
- * @method        ExportSchedule|Proxy                               create(array|callable $attributes = [])
- * @method static ExportSchedule|Proxy                               createOne(array $attributes = [])
- * @method static ExportSchedule|Proxy                               find(object|array|mixed $criteria)
- * @method static ExportSchedule|Proxy                               findOrCreate(array $attributes)
- * @method static ExportSchedule|Proxy                               first(string $sortedField = 'id')
- * @method static ExportSchedule|Proxy                               last(string $sortedField = 'id')
- * @method static ExportSchedule|Proxy                               random(array $attributes = [])
- * @method static ExportSchedule|Proxy                               randomOrCreate(array $attributes = [])
- * @method static ScheduledExportRepository|ProxyRepositoryDecorator repository()
- * @method static ExportSchedule[]|Proxy[]                           all()
- * @method static ExportSchedule[]|Proxy[]                           createMany(int $number, array|callable $attributes = [])
- * @method static ExportSchedule[]|Proxy[]                           createSequence(iterable|callable $sequence)
- * @method static ExportSchedule[]|Proxy[]                           findBy(array $attributes)
- * @method static ExportSchedule[]|Proxy[]                           randomRange(int $min, int $max, array $attributes = [])
- * @method static ExportSchedule[]|Proxy[]                           randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<ExportSchedule>
  */
-final class ExportScheduleFactory extends PersistentProxyObjectFactory
+final class ExportScheduleFactory extends PersistentObjectFactory
 {
     protected function defaults(): array
     {

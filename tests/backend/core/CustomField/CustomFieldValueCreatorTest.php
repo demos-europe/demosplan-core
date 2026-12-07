@@ -22,7 +22,6 @@ use demosplan\DemosPlanCoreBundle\Utils\CustomField\Enum\CustomFieldSupportedEnt
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 /**
  * Tests the updateOrAddCustomFieldValues method which stores custom field values.
@@ -48,7 +47,7 @@ class CustomFieldValueCreatorTest extends FunctionalTestCase
     {
         // Arrange
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::segment->value)
             ->asRadioButton('Priority', options: ['High', 'Medium', 'Low'])
             ->create();
@@ -85,7 +84,7 @@ class CustomFieldValueCreatorTest extends FunctionalTestCase
     {
         // Arrange
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asMultiSelect('Tags', options: ['Environment', 'Traffic', 'Housing'], isRequired: false)
             ->create();
@@ -117,7 +116,7 @@ class CustomFieldValueCreatorTest extends FunctionalTestCase
         $this->commonCustomFieldValueAssertions($customField, $result);
     }
 
-    private function commonCustomFieldValueAssertions(CustomFieldConfiguration|Proxy $customField, CustomFieldValuesList $result)
+    private function commonCustomFieldValueAssertions(CustomFieldConfiguration $customField, CustomFieldValuesList $result)
     {
         // Assert
         static::assertInstanceOf(CustomFieldValuesList::class, $result);
@@ -134,7 +133,7 @@ class CustomFieldValueCreatorTest extends FunctionalTestCase
     {
         // Arrange
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asMultiSelect('Favourite pets', options: ['Cat', 'Dog', 'Hamster', 'Parrot'], isRequired: false)
             ->create();
@@ -216,7 +215,7 @@ class CustomFieldValueCreatorTest extends FunctionalTestCase
         callable $fieldCreator,
     ): void {
         $factory = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity($targetEntity);
 
         $customField = $fieldCreator($factory, $testData);
