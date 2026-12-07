@@ -6,6 +6,9 @@
 
 ## UNRELEASED
 
+## v4.69.2 (2026-12-07)
+- Security dependency updates
+
 ## v4.69.1 (2026-11-19)
 - Security update: PHP 8.4.28 and nginx 1.30.7
 
