@@ -42,7 +42,9 @@ class TagListCsvExporterTest extends TestCase
     {
         $tagWithBoilerplate = $this->createTag('Positiv, Zustimmung', 'Text wird übernommen.');
         $tagWithoutBoilerplate = $this->createTag('Negativ, Ablehnung', null);
-        $tagTopic = $this->createTagTopic('Grundtenor der Stellungnahme', [$tagWithBoilerplate, $tagWithoutBoilerplate]);
+        $tagWithDescription = $this->createTag('Neutral, keine Stellungnahme', null);
+        $tagWithDescription->method('getDescription')->willReturn('Dies ist eine Beschreibung.');
+        $tagTopic = $this->createTagTopic('Grundtenor der Stellungnahme', [$tagWithBoilerplate, $tagWithoutBoilerplate, $tagWithDescription]);
 
         $csv = $this->sut->export([$tagTopic]);
 
@@ -51,7 +53,7 @@ class TagListCsvExporterTest extends TestCase
         $reader->setHeaderOffset(0);
 
         static::assertSame(
-            ['topic', 'tag.list.export.column.tag.name', 'tag.list.export.column.has.boilerplate', 'tag.list.export.column.boilerplate.text'],
+            ['topic', 'tag.list.export.column.tag.name', 'tag.list.export.column.has.boilerplate', 'tag.list.export.column.boilerplate.text', 'description'],
             $reader->getHeader()
         );
 
@@ -62,6 +64,7 @@ class TagListCsvExporterTest extends TestCase
             'tag.list.export.column.tag.name'               => 'Positiv, Zustimmung',
             'tag.list.export.column.has.boilerplate'        => 'ja',
             'tag.list.export.column.boilerplate.text'       => 'Text wird übernommen.',
+            'description'                                   => '',
         ], $records[0]);
 
         static::assertSame([
@@ -69,7 +72,16 @@ class TagListCsvExporterTest extends TestCase
             'tag.list.export.column.tag.name'               => 'Negativ, Ablehnung',
             'tag.list.export.column.has.boilerplate'        => 'nein',
             'tag.list.export.column.boilerplate.text'       => '',
+            'description'                                   => '',
         ], $records[1]);
+
+        static::assertSame([
+            'topic'                                         => 'Grundtenor der Stellungnahme',
+            'tag.list.export.column.tag.name'               => 'Neutral, keine Stellungnahme',
+            'tag.list.export.column.has.boilerplate'        => 'nein',
+            'tag.list.export.column.boilerplate.text'       => '',
+            'description'                                   => 'Dies ist eine Beschreibung.',
+        ], $records[2]);
     }
 
     public function testExportUsesEventValuesWhenAListenerAltersTheExport(): void
@@ -100,7 +112,7 @@ class TagListCsvExporterTest extends TestCase
         $reader->setHeaderOffset(0);
 
         static::assertSame(
-            ['topic', 'tag.list.export.column.tag.name', 'thematisches Schlagwort (ja/nein)', 'tag.list.export.column.has.boilerplate', 'tag.list.export.column.boilerplate.text'],
+            ['topic', 'tag.list.export.column.tag.name', 'thematisches Schlagwort (ja/nein)', 'tag.list.export.column.has.boilerplate', 'tag.list.export.column.boilerplate.text', 'description'],
             $reader->getHeader()
         );
 
