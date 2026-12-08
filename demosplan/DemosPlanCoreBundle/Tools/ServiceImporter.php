@@ -384,6 +384,7 @@ class ServiceImporter implements ServiceImporterInterface
             $this->messageBag->add('error', 'error.timeout');
             throw $e;
         } catch (Exception $e) {
+            $this->getLogger()->error('Document import failed', [$e]);
             $this->messageBag->add('error', 'error.import.general');
             throw $e;
         }
