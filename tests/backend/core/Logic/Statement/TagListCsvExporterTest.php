@@ -27,21 +27,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class TagListCsvExporterTest extends TestCase
 {
+    private const PERMISSION_TAG_DESCRIPTION = 'field_tag_description';
+
     private ?TagListCsvExporter $sut = null;
     private ?EventDispatcher $eventDispatcher = null;
-    private bool $hasDescriptionPermission = true;
 
     protected function setUp(): void
     {
         $this->eventDispatcher = new EventDispatcher();
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator->method('trans')->willReturnArgument(0);
-        $permissions = $this->createMock(PermissionsInterface::class);
-        $permissions->method('hasPermission')->willReturnCallback(
-            fn (string $permission): bool => 'field_tag_description' === $permission && $this->hasDescriptionPermission
-        );
-
-        $this->sut = new TagListCsvExporter(new CsvExporter(), $this->eventDispatcher, $permissions, $translator);
+        $this->sut = $this->createSut(true);
     }
 
     public function testExportWithoutListenerProducesCoreColumnsOnly(): void
@@ -91,8 +85,8 @@ class TagListCsvExporterTest extends TestCase
 
     public function testExportOmitsDescriptionColumnWithoutPermission(): void
     {
-        $this->hasDescriptionPermission = false;
-        $tag = $this->createTag('Neutral, keine Stellungnahme', null, 'Dies ist eine Beschreibung.');
+        $this->sut = $this->createSut(false);
+        $tag =$this->createTag('Neutral, keine Stellungnahme', null, 'Dies ist eine Beschreibung.');
         $tagTopic = $this->createTagTopic('Grundtenor der Stellungnahme', [$tag]);
 
         $csv = $this->sut->export([$tagTopic]);
@@ -151,6 +145,20 @@ class TagListCsvExporterTest extends TestCase
         $records = iterator_to_array($reader->getRecords(), false);
 
         static::assertSame('ja', $records[0]['thematisches Schlagwort (ja/nein)']);
+    }
+
+    private function createSut(bool $hasDescriptionPermission): TagListCsvExporter
+    {
+        $translator = $this->createMock(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
+
+        $permissions = $this->createMock(PermissionsInterface::class);
+        $permissions->method('hasPermission')->willReturnCallback(
+            static fn (string $permission): bool => $hasDescriptionPermission
+                && self::PERMISSION_TAG_DESCRIPTION === $permission
+        );
+
+        return new TagListCsvExporter(new CsvExporter(), $this->eventDispatcher, $permissions, $translator);
     }
 
     private function createTag(string $title, ?string $boilerplateText, ?string $description = null): TagInterface
