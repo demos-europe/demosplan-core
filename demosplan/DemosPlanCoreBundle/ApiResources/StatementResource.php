@@ -12,16 +12,19 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\ApiResources;
 
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use demosplan\DemosPlanCoreBundle\Api\Claim\ClaimResource;
 use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
 
 #[ApiResource(
@@ -33,6 +36,19 @@ use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
             paginationMaximumItemsPerPage: 100,
             paginationClientEnabled: true,
             paginationClientItemsPerPage: true,
+            // The paths are those of the Doctrine entity, which is only known to API Platform at runtime
+            // (see StatementStateProvider), so each parameter names it with `filterClass`.
+            // The parameters are applied in the order they are listed here, which matters for the three
+            // plan document keys: they are meant to be sorted by together, in this order.
+            parameters: [
+                'order[submitDate]'              => new QueryParameter(filter: new SortFilter(), property: 'submit', filterClass: Statement::class),
+                'order[submitName]'              => new QueryParameter(filter: new SortFilter(), property: 'meta.submitName', filterClass: Statement::class),
+                'order[internId]'                => new QueryParameter(filter: new SortFilter(), property: 'original.internId', filterClass: Statement::class),
+                'order[initialOrganisationName]' => new QueryParameter(filter: new SortFilter(), property: 'meta.orgaName', filterClass: Statement::class),
+                'order[elementTitle]'            => new QueryParameter(filter: new SortFilter(), property: 'element.title', filterClass: Statement::class),
+                'order[documentTitle]'           => new QueryParameter(filter: new SortFilter(), property: 'document.title', filterClass: Statement::class),
+                'order[paragraphTitle]'          => new QueryParameter(filter: new SortFilter(), property: 'paragraph.title', filterClass: Statement::class),
+            ],
         ),
         new Get(uriTemplate: '/Statement/{id}'),
     ],
