@@ -47,7 +47,7 @@ jobs:
       - name: Setup PHP with composer v2
         uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f
         with:
-          php-version: '8.2'
+          php-version: '8.4'
           extensions: gd soap sockets zip
           tools: composer:v2
 
