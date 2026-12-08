@@ -472,6 +472,11 @@ services:
             $client: '@old_sound_rabbit_mq.demos_plan_import_rpc'
         lazy: true
 
+    demosplan\DemosPlanCoreBundle\Logic\File\ConcurrentFileWriter:
+        arguments:
+            $s3Adapter: '@demosplan.s3_adapter'
+            $filesSource: '%env(FILES_SOURCE)%'
+
     demosplan\DemosPlanCoreBundle\Logic\JsonApiActionService: ~
 
     # as long at this service is used in commands and symfony < 4.1 this needs to be public

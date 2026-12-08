@@ -24,6 +24,7 @@ use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
 use demosplan\DemosPlanCoreBundle\Exception\TimeoutException;
 use demosplan\DemosPlanCoreBundle\Exception\VirusFoundException;
+use demosplan\DemosPlanCoreBundle\Logic\File\ConcurrentFileWriter;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Repository\FileContainerRepository;
 use demosplan\DemosPlanCoreBundle\Repository\FileRepository;
@@ -96,6 +97,7 @@ class FileService implements FileServiceInterface
         protected RpcClient $client,
         private readonly ManagerRegistry $doctrine,
         private readonly LoggerInterface $logger,
+        private readonly ConcurrentFileWriter $concurrentFileWriter,
     ) {
     }
 
@@ -429,6 +431,71 @@ class FileService implements FileServiceInterface
         }
 
         return $this->handleLocalFileStorage($symfonyFile, $virencheck, $dplanFile, $filePath);
+    }
+
+    /**
+     * Stores many local files at once, without virus check: like
+     * {@see saveTemporaryLocalFile()} per file, but the storage writes run
+     * concurrently where the storage supports it. The local files are removed.
+     *
+     * @param array<string, array{path: string, name: string}> $files keyed by the caller
+     *
+     * @return array<string, File> stored files by the caller's key; files that could
+     *                             not be stored are logged and left out
+     */
+    public function saveTemporaryLocalFiles(array $files, ?string $procedureId = null): array
+    {
+        $fs = new Filesystem();
+        $path = date('Y').'/'.date('m');
+        $prepared = [];
+        foreach ($files as $key => $file) {
+            try {
+                $symfonyFile = new \Symfony\Component\HttpFoundation\File\File($file['path']);
+                $this->checkMimeTypeAllowed($symfonyFile->getMimeType(), $symfonyFile->getPathname());
+                $dplanFile = new File();
+                $dplanFile->setMimetype($symfonyFile->getMimeType());
+                $dplanFile->setFilename($file['name']);
+                $dplanFile->setName($file['name']);
+                try {
+                    if (null !== $procedureId) {
+                        $dplanFile->setProcedure($this->entityManager->getReference(Procedure::class, $procedureId));
+                    }
+                } catch (Throwable) {
+                    // Procedure does not exist
+                }
+                $prepared[$key] = [$dplanFile, $symfonyFile, $this->createHash()];
+            } catch (Throwable $e) {
+                $this->logger->error('Error in Fileupload ', [$e]);
+                $fs->remove($file['path']);
+            }
+        }
+
+        $writes = [];
+        foreach ($prepared as [, $symfonyFile, $hash]) {
+            $writes[$path.'/'.$hash] = $symfonyFile->getPathname();
+        }
+        try {
+            $failures = $this->concurrentFileWriter->writeFiles($writes);
+        } catch (Throwable $e) {
+            $failures = array_fill_keys(array_keys($writes), $e);
+        }
+
+        $stored = [];
+        foreach ($prepared as $key => [$dplanFile, $symfonyFile, $hash]) {
+            $failure = $failures[$path.'/'.$hash] ?? null;
+            try {
+                if (null !== $failure) {
+                    throw $failure;
+                }
+                $stored[$key] = $this->saveFileEntity($dplanFile, $hash, $path, (string) $symfonyFile->getSize());
+            } catch (Throwable $e) {
+                $this->logger->error('Error in Fileupload ', [$e]);
+            } finally {
+                $fs->remove($symfonyFile->getPathname());
+            }
+        }
+
+        return $stored;
     }
 
     /**
