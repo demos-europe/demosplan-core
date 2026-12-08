@@ -59,6 +59,7 @@ class TagListCsvExporter
             ['key' => 'tagName', 'title' => $this->translator->trans('tag.list.export.column.tag.name')],
             ['key' => 'hasBoilerplate', 'title' => $this->translator->trans('tag.list.export.column.has.boilerplate')],
             ['key' => 'boilerplateText', 'title' => $this->translator->trans('tag.list.export.column.boilerplate.text')],
+            ['key' => 'description', 'title' => $this->translator->trans('description')],
         ];
     }
 
@@ -88,6 +89,7 @@ class TagListCsvExporter
             $tag->getTitle(),
             $tag->hasBoilerplate() ? 'ja' : 'nein',
             $tag->getBoilerplate()?->getText() ?? '',
+            $tag->getDescription() ?? '',
         ];
     }
 }
