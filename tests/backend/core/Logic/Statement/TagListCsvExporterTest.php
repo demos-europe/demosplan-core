@@ -86,7 +86,7 @@ class TagListCsvExporterTest extends TestCase
     public function testExportOmitsDescriptionColumnWithoutPermission(): void
     {
         $this->sut = $this->createSut(false);
-        $tag =$this->createTag('Neutral, keine Stellungnahme', null, 'Dies ist eine Beschreibung.');
+        $tag = $this->createTag('Neutral, keine Stellungnahme', null, 'Dies ist eine Beschreibung.');
         $tagTopic = $this->createTagTopic('Grundtenor der Stellungnahme', [$tag]);
 
         $csv = $this->sut->export([$tagTopic]);
