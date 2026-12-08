@@ -5,6 +5,9 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+
+## v4.74.0 (2026-12-08)
+- The public procedure description can hold up to 10000 characters again
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
 - Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
   JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
