@@ -25,8 +25,10 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use demosplan\DemosPlanCoreBundle\Api\Claim\ClaimResource;
 use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
+use demosplan\DemosPlanCoreBundle\Api\Statement\Filter\StatementTextSearchFilter;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'Statement',
@@ -44,6 +46,23 @@ use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
             parameters: [
                 // The access rules can allow more than the current procedure (allowedSegmentAccessProcedures).
                 'filter[procedureId]'             => new QueryParameter(filter: new ExactFilter(), property: 'procedure.id', filterClass: Statement::class),
+                // search[value]=<term>&search[fieldsToSearch][]=<field>: searched in Elasticsearch, see the filter.
+                'search'                          => new QueryParameter(
+                    filter: StatementTextSearchFilter::class,
+                    filterClass: Statement::class,
+                    constraints: [
+                        new Assert\Sequentially([
+                            new Assert\Type('array'),
+                            new Assert\Collection(
+                                fields: [
+                                    'value'          => new Assert\Type('string'),
+                                    'fieldsToSearch' => new Assert\Optional([new Assert\Type('array'), new Assert\All([new Assert\Type('string')])]),
+                                ],
+                                allowMissingFields: true,
+                            ),
+                        ]),
+                    ],
+                ),
                 'order[submitDate]'               => new QueryParameter(filter: new SortFilter(), property: 'submit', filterClass: Statement::class),
                 'order[submitName]'               => new QueryParameter(filter: new SortFilter(), property: 'meta.submitName', filterClass: Statement::class),
                 'order[internId]'                 => new QueryParameter(filter: new SortFilter(), property: 'original.internId', filterClass: Statement::class),
