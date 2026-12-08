@@ -60,6 +60,7 @@ import Overlay from 'ol/Overlay'
 import Progress from './lib/Progress'
 import proj4 from 'proj4'
 import { register } from 'ol/proj/proj4'
+import stripOwsRequestParams from '@DpJs/components/map/map/utils/stripOwsRequestParams'
 import TileGrid from 'ol/tilegrid/TileGrid'
 import TileLayer from 'ol/layer/Tile'
 import { unByKey } from 'ol/Observable'
@@ -1466,15 +1467,8 @@ export default {
         let source
 
         if (serviceType === 'wms') {
-          //  Remove everything from the beginning to first match of `SERVICE` - if the term is found in string
-          const indexOfService = url.indexOf('SERVICE')
-
-          if (indexOfService > 0) {
-            url = url.slice(0, indexOfService)
-          }
-
           source = new TileWMS({
-            url,
+            url: stripOwsRequestParams(url),
             params: {
               LAYERS: layers || '',
               FORMAT: 'image/png',
@@ -1656,17 +1650,7 @@ export default {
     },
 
     getWMSSource (layer) {
-      // @TODO find out why 'SERVICE=WMS&' is added twice to url
-      let url = layer.attributes.url || null
-
-      if (url) {
-        //  Remove everything from the beginning to first match of `SERVICE` - if the term is found in string
-        const indexOfService = url.indexOf('SERVICE')
-
-        if (indexOfService > 0) {
-          url = url.slice(0, indexOfService)
-        }
-      }
+      const url = layer.attributes.url ? stripOwsRequestParams(layer.attributes.url) : null
 
       // We have to create this temporaryProjection to be able to get extent that will be used as origin for WMS TileGrid
       const projectionLabel = layer.attributes.projectionLabel || window.dplan.defaultProjectionLabel
