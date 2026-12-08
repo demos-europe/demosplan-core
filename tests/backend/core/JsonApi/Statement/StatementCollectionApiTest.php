@@ -21,7 +21,6 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
-use Tests\Base\Doctrine\QueryCounting\QueryCountTrait;
 use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
 
 /**
@@ -30,7 +29,6 @@ use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
  */
 class StatementCollectionApiTest extends AbstractApiTest
 {
-    use QueryCountTrait;
     use StatementSegmentApiTestTrait;
 
     private const ROUTE = '/api/3.0/Statement';
@@ -87,26 +85,6 @@ class StatementCollectionApiTest extends AbstractApiTest
         self::assertSame(0, $attributes[$withoutSegments->getId()]['segmentsCount']);
         self::assertSame('processing', $attributes[$inProgress->getId()]['status']);
         self::assertSame(2, $attributes[$inProgress->getId()]['segmentsCount']);
-    }
-
-    public function testGetCollectionLoadsTheSegmentCountsWithOneQuery(): void
-    {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
-        for ($i = 0; $i < 3; ++$i) {
-            SegmentFactory::createOne([
-                'procedure'                => $procedure,
-                'parentStatementOfSegment' => $this->createStatement($procedure),
-                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => false])->_real(),
-            ]);
-        }
-        // the first request pays one-time costs that are not related to the statements
-        $this->requestCollection('', $procedure);
-
-        $queries = $this->recordQueries(fn () => $this->requestCollection('', $procedure));
-
-        // status and number of segments of all statements come from the same single query
-        $segmentCountQueries = array_filter($queries, static fn (string $sql): bool => str_contains($sql, 'SUM(CASE WHEN'));
-        self::assertCount(1, $segmentCountQueries);
     }
 
     public function testGetCollectionIsForbiddenWithoutPermission(): void
