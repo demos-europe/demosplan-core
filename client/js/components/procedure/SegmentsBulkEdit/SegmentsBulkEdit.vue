@@ -352,8 +352,7 @@
           v-if="hasPermission('field_statement_deadline') && addDeadlineCheckedAndSelected"
           class="py-4"
         >
-          <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })"
-          />
+          <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })" />
           <p
             v-cleanhtml="actions.addDeadline.value"
             class="font-semibold"
