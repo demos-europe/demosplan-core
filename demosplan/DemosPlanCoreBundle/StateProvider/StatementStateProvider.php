@@ -167,6 +167,7 @@ class StatementStateProvider implements ProviderInterface
                 $resource->customFields = $statement->getCustomFields()?->toJson();
             }
             $resource->segmentsCount = $extras[$statement->getId()]->segmentsCount;
+            $resource->synchronized = $extras[$statement->getId()]->synchronized;
             $resource->text = $this->htmlSanitizer->purify($statement->getTextShort());
 
             return $resource;
