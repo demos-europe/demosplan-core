@@ -55,10 +55,8 @@ const BoilerplatesStore = {
 
           return true
         })
-        // Without the tags there are no matching boilerplates, the modal still works. Reset the flag to retry next time
+        // Without the tags there are no matching boilerplates, the modal still works. No retry, to avoid request floods
         .catch(() => {
-          commit('getTagBoilerplateIdsFired', false)
-
           return false
         })
     },

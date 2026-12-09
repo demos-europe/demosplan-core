@@ -480,7 +480,10 @@ export default {
         this.hasStyledTags = false
       })
 
-    this.getTagBoilerplateIds()
+    // Only needed if tags are displayed, other usages of the modal have none
+    if (this.segmentTags.length > 0) {
+      this.getTagBoilerplateIds()
+    }
   },
 }
 </script>
