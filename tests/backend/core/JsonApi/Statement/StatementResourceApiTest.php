@@ -14,18 +14,23 @@ namespace Tests\Core\JsonApi\Statement;
 
 use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Document\ElementsFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\SegmentFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Workflow\PlaceFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
+use Tests\Core\JsonApi\StatementSegment\SegmentCustomFieldTestTrait;
 use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
 
 class StatementResourceApiTest extends AbstractApiTest
 {
+    use SegmentCustomFieldTestTrait;
     use StatementSegmentApiTestTrait;
 
     private const PERMISSIONS = ['feature_json_api_statement'];
@@ -119,6 +124,26 @@ class StatementResourceApiTest extends AbstractApiTest
         self::assertSame((string) $assignee->getOrgaName(), $included['attributes']['orgaName']);
     }
 
+    public function testGetReturnsStatusAndNumberOfSegments(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure);
+        foreach ([true, false] as $solved) {
+            SegmentFactory::createOne([
+                'procedure'                => $procedure,
+                'parentStatementOfSegment' => $statement,
+                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => $solved])->_real(),
+            ]);
+        }
+
+        $response = $this->requestStatement($statement, $procedure);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $attributes = Json::decodeToArray($response->getContent())['data']['attributes'];
+        self::assertSame('processing', $attributes['status']);
+        self::assertSame(2, $attributes['segmentsCount']);
+    }
+
     public function testGetReturnsEmptyAssigneeWithoutClaim(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
@@ -143,14 +168,73 @@ class StatementResourceApiTest extends AbstractApiTest
         self::assertEmpty($content['data']['relationships']['assignee']['data'] ?? null);
     }
 
-    private function createStatementInProcedure(Procedure $procedure, ?User $assignee = null): Statement
+    public function testGetReturnsTheAttributesOfTheStatementList(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure, null, [
+            'name'             => 'Cluster A',
+            'clusterStatement' => true,
+            'text'             => '<p>Hello</p><script>alert(1)</script>',
+            'element'          => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'Element'])->_real(),
+        ]);
+
+        $attributes = Json::decodeToArray($this->requestStatement($statement, $procedure)->getContent())['data']['attributes'];
+
+        self::assertSame('Cluster A', $attributes['name']);
+        self::assertTrue($attributes['isCluster']);
+        self::assertFalse($attributes['isPlaceholder']);
+        self::assertFalse($attributes['textIsTruncated']);
+        self::assertStringContainsString('Hello', $attributes['text']);
+        self::assertStringNotContainsString('script', $attributes['text']);
+        self::assertSame($statement->getOriginalId(), $attributes['originalId']);
+        self::assertSame('Element', $attributes['elementTitle']);
+    }
+
+    public function testGetReturnsMemoAndCustomFieldsOnlyWithTheirPermissions(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure, null, [
+            'memo'         => 'A private note',
+            'customFields' => $this->buildCustomFieldValues(['11111111-1111-4111-8111-111111111111' => 'option']),
+        ]);
+
+        $without = Json::decodeToArray($this->requestStatement($statement, $procedure)->getContent())['data']['attributes'];
+        $with = Json::decodeToArray(
+            $this->requestStatement($statement, $procedure, [...self::PERMISSIONS, 'field_statement_memo', 'field_statements_custom_fields'])->getContent()
+        )['data']['attributes'];
+
+        self::assertArrayNotHasKey('memo', $without);
+        self::assertArrayNotHasKey('customFields', $without);
+        self::assertSame('A private note', $with['memo']);
+        self::assertSame('11111111-1111-4111-8111-111111111111', $with['customFields'][0]['id']);
+    }
+
+    public function testGetHidesAssessmentFieldsWithoutAssessmentPermission(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $statement = $this->createStatementInProcedure($procedure, null, [
+            'element' => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'Element'])->_real(),
+        ]);
+
+        $response = $this->requestStatement($statement, $procedure, ['area_search_submitter_in_procedures']);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $attributes = Json::decodeToArray($response->getContent())['data']['attributes'];
+        self::assertArrayNotHasKey('originalId', $attributes);
+        self::assertArrayNotHasKey('elementTitle', $attributes);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    private function createStatementInProcedure(Procedure $procedure, ?User $assignee = null, array $attributes = []): Statement
     {
         // Regular statements always have an original statement.
-        return StatementFactory::createOne([
+        return StatementFactory::createOne(array_merge([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
             'assignee'  => $assignee,
-        ])->_real();
+        ], $attributes))->_real();
     }
 
     /**
