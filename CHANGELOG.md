@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- The tag-based recommendation search no longer fails when the user does not own some of the procedures allowed
+  for segment access
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
   phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
