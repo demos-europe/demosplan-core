@@ -23,6 +23,8 @@ const BoilerplatesStore = {
     // Tag id => boilerplate id, kept apart from the Tag store module
     tagBoilerplateIds: {},
     getTagBoilerplateIdsRequestFired: false,
+    // True as soon as the tag request is finished, successful or not
+    tagBoilerplateIdsLoaded: false,
   },
 
   mutations: {
@@ -31,6 +33,7 @@ const BoilerplatesStore = {
     getBoilerplatesFired: setItem('getBoilerplatesRequestFired'),
     setTagBoilerplateIds: setItem('tagBoilerplateIds'),
     getTagBoilerplateIdsFired: setItem('getTagBoilerplateIdsRequestFired'),
+    setTagBoilerplateIdsLoaded: setItem('tagBoilerplateIdsLoaded'),
   },
 
   actions: {
@@ -52,11 +55,14 @@ const BoilerplatesStore = {
             }
           })
           commit('setTagBoilerplateIds', map)
+          commit('setTagBoilerplateIdsLoaded', true)
 
           return true
         })
         // Without the tags there are no matching boilerplates, the modal still works. No retry, to avoid request floods
         .catch(() => {
+          commit('setTagBoilerplateIdsLoaded', true)
+
           return false
         })
     },

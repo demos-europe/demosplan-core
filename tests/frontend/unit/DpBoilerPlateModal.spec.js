@@ -69,12 +69,13 @@ describe('DpBoilerPlateModal', () => {
     const tag = (id, title = id) => ({ id, attributes: { title } })
 
     // A context with the real computed properties and methods, so the composition is tested as a whole
-    const createModalContext = ({ entries, segmentTags = [], tagBoilerplateIds = {}, boilerPlateType = '' }) => {
+    const createModalContext = ({ entries, segmentTags = [], tagBoilerplateIds = {}, tagBoilerplateIdsLoaded = true, boilerPlateType = '' }) => {
       const context = {
         boilerPlateType,
         getBoilerplateEntries: entries,
         segmentTags,
         tagBoilerplateIds,
+        tagBoilerplateIdsLoaded,
       }
 
       Object.entries(DpBoilerPlateModal.methods).forEach(([name, method]) => {

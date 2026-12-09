@@ -192,7 +192,7 @@ export default {
   },
 
   computed: {
-    ...mapState('Boilerplates', ['getBoilerplatesRequestFired', 'moduleRegistered', 'tagBoilerplateIds']),
+    ...mapState('Boilerplates', ['getBoilerplatesRequestFired', 'moduleRegistered', 'tagBoilerplateIds', 'tagBoilerplateIdsLoaded']),
 
     ...mapGetters('Boilerplates', ['getBoilerplateEntries']),
 
@@ -212,6 +212,14 @@ export default {
 
       if (!this.hasMatchingSection) {
         return more
+      }
+
+      if (this.segmentTags.length > 0 && !this.tagBoilerplateIdsLoaded) {
+        // Avoid showing the "none" hint and moving entries around while the tag links are loading
+        return [{
+          groupName: Translator.trans('boilerplates.matching'),
+          boilerplates: [{ id: 'matching_loading', title: Translator.trans('loading.data'), isHint: true, $isDisabled: true }],
+        }]
       }
 
       if (matching.length > 0) {
