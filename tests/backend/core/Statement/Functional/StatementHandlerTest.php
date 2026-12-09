@@ -38,6 +38,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use demosplan\DemosPlanCoreBundle\ValueObject\FileInfo;
 use Doctrine\ORM\EntityNotFoundException;
 use Exception;
@@ -3008,8 +3009,8 @@ class StatementHandlerTest extends FunctionalTestCase
             fileName: 'tagTopics.csv',
             fileSize: 12345,
             contentType: 'any/thing',
-            path: __DIR__.'/res/tagTopics.csv',
-            absolutePath: __DIR__.'/res/tagTopics.csv',
+            path: DemosPlanPath::getTestPath('backend/core/Statement/Functional/res/tagTopics.csv'),
+            absolutePath: DemosPlanPath::getTestPath('backend/core/Statement/Functional/res/tagTopics.csv'),
             procedure: null
         );
     }

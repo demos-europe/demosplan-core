@@ -11,6 +11,7 @@
 namespace demosplan\DemosPlanCoreBundle\DataFixtures\ORM\ProdData;
 
 use demosplan\DemosPlanCoreBundle\Entity\MigrationVersions;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\Finder\Finder;
 
@@ -26,7 +27,7 @@ class LoadMigrationVersionData extends ProdFixture
         $versionNumbers = [];
         $finder = new Finder();
 
-        $finder->files()->in(__DIR__.'/../../../DoctrineMigrations/');
+        $finder->files()->in(DemosPlanPath::getRootPath('demosplan/DemosPlanCoreBundle/DoctrineMigrations'));
 
         foreach ($finder as $file) {
             // Version20161011100406
