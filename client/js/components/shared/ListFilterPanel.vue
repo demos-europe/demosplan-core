@@ -9,22 +9,24 @@ All rights reserved
 
 <documentation>
   <!--
-  SegmentsListFilter renders one accordion per filter category (tags, assignee, place, procedure
-  custom fields) in the segments list slidebar. Reuses FilterFlyout's checkbox/search content and
-  filter-building logic, but keeps currentQuery/appliedQuery per category so one shared pair of
-  buttons resets/applies all categories at once.
+  ListFilterPanel renders one accordion per filter category (e.g. tags, assignee, place, procedure
+  custom fields) in the slidebar of a list (segments list, statement list). Reuses FilterFlyout's
+  checkbox/search content and filter-building logic, but keeps currentQuery/appliedQuery per category
+  so one shared pair of buttons resets/applies all categories at once.
+  The parent controls the visibility via `isActive` and closes the slidebar on `close`.
+  Lists without static filters (`filters` is empty) only show the custom field categories.
   Emits `filterApply` and `filterOptions:request`, same payloads as FilterFlyout.
   -->
 </documentation>
 
 <template>
   <!--
-    v-show hides the panel while another slidebar tab is active,
+    v-show hides the panel while the slidebar shows something else,
     the applied selection state survives (unapplied changes are discarded).
     Negative margin is to reset DpSlidebar's u-ml-1_5.
   -->
   <div
-    v-show="isVisible"
+    v-show="isActive"
     class="flex flex-col flex-1 min-h-0 -ml-5"
   >
     <h2
@@ -42,7 +44,7 @@ All rights reserved
         v-for="category in categories"
         :key="category.id"
         :class="['p-4 border-b border-neutral', { 'pb-1': getIsExpandedByCategoryId(category.id) }]"
-        :data-cy="`segmentsListFilter:${category.id}`"
+        :data-cy="`${dataCyPrefix}:${category.id}`"
         :is-open="getIsExpandedByCategoryId(category.id)"
         :show-border="false"
         :show-status-dot="categoryHasPendingChanges(category)"
@@ -56,7 +58,7 @@ All rights reserved
             v-if="category.hint"
             class="m-0 mb-3 text-sm"
           >
-            {{ Translator.trans('filter.hint.or.logic') }}
+            {{ Translator.trans(hintTranslationKey) }}
           </p>
 
           <dp-resettable-input
@@ -140,14 +142,14 @@ All rights reserved
       class="shrink-0 flex justify-end gap-2 p-4 bg-surface border-t border-neutral"
     >
       <dp-button
-        data-cy="segmentsListFilter:reset"
+        :data-cy="`${dataCyPrefix}:reset`"
         variant="outline"
         :disabled="hasSelectedFilters === false"
         :text="Translator.trans('filter.reset')"
         @click="resetAllFilters"
       />
       <dp-button
-        data-cy="segmentsListFilter:apply"
+        :data-cy="`${dataCyPrefix}:apply`"
         :disabled="hasPendingChanges === false"
         :text="Translator.trans('filter.apply')"
         @click="applyAllFilters"
@@ -166,12 +168,12 @@ import {
   DpResettableInput,
 } from '@demos-europe/demosplan-ui'
 import { CUSTOM_FIELD_GROUP_PREFIX } from '@DpJs/composables/useApiPlatformFilters'
-import FilterFlyoutCheckbox from './FilterFlyoutCheckbox.vue'
+import FilterFlyoutCheckbox from '@DpJs/components/procedure/SegmentsList/FilterFlyoutCheckbox.vue'
 import { useCustomFields } from '@DpJs/composables/useCustomFields'
 import { useStore } from 'vuex'
 
 export default {
-  name: 'SegmentsListFilter',
+  name: 'ListFilterPanel',
 
   components: {
     DpAccordion,
@@ -182,6 +184,26 @@ export default {
   },
 
   props: {
+    // Permission that is needed to filter by custom fields
+    customFieldPermission: {
+      type: String,
+      required: false,
+      default: 'field_segments_custom_fields',
+    },
+
+    // Entity whose custom fields are offered as filter categories, e.g. 'SEGMENT' or 'STATEMENT'
+    customFieldTargetEntity: {
+      type: String,
+      required: false,
+      default: 'SEGMENT',
+    },
+
+    dataCyPrefix: {
+      type: String,
+      required: false,
+      default: 'segmentsListFilter',
+    },
+
     /**
      * {Object of objects}
      * {
@@ -200,10 +222,24 @@ export default {
       default: () => ({}),
     },
 
+    // Hint above the options of a category, explaining that its options are OR-combined
+    hintTranslationKey: {
+      type: String,
+      required: false,
+      default: 'filter.hint.or.logic',
+    },
+
     initialFilter: {
       type: [Object, Array],
       required: false,
       default: () => ({}),
+    },
+
+    // Whether the slidebar currently shows the filter
+    isActive: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
 
     procedureId: {
@@ -213,6 +249,7 @@ export default {
   },
 
   emits: [
+    'close',
     'filterApply',
     'filterOptions:request',
   ],
@@ -222,7 +259,6 @@ export default {
 
     // *** STORE BINDINGS ***
     const getFilterQuery = computed(() => store.getters['FilterFlyout/getFilterQuery'])
-    const slidebar = computed(() => store.state.SegmentSlidebar.slidebar)
     const getIsExpandedByCategoryId = (categoryId) => store.getters['FilterFlyout/getIsExpandedByCategoryId'](categoryId)
 
     const commitFilterQuery = () => store.dispatch('FilterFlyout/commitFilterQuery')
@@ -234,20 +270,6 @@ export default {
     const setIsLoadingMutation = (payload) => store.commit('FilterFlyout/setIsLoading', payload)
     const setUngroupedOptions = (payload) => store.commit('FilterFlyout/setUngroupedOptions', payload)
     const setUngroupedSelected = (payload) => store.commit('FilterFlyout/setUngroupedOptionSelected', payload)
-
-    const closeSlidebar = () => {
-      store.commit('SegmentSlidebar/setContent', {
-        prop: 'slidebar',
-        val: { externId: '', isOpen: false, segmentId: '', showTab: '' },
-      })
-    }
-
-    // *** VISIBILITY ***
-    const isVisible = ref(slidebar.value.showTab === 'filter')
-
-    watch(() => slidebar.value.showTab, (showTab) => {
-      isVisible.value = showTab === 'filter'
-    })
 
     // *** SCROLL STATE ***
     const isScrolled = ref(false)
@@ -334,11 +356,11 @@ export default {
       searchTerm: '',
     })
 
-    if (hasPermission('field_segments_custom_fields')) {
+    if (hasPermission(props.customFieldPermission)) {
       const { fetchCustomFields } = useCustomFields()
 
-      // Served from the module cache when SegmentsList already fetched the same definitions
-      fetchCustomFields(props.procedureId, { sourceEntity: 'PROCEDURE', targetEntity: 'SEGMENT' })
+      // Served from the module cache when the list already fetched the same definitions for its columns
+      fetchCustomFields(props.procedureId, { sourceEntity: 'PROCEDURE', targetEntity: props.customFieldTargetEntity })
         .then((definitions) => {
           // Fields without options (e.g. text type) have nothing to filter by
           const optionFields = definitions.filter((field) => (field.attributes.options?.length ?? 0) > 0)
@@ -497,7 +519,7 @@ export default {
        */
       commitFilterQuery()
       emit('filterApply', mergedFilter)
-      closeSlidebar()
+      emit('close')
     }
 
     const resetCategory = (category) => {
@@ -584,9 +606,7 @@ export default {
      * Discard unapplied changes and collapse accordions when the filter panel stops showing
      * (slidebar closed or switched to another tab)
      */
-    const isFilterActive = computed(() => slidebar.value.isOpen && slidebar.value.showTab === 'filter')
-
-    watch(isFilterActive, (isActive, wasActive) => {
+    watch(() => props.isActive, (isActive, wasActive) => {
       if (wasActive && isActive === false) {
         discardUnappliedChanges()
         categories.forEach((category) => resetCategoryView(category))
@@ -682,7 +702,6 @@ export default {
       isChecked,
       isLoading,
       isScrolled,
-      isVisible,
       onScroll,
       resetAllFilters,
       resetSearch,

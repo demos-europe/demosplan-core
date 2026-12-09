@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createStore } from 'vuex'
 import { DpSlidebar } from '@demos-europe/demosplan-ui'
+import FilterFlyoutStore from '@DpJs/store/procedure/FilterFlyout'
 import ListStatements from '@DpJs/components/statement/listStatements/ListStatements.vue'
 import { shallowMount } from '@vue/test-utils'
 import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.vue'
@@ -69,6 +70,7 @@ function mountComponent (hasPermissionReturnValue) {
           list: vi.fn(),
         },
       },
+      FilterFlyout: FilterFlyoutStore,
       Orga: {
         namespaced: true,
         state: () => ({ items: {} }),
