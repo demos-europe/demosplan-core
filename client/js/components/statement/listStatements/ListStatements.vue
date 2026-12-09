@@ -1389,9 +1389,9 @@ export default {
         'initialOrganisationPostalCode',
         'initialOrganisationStreet',
         'internId',
-        'isCitizen',
         'isCluster',
         'isPlaceholder',
+        'isSubmittedByCitizen',
         'memo',
         'movedStatementId',
         'movedToProcedureId',
@@ -1399,12 +1399,13 @@ export default {
         'name',
         'originalId',
         'paragraphTitle',
-        'status',
         'segmentsCount',
+        'status',
         'submitDate',
         'submitName',
         'submitType',
-        'submitterEmailAddress',
+        // Always false outside of a coupled source procedure
+        'synchronized',
         'text',
         'textIsTruncated',
         // Relationships:
@@ -1412,59 +1413,60 @@ export default {
         'sourceAttachment',
       ]
 
-      if (this.isSourceAndCoupledProcedure) {
-        statementFields.push('synchronized')
-      }
-
-      if (hasPermission('area_statement_segmentation')) {
-        statementFields.push('segmentDraftList')
-      }
-
       if (hasPermission('field_statements_custom_fields')) {
         statementFields.push('customFields')
       }
 
       this.fetchStatements({
-        includePlaceholders: 1,
-        page: {
-          number: page,
-          size: this.pagination.perPage,
-        },
-        search: {
-          value: this.searchValue,
-          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {},
-        },
-        filter: {
-          procedureId: {
-            condition: {
-              path: 'procedure.id',
-              value: this.procedureId,
-            },
-          },
-        },
-        sort: this.selectedSort,
         include: [
           'assignee',
           'sourceAttachment',
           'sourceAttachment.file',
         ].join(),
+        /**
+         * API Platform (3.0)
+         *
+         * Key naming convention:
+         * - Main resource type: PascalCase - matches the resource's shortName
+         * - Related resources: the relationship path exactly as in `include` (e.g. `sourceAttachment.file`).
+         *   Once `fields` is sent, API Platform only includes the paths that are also keys here; a missing
+         *   key leaves the relationship pointing to a resource that is not in the response.
+         */
         fields: {
           Statement: statementFields.join(),
-          SourceStatementAttachment: [
+          assignee: [
+            'name',
+            'orgaName',
+          ].join(),
+          sourceAttachment: [
             'file',
           ].join(),
-          File: [
+          'sourceAttachment.file': [
             'hash',
           ].join(),
         },
+        includePlaceholders: 1,
+        page,
+        itemsPerPage: this.pagination.perPage,
+        // The access rules may allow statements of other procedures, so the list is restricted to the current one
+        'filter[procedureId]': this.procedureId,
+        order: this.getOrderParams(),
+        ...(this.searchValue !== '' ?
+          {
+            search: {
+              value: this.searchValue,
+              ...(this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {}),
+            },
+          } :
+          {}),
       }).then((data) => {
         /**
          * We need to set the localStorage to be able to persist the last viewed page selected in the vue-sliding-pagination.
          */
-        this.setLocalStorage(data.meta.pagination)
+        this.setLocalStorage(data.meta)
 
         this.setNumSelectableItems(data)
-        this.updatePagination(data.meta.pagination)
+        this.updatePagination(data.meta)
         this.fetchGroupMemberCounts()
       }).catch(() => {
         /*
@@ -1502,6 +1504,21 @@ export default {
       }
 
       return ''
+    },
+
+    /**
+     * Converts the selected sort (e.g. '-submitDate' or 'elementTitle,documentTitle,paragraphTitle')
+     * into the `order` parameter of API 3.0 (e.g. { submitDate: 'desc' }).
+     * The sort string itself is kept, because the export and the session storage use it.
+     *
+     * @returns {Object<string, string>}
+     */
+    getOrderParams () {
+      return Object.fromEntries(
+        this.selectedSort
+          .split(',')
+          .map(key => key.startsWith('-') ? [key.slice(1), 'desc'] : [key, 'asc']),
+      )
     },
 
     /**
@@ -1623,7 +1640,7 @@ export default {
              * we also get 200 status with an error
              */
             if (!response.data[0].error) {
-              this.getItemsByPage(this.currentPage)
+              this.getItemsByPage(this.pagination.currentPage)
               this.resetSelection()
             }
           })
@@ -1673,7 +1690,7 @@ export default {
             console.error(e)
           })
       } else {
-        this.allItemsCount = data.meta.pagination.total
+        this.allItemsCount = data.meta.totalItems
       }
     },
 
@@ -1742,7 +1759,7 @@ export default {
              * deletion — go back to the previous page directly
              * instead of requesting an out-of-range page.
              */
-            if (this.pagination.count <= 1 && this.pagination.currentPage > 1) {
+            if (this.items.length <= 1 && this.pagination.currentPage > 1) {
               this.pagination.currentPage -= 1
             }
 

@@ -23,7 +23,7 @@ const components = {
   ListStatements,
   ListOriginalStatements,
 }
-const apiStores = ['AssignableUser', 'Statement', 'OriginalStatement', 'ScheduledExport']
+const apiStores = ['AssignableUser', 'OriginalStatement', 'ScheduledExport', 'Statement']
 const stores = {
   AssessmentTable: AssessmentTableStore,
   FilterFlyout: FilterFlyoutStore,
@@ -31,4 +31,14 @@ const stores = {
   VersionHistorySlidebar: VersionHistorySlidebarStore,
 }
 
-initialize(components, stores, apiStores)
+/**
+ * Use API Platform 3.0 for the Statement list on this page
+ */
+const pageSpecificApi3Modules = {
+  Statement: [
+    'list',
+    'get',
+  ],
+}
+
+initialize(components, stores, apiStores, {}, () => {}, pageSpecificApi3Modules)
