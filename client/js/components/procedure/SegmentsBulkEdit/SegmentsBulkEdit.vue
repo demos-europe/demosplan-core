@@ -289,8 +289,8 @@
         >
           <p v-cleanhtml="Translator.trans('segments.bulk.edit.place.assigned.description')" />
           <p
-            class="font-semibold"
             v-cleanhtml="actions.assignPlace.selected.name"
+            class="font-semibold"
           />
 
           <!-- Segments without recommendation that get locked by the chosen place -->
@@ -351,11 +351,11 @@
           v-if="hasPermission('field_statement_deadline') && addDeadlineCheckedAndSelected"
           class="py-4"
         >
-          <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })"
-          />
+          <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })" />
           <p
+            v-cleanhtml="actions.addDeadline.value"
             class="font-semibold"
-            v-cleanhtml="actions.addDeadline.value" />
+          />
         </div>
 
         <div
@@ -380,9 +380,9 @@
         >
           <p v-cleanhtml="addOrReplaceRecommendationMessage" />
           <p
-            class="font-semibold"
             v-cleanhtml="actions.addRecommendations.text"
-              />
+            class="font-semibold"
+          />
         </div>
 
         <div
