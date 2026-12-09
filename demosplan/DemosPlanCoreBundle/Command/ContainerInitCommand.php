@@ -13,6 +13,7 @@ namespace demosplan\DemosPlanCoreBundle\Command;
 use demosplan\DemosPlanCoreBundle\DependencyInjection\Configuration\CustomerConfiguration;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\MigrationFailedException;
 use demosplan\DemosPlanCoreBundle\Logic\TransactionService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
@@ -23,7 +24,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use EFrane\ConsoleAdditions\Batch\Batch;
 use Exception;
 use InvalidArgumentException;
-use RuntimeException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -232,7 +232,7 @@ EOT
                 ->run();
 
             if (Command::SUCCESS !== $exitCode) {
-                throw new RuntimeException("dplan:migrate exited with code {$exitCode}");
+                throw MigrationFailedException::nonZeroExitCode($exitCode);
             }
         } catch (Exception $exception) {
             $output->writeln(
