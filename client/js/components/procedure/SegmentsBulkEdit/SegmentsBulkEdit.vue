@@ -264,13 +264,6 @@
           class="border-between-none mt-3 mb-2"
         />
 
-        <dp-inline-notification
-          v-if="actions.addRecommendations.text === '' && addRecommendationsChecked"
-          type="warning"
-          :message="emptyRecommendationWarning"
-          class="border-between-none mt-3 mb-2"
-        />
-
         <div
           v-if="hasPermission('feature_statement_assignment') && assignSegmentCheckedAndSelected"
           class="mt-4 pb-1"
@@ -289,8 +282,8 @@
         >
           <p v-cleanhtml="Translator.trans('segments.bulk.edit.place.assigned.description')" />
           <p
-            class="font-semibold"
             v-cleanhtml="actions.assignPlace.selected.name"
+            class="font-semibold"
           />
 
           <!-- Segments without recommendation that get locked by the chosen place -->
@@ -302,9 +295,11 @@
             <dp-loading v-if="isLoadingSegmentsWithoutRecommendation" />
             <!-- The hint is also shown if loading the segments failed, because they may be affected anyway -->
             <template v-else-if="segmentsWithoutRecommendation.length > 0 || hasSegmentsWithoutRecommendationError">
-              <p class="font-semibold mb-3">
-                {{ Translator.trans('segments.bulk.edit.place.locked.no.recommendation.hint') }}
-              </p>
+              <dp-inline-notification
+                type="warning"
+                :message="Translator.trans('segments.bulk.edit.place.locked.no.recommendation.hint')"
+                class="border-between-none mt-3 mb-2"
+              />
               <template v-if="segmentsWithoutRecommendation.length > 0">
                 <p class="mb-2">
                   {{ Translator.trans('segments.bulk.edit.place.locked.no.recommendation.headline', { count: segmentsWithoutRecommendation.length }) }}
@@ -342,6 +337,12 @@
                   @page-change="handlePageChange"
                   @size-change="handleSizeChange"
                 />
+                <dp-inline-notification
+                  v-if="actions.addRecommendations.text === '' && addRecommendationsChecked"
+                  type="warning"
+                  :message="emptyRecommendationWarning"
+                  class="border-between-none mt-3 mb-2"
+                />
               </template>
             </template>
           </div>
@@ -354,8 +355,9 @@
           <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })"
           />
           <p
+            v-cleanhtml="actions.addDeadline.value"
             class="font-semibold"
-            v-cleanhtml="actions.addDeadline.value" />
+          />
         </div>
 
         <div
@@ -380,9 +382,9 @@
         >
           <p v-cleanhtml="addOrReplaceRecommendationMessage" />
           <p
-            class="font-semibold"
             v-cleanhtml="actions.addRecommendations.text"
-              />
+            class="font-semibold"
+          />
         </div>
 
         <div
