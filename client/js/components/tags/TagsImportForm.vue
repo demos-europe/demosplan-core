@@ -83,9 +83,9 @@ export default {
     importHelp () {
       const help = Translator.trans('tags.import.help')
 
-      return hasPermission('feature_tag_default_assignee')
-        ? `${help} ${Translator.trans('tags.import.assignee.hint')}`
-        : help
+      return hasPermission('feature_tag_default_assignee') ?
+        `${help} ${Translator.trans('tags.import.assignee.hint')}` :
+        help
     },
 
     availableEntity () {
