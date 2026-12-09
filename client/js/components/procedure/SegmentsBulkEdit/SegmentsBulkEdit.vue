@@ -278,7 +278,7 @@
           <p class="mb-1 weight--normal">
             {{ Translator.trans('segments.assign.other.confirmation') }}
           </p>
-          <p>
+          <p class="font-semibold">
             {{ actions.assignSegment.selected.name }}
           </p>
         </div>
@@ -288,7 +288,10 @@
           class="py-4"
         >
           <p v-cleanhtml="Translator.trans('segments.bulk.edit.place.assigned.description')" />
-          <p v-cleanhtml="actions.assignPlace.selected.name" />
+          <p
+            class="font-semibold"
+            v-cleanhtml="actions.assignPlace.selected.name"
+          />
 
           <!-- Segments without recommendation that get locked by the chosen place -->
           <div
@@ -348,8 +351,11 @@
           v-if="hasPermission('field_statement_deadline') && addDeadlineCheckedAndSelected"
           class="py-4"
         >
-          <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })" />
-          <p v-cleanhtml="actions.addDeadline.value" />
+          <p v-cleanhtml="Translator.trans('segments.bulk.edit.deadline.assigned.description', { count: segments.length })"
+          />
+          <p
+            class="font-semibold"
+            v-cleanhtml="actions.addDeadline.value" />
         </div>
 
         <div
@@ -373,7 +379,10 @@
           class="py-4"
         >
           <p v-cleanhtml="addOrReplaceRecommendationMessage" />
-          <p v-cleanhtml="actions.addRecommendations.text" />
+          <p
+            class="font-semibold"
+            v-cleanhtml="actions.addRecommendations.text"
+              />
         </div>
 
         <div
