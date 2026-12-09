@@ -42,9 +42,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Exception;
 use Gedmo\Mapping\Annotation as Gedmo;
 
-/**
- * @FormDefinitionConstraint()
- */
+#[FormDefinitionConstraint]
 #[ORM\Table(name: '_draft_statement')]
 #[ORM\Entity(repositoryClass: DraftStatementRepository::class)]
 class DraftStatement extends CoreEntity implements UuidEntityInterface, DraftStatementInterface

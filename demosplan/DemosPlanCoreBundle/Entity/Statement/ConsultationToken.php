@@ -40,9 +40,8 @@ use Symfony\Component\Validator\Constraints as Assert;
  * header information (name of the submitter and her/his address/email address). From those
  * information a manual statement is created automatically, for which the token will be
  * created.
- *
- * @ConsistentOriginalStatementConstraint
  */
+#[ConsistentOriginalStatementConstraint]
 #[ORM\Table]
 #[ORM\UniqueConstraint(name: 'unique_consultation_token', columns: ['token'])]
 #[ORM\Entity(repositoryClass: ConsultationTokenRepository::class)]
@@ -84,9 +83,8 @@ class ConsultationToken implements UuidEntityInterface, ConsultationTokenInterfa
      *
      * @var Statement the original statement of the {@link ConsultationToken::$statement}, as
      *                original statements can not be deleted this property will never become `null`
-     *
-     * @IsOriginalStatementConstraint
      */
+    #[IsOriginalStatementConstraint]
     #[Assert\NotBlank]
     #[ORM\JoinColumn(referencedColumnName: '_st_id', nullable: false)]
     #[ORM\OneToOne(targetEntity: Statement::class)]
@@ -135,9 +133,8 @@ class ConsultationToken implements UuidEntityInterface, ConsultationTokenInterfa
          * the user with a link to its detail view.
          *
          * @var Statement|null the source statement or `null` if the statement was deleted
-         *
-         * @IsNotOriginalStatementConstraint
          */
+        #[IsNotOriginalStatementConstraint]
         #[ORM\JoinColumn(referencedColumnName: '_st_id', nullable: true)]
         #[ORM\OneToOne(targetEntity: Statement::class)]
         private ?Statement $statement,

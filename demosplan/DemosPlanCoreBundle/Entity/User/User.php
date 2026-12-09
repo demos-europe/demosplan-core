@@ -43,9 +43,7 @@ use UnexpectedValueException;
 
 use function in_array;
 
-/**
- * @UserWithMatchingDepartmentInOrgaConstraint()
- */
+#[UserWithMatchingDepartmentInOrgaConstraint]
 #[ORM\Table(name: '_user')]
 #[ORM\UniqueConstraint(name: '_u_gw_id', columns: ['_u_gw_id'])]
 #[ORM\UniqueConstraint(name: '_u_login', columns: ['_u_login'])]
