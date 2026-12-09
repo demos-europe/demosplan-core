@@ -163,13 +163,14 @@ class ProcedureAccessEvaluator
     }
 
     /**
-     * @return array<int, string>
+     * @return list<string>
      */
     public function filterNonOwnedProcedureIds(User $user, Procedure ...$procedures): array
     {
         return collect($procedures)
             ->filter(fn (Procedure $procedure): bool => $this->isOwningProcedure($user, $procedure))
             ->map(static fn (Procedure $procedure): string => $procedure->getId())
+            ->values()
             ->all();
     }
 
