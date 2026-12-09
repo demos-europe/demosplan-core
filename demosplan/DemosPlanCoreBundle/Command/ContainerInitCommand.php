@@ -23,6 +23,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use EFrane\ConsoleAdditions\Batch\Batch;
 use Exception;
 use InvalidArgumentException;
+use RuntimeException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -226,9 +227,13 @@ EOT
     protected function migrateDatabase(OutputInterface $output): int
     {
         try {
-            Batch::create($this->getApplication(), $output)
+            $exitCode = Batch::create($this->getApplication(), $output)
                 ->add('dplan:migrate -e prod')
                 ->run();
+
+            if (Command::SUCCESS !== $exitCode) {
+                throw new RuntimeException("dplan:migrate exited with code {$exitCode}");
+            }
         } catch (Exception $exception) {
             $output->writeln(
                 "Something went wrong during database migration: {$exception->getMessage()}",
