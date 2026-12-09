@@ -26,8 +26,10 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use demosplan\DemosPlanCoreBundle\Api\Claim\ClaimResource;
 use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
 use demosplan\DemosPlanCoreBundle\Api\Statement\Filter\StatementTextSearchFilter;
+use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\CustomFieldFilter;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Constraint\CustomFieldOptionSelection;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
@@ -60,6 +62,23 @@ use Symfony\Component\Validator\Constraints as Assert;
                                 ],
                                 allowMissingFields: true,
                             ),
+                        ]),
+                    ],
+                ),
+                // customField[<fieldId>][]=<optionId>: any selected option of a field, every selected field.
+                'customField'                     => new QueryParameter(
+                    filter: CustomFieldFilter::class,
+                    filterContext: ['permission' => 'field_statements_custom_fields'],
+                    filterClass: Statement::class,
+                    constraints: [
+                        // Sequentially: the options are only looked up once the shape is known to be valid.
+                        new Assert\Sequentially([
+                            new Assert\Type('array'),
+                            new Assert\All([
+                                new Assert\Type('array'),
+                                new Assert\All([new Assert\Type('string'), new Assert\NotBlank(), new Assert\Uuid(strict: false)]),
+                            ]),
+                            new CustomFieldOptionSelection(),
                         ]),
                     ],
                 ),
