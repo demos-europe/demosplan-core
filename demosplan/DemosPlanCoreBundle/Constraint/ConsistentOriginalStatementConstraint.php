@@ -12,12 +12,11 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\ConsistentOriginalStatementConstraintValidator;
 use Symfony\Component\Validator\Constraint;
 
-/**
- * @Annotation
- */
+#[Attribute]
 class ConsistentOriginalStatementConstraint extends Constraint
 {
     public $message = 'Inconsistent original statements in token with ID {token}. ConsultationToken is related to a statement ({statement}) and an original statement ({originalInToken}). But the the latter is not the same as the original statement of the statement, but {originalOfStatement} instead.';

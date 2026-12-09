@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureCoupleToken;
 use demosplan\DemosPlanCoreBundle\Validator\ProcedureInCoupleAlreadyUsedConstraintValidator;
 use Symfony\Component\Validator\Constraint;
@@ -22,9 +23,8 @@ use Symfony\Component\Validator\Constraint;
  * are somehow already used in another (persisted) {@link ProcedureCoupleToken}, which would be
  * invalid. In such case for either property an individual violation will be raised to prevent
  * circular procedure couplings.
- *
- * @Annotation
  */
+#[Attribute]
 class ProcedureInCoupleAlreadyUsedConstraint extends Constraint
 {
     /**

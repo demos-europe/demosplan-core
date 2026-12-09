@@ -59,15 +59,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ProcedureTemplateConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_TEMPLATE})
- *
- * @ProcedureTypeConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_ALL_INCLUDED})
- *
- * @ProcedureMasterTemplateConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE})
- *
- * @ProcedureAllowedSegmentsConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE})
- */
+#[ProcedureTemplateConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_TEMPLATE])]
+#[ProcedureTypeConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_ALL_INCLUDED])]
+#[ProcedureMasterTemplateConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE])]
+#[ProcedureAllowedSegmentsConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE])]
 #[ORM\Table(name: '_procedure')]
 #[ORM\Entity(repositoryClass: ProcedureRepository::class)]
 class Procedure extends SluggedEntity implements ProcedureInterface

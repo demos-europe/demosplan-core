@@ -29,9 +29,8 @@ use Gedmo\Mapping\Annotation as Gedmo;
  * StatementFormDefinition - Holds a set of StatementFieldDefinitions
  * to define the availability of customizable fields on a statement (participation).
  * A StatementFormDefinition should never have an direct relationship to a Procedure and to a ProcedureType.
- *
- * @ExclusiveProcedureOrProcedureTypeConstraint()
  */
+#[ExclusiveProcedureOrProcedureTypeConstraint]
 #[ORM\Table]
 #[ORM\Entity(repositoryClass: StatementFormDefinitionRepository::class)]
 class StatementFormDefinition extends CoreEntity implements UuidEntityInterface, StatementFormDefinitionInterface

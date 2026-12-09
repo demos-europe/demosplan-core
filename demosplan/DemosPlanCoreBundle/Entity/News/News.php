@@ -134,9 +134,8 @@ class News extends CoreEntity implements UuidEntityInterface, NewsInterface
 
     /**
      * @var Collection<int, Role>
-     *
-     * @AllRolesInGroupPresentConstraint(groupCodes={Role::GLAUTH}, groups={News::NEW_PROCEDURE_NEWS_VALIDATION_GROUP})
      */
+    #[AllRolesInGroupPresentConstraint(groupCodes: [Role::GLAUTH], groups: [News::NEW_PROCEDURE_NEWS_VALIDATION_GROUP])]
     #[ORM\JoinTable(
         name: '_news_roles',
         joinColumns: [new ORM\JoinColumn(name: '_n_id', referencedColumnName: '_n_id', onDelete: 'CASCADE')],
@@ -147,9 +146,8 @@ class News extends CoreEntity implements UuidEntityInterface, NewsInterface
 
     /**
      * @var DateTime|null
-     *
-     * @DateInFutureConstraint(groups={News::NEW_PROCEDURE_NEWS_VALIDATION_GROUP})
      */
+    #[DateInFutureConstraint(groups: [News::NEW_PROCEDURE_NEWS_VALIDATION_GROUP])]
     #[ORM\Column(type: 'datetime', nullable: true)]
     protected $designatedSwitchDate;
 
