@@ -20,6 +20,7 @@ final class StatementExtras
     public function __construct(
         public readonly string $status,
         public readonly int $segmentsCount,
+        public readonly bool $synchronized = false,
     ) {
     }
 }

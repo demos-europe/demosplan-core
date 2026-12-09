@@ -166,6 +166,13 @@ class StatementResource
     #[ApiProperty(readable: true, writable: false)]
     public int $segmentsCount = 0;
 
+    /**
+     * Set by the provider. Only statements of a source procedure that is coupled to another
+     * procedure can be synchronized.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public bool $synchronized = false;
+
     #[ApiProperty(readable: true, writable: false)]
     public bool $isCluster = false;
 
