@@ -212,7 +212,7 @@ class TagTopicRepository extends CoreRepository implements ObjectInterface
     /**
      * Builds a QueryBuilder matching the given EDT conditions without executing it, so
      * callers can embed it as a subquery (e.g. `id IN (...)`) instead of running it as
-     * its own round-trip. See {@see \demosplan\DemosPlanCoreBundle\Api\TagTopic\Extension\TagDoctrineAccessExtension::applyToCollection()}.
+     * its own round-trip. See {@see \demosplan\DemosPlanCoreBundle\Api\TagTopic\Extension\TagTopicDoctrineAccessExtension::applyToCollection()}.
      *
      * @param list<ClauseFunctionInterface<bool>> $conditions
      */

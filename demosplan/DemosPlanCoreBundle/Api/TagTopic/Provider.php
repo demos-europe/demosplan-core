@@ -16,21 +16,13 @@ use ApiPlatform\Doctrine\Orm\State\CollectionProvider as DoctrineCollectionProvi
 use ApiPlatform\Doctrine\Orm\State\Options as DoctrineOptions;
 use ApiPlatform\Metadata\CollectionOperationInterface;
 use ApiPlatform\Metadata\Operation;
-use ApiPlatform\State\Pagination\PaginatorInterface;
 use ApiPlatform\State\ProviderInterface;
-use demosplan\DemosPlanCoreBundle\Api\Bookmark\BookmarkResource;
-use demosplan\DemosPlanCoreBundle\Api\Common\MappingPaginator;
-use demosplan\DemosPlanCoreBundle\Api\Place\PlaceResource;
-use demosplan\DemosPlanCoreBundle\Api\Tag\Resource as TagResource;
 use demosplan\DemosPlanCoreBundle\Api\TagTopic\Resource as TagTopicResource;
-use demosplan\DemosPlanCoreBundle\Entity\Procedure\Bookmark;
-use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
-use demosplan\DemosPlanCoreBundle\Entity\Workflow\Place;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
 use demosplan\DemosPlanCoreBundle\Repository\TagTopicRepository;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Webmozart\Assert\Assert;
-use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
 
 class Provider implements ProviderInterface
 {
@@ -70,7 +62,14 @@ class Provider implements ProviderInterface
         return TagTopicResource::fromEntity($topic);
     }
 
-    private function provideCollection(Operation $operation, array $uriVariables, array $context): PaginatorInterface|array
+    /**
+     * Fetches the topics via API Platform's Doctrine provider, which also applies sorting and
+     * access control (see {@see Extension\TagTopicDoctrineAccessExtension}).
+     * Pagination is disabled for this operation, so the result is always a plain array.
+     *
+     * @return list<TagTopicResource>
+     */
+    private function provideCollection(Operation $operation, array $uriVariables, array $context): array
     {
         $operation = $operation->withStateOptions(new DoctrineOptions(
             entityClass: TagTopic::class,

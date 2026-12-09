@@ -10,23 +10,19 @@ declare(strict_types=1);
  * All rights reserved
  */
 
-namespace demosplan\DemosPlanCoreBundle\Api\Tag\Extension;
+namespace demosplan\DemosPlanCoreBundle\Api\TagTopic\Extension;
 
 use ApiPlatform\Doctrine\Orm\Extension\QueryCollectionExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
-use demosplan\DemosPlanCoreBundle\Api\Tag\AccessChecker;
-use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
-use demosplan\DemosPlanCoreBundle\Repository\TagRepository;
+use demosplan\DemosPlanCoreBundle\Api\TagTopic\AccessChecker;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
+use demosplan\DemosPlanCoreBundle\Repository\TagTopicRepository;
 use Doctrine\ORM\QueryBuilder;
 
-use demosplan\DemosPlanCoreBundle\Repository\TagTopicRepository;
-use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
-
-
 /**
- * Restricts GET /3.0/Tag collection queries to procedures the current user is allowed
- * * to access, by reusing {@see AccessChecker::getAccessConditions()} as a subquery.
+ * Restricts GET /3.0/TagTopic collection queries to the current procedure, by reusing
+ * {@see AccessChecker::getAccessConditions()} as a subquery.
  */
 final class TagTopicDoctrineAccessExtension implements QueryCollectionExtensionInterface
 {

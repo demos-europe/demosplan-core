@@ -18,18 +18,14 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagTopicInterface;
 use demosplan\DemosPlanCoreBundle\ApiResources\ApiPlatformConstants;
 
 #[ApiResource(
     shortName: 'TagTopic',
     operations: [
-        new GetCollection(
-            uriTemplate: '/TagTopic',
-            paginationEnabled: false,
-            paginationClientEnabled: true,
-            paginationClientItemsPerPage: true,
-        ),
+        new GetCollection(uriTemplate: '/TagTopic', paginationEnabled: false),
         new Get(uriTemplate: '/TagTopic/{id}'),
     ],
     formats: ['jsonapi'],
@@ -38,7 +34,6 @@ use demosplan\DemosPlanCoreBundle\ApiResources\ApiPlatformConstants;
 )]
 #[ApiFilter(PropertyFilter::class)]
 #[ApiFilter(OrderFilter::class, properties: ['id', 'title'])]
-
 class Resource
 {
     #[ApiProperty(readable: false, identifier: true)]
