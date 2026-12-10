@@ -68,12 +68,17 @@ class TagImportAssigneeResolver
             return [];
         }
 
+        // The column is optional, so only load the authorized users if at least one row has an assignee
+        if (!$this->hasAnyAssignee($tagRows)) {
+            return [];
+        }
+
         $authorizedUsersByEmail = $this->getAuthorizedUsersByEmail($procedureId);
         $assignees = [];
         $invalidRowNumbers = [];
 
         foreach ($tagRows as $key => $tagRow) {
-            $email = trim((string) ($tagRow['assignee'] ?? ''));
+            $email = $this->getAssigneeEmail($tagRow);
             if ('' === $email) {
                 continue;
             }
@@ -94,6 +99,28 @@ class TagImportAssigneeResolver
         }
 
         return $assignees;
+    }
+
+    /**
+     * @param array<int|string, array<string, mixed>> $tagRows
+     */
+    private function hasAnyAssignee(array $tagRows): bool
+    {
+        foreach ($tagRows as $tagRow) {
+            if ('' !== $this->getAssigneeEmail($tagRow)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string, mixed> $tagRow
+     */
+    private function getAssigneeEmail(array $tagRow): string
+    {
+        return trim((string) ($tagRow['assignee'] ?? ''));
     }
 
     /**

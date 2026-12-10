@@ -1578,9 +1578,7 @@ error.wrong.selected.importer: "Sie haben die Option Stellungnahmen importieren 
 error.wrong.password: "Falsches Passwort"
 error: "Fehler"
 error.import.tag.name.taken: "Das Schlagwort {tagTitle} konnte dem Thema {topicName} nicht hinzugefügt werden, es wurde bereits einem anderen Thema zugeordnet"
-error.import.tag.validation.multiple: "Validierungsfehler in der Import-Datei: In der Spalte Bearbeiter*in steht in mehreren Zeilen eine E-Mail-Adresse, die keiner im Verfahren freigeschalteten Person zugeordnet ist."
-error.import.tag.validation.row: "Zeile {row}"
-error.import.tag.validation.rows: "Validierungsfehler in der Import-Datei: In der Spalte Bearbeiter*in steht eine E-Mail-Adresse, die keiner im Verfahren freigeschalteten Person zugeordnet ist ({rows})."
+error.import.tag.validation: "Validierungsfehler in der Import-Datei: In der Spalte Bearbeiter*in steht {showRows, select, yes {eine} other {in mehreren Zeilen eine}} E-Mail-Adresse, die keiner im Verfahren freigeschalteten Person zugeordnet ist{showRows, select, yes { ({count, plural, one {Zeile} other {Zeilen}} {rows})} other {}}."
 error.internal: "Ein interner Fehler ist aufgetreten"
 # evaluation used?
 evaluating: "Auswertung"

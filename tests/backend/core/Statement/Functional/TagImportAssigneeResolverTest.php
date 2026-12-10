@@ -43,7 +43,7 @@ class TagImportAssigneeResolverTest extends FunctionalTestCase
     {
         parent::setUp();
 
-        $this->authorizedUser = UserFactory::createOne(['email' => self::AUTHORIZED_EMAIL])->_real();
+        $this->authorizedUser = UserFactory::createOne(['email' => self::AUTHORIZED_EMAIL]);
         UserFactory::createOne(['email' => self::UNAUTHORIZED_EMAIL]);
 
         $this->permissions = $this->createMock(PermissionsInterface::class);
@@ -73,6 +73,8 @@ class TagImportAssigneeResolverTest extends FunctionalTestCase
     {
         $rows = [$this->createRow('', 2), $this->createRow('  ', 3), ['topic' => 'T', 'tag' => 'a']];
         $this->piiLogger->expects(self::never())->method('error');
+        // The column is optional, so the authorized users must not be loaded without any assignee
+        $this->procedureService->expects(self::never())->method('getAuthorizedUsers');
 
         $assignees = $this->sut->resolveAssignees($rows, self::PROCEDURE_ID);
 

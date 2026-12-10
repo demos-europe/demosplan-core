@@ -233,7 +233,6 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
         FileUploadService $fileUploadService,
         Request $request,
         StatementHandler $statementHandler,
-        TranslatorInterface $translator,
         string $procedureId,
     ): Response {
         $anchor = '';
@@ -251,7 +250,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
                     $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
                 } catch (TagImportValidationException $e) {
                     // The reasons are logged by the import, the user only gets the affected rows
-                    $this->addTagImportValidationMessage($e, $translator);
+                    $this->addTagImportValidationMessage($e);
                 } catch (Exception $e) {
                     $this->getMessageBag()->add('error', 'error.tag.add');
                     $this->logger->error('error.tag.add', [$e]);
@@ -269,21 +268,14 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
         );
     }
 
-    private function addTagImportValidationMessage(
-        TagImportValidationException $exception,
-        TranslatorInterface $translator,
-    ): void {
+    private function addTagImportValidationMessage(TagImportValidationException $exception): void
+    {
         $rowNumbers = $exception->getRowNumbers();
-        if (count($rowNumbers) > self::MAX_LISTED_INVALID_IMPORT_ROWS) {
-            $this->getMessageBag()->add('error', 'error.import.tag.validation.multiple');
 
-            return;
-        }
-
-        $rows = implode(', ', array_map(
-            static fn (int $rowNumber): string => $translator->trans('error.import.tag.validation.row', ['row' => $rowNumber]),
-            $rowNumbers
-        ));
-        $this->getMessageBag()->add('error', 'error.import.tag.validation.rows', ['rows' => $rows]);
+        $this->getMessageBag()->add('error', 'error.import.tag.validation', [
+            'count'    => count($rowNumbers),
+            'rows'     => implode(', ', $rowNumbers),
+            'showRows' => count($rowNumbers) > self::MAX_LISTED_INVALID_IMPORT_ROWS ? 'no' : 'yes',
+        ]);
     }
 }
