@@ -27,6 +27,7 @@ use demosplan\DemosPlanCoreBundle\Api\Place\PlaceResource;
 use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\AssigneeOrUnassignedFilter;
 use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\CustomFieldFilter;
 use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\ExternIdNaturalOrderFilter;
+use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\SubmitterTypeFilter;
 use demosplan\DemosPlanCoreBundle\Api\Tag\Resource as TagResource;
 use demosplan\DemosPlanCoreBundle\ApiResources\ApiPlatformConstants;
 use demosplan\DemosPlanCoreBundle\ApiResources\StatementResource;
@@ -65,6 +66,13 @@ use Symfony\Component\Validator\Constraints as Assert;
                             new CustomFieldOptionSelection(),
                         ]),
                     ],
+                ),
+                // submitterType[]=citizen|institution: submitter type of the segment's statement; both selected matches all.
+                'submitterType' => new QueryParameter(
+                    filter: SubmitterTypeFilter::class,
+                    description: 'Submitter type of the segment\'s statement: "citizen" or "institution". Selecting both matches all.',
+                    castToArray: true,
+                    constraints: [new Assert\All([new Assert\Choice(choices: SubmitterTypeFilter::TYPES)])],
                 ),
             ],
         ),
