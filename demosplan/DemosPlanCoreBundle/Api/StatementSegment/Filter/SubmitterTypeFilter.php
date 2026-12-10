@@ -15,15 +15,17 @@ namespace demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter;
 use ApiPlatform\Doctrine\Orm\Filter\FilterInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
+use ApiPlatform\Metadata\Parameter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * Narrows segments by who submitted their statement: `submitterType[]=citizen|institution`.
+ * Narrows by who submitted the statement: `submitterType[]=citizen|institution`.
  *
- * A citizen is a submitter belonging to the default citizen organisation; everyone else, including
- * a statement without any organisation, is an institution. Selecting both types (or none) does not
- * narrow anything.
+ * The parameter's `property` is the Doctrine path to the organisation of the submitting statement, so the
+ * filter is not tied to segments. A citizen is a submitter of the default citizen organisation; everyone
+ * else, including a statement without any organisation, is an institution. Selecting both types
+ * (or none) does not narrow anything.
  */
 final class SubmitterTypeFilter implements FilterInterface
 {
@@ -31,58 +33,67 @@ final class SubmitterTypeFilter implements FilterInterface
     public const INSTITUTION = 'institution';
     public const TYPES = [self::CITIZEN, self::INSTITUTION];
 
-    private const PARENT_STATEMENT_ASSOCIATION = 'parentStatementOfSegment';
-
     public function apply(QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator, string $resourceClass, ?Operation $operation = null, array $context = []): void
     {
-        $parameter = $context['parameter'] ?? null;
-        $value = $parameter?->getValue();
-
-        if (!is_array($value)) {
+        $parameter = $context['parameter'];
+        $selectedType = $this->getSingleSelectedType($parameter->getValue());
+        if (null === $selectedType) {
             return;
         }
 
-        $wantsCitizen = in_array(self::CITIZEN, $value, true);
-        $wantsInstitution = in_array(self::INSTITUTION, $value, true);
-
-        // Neither or both types selected: every segment matches.
-        if ($wantsCitizen === $wantsInstitution) {
-            return;
-        }
-
-        $rootAlias = $queryBuilder->getRootAliases()[0];
-        $statementAlias = $queryNameGenerator->generateJoinAlias('submitterTypeStatement');
+        $organisation = $this->joinToOrganisation($parameter, $queryBuilder, $queryNameGenerator);
         $citizenOrgaParameter = $queryNameGenerator->generateParameterName('citizenOrgaId');
-
-        $queryBuilder->leftJoin("$rootAlias.".self::PARENT_STATEMENT_ASSOCIATION, $statementAlias);
         $queryBuilder->setParameter($citizenOrgaParameter, UserInterface::ANONYMOUS_USER_ORGA_ID);
 
-        if ($wantsCitizen) {
-            $queryBuilder->andWhere("$statementAlias.organisation = :$citizenOrgaParameter");
-
-            return;
-        }
-
-        $queryBuilder->andWhere($queryBuilder->expr()->orX(
-            $queryBuilder->expr()->isNull("$statementAlias.organisation"),
-            "$statementAlias.organisation != :$citizenOrgaParameter",
-        ));
+        $expr = $queryBuilder->expr();
+        $queryBuilder->andWhere(
+            self::CITIZEN === $selectedType
+                ? $expr->eq($organisation, ":$citizenOrgaParameter")
+                : $expr->orX($expr->isNull($organisation), $expr->neq($organisation, ":$citizenOrgaParameter"))
+        );
     }
 
+    /**
+     * Required by the interface; the parameter's `description` and `schema` document the filter in OpenAPI.
+     */
     public function getDescription(string $resourceClass): array
     {
-        return [
-            'submitterType' => [
-                'property'      => self::PARENT_STATEMENT_ASSOCIATION.'.organisation',
-                'type'          => 'string',
-                'required'      => false,
-                'is_collection' => true,
-                'description'   => 'Filter by the submitter type of the segment\'s statement: "citizen" or "institution".',
-                'schema'        => [
-                    'type'  => 'array',
-                    'items' => ['type' => 'string', 'enum' => self::TYPES],
-                ],
-            ],
-        ];
+        return [];
+    }
+
+    /**
+     * Joins the associations on the way to the organisation and returns the organisation's field path.
+     *
+     * The parameter's `property` is a Doctrine path (e.g. `parentStatementOfSegment.organisation`); it is
+     * not resolved by API Platform, because the resource names the association differently.
+     */
+    private function joinToOrganisation(Parameter $parameter, QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator): string
+    {
+        $path = $parameter->getExtraProperties()['query_property'] ?? $parameter->getProperty();
+        $segments = explode('.', (string) $path);
+        $organisationField = array_pop($segments);
+
+        $alias = $queryBuilder->getRootAliases()[0];
+        foreach ($segments as $association) {
+            $joinAlias = $queryNameGenerator->generateJoinAlias($association);
+            $queryBuilder->leftJoin("$alias.$association", $joinAlias);
+            $alias = $joinAlias;
+        }
+
+        return "$alias.$organisationField";
+    }
+
+    /**
+     * The only selected type, or null if the selection does not narrow anything.
+     */
+    private function getSingleSelectedType(mixed $value): ?string
+    {
+        if (!is_array($value)) {
+            return null;
+        }
+
+        $selectedTypes = array_intersect(self::TYPES, $value);
+
+        return 1 === count($selectedTypes) ? reset($selectedTypes) : null;
     }
 }

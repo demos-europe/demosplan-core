@@ -70,7 +70,9 @@ use Symfony\Component\Validator\Constraints as Assert;
                 // submitterType[]=citizen|institution: submitter type of the segment's statement; both selected matches all.
                 'submitterType' => new QueryParameter(
                     filter: SubmitterTypeFilter::class,
+                    property: 'parentStatementOfSegment.organisation',
                     description: 'Submitter type of the segment\'s statement: "citizen" or "institution". Selecting both matches all.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => SubmitterTypeFilter::TYPES]],
                     castToArray: true,
                     constraints: [new Assert\All([new Assert\Choice(choices: SubmitterTypeFilter::TYPES)])],
                 ),

@@ -90,6 +90,24 @@ class StatementSegmentSubmitterTypeFilterApiTest extends AbstractApiTest
         self::assertSame([$matchesBoth->getId()], $ids);
     }
 
+    /**
+     * The list always sends a filter on the parent statement's procedure next to the submitter type,
+     * so both filters have to work on the same query.
+     */
+    public function testCombinesWithFiltersOnTheParentStatement(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $matches = $this->createSegmentSubmittedBy($procedure, $this->getCitizenOrga(), ['text' => 'alpha']);
+        $this->createSegmentSubmittedBy($procedure, $this->createInstitutionOrga());
+
+        $ids = $this->requestCollectionIds(
+            'submitterType[]=citizen&parentStatementOfSegment.procedure.id='.$procedure->getId().'&text=alpha',
+            $procedure
+        );
+
+        self::assertSame([$matches->getId()], $ids);
+    }
+
     public function testDoesNotLeakSegmentsOfAnotherProcedure(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
