@@ -14,6 +14,7 @@ use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\Entity\User\SecurityUser;
 use demosplan\DemosPlanCoreBundle\Logic\TransformMessageBagService;
 use demosplan\DemosPlanCoreBundle\Security\Authentication\Provider\SecurityUserProvider;
+use Scheb\TwoFactorBundle\Security\Authentication\Token\TwoFactorTokenInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +29,8 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
  */
 class DemosPlanResponseEventSubscriber implements EventSubscriberInterface
 {
+    public const RESPONSE_PRIORITY = 10;
+
     public function __construct(
         private readonly SecurityUserProvider $securityUserProvider,
         private readonly TokenStorageInterface $tokenStorage,
@@ -90,6 +93,11 @@ class DemosPlanResponseEventSubscriber implements EventSubscriberInterface
             return;
         }
 
+        // the two-factor provider preparation needs the User entity
+        if ($existingToken instanceof TwoFactorTokenInterface) {
+            return;
+        }
+
         // subrequests may already have SecurityUser as user
         // once be got rid of the subrequests triggered in twig by `render()` calls,
         // this can be removed
@@ -109,6 +117,7 @@ class DemosPlanResponseEventSubscriber implements EventSubscriberInterface
      */
     public static function getSubscribedEvents(): array
     {
-        return [KernelEvents::RESPONSE => 'onKernelResponse'];
+        // before the security context listener (priority 0) stores the token in the session
+        return [KernelEvents::RESPONSE => ['onKernelResponse', self::RESPONSE_PRIORITY]];
     }
 }
