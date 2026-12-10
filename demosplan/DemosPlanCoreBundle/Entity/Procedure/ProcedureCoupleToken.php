@@ -21,9 +21,7 @@ use demosplan\DemosPlanCoreBundle\Repository\ProcedureCoupleTokenRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ProcedureInCoupleAlreadyUsedConstraint()
- */
+#[ProcedureInCoupleAlreadyUsedConstraint]
 #[ORM\Entity(repositoryClass: ProcedureCoupleTokenRepository::class)]
 class ProcedureCoupleToken implements UuidEntityInterface, ProcedureCoupleTokenInterface
 {

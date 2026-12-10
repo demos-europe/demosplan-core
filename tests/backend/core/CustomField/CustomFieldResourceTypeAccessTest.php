@@ -39,7 +39,7 @@ class CustomFieldResourceTypeAccessTest extends FunctionalTestCase
         $this->repository = $this->getContainer()->get(CustomFieldConfigurationRepository::class);
 
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $this->procedure = $procedure;
         $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure);
     }
@@ -60,7 +60,7 @@ class CustomFieldResourceTypeAccessTest extends FunctionalTestCase
     {
         // Arrange
         /** @var Procedure $otherProcedure */
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
         $customFieldId = $this->createCustomField($otherProcedure);
 
         // Act
@@ -76,7 +76,7 @@ class CustomFieldResourceTypeAccessTest extends FunctionalTestCase
     public function testCreationSourceMustMatchCurrentProcedure(): void
     {
         /** @var Procedure $otherProcedure */
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
 
         $this->expectException(AccessException::class);
 

@@ -127,11 +127,7 @@ export default {
 
   computed: {
     addMemberPath () {
-      const routeName = hasPermission('area_use_mastertoeblist') ?
-        'DemosPlan_procedure_member_add_mastertoeblist' :
-        'DemosPlan_procedure_member_add'
-
-      return Routing.generate(routeName, { procedure: this.procedureId })
+      return Routing.generate('DemosPlan_procedure_member_add', { procedure: this.procedureId })
     },
   },
 

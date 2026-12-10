@@ -35,6 +35,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Routing\RouterInterface;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\refresh;
+
 class TwoFactorSetupEnforcementSubscriberTest extends FunctionalTestCase
 {
     private const FEATURE_ORGA_REQUIREMENT = 'feature_orga_two_factor_required';
@@ -273,13 +275,13 @@ class TwoFactorSetupEnforcementSubscriberTest extends FunctionalTestCase
             OrgaFactory::createOne([
                 'deleted'           => false,
                 'twoFactorRequired' => $twoFactorRequired,
-                'users'             => [$user->_real()],
+                'users'             => [$user],
             ]);
         }
 
-        $user->_refresh();
+        refresh($user);
 
-        return $user->_real();
+        return $user;
     }
 
     private function createRequest(string $route, string $path, bool $withSession = true): Request

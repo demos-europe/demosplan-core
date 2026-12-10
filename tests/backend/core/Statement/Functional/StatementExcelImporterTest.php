@@ -210,8 +210,8 @@ class StatementExcelImporterTest extends FunctionalTestCase
     public function testProcessWeitereEinreichendeEntryCreatesProcedurePersonWithContactData(): void
     {
         // Arrange
-        $currentProcedure = ProcedureFactory::createOne()->_real();
-        $statement = StatementFactory::createOne(['procedure' => $currentProcedure])->_real();
+        $currentProcedure = ProcedureFactory::createOne();
+        $statement = StatementFactory::createOne(['procedure' => $currentProcedure]);
         $personData = [
             'ReferenzStatement' => 'excelId1',
             'Name'              => 'Weitere Einreichende Person',

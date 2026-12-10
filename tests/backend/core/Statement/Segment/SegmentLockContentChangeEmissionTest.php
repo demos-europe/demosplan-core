@@ -64,10 +64,10 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
 
     public function testCreateSegmentLockedChangeEntryOnPlaceChangeIsNoopWhenLockStateUnchanged(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $placeA = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $placeB = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $segment = SegmentFactory::createOne(['place' => $placeA])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $placeA = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $placeB = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $segment = SegmentFactory::createOne(['place' => $placeA]);
 
         $before = $this->countLockEntriesFor($segment);
 
@@ -80,10 +80,10 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
 
     public function testCreateSegmentLockedChangeEntryOnPlaceChangeWritesOneRowWhenLockStateFlips(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $unlocked = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $locked = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true])->_real();
-        $segment = SegmentFactory::createOne(['place' => $unlocked])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $unlocked = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $locked = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true]);
+        $segment = SegmentFactory::createOne(['place' => $unlocked]);
 
         $before = $this->countLockEntriesFor($segment);
 
@@ -95,17 +95,17 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
 
     public function testCreateSegmentLockedChangeEntriesForPlaceToggleWritesOneRowPerSegmentOnThatPlace(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $place = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $otherPlace = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $place = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $otherPlace = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
 
         $segmentsOnPlace = [
-            SegmentFactory::createOne(['place' => $place])->_real(),
-            SegmentFactory::createOne(['place' => $place])->_real(),
-            SegmentFactory::createOne(['place' => $place])->_real(),
+            SegmentFactory::createOne(['place' => $place]),
+            SegmentFactory::createOne(['place' => $place]),
+            SegmentFactory::createOne(['place' => $place]),
         ];
         // Segment on a different place — must NOT get an entry.
-        $segmentElsewhere = SegmentFactory::createOne(['place' => $otherPlace])->_real();
+        $segmentElsewhere = SegmentFactory::createOne(['place' => $otherPlace]);
 
         $beforeOnPlace = array_map(fn ($s) => $this->countLockEntriesFor($s), $segmentsOnPlace);
         $beforeElsewhere = $this->countLockEntriesFor($segmentElsewhere);
@@ -130,9 +130,9 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
 
     public function testCreateSegmentLockedChangeEntriesForPlaceToggleIsNoopWhenLockStateUnchanged(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $place = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $segment = SegmentFactory::createOne(['place' => $place])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $place = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $segment = SegmentFactory::createOne(['place' => $place]);
 
         $before = $this->countLockEntriesFor($segment);
 
@@ -149,9 +149,9 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
         // together where both places are unlocked. Our lock-emission method
         // short-circuits, so trackChanges (auto-diff) is the sole audit path.
         // Both `place` and `assignee` rows must appear.
-        $procedure = ProcedureFactory::createOne()->_real();
-        $placeA = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $placeB = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $placeA = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $placeB = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
         $userA = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
         $userB = $this->getUserReference(LoadUserData::TEST_USER_2_PLANNER_ADMIN);
 
@@ -159,7 +159,7 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
             'procedure' => $procedure,
             'place'     => $placeA,
             'assignee'  => $userA,
-        ])->_real();
+        ]);
         $this->getEntityManager()->flush();
 
         $beforePlace = $this->countEntriesFor($segment, 'place');
@@ -190,9 +190,9 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
         // subsequent auto-diff with no diff to record. After the fix
         // (persistEntities, no flush) the auto-diff still sees the original
         // snapshot and emits a row per changed field.
-        $procedure = ProcedureFactory::createOne()->_real();
-        $unlockedPlace = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false])->_real();
-        $lockedPlace = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $unlockedPlace = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]);
+        $lockedPlace = PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true]);
         $userA = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
         $userB = $this->getUserReference(LoadUserData::TEST_USER_2_PLANNER_ADMIN);
 
@@ -200,7 +200,7 @@ class SegmentLockContentChangeEmissionTest extends FunctionalTestCase
             'procedure' => $procedure,
             'place'     => $unlockedPlace,
             'assignee'  => $userA,
-        ])->_real();
+        ]);
         $this->getEntityManager()->flush();
 
         $beforeLocked = $this->countEntriesFor($segment, 'locked');

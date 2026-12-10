@@ -19,20 +19,21 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementMeta;
 use demosplan\DemosPlanCoreBundle\Logic\Segment\Export\FileNameGenerator;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class FileNameGeneratorTest extends FunctionalTestCase
 {
-    private Statement|Proxy|null $testStatement;
+    private ?Statement $testStatement;
 
-    private StatementMeta|Proxy|null $testStatementeMeta;
+    private ?StatementMeta $testStatementeMeta;
 
     /**
      * @var FileNameGenerator
      */
     protected $sut;
 
-    private Slugify|Proxy|null $slugify;
+    private ?Slugify $slugify;
 
     protected function setUp(): void
     {
@@ -41,13 +42,13 @@ class FileNameGeneratorTest extends FunctionalTestCase
         $this->slugify = $this->getContainer()->get(Slugify::class);
         $this->testStatement = StatementFactory::createOne();
         $this->testStatementeMeta = StatementMetaFactory::createOne();
-        $this->testStatement->setMeta($this->testStatementeMeta->_real());
+        $this->testStatement->setMeta($this->testStatementeMeta);
     }
 
     public function testGetFileName(): void
     {
         $this->testStatement->setInternId('12345');
-        $this->testStatement->_save();
+        save($this->testStatement);
 
         $testData = [
             FileNameGenerator::DEFAULT_TEMPLATE_NAME => $this->testStatement->getExternId().'-'.$this->testStatement->getMeta()->getOrgaName().'-'.$this->testStatement->getInternId(),
@@ -64,10 +65,10 @@ class FileNameGeneratorTest extends FunctionalTestCase
         }
     }
 
-    private function verifyFileNameFromTemplate(string $rawExpectedFileName, string $templateName, Statement|Proxy|null $testStatement): void
+    private function verifyFileNameFromTemplate(string $rawExpectedFileName, string $templateName, ?Statement $testStatement): void
     {
         $expectedFileName = $this->slugify->slugify($rawExpectedFileName);
-        $fileName = $this->sut->getFileName($testStatement->_real(), $templateName);
+        $fileName = $this->sut->getFileName($testStatement, $templateName);
         self::assertSame($expectedFileName, $fileName);
     }
 }

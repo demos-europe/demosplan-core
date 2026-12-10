@@ -36,7 +36,7 @@
             class="float-right u-pt-0_25 u-m-0"
           >
             <li class="inline-block">
-              <dp-flyout ref="metadataFlyout">
+              <dp-flyout>
                 <template v-slot:trigger>
                   <span>
                     {{ Translator.trans('statement.information', { id: statementExternId }) }}
@@ -49,8 +49,6 @@
                 <statement-meta-tooltip
                   v-if="statement"
                   :statement="statement"
-                  toggle-button
-                  @toggle="toggleInfobox"
                 />
               </dp-flyout>
             </li>
@@ -92,13 +90,6 @@
               />
             </button>
           </transition>
-
-          <statement-meta
-            v-if="statement && showInfobox"
-            :statement="statement"
-            :submit-type-options="submitTypeOptions"
-            @close="showInfobox = false"
-          />
 
           <div v-if="isLoading">
             <dp-loading class="u-mt u-ml" />
@@ -206,7 +197,6 @@ import { EditorState } from 'prosemirror-state'
 import { generateRangeChangeMap } from '@DpJs/lib/prosemirror/utilities'
 import SegmentationEditor from './SegmentationEditor.vue'
 import SideBar from './SideBar.vue'
-import StatementMeta from '@DpJs/components/procedure/StatementSegmentsList/StatementMeta/StatementMeta.vue'
 import StatementMetaTooltip from '../StatementMetaTooltip.vue'
 import { v4 as uuid } from 'uuid'
 
@@ -254,7 +244,6 @@ export default {
     DpStickyElement,
     SegmentationEditor,
     SideBar,
-    StatementMeta,
     StatementMetaTooltip,
   },
 
@@ -291,12 +280,6 @@ export default {
       type: String,
       required: true,
     },
-
-    submitTypeOptions: {
-      type: Array,
-      required: false,
-      default: () => [],
-    },
   },
 
   data () {
@@ -320,7 +303,6 @@ export default {
       },
       prosemirror: null,
       segmentationStatus: 'processing',
-      showInfobox: false,
       tagsCounter: 0,
     }
   },
@@ -1075,11 +1057,6 @@ export default {
       if (segmentsToUpdate.length) {
         this.locallyUpdateSegments(segmentsToUpdate)
       }
-    },
-
-    toggleInfobox () {
-      this.showInfobox = true
-      this.$refs.metadataFlyout.isExpanded = false
     },
 
     toggleSideBar (e) {

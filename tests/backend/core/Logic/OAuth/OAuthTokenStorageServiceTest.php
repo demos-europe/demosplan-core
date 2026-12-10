@@ -58,7 +58,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
     public function testGetPendingRequestReturnsNullWhenNoPendingData(): void
     {
         // Arrange: token exists but has no pending data
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
 
         // Act
         $result = $this->sut->getPendingRequest($oauthToken->getUser()->getId());
@@ -75,7 +75,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
         $timezone = new DateTimeZone(self::TIMEZONE);
 
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $oauthToken->setPendingPageUrl('/faq');
         $oauthToken->setPendingRequestUrl(self::TEST_API_URL);
         $oauthToken->setPendingRequestMethod('POST');
@@ -103,7 +103,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
         $timezone = new DateTimeZone(self::TIMEZONE);
 
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $oauthToken->setPendingPageUrl('/faq');
         $oauthToken->setPendingRequestUrl(self::TEST_API_URL);
         $oauthToken->setPendingRequestMethod('POST');
@@ -124,7 +124,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
         $timezone = new DateTimeZone(self::TIMEZONE);
 
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $oauthToken->setPendingPageUrl(self::TEST_PAGE_URL);
         $oauthToken->setPendingRequestTimestamp(new DateTime('now', $timezone));
         $this->getEntityManager()->flush();
@@ -146,7 +146,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
     {
         // Arrange
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $userId = $oauthToken->getUser()->getId();
 
         // Act
@@ -162,7 +162,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
         $timezone = new DateTimeZone(self::TIMEZONE);
 
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $oauthToken->setPendingPageUrl(self::TEST_PAGE_URL);
         $oauthToken->setPendingRequestTimestamp(new DateTime('now', $timezone));
         $this->getEntityManager()->flush();
@@ -191,7 +191,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
     {
         // Arrange
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $oauthToken->setAccessToken('fake-encrypted-token');
         $oauthToken->setAccessTokenExpiresAt(new DateTime('+1 hour'));
         $this->getEntityManager()->flush();
@@ -212,7 +212,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
         $originalTimestamp = new DateTime('2026-01-01 12:00:00', $timezone);
 
         /** @var OAuthToken $oauthToken */
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
         $oauthToken->setPendingRequestTimestamp($originalTimestamp);
         $this->getEntityManager()->flush();
 
@@ -231,7 +231,7 @@ class OAuthTokenStorageServiceTest extends FunctionalTestCase
     public function testBufferRequestIfNeededSkipsGetRequests(): void
     {
         // Arrange
-        $oauthToken = OAuthTokenFactory::createOne()->_real();
+        $oauthToken = OAuthTokenFactory::createOne();
 
         // Act: bufferRequestIfNeeded reads from RequestStack — in test context
         // the current request is null or GET, so it should skip

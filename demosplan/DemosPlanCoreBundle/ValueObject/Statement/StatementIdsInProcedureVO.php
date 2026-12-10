@@ -16,9 +16,8 @@ use demosplan\DemosPlanCoreBundle\ValueObject\ValueObject;
 
 /**
  * Class StatementsInProcedureVO.
- *
- * @StatementIdsInProcedureConstraint(someNotFoundMessage="statements.in.procedure.someNotFound", noneFoundMessage="statements.in.procedure.noneFound")
  */
+#[StatementIdsInProcedureConstraint(someNotFoundMessage: 'statements.in.procedure.someNotFound', noneFoundMessage: 'statements.in.procedure.noneFound')]
 class StatementIdsInProcedureVO extends ValueObject implements Countable
 {
     /**

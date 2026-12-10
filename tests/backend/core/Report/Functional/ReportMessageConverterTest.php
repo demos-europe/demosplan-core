@@ -17,6 +17,8 @@ use demosplan\DemosPlanCoreBundle\Logic\Report\ReportMessageConverter;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class ReportMessageConverterTest extends FunctionalTestCase
 {
     /** @var TranslatorInterface */
@@ -49,7 +51,6 @@ class ReportMessageConverterTest extends FunctionalTestCase
 
     public function testConvertProcedureUpdateMessage()
     {
-
         $reportEntry = new ReportEntry();
         $reportEntry->setGroup(ReportEntry::GROUP_PROCEDURE)
             ->setCategory(ReportEntry::CATEGORY_UPDATE)
@@ -285,7 +286,7 @@ class ReportMessageConverterTest extends FunctionalTestCase
     {
         $procedure = ProcedureFactory::createOne();
         $procedure->setShortUrl($procedure->getId());
-        $procedure->_save();
+        save($procedure);
 
         $statement = StatementFactory::createOne([
             'procedure' => $procedure,

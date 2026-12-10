@@ -5,10 +5,13 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
+  phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
 - Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
   JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
   `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
 - Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos

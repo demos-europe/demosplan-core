@@ -20,7 +20,8 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\Exporter\StatementArrayConverter;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class StatementArrayConverterTest extends FunctionalTestCase
 {
@@ -44,9 +45,9 @@ class StatementArrayConverterTest extends FunctionalTestCase
 
         $statement = $this->createMinimalTestStatement('test', 'internal123', 'a');
         $statement->setMemo('Test memo');
-        $statement->_save();
+        save($statement);
 
-        $result = $this->sut->convertIntoExportableArray($statement->_real());
+        $result = $this->sut->convertIntoExportableArray($statement);
 
         // Verify basic statement data is present
         self::assertIsArray($result);
@@ -82,15 +83,13 @@ class StatementArrayConverterTest extends FunctionalTestCase
 
         // Create parent statement first
         $parentStatement = $this->createMinimalTestStatement('parent', 'parent123', 'a');
-        $parentStatement->_withoutAutoRefresh(function ($stmt) {
-            $stmt->setMemo('Parent memo');
-            $stmt->getMeta()->setOrgaCity('Test City');
-            $stmt->getMeta()->setOrgaStreet('Test Street');
-            $stmt->getMeta()->setOrgaPostalCode('12345');
-            $stmt->getMeta()->setOrgaEmail('test@example.com');
-            $stmt->getMeta()->setHouseNumber('42');
-        });
-        $parentStatement->_save();
+        $parentStatement->setMemo('Parent memo');
+        $parentStatement->getMeta()->setOrgaCity('Test City');
+        $parentStatement->getMeta()->setOrgaStreet('Test Street');
+        $parentStatement->getMeta()->setOrgaPostalCode('12345');
+        $parentStatement->getMeta()->setOrgaEmail('test@example.com');
+        $parentStatement->getMeta()->setHouseNumber('42');
+        save($parentStatement);
 
         $segment = $this->createMinimalTestSegment($parentStatement, 'Isabel Allende');
 
@@ -136,13 +135,13 @@ class StatementArrayConverterTest extends FunctionalTestCase
         $this->loginTestUser();
 
         $parentStatement = $this->createMinimalTestStatement('parent-bp', 'parent-bp123', 'a');
-        $parentStatement->_save();
+        save($parentStatement);
 
         $segment = $this->createMinimalTestSegment($parentStatement, 'b');
         $boilerplate = BoilerplateFactory::createOne([
             'procedure' => $segment->getProcedure(),
             'text'      => 'Aktueller Textbausteininhalt',
-        ])->_real();
+        ]);
         $this->getEntityManager()->refresh($segment);
         $segment->setRecommendation("Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen");
         $this->getEntityManager()->flush();
@@ -161,7 +160,7 @@ class StatementArrayConverterTest extends FunctionalTestCase
         $this->loginTestUser();
 
         $parentStatement = $this->createMinimalTestStatement('parent', 'parent123', 'a');
-        $parentStatement->_save();
+        save($parentStatement);
 
         $segment = $this->createMinimalTestSegment($parentStatement, 'b');
 
@@ -180,9 +179,9 @@ class StatementArrayConverterTest extends FunctionalTestCase
         $this->loginTestUser();
 
         $statement = $this->createMinimalTestStatement('test', 'internal123', 'a');
-        $statement->_save();
+        save($statement);
 
-        $result = $this->sut->convertIntoExportableArray($statement->_real());
+        $result = $this->sut->convertIntoExportableArray($statement);
 
         // Verify tag-related fields are properly processed
         self::assertArrayHasKey('tagNames', $result);
@@ -210,9 +209,9 @@ class StatementArrayConverterTest extends FunctionalTestCase
 
         // Test with Statement
         $parentStatement = $this->createMinimalTestStatement('stmt', 'stmt123', 'Parent Statement Author');
-        $parentStatement->_save();
+        save($parentStatement);
 
-        $statementResult = $this->sut->convertIntoExportableArray($parentStatement->_real());
+        $statementResult = $this->sut->convertIntoExportableArray($parentStatement);
 
         // Test with Segment
         $segment = $this->createMinimalTestSegment($parentStatement, 'Segment Statement Author');
@@ -242,9 +241,9 @@ class StatementArrayConverterTest extends FunctionalTestCase
         $this->loginTestUser();
 
         $statement = $this->createMinimalTestStatement('test', 'internal123', 'a');
-        $statement->_save();
+        save($statement);
 
-        $result = $this->sut->convertIntoExportableArray($statement->_real());
+        $result = $this->sut->convertIntoExportableArray($statement);
 
         self::assertArrayHasKey('isClusterStatement', $result);
         self::assertIsBool($result['isClusterStatement']);
@@ -258,9 +257,9 @@ class StatementArrayConverterTest extends FunctionalTestCase
         $this->loginTestUser();
 
         $statement = $this->createMinimalTestStatement('test', 'internal123', 'a');
-        $statement->_save();
+        save($statement);
 
-        $result = $this->sut->convertIntoExportableArray($statement->_real());
+        $result = $this->sut->convertIntoExportableArray($statement);
 
         // Verify meta is converted to array (not object)
         self::assertIsArray($result['meta']);
@@ -276,9 +275,9 @@ class StatementArrayConverterTest extends FunctionalTestCase
         $this->loginTestUser();
 
         $statement = $this->createMinimalTestStatement('test', 'internal123', 'a');
-        $statement->_save();
+        save($statement);
 
-        $result = $this->sut->convertIntoExportableArray($statement->_real());
+        $result = $this->sut->convertIntoExportableArray($statement);
 
         // Verify computed fields are present
         self::assertArrayHasKey('submitDateString', $result);
@@ -306,7 +305,7 @@ class StatementArrayConverterTest extends FunctionalTestCase
         ];
 
         // Work with the real entity and set files
-        $realStatement = $statement->_real();
+        $realStatement = $statement;
         $realStatement->setFiles($fileStrings);
 
         // Test the converter with the entity that has files set
@@ -334,7 +333,7 @@ class StatementArrayConverterTest extends FunctionalTestCase
 
         // Now test with original file - create a new statement for this test
         $statementWithOriginal = $this->createMinimalTestStatement('test2', 'internal456', 'b');
-        $realStatementWithOriginal = $statementWithOriginal->_real();
+        $realStatementWithOriginal = $statementWithOriginal;
 
         // Create and attach an original file
         $this->addOriginalFileToStatement($statementWithOriginal, 'original-statement.pdf');
@@ -356,7 +355,7 @@ class StatementArrayConverterTest extends FunctionalTestCase
         self::assertContains('original-statement.pdf', $resultWithOriginal['fileNames']);
     }
 
-    private function addOriginalFileToStatement(Statement|Proxy $statement, string $filename): void
+    private function addOriginalFileToStatement(Statement $statement, string $filename): void
     {
         // Create a File entity
         $file = FileFactory::createOne([
@@ -366,13 +365,13 @@ class StatementArrayConverterTest extends FunctionalTestCase
 
         // Create a StatementAttachment for the original file
         $statementAttachment = StatementAttachmentFactory::createOne([
-            'file'      => $file->_real(),
+            'file'      => $file,
             'type'      => StatementAttachmentInterface::SOURCE_STATEMENT,
-            'statement' => $statement->_real(),
+            'statement' => $statement,
         ]);
 
         // Add to statement's attachments collection
-        $statement->addAttachment($statementAttachment->_real());
-        $statement->_save();
+        $statement->addAttachment($statementAttachment);
+        save($statement);
     }
 }
