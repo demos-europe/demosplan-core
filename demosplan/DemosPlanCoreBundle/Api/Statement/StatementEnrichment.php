@@ -44,23 +44,34 @@ final class StatementEnrichment
      */
     public function forStatements(array $statements): array
     {
-        $ids = array_map(static fn (Statement $statement): string => $statement->getId(), $statements);
-        $counts = $this->segmentRepository->getSegmentSolvedCountsForStatementIds($ids);
+        $statementIds = array_map(static fn (Statement $statement): string => $statement->getId(), $statements);
+        $segmentCounts = $this->getSegmentCounts($statementIds);
+        $synchronizedIds = $this->getSynchronizedIds($statementIds);
 
-        $synchronizedIds = $this->getSynchronizedIds($ids);
-
-        $extras = [];
-        foreach ($ids as $id) {
-            $total = $counts[$id]['total'] ?? 0;
-            $solved = $counts[$id]['solved'] ?? 0;
-            $extras[$id] = new StatementExtras(
-                StatementService::getProcessingStatusFromCount(['total' => $total, 'solved' => $solved]),
-                $total,
-                isset($synchronizedIds[$id])
+        $extrasByStatementId = [];
+        foreach ($statementIds as $statementId) {
+            $segmentCount = $segmentCounts[$statementId] ?? ['total' => 0, 'solved' => 0];
+            $extrasByStatementId[$statementId] = new StatementExtras(
+                StatementService::getProcessingStatusFromCount($segmentCount),
+                $segmentCount['total'],
+                isset($synchronizedIds[$statementId])
             );
         }
 
-        return $extras;
+        return $extrasByStatementId;
+    }
+
+    /**
+     * One query for all given statements.
+     *
+     * @param list<string> $statementIds
+     *
+     * @return array<string, array{total: int, solved: int}> keyed by statement id, statements
+     *                                                       without segments are missing
+     */
+    private function getSegmentCounts(array $statementIds): array
+    {
+        return $this->segmentRepository->getSegmentSolvedCountsForStatementIds($statementIds);
     }
 
     /**
@@ -76,11 +87,8 @@ final class StatementEnrichment
     {
         $procedure = $this->currentProcedureService->getProcedure();
         if (!$procedure instanceof Procedure
+            || [] === $statementIds
             || null === $this->procedureCoupleTokenRepository->getTokenForCoupledProcedure($procedure)) {
-            return [];
-        }
-
-        if ([] === $statementIds) {
             return [];
         }
 
