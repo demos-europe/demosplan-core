@@ -29,16 +29,17 @@
             current-user-email="{{ currentUser.email }}"
             procedure-name="{{ procedureObject.name }}"
         ></dp-segment-recommendation-email>
-        <segments-list-filter
-            ref="segmentsListFilter"
+        <list-filter-panel
+            ref="listFilterPanel"
             :filters="JSON.parse('{{ filterNames|json_encode|e('js', 'utf-8') }}')"
             :initial-filter="JSON.parse('{{ segmentListQuery.filter|json_encode|e('js', 'utf-8') }}')"
             :is-active="slidebar.isOpen && slidebar.showTab === 'filter'"
+            entity="SEGMENT"
             procedure-id="{{ procedure }}"
             @close="$refs.segmentsList.closeFilterSlidebar()"
             @filter-apply="$refs.segmentsList.sendFilterQuery($event)"
             @filter-options:request="$refs.segmentsList.sendFilterOptionsRequest($event)"
-        ></segments-list-filter>
+        ></list-filter-panel>
         {# Custom side panel content #}
 
         {% if hasPermission('feature_procedure_user_filter_sets') %}
@@ -48,7 +49,7 @@
                 :total-column-count="$refs.segmentsList?.selectableColumns?.length || 0"
                 :filters="JSON.parse('{{ filterNames|json_encode|e('js', 'utf-8') }}')"
                 :has-query-state="{{ (segmentListQuery.filter is not empty or segmentListQuery.searchPhrase is not empty or segmentListQuery.viewSettings is not empty) ? 'true' : 'false' }}"
-                @apply-bookmark="$refs.segmentsList.applyBookmarkSettings($event); $refs.segmentsListFilter.syncFromBookmark($event.attributes.filter)"
+                @apply-bookmark="$refs.segmentsList.applyBookmarkSettings($event); $refs.listFilterPanel.syncFromBookmark($event.attributes.filter)"
                 @has-unsaved-changes="$refs.bookmarksButton.setHasUnsavedChanges($event)"
                 @no-bookmark="$refs.segmentsList.applyInitialView()"
                 @reset-view="$refs.segmentsList.applyBookmarkSettings(null)"
@@ -67,7 +68,7 @@
         initial-search-term="{{ segmentListQuery.searchPhrase|default }}"
         {# Empty when the hash carries no view settings, in which case it arrives as [] rather than {} #}
         :initial-view-settings="JSON.parse('{{ segmentListQuery.viewSettings|json_encode|e('js', 'utf-8') }}')"
-        @reset-filters="$refs.segmentsListFilter.resetAllFilters(); $refs.bookmarksButton?.updateButtonText('{{ 'views'|trans }}')">
+        @reset-filters="$refs.listFilterPanel.resetAllFilters(); $refs.bookmarksButton?.updateButtonText('{{ 'views'|trans }}')">
     </segments-list>
 {% endblock %}
 

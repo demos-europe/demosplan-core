@@ -15,6 +15,8 @@ All rights reserved
   so one shared pair of buttons resets/applies all categories at once.
   The parent controls the visibility via `isActive` and closes the slidebar on `close`.
   Lists without static filters (`filters` is empty) only show the custom field categories.
+  List specific settings (custom field permission, AND/OR per filter type, ...) live in LIST_FILTER_PANEL_CONFIG,
+  selected via `entity`.
   Emits `filterApply` and `filterOptions:request`, same payloads as FilterFlyout.
   -->
 </documentation>
@@ -44,7 +46,7 @@ All rights reserved
         v-for="category in categories"
         :key="category.id"
         :class="['p-4 border-b border-neutral', { 'pb-1': getIsExpandedByCategoryId(category.id) }]"
-        :data-cy="`${dataCyPrefix}:${category.id}`"
+        :data-cy="`${config.dataCyPrefix}:${category.id}`"
         :is-open="getIsExpandedByCategoryId(category.id)"
         :show-border="false"
         :show-status-dot="categoryHasPendingChanges(category)"
@@ -58,7 +60,7 @@ All rights reserved
             v-if="category.hint"
             class="m-0 mb-3 text-sm"
           >
-            {{ Translator.trans(hintTranslationKey) }}
+            {{ Translator.trans(config.hintTranslationKey) }}
           </p>
 
           <dp-resettable-input
@@ -142,14 +144,14 @@ All rights reserved
       class="shrink-0 flex justify-end gap-2 p-4 bg-surface border-t border-neutral"
     >
       <dp-button
-        :data-cy="`${dataCyPrefix}:reset`"
+        :data-cy="`${config.dataCyPrefix}:reset`"
         variant="outline"
         :disabled="hasSelectedFilters === false"
         :text="Translator.trans('filter.reset')"
         @click="resetAllFilters"
       />
       <dp-button
-        :data-cy="`${dataCyPrefix}:apply`"
+        :data-cy="`${config.dataCyPrefix}:apply`"
         :disabled="hasPendingChanges === false"
         :text="Translator.trans('filter.apply')"
         @click="applyAllFilters"
@@ -172,6 +174,37 @@ import FilterFlyoutCheckbox from '@DpJs/components/procedure/SegmentsList/Filter
 import { useCustomFields } from '@DpJs/composables/useCustomFields'
 import { useStore } from 'vuex'
 
+/**
+ * Settings per list, selected via the `entity` prop.
+ *
+ * categoryOptions: per filter type (key in the `filters` prop), all keys optional
+ *   - alwaysSearchable {Boolean} show the option search regardless of the option count (default: false)
+ *   - conjunction {'AND'|'OR'} how the selected options are combined (default: 'OR')
+ *   - groupKey {String} key of the OR group (default: '<labelTranslationKey>_group', '.' replaced by '-')
+ * customFieldPermission: permission needed to filter by custom fields
+ * dataCyPrefix: prefix of the data-cy attributes
+ * hintTranslationKey: hint shown in OR categories
+ */
+const LIST_FILTER_PANEL_CONFIG = {
+  SEGMENT: {
+    categoryOptions: {
+      // Saved filter hashes and bookmarks store this group key, useApiPlatformFilters expects it
+      assignee: { groupKey: 'assigneeOrUnassigned' },
+      tags: { alwaysSearchable: true, conjunction: 'AND' },
+    },
+    customFieldPermission: 'field_segments_custom_fields',
+    dataCyPrefix: 'segmentsListFilter',
+    hintTranslationKey: 'filter.hint.or.logic',
+  },
+
+  STATEMENT: {
+    categoryOptions: {},
+    customFieldPermission: 'field_statements_custom_fields',
+    dataCyPrefix: 'statementsListFilter',
+    hintTranslationKey: 'filter.hint.or.logic.statements',
+  },
+}
+
 export default {
   name: 'ListFilterPanel',
 
@@ -184,24 +217,10 @@ export default {
   },
 
   props: {
-    // Permission that is needed to filter by custom fields
-    customFieldPermission: {
+    entity: {
       type: String,
-      required: false,
-      default: 'field_segments_custom_fields',
-    },
-
-    // Entity whose custom fields are offered as filter categories, e.g. 'SEGMENT' or 'STATEMENT'
-    customFieldTargetEntity: {
-      type: String,
-      required: false,
-      default: 'SEGMENT',
-    },
-
-    dataCyPrefix: {
-      type: String,
-      required: false,
-      default: 'segmentsListFilter',
+      required: true,
+      validator: (value) => Object.keys(LIST_FILTER_PANEL_CONFIG).includes(value),
     },
 
     /**
@@ -222,20 +241,12 @@ export default {
       default: () => ({}),
     },
 
-    // Hint above the options of a category, explaining that its options are OR-combined
-    hintTranslationKey: {
-      type: String,
-      required: false,
-      default: 'filter.hint.or.logic',
-    },
-
     initialFilter: {
       type: [Object, Array],
       required: false,
       default: () => ({}),
     },
 
-    // Whether the slidebar currently shows the filter
     isActive: {
       type: Boolean,
       required: false,
@@ -256,6 +267,7 @@ export default {
 
   setup (props, { emit }) {
     const store = useStore()
+    const config = LIST_FILTER_PANEL_CONFIG[props.entity]
 
     // *** STORE BINDINGS ***
     const getFilterQuery = computed(() => store.getters['FilterFlyout/getFilterQuery'])
@@ -281,36 +293,38 @@ export default {
 
     // *** CATEGORIES ***
     /*
-     * Filters within one category are OR-combined by giving them a shared group key (memberOf).
-     * 'tags' is the exception and uses none. Group keys are built from labelTranslationKey (not
-     * filterType) because saved hashes and bookmarks store them. They can't contain '.', so
-     * 'workflow.place' becomes 'workflow-place_group'.
+     * Filters within one OR category share a group key (memberOf), AND categories use none.
+     * The default key is built from labelTranslationKey (not filterType) because saved hashes and
+     * bookmarks store it. It can't contain '.', so 'workflow.place' becomes 'workflow-place_group'.
      */
-    const groupName = (labelTranslationKey) => {
-      if (labelTranslationKey === 'tags') {
+    const getGroupKey = (labelTranslationKey, options) => {
+      if (options.conjunction === 'AND') {
         return null
       }
 
-      if (labelTranslationKey === 'assignee') {
-        return 'assigneeOrUnassigned'
-      }
-
-      return `${labelTranslationKey.replaceAll('.', '-')}_group`
+      return options.groupKey ?? `${labelTranslationKey.replaceAll('.', '-')}_group`
     }
 
-    const categories = reactive(Object.entries(props.filters).map(([filterType, filterDefinition], idx) => ({
-      appliedQuery: [],
-      currentQuery: [],
-      filterType,
-      hint: filterType !== 'tags',
-      id: `${filterDefinition.labelTranslationKey}:${idx}`,
-      label: Translator.trans(filterDefinition.labelTranslationKey),
-      memberOf: groupName(filterDefinition.labelTranslationKey),
-      operator: filterDefinition.comparisonOperator,
-      path: filterDefinition.rootPath,
-      searchFieldId: filterDefinition.rootPath,
-      searchTerm: '',
-    })))
+    const buildCategory = ([filterType, filterDefinition], idx) => {
+      const options = config.categoryOptions[filterType] ?? {}
+      const memberOf = getGroupKey(filterDefinition.labelTranslationKey, options)
+
+      return {
+        alwaysSearchable: options.alwaysSearchable ?? false,
+        appliedQuery: [],
+        currentQuery: [],
+        hint: memberOf !== null, // The hint explains the OR logic
+        id: `${filterDefinition.labelTranslationKey}:${idx}`,
+        label: Translator.trans(filterDefinition.labelTranslationKey),
+        memberOf,
+        operator: filterDefinition.comparisonOperator,
+        path: filterDefinition.rootPath,
+        searchFieldId: filterDefinition.rootPath,
+        searchTerm: '',
+      }
+    }
+
+    const categories = reactive(Object.entries(props.filters).map(buildCategory))
 
     const categoryHasPendingChanges = (category) => {
       if (category.currentQuery.length !== category.appliedQuery.length) {
@@ -356,11 +370,11 @@ export default {
       searchTerm: '',
     })
 
-    if (hasPermission(props.customFieldPermission)) {
+    if (hasPermission(config.customFieldPermission)) {
       const { fetchCustomFields } = useCustomFields()
 
       // Served from the module cache when the list already fetched the same definitions for its columns
-      fetchCustomFields(props.procedureId, { sourceEntity: 'PROCEDURE', targetEntity: props.customFieldTargetEntity })
+      fetchCustomFields(props.procedureId, { sourceEntity: 'PROCEDURE', targetEntity: props.entity })
         .then((definitions) => {
           // Fields without options (e.g. text type) have nothing to filter by
           const optionFields = definitions.filter((field) => (field.attributes.options?.length ?? 0) > 0)
@@ -379,7 +393,7 @@ export default {
         })
     }
 
-    // Same extraction as SegmentsList's own `queryIds` computed, applied to the same initialFilter data.
+    // Option ids selected in initialFilter; a condition without value (IS NULL) is the 'unassigned' option
     const queryIds = computed(() => {
       let ids = []
 
@@ -432,9 +446,9 @@ export default {
 
     const isChecked = (category, optionId) => category.currentQuery.includes(optionId)
 
-    // Tags are always searchable, others only with at least 10 options
+    // Searchable with at least 10 options, or always if the category is configured so
     const showSearch = (category) => {
-      if (category.filterType === 'tags') {
+      if (category.alwaysSearchable) {
         return true
       }
 
@@ -692,6 +706,7 @@ export default {
     return {
       applyAllFilters,
       categories,
+      config,
       categoryHasPendingChanges,
       getIsExpandedByCategoryId,
       getItemsSelected,

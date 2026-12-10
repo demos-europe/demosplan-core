@@ -26,11 +26,10 @@ import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.
 const components = {
   DpButton,
   DpSegmentRecommendationEmail,
+  ListFilterPanel,
   SegmentsBookmarks,
   SegmentsBookmarksButton,
   SegmentsList,
-  // Registered under its former name, the twig template uses <segments-list-filter>
-  SegmentsListFilter: ListFilterPanel,
   SegmentSlidebar,
   VersionHistory,
 }

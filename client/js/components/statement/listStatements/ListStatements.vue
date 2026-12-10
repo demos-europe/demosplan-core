@@ -188,10 +188,7 @@
         :initial-filter="initialFilter"
         :is-active="isFilterOpen"
         :procedure-id="procedureId"
-        custom-field-permission="field_statements_custom_fields"
-        custom-field-target-entity="STATEMENT"
-        data-cy-prefix="statementsListFilter"
-        hint-translation-key="filter.hint.or.logic.statements"
+        entity="STATEMENT"
         @close="isFilterOpen = false"
         @filter-apply="applyFilter"
       />
