@@ -15,6 +15,7 @@ namespace demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter;
 use ApiPlatform\Doctrine\Orm\Filter\FilterInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
+use ApiPlatform\Metadata\Parameter;
 use ApiPlatform\State\ParameterNotFound;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -22,6 +23,7 @@ use Doctrine\ORM\QueryBuilder;
 /**
  * Narrows segments by their custom field values: `customField[<fieldId>][]=<optionId>`.
  * Any of a field's selected options matches, every field that has a selection must match.
+ * The custom fields of segments are the default; see {@see getPermission()} for other entities.
  */
 final class CustomFieldFilter implements FilterInterface
 {
@@ -34,12 +36,14 @@ final class CustomFieldFilter implements FilterInterface
 
     public function apply(QueryBuilder $queryBuilder, QueryNameGeneratorInterface $queryNameGenerator, string $resourceClass, ?Operation $operation = null, array $context = []): void
     {
+        $parameter = $context['parameter'] ?? null;
+
         // Users who may not see the custom fields get no filtering instead of an error.
-        if (!$this->permissions->hasPermission(self::PERMISSION)) {
+        if (!$this->permissions->hasPermission($this->getPermission($parameter))) {
             return;
         }
 
-        $selectedCustomFields = $context['parameter']?->getValue();
+        $selectedCustomFields = $parameter?->getValue();
 
         // The parameter may not be present, so there is nothing to filter by.
         if ([] === $selectedCustomFields
@@ -60,6 +64,17 @@ final class CustomFieldFilter implements FilterInterface
             }
             $queryBuilder->andWhere($anyOption);
         }
+    }
+
+    /**
+     * The permission that allows to see the custom fields differs by what they belong to, so a parameter can
+     * name it in its filter context: `filterContext: ['permission' => '<permission>']`. Segments are the default.
+     */
+    private function getPermission(?Parameter $parameter): string
+    {
+        $filterContext = $parameter?->getFilterContext();
+
+        return is_array($filterContext) ? ($filterContext['permission'] ?? self::PERMISSION) : self::PERMISSION;
     }
 
     public function getDescription(string $resourceClass): array

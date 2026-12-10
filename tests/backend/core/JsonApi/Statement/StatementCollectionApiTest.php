@@ -13,12 +13,14 @@ declare(strict_types=1);
 namespace Tests\Core\JsonApi\Statement;
 
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\SegmentFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Workflow\PlaceFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
+use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
 use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
@@ -85,6 +87,31 @@ class StatementCollectionApiTest extends AbstractApiTest
         self::assertSame(0, $attributes[$withoutSegments->getId()]['segmentsCount']);
         self::assertSame('processing', $attributes[$inProgress->getId()]['status']);
         self::assertSame(2, $attributes[$inProgress->getId()]['segmentsCount']);
+    }
+
+    /**
+     * The access rules also allow the statements of an owned procedure that the current procedure lists in
+     * allowedSegmentAccessProcedures, so the list is not always limited to one procedure.
+     */
+    public function testGetCollectionCanBeLimitedToOneProcedure(): void
+    {
+        $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
+        $this->enablePermissions(self::PERMISSIONS);
+        // Logged in before the organisation is read, see StatementResourceApiTest.
+        $this->loginUserForApiPlatform($user);
+        $allowedProcedure = ProcedureFactory::new()->withDefaultSettings()->create(['orga' => $user->getOrga()]);
+        $currentProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $currentProcedure->_real()->getSettings()->setAllowedSegmentAccessProcedures(new ArrayCollection([$allowedProcedure->_real()]));
+        $currentProcedure->_save();
+        $own = $this->createStatement($currentProcedure->_real());
+        $allowed = $this->createStatement($allowedProcedure->_real());
+
+        $ids = fn (string $query): array => $this->getResponseIds(
+            $this->sendRequest(self::ROUTE.$query, 'GET', $user, $currentProcedure->_real())
+        );
+
+        self::assertEqualsCanonicalizing([$own->getId(), $allowed->getId()], $ids(''));
+        self::assertSame([$allowed->getId()], $ids('?filter[procedureId]='.$allowedProcedure->getId()));
     }
 
     public function testGetCollectionIsForbiddenWithoutPermission(): void
