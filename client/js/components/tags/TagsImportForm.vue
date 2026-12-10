@@ -17,7 +17,7 @@
           :text="Translator.trans('tags.import')"
           for="uploadTags"
           :hint="Translator.trans('tags.import.hint')"
-          :tooltip="Translator.trans('tags.import.help')"
+          :tooltip="importHelp"
         />
         <a
           download
@@ -80,6 +80,14 @@ export default {
   },
 
   computed: {
+    importHelp () {
+      const help = Translator.trans('tags.import.help')
+
+      return hasPermission('feature_tag_default_assignee') ?
+        `${help} ${Translator.trans('tags.import.assignee.hint')}` :
+        help
+    },
+
     availableEntity () {
       return {
         exampleFile: '/files/Beispieldatei_Schlagwortimport.csv',

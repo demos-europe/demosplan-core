@@ -17,6 +17,7 @@ use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\Tag\UpdateTagEvent;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTitleException;
+use demosplan\DemosPlanCoreBundle\Exception\TagImportValidationException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\FileUploadService;
@@ -40,6 +41,11 @@ use function array_key_exists;
 class DemosPlanStatementTagController extends DemosPlanStatementController
 {
     use CanTransformRequestVariablesTrait;
+
+    /**
+     * Up to this number of invalid rows they are listed in the message, otherwise a general message is shown.
+     */
+    private const MAX_LISTED_INVALID_IMPORT_ROWS = 3;
 
     /**
      * Renders the admin view of a single tag.
@@ -242,6 +248,9 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
                     $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags');
                 } catch (DuplicatedTagTitleException $e) {
                     $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
+                } catch (TagImportValidationException $e) {
+                    // The reasons are logged by the import, the user only gets the affected rows
+                    $this->addTagImportValidationMessage($e);
                 } catch (Exception $e) {
                     $this->getMessageBag()->add('error', 'error.tag.add');
                     $this->logger->error('error.tag.add', [$e]);
@@ -257,5 +266,16 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
                 ['procedure' => $procedureId]
             ).'#'.$anchor
         );
+    }
+
+    private function addTagImportValidationMessage(TagImportValidationException $exception): void
+    {
+        $rowNumbers = $exception->getRowNumbers();
+
+        $this->getMessageBag()->add('error', 'error.import.tag.validation', [
+            'count'    => count($rowNumbers),
+            'rows'     => implode(', ', $rowNumbers),
+            'showRows' => count($rowNumbers) > self::MAX_LISTED_INVALID_IMPORT_ROWS ? 'no' : 'yes',
+        ]);
     }
 }
