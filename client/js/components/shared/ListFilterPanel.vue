@@ -109,7 +109,7 @@ All rights reserved
                 :checked="isChecked(category, option.id)"
                 :instance="group.id"
                 :option="option"
-                show-count
+                :show-count="!category.isCustomField"
                 @change="(isSelected, option) => updateQuery(category, isSelected, option)"
               />
             </ul>
@@ -277,6 +277,7 @@ export default {
     const discardUnappliedChanges = () => store.dispatch('FilterFlyout/discardUnappliedChanges')
     const updateFilters = (query) => store.dispatch('FilterFlyout/updateFilterQuery', query)
 
+    const setGroupedOptions = (payload) => store.commit('FilterFlyout/setGroupedOptions', payload)
     const setGroupedSelected = (payload) => store.commit('FilterFlyout/setGroupedOptionSelected', payload)
     const setIsExpanded = (payload) => store.commit('FilterFlyout/setIsExpanded', payload)
     const setIsLoadingMutation = (payload) => store.commit('FilterFlyout/setIsLoading', payload)
@@ -344,31 +345,72 @@ export default {
     // If reset happens before the custom fields are loaded, prevent their checkboxes from restoring the set selection.
     let isResetDone = false
 
-    // Option ids of a custom field from the filters in the URL, so the matching checkboxes start out selected
-    const getInitialCustomFieldOptionIds = (field) => {
+    // Category of all custom fields without a separate column, same as their shared column in the list
+    const CUSTOM_FIELDS_COLLECTION_ID = 'customFieldsCollection'
+
+    // Option ids of custom fields from the filters in the URL, so the matching checkboxes start out selected
+    const getInitialCustomFieldOptionIds = (fields) => {
       if (isResetDone || Array.isArray(props.initialFilter)) {
         return []
       }
 
+      const groupKeys = fields.map((field) => getCustomFieldCategoryId(field))
+
       return Object.values(props.initialFilter)
-        .filter((el) => el.condition?.memberOf === getCustomFieldCategoryId(field))
+        .filter((el) => groupKeys.includes(el.condition?.memberOf))
         .map((el) => el.condition.value)
     }
 
     // Same shape as the static categories, so apply/reset/discard work for custom fields too
-    const buildCustomFieldCategory = (field) => ({
-      appliedQuery: getInitialCustomFieldOptionIds(field),
-      currentQuery: getInitialCustomFieldOptionIds(field),
+    const buildCustomFieldCategory = ({ fields, id, label, memberOf = null, optionGroupKeys = {} }) => ({
+      appliedQuery: getInitialCustomFieldOptionIds(fields),
+      currentQuery: getInitialCustomFieldOptionIds(fields),
       hint: true,
-      id: getCustomFieldCategoryId(field),
+      id,
       isCustomField: true,
-      label: field.attributes.name,
-      memberOf: getCustomFieldCategoryId(field),
+      label,
+      memberOf,
       operator: '=',
+      optionGroupKeys,
       path: 'customFields',
-      searchFieldId: getCustomFieldCategoryId(field),
+      searchFieldId: id,
       searchTerm: '',
     })
+
+    const getCustomFieldOptions = (field) => field.attributes.options.map((option) => ({ ...option, selected: false }))
+
+    // One category per field with a separate column
+    const addSeparateCustomFieldCategory = (field) => {
+      const id = getCustomFieldCategoryId(field)
+
+      categories.push(buildCustomFieldCategory({ fields: [field], id, label: field.attributes.name, memberOf: id }))
+      setUngroupedOptions({ categoryId: id, options: getCustomFieldOptions(field) })
+    }
+
+    /*
+     * One shared category for the fields without a separate column, with a group of options per field.
+     * Each option keeps the OR group of its own field, so the filter is the same as with separate categories.
+     */
+    const addCustomFieldsCollectionCategory = (fields) => {
+      const optionGroupKeys = Object.fromEntries(fields.flatMap((field) =>
+        field.attributes.options.map((option) => [option.id, getCustomFieldCategoryId(field)]),
+      ))
+
+      categories.push(buildCustomFieldCategory({
+        fields,
+        id: CUSTOM_FIELDS_COLLECTION_ID,
+        label: Translator.trans('custom.fields.collection'),
+        optionGroupKeys,
+      }))
+      setGroupedOptions({
+        categoryId: CUSTOM_FIELDS_COLLECTION_ID,
+        groupedOptions: fields.map((field) => ({
+          id: field.id,
+          label: field.attributes.name,
+          options: getCustomFieldOptions(field),
+        })),
+      })
+    }
 
     if (hasPermission(config.customFieldPermission)) {
       const { fetchCustomFields } = useCustomFields()
@@ -379,14 +421,16 @@ export default {
           // Fields without options (e.g. text type) have nothing to filter by
           const optionFields = definitions.filter((field) => (field.attributes.options?.length ?? 0) > 0)
 
-          optionFields.forEach((field) => {
-            categories.push(buildCustomFieldCategory(field))
-            // Static options: no facet fetch, selected flags exist for the checkbox machinery
-            setUngroupedOptions({
-              categoryId: getCustomFieldCategoryId(field),
-              options: field.attributes.options.map((option) => ({ ...option, selected: false })),
-            })
-          })
+          // IsSeparateColumn defaults to true, fields with false are shown in a shared column of the list
+          const collectionFields = optionFields.filter((field) => field.attributes.isSeparateColumn === false)
+
+          optionFields
+            .filter((field) => field.attributes.isSeparateColumn !== false)
+            .forEach((field) => addSeparateCustomFieldCategory(field))
+
+          if (collectionFields.length > 0) {
+            addCustomFieldsCollectionCategory(collectionFields)
+          }
         })
         .catch(() => {
           /* Notification already shown by useCustomFieldDefinitions */
@@ -425,14 +469,14 @@ export default {
      */
     const getItemsSelected = (category) => {
       // Custom field options are static and never refetched, so their selected flags would go stale
-      if (category.isCustomField) {
-        return getUngroupedOptions(category).filter((item) => category.currentQuery.includes(item.id))
-      }
-
       const items = [
         ...getUngroupedOptions(category),
         ...getGroupedOptions(category).flatMap((group) => group.options),
       ]
+
+      if (category.isCustomField) {
+        return items.filter((item) => category.currentQuery.includes(item.id))
+      }
 
       return items.filter((item) => item.selected)
     }
@@ -467,8 +511,11 @@ export default {
         { path: category.path, operator: 'IS NULL' } :
         { path: category.path, value: id, operator: category.operator }
 
-      if (category.memberOf) {
-        condition.memberOf = category.memberOf
+      // Options of the custom fields collection each belong to the OR group of their own field
+      const memberOf = category.optionGroupKeys?.[id] ?? category.memberOf
+
+      if (memberOf) {
+        condition.memberOf = memberOf
       }
 
       return { condition }
