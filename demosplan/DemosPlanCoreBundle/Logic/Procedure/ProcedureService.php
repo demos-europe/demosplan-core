@@ -26,7 +26,9 @@ use DemosEurope\DemosplanAddon\Contracts\Services\ProcedureServiceInterface;
 use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use demosplan\DemosPlanCoreBundle\Application\DemosPlanKernel;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
+use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Location;
+use demosplan\DemosPlanCoreBundle\Entity\News\News;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateCategory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateGroup;
@@ -2857,6 +2859,30 @@ class ProcedureService implements ProcedureServiceInterface
     }
 
     /**
+     * @throws InvalidDataException|Throwable
+     */
+    private function copyNewsRelatedFiles(Procedure $newProcedure): void
+    {
+        /** @var News[] $newsList */
+        $newsList = $this->newsRepository->findBy(['pId' => $newProcedure->getId()]);
+        foreach ($newsList as $news) {
+            if ('' !== $news->getPdf()) {
+                $newFile = $this->fileService->createCopyOfFile($news->getPdf(), $newProcedure->getId());
+                if ($newFile instanceof File) {
+                    $news->setPdf($newFile->getFileString());
+                }
+            }
+            if ('' !== $news->getPicture()) {
+                $newFile = $this->fileService->createCopyOfFile($news->getPicture(), $newProcedure->getId());
+                if ($newFile instanceof File) {
+                    $news->setPicture($newFile->getFileString());
+                }
+            }
+        }
+        $this->newsRepository->updateObjects($newsList);
+    }
+
+    /**
      * @param array<string, mixed> $data
      *
      * @throws ORMException
@@ -2893,6 +2919,7 @@ class ProcedureService implements ProcedureServiceInterface
 
         // copy news:
         $this->newsRepository->copy($blueprintId, $newProcedure->getId());
+        $this->copyNewsRelatedFiles($newProcedure);
 
         // copy elements
         $this->elementsService->copy($blueprintId, $newProcedure);
