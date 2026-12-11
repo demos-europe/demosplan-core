@@ -14,12 +14,12 @@ use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocument;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\News\News;
+use demosplan\DemosPlanCoreBundle\Exception\EntityIdNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -361,7 +361,7 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
     {
         $element = $this->entityManager->find(Elements::class, $id);
         if (!$element instanceof Elements) {
-            throw new RuntimeException(sprintf('Element %s not found', $id));
+            throw new EntityIdNotFoundException(sprintf('Element %s not found', $id));
         }
 
         $newFile = $this->fileService->createCopyOfFile($element->getFile(), $element->getProcedure()->getId());
@@ -383,7 +383,7 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
     {
         $singleDoc = $this->entityManager->find(SingleDocument::class, $id);
         if (!$singleDoc instanceof SingleDocument) {
-            throw new RuntimeException(sprintf('SingleDocument %s not found', $id));
+            throw new EntityIdNotFoundException(sprintf('SingleDocument %s not found', $id));
         }
 
         $newFile = $this->fileService->createCopyOfFile($singleDoc->getDocument(), $singleDoc->getProcedure()->getId());
@@ -405,7 +405,7 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
     {
         $news = $this->entityManager->find(News::class, $id);
         if (!$news instanceof News) {
-            throw new RuntimeException(sprintf('News %s not found', $id));
+            throw new EntityIdNotFoundException(sprintf('News %s not found', $id));
         }
 
         $oldFile = 'pdf' === $field ? $news->getPdf() : $news->getPicture();
