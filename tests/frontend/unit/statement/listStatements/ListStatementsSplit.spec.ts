@@ -7,7 +7,7 @@
  * All rights reserved
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ListStatements from '@DpJs/components/statement/listStatements/ListStatements.vue'
 
 type Methods = {
@@ -27,10 +27,6 @@ const grantPermissions = (granted: string[]) => {
 
 describe('ListStatements split action', () => {
   const originalHasPermission = globalThis.hasPermission
-
-  beforeEach(() => {
-    globalThis.Translator = { trans: vi.fn((key: string) => key) }
-  })
 
   afterEach(() => {
     globalThis.hasPermission = originalHasPermission
