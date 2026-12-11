@@ -225,6 +225,18 @@ class DemosPlanProcedureController extends BaseController
         }
     }
 
+    #[DplanPermissions('area_demosplan')]
+    #[Route(
+        path: '/{shortUrlPrefix}/{slug}',
+        name: 'core_procedure_slug_any_case',
+        requirements: ['shortUrlPrefix' => '[pP][lL][aA][nN]'],
+        priority: -1
+    )]
+    public function procedureSlugAnyCase(string $slug): RedirectResponse
+    {
+        return $this->redirectToRoute('core_procedure_slug', ['slug' => $slug], Response::HTTP_MOVED_PERMANENTLY);
+    }
+
     /**
      * Übersicht über das Verfahren.
      *
