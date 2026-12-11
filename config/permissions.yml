@@ -516,10 +516,11 @@ area_statement_fragments_department_archive:
     parent: area_statement_fragment
 area_statement_segmentation:
     description: |-
-        Statements can be split into multiple (so called) segments using a special
-        workflow providing one statement after another to be segmented.
+        Segments of statements are available: segment list, segments in the statement
+        details, "my tasks" and the segment status charts. Splitting a statement into
+        segments needs `feature_segmentation_start`.
     expose: true
-    label: 'Allow to create segments from statements'
+    label: 'Allow to work with segments of statements'
     loginRequired: true
 area_statements:
     label: 'Stell. Entwuerfe'
@@ -2060,15 +2061,23 @@ feature_segment_delete:
     label: 'Delete segments'
     loginRequired: true
     parent: area_statement_segmentation
+feature_segmentation_role_hint:
+    description: |-
+        Shows the split action in the statement list as disabled, with a hint that the
+        role Fachplanung-Eingangsbearbeitung is needed. For users who could split if they
+        had that role; without `feature_segmentation_start` the action stays disabled.
+    expose: true
+    label: 'Hint at the role needed to split statements'
+    loginRequired: true
+    parent: area_statement_segmentation
 feature_segmentation_start:
     description: |-
-        Claim a statement and enter the segmentation editor to split it into segments
-        (`dplan_drafts_list_claim`, `dplan_drafts_list_edit`). Kept separate from
-        `area_statement_segmentation`, which also gates the (read-only) segment list.
+        Claim a statement, enter the segmentation editor and save or confirm its draft
+        segments (`dplan_drafts_list_claim`, `dplan_drafts_list_edit`, drafts-list API).
+        Works without `area_statement_segmentation`, which gates the segment list.
     expose: true
     label: 'Split a statement into segments'
     loginRequired: true
-    parent: area_statement_segmentation
 feature_segment_polygon_read:
     description: |-
         Allows read-access to the statementSegment polygon property via StatementSegmentResourceType

@@ -313,19 +313,26 @@
                 v-else-if="!isPlaceholder"
                 data-cy="listStatements:statementActionsMenu"
               >
-                <button
-                  v-if="hasPermission('feature_segmentation_start')"
-                  :class="{
-                    'is-disabled': segmentsCount > 0 && segmentsCount !== '-',
-                    'hover:underline active:underline': segmentsCount <= 0 || segmentsCount === '-' }"
-                  :disabled="segmentsCount > 0 && segmentsCount !== '-'"
-                  class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
-                  data-cy="listStatements:statementSplit"
-                  rel="noopener"
-                  @click.prevent="handleStatementSegmentation(id, assignee, segmentsCount)"
+                <span
+                  v-if="hasPermission('feature_segmentation_start') || hasPermission('feature_segmentation_role_hint')"
+                  v-tooltip="splitMissingRoleHint(segmentsCount)"
+                  :tabindex="splitMissingRoleHint(segmentsCount) ? 0 : null"
+                  class="block"
+                  data-cy="listStatements:statementSplitWrapper"
                 >
-                  {{ Translator.trans('split') }}
-                </button>
+                  <button
+                    :class="{
+                      'is-disabled': isSplitDisabled(segmentsCount),
+                      'hover:underline active:underline': !isSplitDisabled(segmentsCount) }"
+                    :disabled="isSplitDisabled(segmentsCount)"
+                    class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
+                    data-cy="listStatements:statementSplit"
+                    rel="noopener"
+                    @click.prevent="handleStatementSegmentation(id, assignee, segmentsCount)"
+                  >
+                    {{ Translator.trans('split') }}
+                  </button>
+                </span>
                 <a
                   :href="Routing.generate('dplan_statement_segments_list', { statementId: id, procedureId: procedureId })"
                   class="block leading-[2] whitespace-nowrap"
@@ -333,7 +340,7 @@
                   rel="noopener"
                   @click="storeNavigationContextInLocalStorage"
                 >
-                  {{ Translator.trans('statement.details_and_recommendation') }}
+                  {{ Translator.trans(hasPermission('feature_segment_recommendation_edit') ? 'statement.details_and_recommendation' : 'details') }}
                 </a>
                 <button
                   v-if="hasPermission('feature_statement_content_changes_view')"
@@ -358,7 +365,7 @@
                   {{ Translator.trans('assignment.generic.assign.to.other') }}
                 </button>
                 <a
-                  v-if="hasPermission('feature_read_source_statement_via_api') && hasPermission('area_admin_import')"
+                  v-if="hasPermission('feature_read_source_statement_via_api')"
                   :class="{'is-disabled': !originalPdf}"
                   :href="Routing.generate('core_file_procedure', { hash: originalPdf, procedureId: procedureId })"
                   class="block leading-[2] whitespace-nowrap"
@@ -1100,7 +1107,7 @@ export default {
      * @param segmentsCount {number || string} can be a number or '-'
      */
     handleStatementSegmentation (statementId, assignee, segmentsCount) {
-      const isStatementSegmented = segmentsCount > 0 && segmentsCount !== '-'
+      const isStatementSegmented = this.isStatementSegmented(segmentsCount)
       const isStatementClaimedByCurrentUser = assignee.id === this.currentUserId
       const isStatementClaimed = assignee.id !== ''
       const isStatementClaimedByOtherUser = isStatementClaimed && !isStatementClaimedByCurrentUser
@@ -1122,6 +1129,32 @@ export default {
             console.error(err)
           })
       }
+    },
+
+    /**
+     * @param segmentsCount {number || string} can be a number or '-'
+     */
+    isSplitDisabled (segmentsCount) {
+      return !hasPermission('feature_segmentation_start') || this.isStatementSegmented(segmentsCount)
+    },
+
+    /**
+     * @param segmentsCount {number || string} can be a number or '-'
+     */
+    isStatementSegmented (segmentsCount) {
+      return segmentsCount > 0
+    },
+
+    /**
+     * Already segmented statements cannot be split by anyone, so they get no role hint.
+     * @param segmentsCount {number || string} can be a number or '-'
+     */
+    splitMissingRoleHint (segmentsCount) {
+      if (hasPermission('feature_segmentation_start') || this.isStatementSegmented(segmentsCount)) {
+        return ''
+      }
+
+      return Translator.trans('statement.split.missing_role')
     },
 
     renderStatementText (text) {
@@ -1416,7 +1449,7 @@ export default {
         statementFields.push('synchronized')
       }
 
-      if (hasPermission('area_statement_segmentation')) {
+      if (hasPermission('area_statement_segmentation') || hasPermission('feature_segmentation_start')) {
         statementFields.push('segmentDraftList')
       }
 

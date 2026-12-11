@@ -10,6 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
@@ -158,9 +159,10 @@ class DemosPlanUserController extends BaseController
         // Institutions-Sachbearbeitung und FachplanerSachbearbeitung werden nicht reingelassen
         $isSachbearbeiterOnly = false;
         // Is it a worker(*Sachbearbeiter) without admin role?
-        if (in_array(Role::PLANNING_AGENCY_WORKER, $userRoles)
-            || in_array(Role::PUBLIC_AGENCY_WORKER, $userRoles)
-            || in_array(Role::HEARING_AUTHORITY_WORKER, $userRoles)) {
+        if (in_array(RoleInterface::PLANNING_AGENCY_WORKER, $userRoles)
+            || in_array(RoleInterface::PLANNING_AGENCY_INTAKE, $userRoles)
+            || in_array(RoleInterface::PUBLIC_AGENCY_WORKER, $userRoles)
+            || in_array(RoleInterface::HEARING_AUTHORITY_WORKER, $userRoles)) {
             $this->getLogger()->info('Welcomepage isSachbearbeiterOnly FP');
             $isSachbearbeiterOnly = true;
         }

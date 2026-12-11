@@ -12,6 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Permissions;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Permission\PermissionEvaluatorInterface;
@@ -290,7 +291,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
      */
     protected function setGlobalPermissions(): void
     {
-        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::PLANNING_AGENCY_WORKER, Role::PRIVATE_PLANNING_AGENCY])) {
+        if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::PRIVATE_PLANNING_AGENCY])) {
             $this->enablePermissions([
                 'feature_list_restricted_external_links',
             ]);
@@ -377,7 +378,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             ]);
         }
 
-        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_WORKER, Role::HEARING_AUTHORITY_WORKER])) {         // Fachplaner-Sachbearbeiter GLAUTH Kommune
+        if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::HEARING_AUTHORITY_WORKER])) {         // Fachplaner-Sachbearbeiter GLAUTH Kommune
             $this->enablePermissions([
                 'area_admin_procedures',  // Verfahren verwalten
                 'area_mydata_organisation',  // Organisation sehen
@@ -387,7 +388,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             ]);
         }
 
-        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::HEARING_AUTHORITY_ADMIN, Role::HEARING_AUTHORITY_WORKER, Role::PLANNING_AGENCY_WORKER, Role::PRIVATE_PLANNING_AGENCY])) {
+        if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::HEARING_AUTHORITY_ADMIN, RoleInterface::HEARING_AUTHORITY_WORKER, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::PRIVATE_PLANNING_AGENCY])) {
             // Enable procedure report sections
             $this->enablePermissions([
                 'area_admin_procedures',  // Verfahren verwalten
@@ -413,7 +414,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             ]);
 
             // double role invitable institution and planner
-            if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::PLANNING_AGENCY_WORKER])) { // Fachplaner-Admin oder Fachplaner-Sachbearbeiter
+            if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE])) { // Fachplaner-Admin, -Sachbearbeitung oder -Eingangsbearbeitung
                 $this->disablePermissions([
                     'feature_procedure_filter_internal_phase',  // filter for internal phases in procedure list
                     'feature_procedure_filter_internal_phase_permissionset',  // filter for internal phases permissionset in procedure list

@@ -12,6 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Logic\User;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
@@ -120,9 +121,10 @@ class RoleService
             if (in_array(OrgaType::MUNICIPALITY, $acceptedOrgaTypeNames, true)
                 && $this->currentUser->hasPermission('feature_assign_procedure_fachplaner_roles')
             ) {
-                $givableRoles[] = $allRoles[Role::PLANNING_AGENCY_ADMIN];
-                $givableRoles[] = $allRoles[Role::PLANNING_SUPPORTING_DEPARTMENT];
-                $givableRoles[] = $allRoles[Role::PLANNING_AGENCY_WORKER];
+                $givableRoles[] = $allRoles[RoleInterface::PLANNING_AGENCY_ADMIN];
+                $givableRoles[] = $allRoles[RoleInterface::PLANNING_SUPPORTING_DEPARTMENT];
+                $givableRoles[] = $allRoles[RoleInterface::PLANNING_AGENCY_WORKER];
+                $givableRoles[] = $allRoles[RoleInterface::PLANNING_AGENCY_INTAKE];
             }
 
             if ($this->currentUser->hasPermission('feature_assign_system_roles')) {

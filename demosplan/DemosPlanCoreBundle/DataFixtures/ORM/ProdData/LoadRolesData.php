@@ -34,6 +34,12 @@ class LoadRolesData extends ProdFixture
                 'groupName' => 'Kommune',
             ],
             [
+                'code'      => RoleInterface::PLANNING_AGENCY_INTAKE,
+                'name'      => 'Fachplaner-Eingangsbearbeitung',
+                'groupCode' => RoleInterface::GLAUTH,
+                'groupName' => 'Kommune',
+            ],
+            [
                 'code'      => RoleInterface::HEARING_AUTHORITY_ADMIN,
                 'name'      => 'Anhörungsbehörde-Admin',
                 'groupCode' => 'GHEAUT',

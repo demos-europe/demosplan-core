@@ -403,14 +403,18 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
             }
         }
 
-        if ($this->currentUser->hasPermission('area_statement_segmentation')) {
+        if ($this->currentUser->hasPermission('feature_segmentation_start')) {
             $configBuilder->segmentDraftList
                 ->updatable([$simpleStatementCondition], function (Statement $statement, array $rawJson): array {
                     $encodedJson = Json::encode($rawJson);
                     $statement->setDraftsListJson($encodedJson);
 
                     return [];
-                })
+                });
+        }
+
+        if ($this->currentUser->hasAnyPermissions('area_statement_segmentation', 'feature_segmentation_start')) {
+            $configBuilder->segmentDraftList
                 ->aliasedPath(Paths::statement()->draftsListJson)
                 ->readable(false, function (Statement $statement): ?array {
                     $draftsListJson = $statement->getDraftsListJson();

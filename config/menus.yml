@@ -354,6 +354,9 @@ submenu_procedures:
     statements:
         label: 'statements'
         path: 'dplan_procedure_statement_list'
+        child_paths: [
+            'dplan_drafts_list_edit'
+        ]
         path_params: ['procedureId']
         permission: 'area_admin_statement_list'
         link_attributes:
@@ -363,8 +366,7 @@ submenu_procedures:
         label: 'segments'
         path: 'dplan_segments_list'
         child_paths: [
-            'dplan_segments_list_by_query_hash',
-            'dplan_drafts_list_edit'
+            'dplan_segments_list_by_query_hash'
         ]
         path_params: ['procedureId']
         permission: 'area_statement_segmentation'
