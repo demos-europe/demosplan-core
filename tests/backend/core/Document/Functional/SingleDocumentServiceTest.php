@@ -419,7 +419,7 @@ class SingleDocumentServiceTest extends FunctionalTestCase
         $messageArray = $relatedReport->getMessageDecoded(false);
 
         $this->assertSingleDocumentReportEntryMessageKeys($messageArray);
-        $this->assertSingleDocumentReportEntryMessageValues($originDocument->_real(), $messageArray, $originId);
+        $this->assertSingleDocumentReportEntryMessageValues($originDocument, $messageArray, $originId);
     }
 
     public function testUpdate(): void

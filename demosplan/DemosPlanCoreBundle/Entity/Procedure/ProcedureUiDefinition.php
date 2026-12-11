@@ -27,9 +27,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * ProcedureUiDefinition - Defines the customizable parts of the Form/UI of a Procedure.
  * A ProcedureUiDefinition should never have an direct relationship to a Procedure and to a ProcedureType.
- *
- * @ExclusiveProcedureOrProcedureTypeConstraint()
  */
+#[ExclusiveProcedureOrProcedureTypeConstraint]
 #[ORM\Table]
 #[ORM\Entity(repositoryClass: ProcedureUiDefinitionRepository::class)]
 class ProcedureUiDefinition extends CoreEntity implements UuidEntityInterface, ProcedureUiDefinitionInterface

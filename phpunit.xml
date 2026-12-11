@@ -45,6 +45,10 @@
         </include>
     </source>
 
+    <extensions>
+        <bootstrap class="Zenstruck\Foundry\PHPUnit\FoundryExtension"/>
+    </extensions>
+
     <testsuites>
         <testsuite name="core">
             <directory>tests/backend/core</directory>

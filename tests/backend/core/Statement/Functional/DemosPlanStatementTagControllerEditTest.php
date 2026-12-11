@@ -127,7 +127,7 @@ class DemosPlanStatementTagControllerEditTest extends FunctionalTestCase
         return TagFactory::createOne([
             'topic'       => TagTopicFactory::createOne(['procedure' => $procedure]),
             'description' => self::TAG_DESCRIPTION,
-        ])->_real();
+        ]);
     }
 
     /**

@@ -31,7 +31,8 @@ use demosplan\DemosPlanCoreBundle\ResourceTypes\AdministratableUserResourceType;
 use EDT\Wrapping\EntityData;
 use ReflectionMethod;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class AdministratableUserResourceTypeTest extends FunctionalTestCase
 {
@@ -43,9 +44,9 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
 
     private ?RoleHandler $roleHandler = null;
 
-    private Customer|Proxy|null $customer = null;
+    private ?Customer $customer = null;
 
-    private Orga|Proxy|null $orga = null;
+    private ?Orga $orga = null;
 
     private ?User $user = null;
 
@@ -61,28 +62,28 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
         $this->roleHandler = $this->getContainer()->get(RoleHandler::class);
 
         $this->customer = CustomerFactory::createOne(['subdomain' => 'administratable-user-test-'.uniqid()]);
-        $this->makeCustomerCurrent($this->customer->_real());
+        $this->makeCustomerCurrent($this->customer);
 
         $orgaType = OrgaTypeFactory::createOne(['name' => OrgaTypeInterface::MUNICIPALITY]);
         $this->orga = OrgaFactory::createOne();
         $status = OrgaStatusInCustomerFactory::createOne([
-            'orga'     => $this->orga->_real(),
-            'customer' => $this->customer->_real(),
-            'orgaType' => $orgaType->_real(),
+            'orga'     => $this->orga,
+            'customer' => $this->customer,
+            'orgaType' => $orgaType,
             'status'   => OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
         ]);
-        $this->orga->addStatusInCustomer($status->_real());
-        $this->orga->_save();
+        $this->orga->addStatusInCustomer($status);
+        save($this->orga);
 
         $this->rmopsaRole = $this->roleHandler->getRoleByCode(RoleInterface::PLANNING_AGENCY_ADMIN);
 
         $this->user = UserFactory::createOne([
             'deleted' => false,
             'login'   => 'administratable-user-test-'.uniqid().'@example.com',
-        ])->_real();
-        $this->user->setOrga($this->orga->_real());
-        $this->user->setCurrentCustomer($this->customer->_real());
-        $this->user->addDplanrole($this->rmopsaRole, $this->customer->_real());
+        ]);
+        $this->user->setOrga($this->orga);
+        $this->user->setCurrentCustomer($this->customer);
+        $this->user->addDplanrole($this->rmopsaRole, $this->customer);
         $this->getEntityManager()->flush();
 
         $this->logIn($this->user);
@@ -104,7 +105,7 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
     public function testUpdateEntityDoesNotGrantWhenOrgaNotAcceptedForRole(): void
     {
         // Arrange: revoke the accepted status, so isOrgaAcceptedForRole() no longer holds
-        $status = $this->orga->_real()->getStatusInCustomers()->first();
+        $status = $this->orga->getStatusInCustomers()->first();
         $status->setStatus(OrgaStatusInCustomerInterface::STATUS_PENDING);
         $this->getEntityManager()->flush();
 
@@ -142,8 +143,8 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
         // Arrange: the organisation already grants procedure creation org-wide for RMOPSA
         $this->accessControlService->createPermission(
             AccessControlService::CREATE_PROCEDURES_PERMISSION,
-            $this->orga->_real(),
-            $this->customer->_real(),
+            $this->orga,
+            $this->customer,
             $this->rmopsaRole
         );
 
@@ -169,7 +170,7 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
 
         // Arrange: user also holds RMOPHA, individually granted, on top of RMOPSA
         $rmophaRole = $this->roleHandler->getRoleByCode(RoleInterface::HEARING_AUTHORITY_ADMIN);
-        $this->user->addDplanrole($rmophaRole, $this->customer->_real());
+        $this->user->addDplanrole($rmophaRole, $this->customer);
         $this->getEntityManager()->flush();
         $this->userAccessControlService->createUserPermission(
             $this->user,

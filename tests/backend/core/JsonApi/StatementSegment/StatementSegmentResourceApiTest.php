@@ -21,6 +21,8 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 /**
  * Access rules (permissions, procedure scoping) and the single-item route of /api/3.0/StatementSegment.
  */
@@ -55,7 +57,7 @@ class StatementSegmentResourceApiTest extends AbstractApiTest
     public function testGetCollectionExcludesAllowedSegmentAccessProcedureNotOwnedByUser(): void
     {
         $allowedProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure->_real());
+        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure);
         $ownSegment = $this->createSegmentInProcedure($currentProcedure);
         $allowedSegment = $this->createSegmentInProcedure($allowedProcedure);
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
@@ -83,7 +85,7 @@ class StatementSegmentResourceApiTest extends AbstractApiTest
         $allowedProcedure = ProcedureFactory::new()
             ->withDefaultSettings()
             ->create(['orga' => $user->getOrga()]);
-        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure->_real());
+        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure);
         $ownSegment = $this->createSegmentInProcedure($currentProcedure);
         $allowedSegment = $this->createSegmentInProcedure($allowedProcedure);
 
@@ -206,11 +208,11 @@ class StatementSegmentResourceApiTest extends AbstractApiTest
     private function createProcedureAllowingSegmentAccessTo(Procedure $allowedProcedure): Procedure
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $procedure->_real()->getSettings()->setAllowedSegmentAccessProcedures(
+        $procedure->getSettings()->setAllowedSegmentAccessProcedures(
             new ArrayCollection([$allowedProcedure])
         );
-        $procedure->_save();
+        save($procedure);
 
-        return $procedure->_real();
+        return $procedure;
     }
 }

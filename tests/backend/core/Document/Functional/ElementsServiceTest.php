@@ -799,7 +799,6 @@ class ElementsServiceTest extends FunctionalTestCase
     public function testReportOnUpdateElement(): void
     {
         $testElement = ElementsFactory::createOne();
-        $testElement = $testElement->_real();
         $testElement->setTitle('my updated single document');
         $testElement->setText('a updated unique and nice text');
         $updatedElement = $this->sut->updateElementObject($testElement);
@@ -845,7 +844,7 @@ class ElementsServiceTest extends FunctionalTestCase
         $messageArray = $relatedReport->getMessageDecoded(false);
 
         $this->assertElementReportEntryMessageKeys($messageArray);
-        $this->assertElementReportEntryMessageValues($originElement->_real(), $messageArray, $originId);
+        $this->assertElementReportEntryMessageValues($originElement, $messageArray, $originId);
     }
 
     private function assertElementReportEntryMessageKeys(array $messageArray): void

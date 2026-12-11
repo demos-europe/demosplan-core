@@ -74,9 +74,8 @@ class Video implements UuidEntityInterface, VideoInterface
         private Customer $customerContext,
         /**
          * The actual video file.
-         *
-         * @VideoFileConstraint()
          */
+        #[VideoFileConstraint]
         #[Assert\NotNull] #[ORM\JoinColumn(referencedColumnName: '_f_ident', nullable: false)] #[ORM\OneToOne(targetEntity: File::class, cascade: ['persist'])]
         private File $file,
         /**

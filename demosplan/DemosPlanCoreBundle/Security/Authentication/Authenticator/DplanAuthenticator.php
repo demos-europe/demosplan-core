@@ -18,7 +18,6 @@ use demosplan\DemosPlanCoreBundle\Event\RequestValidationWeakEvent;
 use demosplan\DemosPlanCoreBundle\EventDispatcher\TraceableEventDispatcher;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGateway;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserMapperInterface;
-use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\ValueObject\Credentials;
 use Exception;
 use Psr\Log\LoggerInterface;
@@ -77,7 +76,6 @@ abstract class DplanAuthenticator extends AbstractAuthenticator
         MessageBagInterface $messageBag,
         TraceableEventDispatcher $eventDispatcher,
         UrlGeneratorInterface $urlGenerator,
-        private readonly UserService $userService,
     ) {
         $this->userMapper = $authenticator;
         $this->eventDispatcher = $eventDispatcher;
@@ -133,24 +131,6 @@ abstract class DplanAuthenticator extends AbstractAuthenticator
             throw new AuthenticationException('User not found');
         }
         $this->logger->info('User was logged in', ['id' => $user->getId(), 'roles' => $user->getDplanRolesString()]);
-
-        // user may be split to two User objects e.g when PublicAgency user needs to have another
-        // orga than the planner user (Don't blame me, it's reality)
-        $publicAgencyUserId = $request->getSession()->get('session2UserId');
-        $publicAgencyUser = null;
-        try {
-            $publicAgencyUser = $this->userService->getSingleUser($publicAgencyUserId);
-        } catch (Exception) {
-            // no public agency user found
-        }
-        if ($publicAgencyUser instanceof User) {
-            $this->logger->info('User has multiple users');
-
-            if (false === $publicAgencyUser->isProfileCompleted() || $publicAgencyUser->isNewUser()) {
-                // Set user with incomplete profile first to be filled out
-                $user = $publicAgencyUser;
-            }
-        }
 
         // propagate user login to session
         $request->getSession()->set('userId', $user->getId());

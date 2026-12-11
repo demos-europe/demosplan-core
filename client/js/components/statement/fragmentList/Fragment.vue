@@ -359,6 +359,8 @@
             :element-id="fragment.elementId"
             :paragraph-id="fragment.paragraphId"
             @close-edit-mode="closeEditMode"
+            @fragment-reassigned="handleFragmentReassigned"
+            @fragment-saved="handleFragmentSaved"
           />
         </dp-item-row>
       </div>
@@ -691,6 +693,23 @@ export default {
       this.editing = false
     },
 
+    handleFragmentReassigned () {
+      this.deleteFragment({ fragmentId: this.fragmentId, statementId: this.fragment.statement.id })
+      // Hidden instead of removed until the fragment list reads its data from the store
+      this.fragmentExists = false
+    },
+
+    handleFragmentSaved (data) {
+      data.fragmentId = data.id
+      data.statementId = this.statementId
+      this.updateFragment(data)
+      this.$refs.history.load()
+      // Updating the computed "fragment" doesn't propagate to these data props
+      this.considerationAdvice = this.fragment.considerationAdvice
+      this.status = this.fragment.voteAdvice
+      this.editing = false
+    },
+
     missKeyValue (value, defaultValue) {
       if (typeof value === 'undefined' || value === null) {
         if (typeof defaultValue === 'undefined' || value === null) {
@@ -737,36 +756,6 @@ export default {
     this.status = this.fragment.voteAdvice
     this.considerationAdvice = this.fragment.considerationAdvice
     this.editable = hasOwnProp(this.fragment, 'assignee') && this.fragment.assignee?.id === this.currentUserId
-    //  Sync contents of child components on save
-    this.$root.$on('fragment:saved', data => {
-      if (this.fragmentId === data.id) {
-        data.fragmentId = data.id
-        data.statementId = this.statementId
-        this.updateFragment(data)
-
-        this.$refs.history.load()// @TODO lass ihn doch mal selber
-        /*
-         * changing the computed "fragment" doesn't trigger fragment.considerationAdvice update,
-         * so we have to do it manually with a data-prop
-         * @TODO make it reactive
-         */
-        this.considerationAdvice = this.fragment.considerationAdvice
-        this.status = this.fragment.voteAdvice
-        this.editing = false
-      }
-    })
-
-    //  Destroy instance on reassign
-    this.$root.$on('fragment:reassigned', data => {
-      if (data.id === this.fragmentId) {
-        this.deleteFragment({ fragmentId: this.fragmentId, statementId: this.fragment.statement.id })
-        /*
-         * For now we just hide the Fragment
-         * this can be refactored when the fragment-list gets the data from the store
-         */
-        this.fragmentExists = false
-      }
-    })
   },
 }
 </script>

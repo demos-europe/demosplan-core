@@ -53,6 +53,7 @@ class DocxImporterHttp implements DocxImporterInterface
                 'path'       => $file->getRealPath(),
                 'paragraphs' => Json::decodeToArray($response->getContent()),
             ];
+            $this->logWarnings($response->getHeaders(), $elementId, $procedure);
         } catch (Exception $e) {
             $this->logger->error('Error while creating docx with http: '.$e->getMessage());
             $this->logger->error('Response body: '.$response?->getContent(false) ?? '');
@@ -60,5 +61,30 @@ class DocxImporterHttp implements DocxImporterInterface
         }
 
         return $result;
+    }
+
+    /**
+     * The importer reports content it could only import in a simplified form,
+     * e.g. images it could not read.
+     *
+     * @param array<string, list<string>> $headers
+     */
+    private function logWarnings(array $headers, string $elementId, string $procedure): void
+    {
+        $count = (int) ($headers['x-importer-warning-count'][0] ?? 0);
+        if (0 === $count) {
+            return;
+        }
+        try {
+            $warnings = Json::decodeToArray($headers['x-importer-warnings'][0] ?? '[]');
+        } catch (Exception) {
+            $warnings = [];
+        }
+        $this->logger->warning('DOCX import simplified content', [
+            'procedureId' => $procedure,
+            'elementId'   => $elementId,
+            'count'       => $count,
+            'warnings'    => $warnings,
+        ]);
     }
 }

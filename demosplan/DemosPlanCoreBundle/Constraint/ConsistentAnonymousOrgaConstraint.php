@@ -22,8 +22,6 @@ use Symfony\Component\Validator\Constraint;
  * If {@link StatementMeta::$orgaName} is set to {@link User::ANONYMOUS_USER_ORGA_NAME} then
  * {@link StatementMeta::$orgaDepartmentName} must be set to {@link User::ANONYMOUS_USER_DEPARTMENT_NAME} and the other
  * way around.
- *
- * @Annotation
  */
 #[Attribute]
 class ConsistentAnonymousOrgaConstraint extends Constraint

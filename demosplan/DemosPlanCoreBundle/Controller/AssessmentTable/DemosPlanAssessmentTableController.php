@@ -1272,7 +1272,7 @@ class DemosPlanAssessmentTableController extends BaseController
 
     private function getSortingDirections(): array
     {
-        $sortingDirections = [
+        return [
             [
                 'value'       => 'submitDate',
                 'translation' => 'date.submitted',
@@ -1290,15 +1290,5 @@ class DemosPlanAssessmentTableController extends BaseController
                 'translation' => 'priority',
             ],
         ];
-
-        // add another sort option for bobhh
-        if ($this->permissions->hasPermission('feature_assessmenttable_special_sorting')) {
-            $sortingDirections[] = [
-                'value'       => 'forPoliticians',
-                'translation' => 'forPoliticians',
-            ];
-        }
-
-        return $sortingDirections;
     }
 }

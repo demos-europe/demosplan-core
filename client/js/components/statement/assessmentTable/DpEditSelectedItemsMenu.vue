@@ -25,6 +25,7 @@
         :current-user-id="currentUserId"
         :current-user-name="currentUserName"
         @export-modal:toggle="tab => $emit('exportModal:toggle', tab)"
+        @statements:copied="$emit('statements:copied')"
       />
 
       <dp-button
@@ -77,6 +78,7 @@ export default {
 
   emits: [
     'exportModal:toggle',
+    'statements:copied',
   ],
 
   data () {

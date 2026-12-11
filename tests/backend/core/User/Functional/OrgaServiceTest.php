@@ -211,21 +211,21 @@ class OrgaServiceTest extends FunctionalTestCase
         // Orga in Customer A — should be returned
         $orgaA = OrgaFactory::createOne();
         $userA = UserFactory::createOne();
-        $userA->_real()->setOrga($orgaA->_real());
-        $orgaA->_real()->addUser($userA->_real());
-        $userA->_real()->addDplanrole($dataInputRole, $customerA->_real());
+        $userA->setOrga($orgaA);
+        $orgaA->addUser($userA);
+        $userA->addDplanrole($dataInputRole, $customerA);
         $this->getEntityManager()->flush();
 
         // Orga in Customer B — should NOT be returned
         $orgaB = OrgaFactory::createOne();
         $userB = UserFactory::createOne();
-        $userB->_real()->setOrga($orgaB->_real());
-        $orgaB->_real()->addUser($userB->_real());
-        $userB->_real()->addDplanrole($dataInputRole, $customerB->_real());
+        $userB->setOrga($orgaB);
+        $orgaB->addUser($userB);
+        $userB->addDplanrole($dataInputRole, $customerB);
         $this->getEntityManager()->flush();
 
         // -- Act --
-        $orgas = $this->sut->getDataInputOrgaList($customerA->_real());
+        $orgas = $this->sut->getDataInputOrgaList($customerA);
 
         // -- Assert --
         $orgaIds = array_map(fn (Orga $o) => $o->getId(), $orgas);

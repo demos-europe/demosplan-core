@@ -8,23 +8,10 @@
 </license>
 
 <template>
-  <div class="w-[480px] max-w-full">
-    <div
-      v-if="hasSegmentSection"
-      class="p-3"
-    >
-      <div class="mb-1 flex items-start justify-between gap-2">
-        <p class="mb-0 font-semibold">
-          {{ Translator.trans('segment') }} {{ segment.attributes.externId }}
-        </p>
-        <button
-          v-if="toggleButton"
-          class="btn--blank o-link--default"
-          data-cy="pinInformation"
-          @click="$emit('toggle')"
-        >
-          {{ Translator.trans('information.pin') }}
-        </button>
+  <div class="c-statement-meta-tooltip flow-root">
+    <div v-if="isSegmentWithPlace || isSegmentWithAssignee">
+      <div class="weight--bold u-pb-0_5 u-pl-0">
+        {{ Translator.trans('segment') }} {{ segment.attributes.externId }}
       </div>
       <dl class="mb-0 grid [&>dd]:ml-0 grid-cols-[2fr_3fr] gap-x-3 gap-y-0.5">
         <template v-if="isSegmentWithPlace">
@@ -166,20 +153,7 @@ export default {
       required: false,
       default: () => [],
     },
-
-    /**
-     * Should the tooltip contain a small button to toggle content outside?
-     */
-    toggleButton: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
   },
-
-  emits: [
-    'toggle',
-  ],
 
   computed: {
     hasSegmentSection () {

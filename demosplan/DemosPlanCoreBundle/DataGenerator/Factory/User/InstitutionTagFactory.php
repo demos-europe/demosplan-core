@@ -13,31 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\InstitutionTag;
-use demosplan\DemosPlanCoreBundle\Repository\InstitutionTagRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<InstitutionTag>
- *
- * @method        InstitutionTag|Proxy                              create(array|callable $attributes = [])
- * @method static InstitutionTag|Proxy                              createOne(array $attributes = [])
- * @method static InstitutionTag|Proxy                              find(object|array|mixed $criteria)
- * @method static InstitutionTag|Proxy                              findOrCreate(array $attributes)
- * @method static InstitutionTag|Proxy                              first(string $sortedField = 'id')
- * @method static InstitutionTag|Proxy                              last(string $sortedField = 'id')
- * @method static InstitutionTag|Proxy                              random(array $attributes = [])
- * @method static InstitutionTag|Proxy                              randomOrCreate(array $attributes = [])
- * @method static InstitutionTagRepository|ProxyRepositoryDecorator repository()
- * @method static InstitutionTag[]|Proxy[]                          all()
- * @method static InstitutionTag[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static InstitutionTag[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static InstitutionTag[]|Proxy[]                          findBy(array $attributes)
- * @method static InstitutionTag[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static InstitutionTag[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<InstitutionTag>
  */
-final class InstitutionTagFactory extends PersistentProxyObjectFactory
+final class InstitutionTagFactory extends PersistentObjectFactory
 {
     public function __construct()
     {

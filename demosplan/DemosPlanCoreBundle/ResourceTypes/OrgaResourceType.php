@@ -36,7 +36,6 @@ use Illuminate\Support\Collection as IlluminateCollection;
  * @property-read OrgaStatusInCustomerResourceType $statusInCustomers
  * @property-read End                              $name
  * @property-read End                              $technicalName Official name from the identity provider, read-only
- * @property-read MasterToebResourceType           $masterToeb
  * @property-read CustomerResourceType             $customers @deprecated Use {@link OrgaResourceType::$statusInCustomers} instead
  * @property-read End                              $ccEmail2 @deprecated Create attribute with better name instead of using this one
  * @property-read End                              $city @deprecated Use a {@link Address} relationships instead
@@ -113,7 +112,6 @@ final class OrgaResourceType extends DplanResourceType implements OrgaResourceTy
             'area_manage_orgas',
             'area_manage_orgas_all',
             'area_organisations',
-            'area_report_mastertoeblist',
             'feature_organisation_user_list'
         ) && !$this->currentUser->hasAnyPermissions('feature_organisation_own_users_list');
 
@@ -208,10 +206,6 @@ final class OrgaResourceType extends DplanResourceType implements OrgaResourceTy
 
         if ($this->currentUser->hasPermission('feature_orga_branding_edit')) {
             $properties[] = $this->createToOneRelationship($this->branding)->readable();
-        }
-
-        if ($this->currentUser->hasPermission('feature_mastertoeblist')) {
-            $properties[] = $this->createToOneRelationship($this->masterToeb)->sortable()->filterable()->readable();
         }
 
         if ($this->currentUser->hasPermission('field_organisation_technical_name')) {

@@ -15,31 +15,12 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Document;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ElementsInterface;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
-use demosplan\DemosPlanCoreBundle\Repository\ElementsRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<Elements>
- *
- * @method        Elements|Proxy                              create(array|callable $attributes = [])
- * @method static Elements|Proxy                              createOne(array $attributes = [])
- * @method static Elements|Proxy                              find(object|array|mixed $criteria)
- * @method static Elements|Proxy                              findOrCreate(array $attributes)
- * @method static Elements|Proxy                              first(string $sortedField = 'id')
- * @method static Elements|Proxy                              last(string $sortedField = 'id')
- * @method static Elements|Proxy                              random(array $attributes = [])
- * @method static Elements|Proxy                              randomOrCreate(array $attributes = [])
- * @method static ElementsRepository|ProxyRepositoryDecorator repository()
- * @method static Elements[]|Proxy[]                          all()
- * @method static Elements[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static Elements[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static Elements[]|Proxy[]                          findBy(array $attributes)
- * @method static Elements[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static Elements[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Elements>
  */
-final class ElementsFactory extends PersistentProxyObjectFactory
+final class ElementsFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

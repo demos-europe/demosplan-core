@@ -182,7 +182,7 @@ class StatementMoverTest extends FunctionalTestCase
         $boilerplate = BoilerplateFactory::createOne([
             'procedure' => $sourceProcedure,
             'text'      => 'Aktueller Textbausteininhalt',
-        ])->_real();
+        ]);
         $this->getEntityManager()->refresh($statementToMove);
         $statementToMove->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $this->getEntityManager()->flush();
