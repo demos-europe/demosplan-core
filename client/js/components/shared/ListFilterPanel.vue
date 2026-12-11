@@ -9,22 +9,21 @@ All rights reserved
 
 <documentation>
   <!--
-  SegmentsListFilter renders one accordion per filter category (tags, assignee, place, procedure
-  custom fields) in the segments list slidebar. Reuses FilterFlyout's checkbox/search content and
-  filter-building logic, but keeps currentQuery/appliedQuery per category so one shared pair of
-  buttons resets/applies all categories at once.
-  Emits `filterApply` and `filterOptions:request`, same payloads as FilterFlyout.
+  `ListFilterPanel` renders an accordion per filter category (e.g. tags, assignee, place, procedure, custom fields) in a list's sidebar (segments or statements).
+   It reuses `FilterFlyout`'s checkbox/search UI and filter logic, but maintains separate `currentQuery`/`appliedQuery` states per category. A shared pair of buttons applies or resets all filters at once.
+   The parent controls visibility via `isActive` and handles closing via `close`. If no static filters are available, only custom field categories are shown.
+   List-specific settings (permissions, AND/OR logic, etc.) are defined in `LIST_FILTER_PANEL_CONFIG` and selected by `entity`.
   -->
 </documentation>
 
 <template>
   <!--
-    v-show hides the panel while another slidebar tab is active,
+    v-show hides the panel while the slidebar shows something else,
     the applied selection state survives (unapplied changes are discarded).
     Negative margin is to reset DpSlidebar's u-ml-1_5.
   -->
   <div
-    v-show="isVisible"
+    v-show="isActive"
     class="flex flex-col flex-1 min-h-0 -ml-5"
   >
     <h2
@@ -42,7 +41,7 @@ All rights reserved
         v-for="category in categories"
         :key="category.id"
         :class="['p-4 border-b border-neutral', { 'pb-1': getIsExpandedByCategoryId(category.id) }]"
-        :data-cy="`segmentsListFilter:${category.id}`"
+        :data-cy="`${config.dataCyPrefix}:${category.id}`"
         :is-open="getIsExpandedByCategoryId(category.id)"
         :show-border="false"
         :show-status-dot="categoryHasPendingChanges(category)"
@@ -56,7 +55,7 @@ All rights reserved
             v-if="category.hint"
             class="m-0 mb-3 text-sm"
           >
-            {{ Translator.trans('filter.hint.or.logic') }}
+            {{ Translator.trans(config.hintTranslationKey) }}
           </p>
 
           <dp-resettable-input
@@ -105,7 +104,7 @@ All rights reserved
                 :checked="isChecked(category, option.id)"
                 :instance="group.id"
                 :option="option"
-                show-count
+                :show-count="!category.isCustomField"
                 @change="(isSelected, option) => updateQuery(category, isSelected, option)"
               />
             </ul>
@@ -140,14 +139,14 @@ All rights reserved
       class="shrink-0 flex justify-end gap-2 p-4 bg-surface border-t border-neutral"
     >
       <dp-button
-        data-cy="segmentsListFilter:reset"
+        :data-cy="`${config.dataCyPrefix}:reset`"
         variant="outline"
         :disabled="hasSelectedFilters === false"
         :text="Translator.trans('filter.reset')"
         @click="resetAllFilters"
       />
       <dp-button
-        data-cy="segmentsListFilter:apply"
+        :data-cy="`${config.dataCyPrefix}:apply`"
         :disabled="hasPendingChanges === false"
         :text="Translator.trans('filter.apply')"
         @click="applyAllFilters"
@@ -166,12 +165,43 @@ import {
   DpResettableInput,
 } from '@demos-europe/demosplan-ui'
 import { CUSTOM_FIELD_GROUP_PREFIX } from '@DpJs/composables/useApiPlatformFilters'
-import FilterFlyoutCheckbox from './FilterFlyoutCheckbox.vue'
+import FilterFlyoutCheckbox from '@DpJs/components/procedure/SegmentsList/FilterFlyoutCheckbox.vue'
 import { useCustomFields } from '@DpJs/composables/useCustomFields'
 import { useStore } from 'vuex'
 
+/**
+ * Settings per list, selected via the `entity` prop.
+ *
+ * categoryOptions: per filter type (key in the `filters` prop), all keys optional
+ *   - alwaysSearchable {Boolean} show the option search regardless of the option count (default: false)
+ *   - conjunction {'AND'|'OR'} how the selected options are combined (default: 'OR')
+ *   - groupKey {String} key of the OR group (default: '<labelTranslationKey>_group', '.' replaced by '-')
+ * customFieldPermission: permission needed to filter by custom fields
+ * dataCyPrefix: prefix of the data-cy attributes
+ * hintTranslationKey: hint shown in OR categories
+ */
+const LIST_FILTER_PANEL_CONFIG = {
+  SEGMENT: {
+    categoryOptions: {
+      // Saved filter hashes and bookmarks store this group key, useApiPlatformFilters expects it
+      assignee: { groupKey: 'assigneeOrUnassigned' },
+      tags: { alwaysSearchable: true, conjunction: 'AND' },
+    },
+    customFieldPermission: 'field_segments_custom_fields',
+    dataCyPrefix: 'segmentsListFilter',
+    hintTranslationKey: 'filter.hint.or.logic',
+  },
+
+  STATEMENT: {
+    categoryOptions: {},
+    customFieldPermission: 'field_statements_custom_fields',
+    dataCyPrefix: 'statementsListFilter',
+    hintTranslationKey: 'filter.hint.or.logic.statements',
+  },
+}
+
 export default {
-  name: 'SegmentsListFilter',
+  name: 'ListFilterPanel',
 
   components: {
     DpAccordion,
@@ -182,6 +212,12 @@ export default {
   },
 
   props: {
+    entity: {
+      type: String,
+      required: true,
+      validator: (value) => Object.keys(LIST_FILTER_PANEL_CONFIG).includes(value),
+    },
+
     /**
      * {Object of objects}
      * {
@@ -206,6 +242,12 @@ export default {
       default: () => ({}),
     },
 
+    isActive: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+
     procedureId: {
       type: String,
       required: true,
@@ -213,41 +255,29 @@ export default {
   },
 
   emits: [
+    'close',
     'filterApply',
     'filterOptions:request',
   ],
 
   setup (props, { emit }) {
     const store = useStore()
+    const config = LIST_FILTER_PANEL_CONFIG[props.entity]
 
     // *** STORE BINDINGS ***
     const getFilterQuery = computed(() => store.getters['FilterFlyout/getFilterQuery'])
-    const slidebar = computed(() => store.state.SegmentSlidebar.slidebar)
     const getIsExpandedByCategoryId = (categoryId) => store.getters['FilterFlyout/getIsExpandedByCategoryId'](categoryId)
 
     const commitFilterQuery = () => store.dispatch('FilterFlyout/commitFilterQuery')
     const discardUnappliedChanges = () => store.dispatch('FilterFlyout/discardUnappliedChanges')
     const updateFilters = (query) => store.dispatch('FilterFlyout/updateFilterQuery', query)
 
+    const setGroupedOptions = (payload) => store.commit('FilterFlyout/setGroupedOptions', payload)
     const setGroupedSelected = (payload) => store.commit('FilterFlyout/setGroupedOptionSelected', payload)
     const setIsExpanded = (payload) => store.commit('FilterFlyout/setIsExpanded', payload)
     const setIsLoadingMutation = (payload) => store.commit('FilterFlyout/setIsLoading', payload)
     const setUngroupedOptions = (payload) => store.commit('FilterFlyout/setUngroupedOptions', payload)
     const setUngroupedSelected = (payload) => store.commit('FilterFlyout/setUngroupedOptionSelected', payload)
-
-    const closeSlidebar = () => {
-      store.commit('SegmentSlidebar/setContent', {
-        prop: 'slidebar',
-        val: { externId: '', isOpen: false, segmentId: '', showTab: '' },
-      })
-    }
-
-    // *** VISIBILITY ***
-    const isVisible = ref(slidebar.value.showTab === 'filter')
-
-    watch(() => slidebar.value.showTab, (showTab) => {
-      isVisible.value = showTab === 'filter'
-    })
 
     // *** SCROLL STATE ***
     const isScrolled = ref(false)
@@ -259,36 +289,38 @@ export default {
 
     // *** CATEGORIES ***
     /*
-     * Filters within one category are OR-combined by giving them a shared group key (memberOf).
-     * 'tags' is the exception and uses none. Group keys are built from labelTranslationKey (not
-     * filterType) because saved hashes and bookmarks store them. They can't contain '.', so
-     * 'workflow.place' becomes 'workflow-place_group'.
+     * Filters within one OR category share a group key (memberOf), AND categories use none.
+     * The default key is built from labelTranslationKey (not filterType) because saved hashes and
+     * bookmarks store it. It can't contain '.', so 'workflow.place' becomes 'workflow-place_group'.
      */
-    const groupName = (labelTranslationKey) => {
-      if (labelTranslationKey === 'tags') {
+    const getGroupKey = (labelTranslationKey, options) => {
+      if (options.conjunction === 'AND') {
         return null
       }
 
-      if (labelTranslationKey === 'assignee') {
-        return 'assigneeOrUnassigned'
-      }
-
-      return `${labelTranslationKey.replaceAll('.', '-')}_group`
+      return options.groupKey ?? `${labelTranslationKey.replaceAll('.', '-')}_group`
     }
 
-    const categories = reactive(Object.entries(props.filters).map(([filterType, filterDefinition], idx) => ({
-      appliedQuery: [],
-      currentQuery: [],
-      filterType,
-      hint: filterType !== 'tags',
-      id: `${filterDefinition.labelTranslationKey}:${idx}`,
-      label: Translator.trans(filterDefinition.labelTranslationKey),
-      memberOf: groupName(filterDefinition.labelTranslationKey),
-      operator: filterDefinition.comparisonOperator,
-      path: filterDefinition.rootPath,
-      searchFieldId: filterDefinition.rootPath,
-      searchTerm: '',
-    })))
+    const buildCategory = ([filterType, filterDefinition], idx) => {
+      const options = config.categoryOptions[filterType] ?? {}
+      const memberOf = getGroupKey(filterDefinition.labelTranslationKey, options)
+
+      return {
+        alwaysSearchable: options.alwaysSearchable ?? false,
+        appliedQuery: [],
+        currentQuery: [],
+        hint: memberOf !== null, // The hint explains the OR logic
+        id: `${filterDefinition.labelTranslationKey}:${idx}`,
+        label: Translator.trans(filterDefinition.labelTranslationKey),
+        memberOf,
+        operator: filterDefinition.comparisonOperator,
+        path: filterDefinition.rootPath,
+        searchFieldId: filterDefinition.rootPath,
+        searchTerm: '',
+      }
+    }
+
+    const categories = reactive(Object.entries(props.filters).map(buildCategory))
 
     const categoryHasPendingChanges = (category) => {
       if (category.currentQuery.length !== category.appliedQuery.length) {
@@ -308,56 +340,98 @@ export default {
     // If reset happens before the custom fields are loaded, prevent their checkboxes from restoring the set selection.
     let isResetDone = false
 
-    // Option ids of a custom field from the filters in the URL, so the matching checkboxes start out selected
-    const getInitialCustomFieldOptionIds = (field) => {
+    // Category of all custom fields without a separate column, same as their shared column in the list
+    const CUSTOM_FIELDS_COLLECTION_ID = 'customFieldsCollection'
+
+    // Option ids of custom fields from the filters in the URL, so the matching checkboxes start out selected
+    const getInitialCustomFieldOptionIds = (fields) => {
       if (isResetDone || Array.isArray(props.initialFilter)) {
         return []
       }
 
+      const groupKeys = fields.map((field) => getCustomFieldCategoryId(field))
+
       return Object.values(props.initialFilter)
-        .filter((el) => el.condition?.memberOf === getCustomFieldCategoryId(field))
+        .filter((el) => groupKeys.includes(el.condition?.memberOf))
         .map((el) => el.condition.value)
     }
 
     // Same shape as the static categories, so apply/reset/discard work for custom fields too
-    const buildCustomFieldCategory = (field) => ({
-      appliedQuery: getInitialCustomFieldOptionIds(field),
-      currentQuery: getInitialCustomFieldOptionIds(field),
+    const buildCustomFieldCategory = ({ fields, id, label, memberOf = null, optionGroupKeys = {} }) => ({
+      appliedQuery: getInitialCustomFieldOptionIds(fields),
+      currentQuery: getInitialCustomFieldOptionIds(fields),
       hint: true,
-      id: getCustomFieldCategoryId(field),
+      id,
       isCustomField: true,
-      label: field.attributes.name,
-      memberOf: getCustomFieldCategoryId(field),
+      label,
+      memberOf,
       operator: '=',
+      optionGroupKeys,
       path: 'customFields',
-      searchFieldId: getCustomFieldCategoryId(field),
+      searchFieldId: id,
       searchTerm: '',
     })
 
-    if (hasPermission('field_segments_custom_fields')) {
+    const getCustomFieldOptions = (field) => field.attributes.options.map((option) => ({ ...option, selected: false }))
+
+    const addSeparateCustomFieldCategory = (field) => {
+      const id = getCustomFieldCategoryId(field)
+
+      categories.push(buildCustomFieldCategory({ fields: [field], id, label: field.attributes.name, memberOf: id }))
+      setUngroupedOptions({ categoryId: id, options: getCustomFieldOptions(field) })
+    }
+
+    /*
+     * One shared category for the fields without a separate column, with a group of options per field.
+     * Each option keeps the OR group of its own field, so the filter is the same as with separate categories.
+     */
+    const addCustomFieldsCollectionCategory = (fields) => {
+      const optionGroupKeys = Object.fromEntries(fields.flatMap((field) =>
+        field.attributes.options.map((option) => [option.id, getCustomFieldCategoryId(field)]),
+      ))
+
+      categories.push(buildCustomFieldCategory({
+        fields,
+        id: CUSTOM_FIELDS_COLLECTION_ID,
+        label: Translator.trans('custom.fields.collection'),
+        optionGroupKeys,
+      }))
+      setGroupedOptions({
+        categoryId: CUSTOM_FIELDS_COLLECTION_ID,
+        groupedOptions: fields.map((field) => ({
+          id: field.id,
+          label: field.attributes.name,
+          options: getCustomFieldOptions(field),
+        })),
+      })
+    }
+
+    if (hasPermission(config.customFieldPermission)) {
       const { fetchCustomFields } = useCustomFields()
 
-      // Served from the module cache when SegmentsList already fetched the same definitions
-      fetchCustomFields(props.procedureId, { sourceEntity: 'PROCEDURE', targetEntity: 'SEGMENT' })
+      // Served from the module cache when the list already fetched the same definitions for its columns
+      fetchCustomFields(props.procedureId, { sourceEntity: 'PROCEDURE', targetEntity: props.entity })
         .then((definitions) => {
           // Fields without options (e.g. text type) have nothing to filter by
           const optionFields = definitions.filter((field) => (field.attributes.options?.length ?? 0) > 0)
 
-          optionFields.forEach((field) => {
-            categories.push(buildCustomFieldCategory(field))
-            // Static options: no facet fetch, selected flags exist for the checkbox machinery
-            setUngroupedOptions({
-              categoryId: getCustomFieldCategoryId(field),
-              options: field.attributes.options.map((option) => ({ ...option, selected: false })),
-            })
-          })
+          // IsSeparateColumn defaults to true, fields with false are shown in a shared column of the list
+          const collectionFields = optionFields.filter((field) => field.attributes.isSeparateColumn === false)
+
+          optionFields
+            .filter((field) => field.attributes.isSeparateColumn !== false)
+            .forEach((field) => addSeparateCustomFieldCategory(field))
+
+          if (collectionFields.length > 0) {
+            addCustomFieldsCollectionCategory(collectionFields)
+          }
         })
         .catch(() => {
           /* Notification already shown by useCustomFieldDefinitions */
         })
     }
 
-    // Same extraction as SegmentsList's own `queryIds` computed, applied to the same initialFilter data.
+    // Option ids selected in initialFilter; a condition without value (IS NULL) is the 'unassigned' option
     const queryIds = computed(() => {
       let ids = []
 
@@ -389,14 +463,14 @@ export default {
      */
     const getItemsSelected = (category) => {
       // Custom field options are static and never refetched, so their selected flags would go stale
-      if (category.isCustomField) {
-        return getUngroupedOptions(category).filter((item) => category.currentQuery.includes(item.id))
-      }
-
       const items = [
         ...getUngroupedOptions(category),
         ...getGroupedOptions(category).flatMap((group) => group.options),
       ]
+
+      if (category.isCustomField) {
+        return items.filter((item) => category.currentQuery.includes(item.id))
+      }
 
       return items.filter((item) => item.selected)
     }
@@ -410,9 +484,9 @@ export default {
 
     const isChecked = (category, optionId) => category.currentQuery.includes(optionId)
 
-    // Tags are always searchable, others only with at least 10 options
+    // Searchable with at least 10 options, or always if the category is configured so
     const showSearch = (category) => {
-      if (category.filterType === 'tags') {
+      if (category.alwaysSearchable) {
         return true
       }
 
@@ -431,8 +505,11 @@ export default {
         { path: category.path, operator: 'IS NULL' } :
         { path: category.path, value: id, operator: category.operator }
 
-      if (category.memberOf) {
-        condition.memberOf = category.memberOf
+      // Options of the custom fields collection each belong to the OR group of their own field
+      const memberOf = category.optionGroupKeys?.[id] ?? category.memberOf
+
+      if (memberOf) {
+        condition.memberOf = memberOf
       }
 
       return { condition }
@@ -488,7 +565,7 @@ export default {
       const mergedFilter = categories.reduce((acc, category) => ({ ...acc, ...getFilter(category) }), {})
 
       categories.forEach((category) => {
-        category.appliedQuery = structuredClone(category.currentQuery)
+        category.appliedQuery = [...category.currentQuery]
       })
 
       /*
@@ -497,7 +574,7 @@ export default {
        */
       commitFilterQuery()
       emit('filterApply', mergedFilter)
-      closeSlidebar()
+      emit('close')
     }
 
     const resetCategory = (category) => {
@@ -531,7 +608,7 @@ export default {
     // Sync the local view to the applied state after the store discards unapplied changes
     const resetCategoryView = (category) => {
       resetSearch(category)
-      category.currentQuery = structuredClone(category.appliedQuery)
+      category.currentQuery = [...category.appliedQuery]
       setIsExpanded({ categoryId: category.id, isExpanded: false })
     }
 
@@ -584,9 +661,7 @@ export default {
      * Discard unapplied changes and collapse accordions when the filter panel stops showing
      * (slidebar closed or switched to another tab)
      */
-    const isFilterActive = computed(() => slidebar.value.isOpen && slidebar.value.showTab === 'filter')
-
-    watch(isFilterActive, (isActive, wasActive) => {
+    watch(() => props.isActive, (isActive, wasActive) => {
       if (wasActive && isActive === false) {
         discardUnappliedChanges()
         categories.forEach((category) => resetCategoryView(category))
@@ -611,8 +686,8 @@ export default {
           () => store.getters['FilterFlyout/getInitialFlyoutFilterIdsByCategoryId'](category.id),
           (newIds, oldIds) => {
             if (newIds && JSON.stringify(newIds) !== JSON.stringify(oldIds)) {
-              category.currentQuery = structuredClone(newIds)
-              category.appliedQuery = structuredClone(newIds)
+              category.currentQuery = [...newIds]
+              category.appliedQuery = [...newIds]
             }
           },
           { deep: true },
@@ -664,14 +739,15 @@ export default {
       categories.forEach((category) => {
         const matchingFilterIds = filtersByPath[category.path] || []
 
-        category.currentQuery = structuredClone(matchingFilterIds)
-        category.appliedQuery = structuredClone(matchingFilterIds)
+        category.currentQuery = [...matchingFilterIds]
+        category.appliedQuery = [...matchingFilterIds]
       })
     }
 
     return {
       applyAllFilters,
       categories,
+      config,
       categoryHasPendingChanges,
       getIsExpandedByCategoryId,
       getItemsSelected,
@@ -682,7 +758,6 @@ export default {
       isChecked,
       isLoading,
       isScrolled,
-      isVisible,
       onScroll,
       resetAllFilters,
       resetSearch,

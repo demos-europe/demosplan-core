@@ -1,3 +1,5 @@
+import { toRaw } from 'vue'
+
 function getPositionInStateFilterQuery (value) {
   return Object.values(FilterFlyoutStore.state.filterQuery).findIndex(el => {
     // Skip group objects
@@ -210,12 +212,13 @@ const FilterFlyoutStore = {
   actions: {
     // Save the current filterQuery as the last applied state (call after apply/reset).
     commitFilterQuery ({ commit, state }) {
-      commit('setLastAppliedFilterQuery', structuredClone(state.filterQuery))
+      // The state is a reactive proxy, which structuredClone cannot copy
+      commit('setLastAppliedFilterQuery', structuredClone(toRaw(state.filterQuery)))
     },
 
     // Restore filterQuery to the last applied state, dropping unapplied selections. Runs synchronously.
     discardUnappliedChanges ({ commit, state }) {
-      commit('setFilterQuery', structuredClone(state.lastAppliedFilterQuery))
+      commit('setFilterQuery', structuredClone(toRaw(state.lastAppliedFilterQuery)))
     },
 
     /**
