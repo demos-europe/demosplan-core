@@ -1501,6 +1501,7 @@ export default {
         parentStatement: [
           'authoredDate',
           'authorName',
+          'externId',
           'isSubmittedByCitizen',
           'initialOrganisationDepartmentName',
           'initialOrganisationName',

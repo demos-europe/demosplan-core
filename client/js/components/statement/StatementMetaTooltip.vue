@@ -37,7 +37,7 @@
       :class="{ 'border-t border-neutral-light-3': hasSegmentSection }"
     >
       <p class="mb-1 font-semibold">
-        {{ Translator.trans('statement') }}
+        {{ Translator.trans('statement') }} {{ statement.attributes.externId }}
       </p>
 
       <statement-meta-data
