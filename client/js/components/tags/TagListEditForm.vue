@@ -1,26 +1,33 @@
 <template>
-  <div class="flex items-center">
+  <div
+    class="grid items-center"
+    :style="gridStyle"
+  >
     <dp-input
       v-if="isInEditState === nodeElement.id"
       :id="`edit-${type}-${nodeElement.id}`"
       v-model="unsavedItem.title"
       :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
-      class="flex-1"
+      :style="{ gridArea: 'title' }"
     />
     <div
       v-else
-      class="flex-1 break-words"
+      class="break-words"
+      :style="{ gridArea: 'title' }"
       v-text="nodeElement.attributes.title"
     />
     <addon-wrapper
       :addon-props="{ tag: nodeElement }"
       hook-name="tag.edit.form"
-      class="flex w-9"
-      :class="[ canViewTagDescription ? 'justify-center' : 'justify-start' ]"
+      class="flex"
+      :class="cellAlignClass('addon')"
+      :style="{ gridArea: 'addon' }"
     />
     <div
-      v-if="canViewTagDescription"
-      class="flex justify-center w-9 ml-1"
+      v-if="hasColumn('description')"
+      class="flex"
+      :class="cellAlignClass('description')"
+      :style="{ gridArea: 'description' }"
     >
       <dp-popover
         v-if="nodeElement.attributes.description"
@@ -52,11 +59,17 @@
       </dp-popover>
     </div>
     <div
-      v-if="hasPermission('feature_tag_default_assignee')"
-      class="ml-1 flex-none w-10 break-words"
+      v-if="hasColumn('defaultAssignee')"
+      class="break-words"
+      :style="{ gridArea: 'defaultAssignee' }"
       v-text="defaultAssigneeName"
     />
-    <div class="ml-1 flex w-9 justify-center">
+    <div
+      v-if="hasColumn('boilerplate')"
+      class="flex"
+      :class="cellAlignClass('boilerplate')"
+      :style="{ gridArea: 'boilerplate' }"
+    >
       <template v-if="nodeElement.relationships?.boilerplate">
         <dp-contextual-help
           icon="puzzle-piece"
@@ -68,7 +81,11 @@
         />
       </template>
     </div>
-    <div class="ml-1 flex-none justify-center w-8 flex">
+    <div
+      class="flex"
+      :class="cellAlignClass('actions')"
+      :style="{ gridArea: 'actions' }"
+    >
       <button
         v-if="isInEditState !== nodeElement.id && nodeElement.type !== 'Tag'"
         :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
@@ -168,6 +185,17 @@ export default {
   },
 
   props: {
+    // Visible columns from TagsTreeGrid; each cell is placed into the grid area named by its key
+    columns: {
+      type: Array,
+      required: true,
+    },
+
+    gridStyle: {
+      type: Object,
+      required: true,
+    },
+
     isInEditState: {
       type: String,
       required: true,
@@ -205,10 +233,6 @@ export default {
   },
 
   computed: {
-    canViewTagDescription () {
-      return hasPermission('field_tag_description')
-    },
-
     defaultAssigneeName () {
       const assignee = this.nodeElement.relationships?.defaultAssignee
 
@@ -219,6 +243,14 @@ export default {
   methods: {
     abort () {
       this.$emit('abort')
+    },
+
+    cellAlignClass (key) {
+      return this.columns.find(column => column.key === key)?.alignClasses.cell
+    },
+
+    hasColumn (key) {
+      return this.columns.some(column => column.key === key)
     },
 
     async deleteItem () {
