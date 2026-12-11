@@ -51,7 +51,7 @@ use function in_array;
 class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactorInterface
 {
     public const HEARING_AUTHORITY_ROLES = [RoleInterface::HEARING_AUTHORITY_ADMIN, RoleInterface::HEARING_AUTHORITY_WORKER];
-    public const PLANNING_AGENCY_ROLES = [RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER];
+    public const PLANNING_AGENCY_ROLES = [RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE];
     public const PUBLIC_AGENCY_ROLES = [RoleInterface::PUBLIC_AGENCY_COORDINATION, RoleInterface::PUBLIC_AGENCY_WORKER];
     public const CUSTOMER_MASTER_USER_ROLE = [RoleInterface::CUSTOMER_MASTER_USER];
     /**
@@ -781,6 +781,7 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
         $plannerRoles = [
             RoleInterface::PLANNING_AGENCY_ADMIN,
             RoleInterface::PLANNING_AGENCY_WORKER,
+            RoleInterface::PLANNING_AGENCY_INTAKE,
             RoleInterface::PRIVATE_PLANNING_AGENCY,
             RoleInterface::HEARING_AUTHORITY_ADMIN, // very similar to PLANNING_AGENCY_ADMIN (T27236#645613)
             RoleInterface::HEARING_AUTHORITY_WORKER, // very similar to PLANNING_AGENCY_WORKER (T27236#645613)

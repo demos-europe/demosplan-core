@@ -10,6 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Slug;
 use demosplan\DemosPlanCoreBundle\Entity\User\Address;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
@@ -276,6 +277,14 @@ class LoadUserData extends TestFixture
 
         $manager->persist($role16);
 
+        $role17 = new Role();
+        $role17->setName('Fachplaner-Eingangsbearbeitung')
+            ->setCode(RoleInterface::PLANNING_AGENCY_INTAKE)
+            ->setGroupCode(RoleInterface::GLAUTH)
+            ->setGroupName('Kommune');
+
+        $manager->persist($role17);
+
         $this->setReference('testRolePublicAgencyCoordination', $role1);
         $this->setReference('testRoleCitiz', $role2);
         $this->setReference('testRoleFP', $role3);
@@ -283,6 +292,7 @@ class LoadUserData extends TestFixture
         $this->setReference('testRolePlanningOffice', $role6);
         $this->setReference('testRoleDataInput', $role12);
         $this->setReference('testRoleOrganisationAdministration', $role13);
+        $this->setReference('testRolePlanningAgencyIntake', $role17);
 
         $manager->flush();
 

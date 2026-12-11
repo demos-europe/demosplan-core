@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Logic\Platform;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
@@ -82,9 +83,10 @@ class EntryPointDecider implements EntryPointDeciderInterface
 
             case $user->hasAnyOfRoles(
                 [
-                    Role::PLANNING_AGENCY_ADMIN,
-                    Role::PLANNING_AGENCY_WORKER,
-                    Role::PRIVATE_PLANNING_AGENCY,
+                    RoleInterface::PLANNING_AGENCY_ADMIN,
+                    RoleInterface::PLANNING_AGENCY_WORKER,
+                    RoleInterface::PLANNING_AGENCY_INTAKE,
+                    RoleInterface::PRIVATE_PLANNING_AGENCY,
                 ]
             ):
                 $entrypointRoute->setRoute('DemosPlan_procedure_administration_get');

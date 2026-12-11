@@ -33,7 +33,7 @@ class PlaceAccessChecker
      */
     public function isAvailable(): bool
     {
-        return $this->currentUser->hasPermission('area_statement_segmentation');
+        return $this->currentUser->hasAnyPermissions('area_statement_segmentation', 'feature_segmentation_start');
     }
 
     /**

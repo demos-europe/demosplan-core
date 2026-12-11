@@ -11,6 +11,7 @@
 namespace Tests\Core\Core\Unit\Logic;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Addon\AddonRegistry;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadCustomerData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
@@ -2992,6 +2993,7 @@ class PermissionsTest extends FunctionalTestCase
             Role::ORGANISATION_ADMINISTRATION     => Role::GLAUTH,
             Role::PLANNING_AGENCY_ADMIN           => Role::GLAUTH,
             Role::PLANNING_AGENCY_WORKER          => Role::GLAUTH,
+            RoleInterface::PLANNING_AGENCY_INTAKE          => RoleInterface::GLAUTH,
             Role::PLANNING_SUPPORTING_DEPARTMENT  => Role::GLAUTH,
             Role::PLATFORM_SUPPORT                => Role::GTSUPP,
             Role::PRIVATE_PLANNING_AGENCY         => Role::GLAUTH,
@@ -3277,6 +3279,7 @@ class PermissionsTest extends FunctionalTestCase
             Role::ORGANISATION_ADMINISTRATION     => (new Role())->setCode(Role::ORGANISATION_ADMINISTRATION)->setGroupCode(Role::GLAUTH),
             Role::PLANNING_AGENCY_ADMIN           => (new Role())->setCode(Role::PLANNING_AGENCY_ADMIN)->setGroupCode(Role::GLAUTH),
             Role::PLANNING_AGENCY_WORKER          => (new Role())->setCode(Role::PLANNING_AGENCY_WORKER)->setGroupCode(Role::GLAUTH),
+            RoleInterface::PLANNING_AGENCY_INTAKE          => (new Role())->setCode(RoleInterface::PLANNING_AGENCY_INTAKE)->setGroupCode(RoleInterface::GLAUTH),
             Role::PLANNING_SUPPORTING_DEPARTMENT  => (new Role())->setCode(Role::PLANNING_SUPPORTING_DEPARTMENT)->setGroupCode(Role::GLAUTH),
             Role::PLATFORM_SUPPORT                => (new Role())->setCode(Role::PLATFORM_SUPPORT)->setGroupCode(Role::GTSUPP),
             Role::PRIVATE_PLANNING_AGENCY         => (new Role())->setCode(Role::PRIVATE_PLANNING_AGENCY)->setGroupCode(Role::GLAUTH),

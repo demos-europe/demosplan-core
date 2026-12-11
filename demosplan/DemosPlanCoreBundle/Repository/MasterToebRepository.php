@@ -11,6 +11,7 @@
 namespace demosplan\DemosPlanCoreBundle\Repository;
 
 use DateTime;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Logic\ApiRequest\FluentRepository;
 use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
@@ -381,7 +382,7 @@ class MasterToebRepository extends FluentRepository implements ArrayInterface
 
         // sortiere Orgas aus, die User mit Fachplanerrollen oder Planungsbüro haben (manuelle Eingabe?)
         $unassignedToebOrgas = [];
-        $fpRoles = [Role::PLANNING_AGENCY_ADMIN, Role::PLANNING_AGENCY_WORKER, Role::PRIVATE_PLANNING_AGENCY, Role::CITIZEN, Role::PLATFORM_SUPPORT];
+        $fpRoles = [RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::PRIVATE_PLANNING_AGENCY, RoleInterface::CITIZEN, RoleInterface::PLATFORM_SUPPORT];
         /** @var Orga $orga */
         foreach ($orgas as $orga) {
             // prüfe, ob es ein Planungsbüro ist

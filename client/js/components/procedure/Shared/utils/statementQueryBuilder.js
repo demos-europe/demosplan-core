@@ -81,7 +81,7 @@ export function buildDetailedStatementQuery (statementId, options = {}) {
     statementFields.push('availableProcedurePhases', 'procedurePhase')
   }
 
-  if (hasPermission('area_statement_segmentation')) {
+  if (hasPermission('area_statement_segmentation') || hasPermission('feature_segmentation_start')) {
     statementFields.push('segmentDraftList')
   }
 
