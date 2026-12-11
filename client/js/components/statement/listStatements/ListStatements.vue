@@ -1142,7 +1142,7 @@ export default {
      * @param segmentsCount {number || string} can be a number or '-'
      */
     isStatementSegmented (segmentsCount) {
-      return segmentsCount > 0 && segmentsCount !== '-'
+      return segmentsCount > 0
     },
 
     /**
