@@ -13,31 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Map;
 
 use demosplan\DemosPlanCoreBundle\Entity\Map\GisLayer;
-use demosplan\DemosPlanCoreBundle\Repository\MapRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<GisLayer>
- *
- * @method        GisLayer|Proxy                         create(array|callable $attributes = [])
- * @method static GisLayer|Proxy                         createOne(array $attributes = [])
- * @method static GisLayer|Proxy                         find(object|array|mixed $criteria)
- * @method static GisLayer|Proxy                         findOrCreate(array $attributes)
- * @method static GisLayer|Proxy                         first(string $sortedField = 'id')
- * @method static GisLayer|Proxy                         last(string $sortedField = 'id')
- * @method static GisLayer|Proxy                         random(array $attributes = [])
- * @method static GisLayer|Proxy                         randomOrCreate(array $attributes = [])
- * @method static MapRepository|ProxyRepositoryDecorator repository()
- * @method static GisLayer[]|Proxy[]                     all()
- * @method static GisLayer[]|Proxy[]                     createMany(int $number, array|callable $attributes = [])
- * @method static GisLayer[]|Proxy[]                     createSequence(iterable|callable $sequence)
- * @method static GisLayer[]|Proxy[]                     findBy(array $attributes)
- * @method static GisLayer[]|Proxy[]                     randomRange(int $min, int $max, array $attributes = [])
- * @method static GisLayer[]|Proxy[]                     randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<GisLayer>
  */
-final class GisLayerFactory extends PersistentProxyObjectFactory
+final class GisLayerFactory extends PersistentObjectFactory
 {
     protected function defaults(): array
     {

@@ -25,6 +25,7 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
+use demosplan\DemosPlanCoreBundle\ResourceTypes\InstitutionLocationContactResourceType;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\InvitedPublicAgencyResourceType;
 use Doctrine\ORM\EntityManagerInterface;
 use Tests\Base\JsonApiTest;
@@ -43,7 +44,7 @@ class InvitedPublicAgencyResourceTypeTest extends JsonApiTest
     {
         parent::setUp();
 
-        $this->currentCustomer = CustomerFactory::createOne(['subdomain' => 'invited-'.uniqid()])->_real();
+        $this->currentCustomer = CustomerFactory::createOne(['subdomain' => 'invited-'.uniqid()]);
         $this->getContainer()->get(GlobalConfigInterface::class)->setSubdomain($this->currentCustomer->getSubdomain());
         $procedureReference = $this->getProcedureReference(LoadProcedureData::TESTPROCEDURE);
         $this->procedure = $this->getApiEntityManager()->find(Procedure::class, $procedureReference->getId());
@@ -110,6 +111,36 @@ class InvitedPublicAgencyResourceTypeTest extends JsonApiTest
         self::assertSame(['legalName'], array_keys($response['data'][0]['attributes']));
     }
 
+    public function testListIncludesTheHouseNumberOfTheLocationContact(): void
+    {
+        // Arrange
+        $orga = $this->createInvitedOrga(RoleInterface::PUBLIC_AGENCY_WORKER);
+        $orga->setStreet('Teststrasse');
+        $orga->setHouseNumber('42');
+        $this->getApiEntityManager()->flush();
+
+        // Act
+        $response = $this->executeListRequest(
+            InvitedPublicAgencyResourceType::getName(),
+            $this->user,
+            $this->procedure,
+            urlParameters: [
+                'include' => 'locationContacts',
+                'fields'  => [
+                    InvitedPublicAgencyResourceType::getName()        => 'locationContacts',
+                    InstitutionLocationContactResourceType::getName() => 'street,houseNumber',
+                ],
+            ]
+        );
+
+        // Assert
+        self::assertCount(1, $response['included']);
+        self::assertSame(
+            ['street' => 'Teststrasse', 'houseNumber' => '42'],
+            $response['included'][0]['attributes']
+        );
+    }
+
     /**
      * @param array<string, mixed> $response
      *
@@ -133,15 +164,15 @@ class InvitedPublicAgencyResourceTypeTest extends JsonApiTest
      */
     private function createInvitedOrga(string $roleCode, bool $deleted = false): Orga
     {
-        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true])->_real();
+        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true]);
         $statusInCustomer = OrgaStatusInCustomerFactory::createOne([
             'orga'     => $orga,
             'customer' => $this->currentCustomer,
-        ])->_real();
+        ]);
         $orga->addStatusInCustomer($statusInCustomer);
 
         $role = $this->getContainer()->get(RoleHandler::class)->getUserRolesByCodes([$roleCode])[0];
-        $user = UserFactory::createOne(['deleted' => $deleted])->_real();
+        $user = UserFactory::createOne(['deleted' => $deleted]);
         $orga->addUser($user);
         $user->addDplanrole($role, $this->currentCustomer);
 

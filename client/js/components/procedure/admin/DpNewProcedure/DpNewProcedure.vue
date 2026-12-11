@@ -38,23 +38,6 @@
       value="1"
     >
 
-    <template v-if="hasPermission('feature_use_plis')">
-      <input
-        type="hidden"
-        name="r_name"
-        value=""
-      >
-      <input
-        type="hidden"
-        name="r_externalDesc"
-        value=""
-      >
-      <input
-        type="hidden"
-        name="r_mapExtent"
-        value=""
-      >
-    </template>
     <fieldset>
       <legend
         class="sr-only"
@@ -63,31 +46,7 @@
 
       <addon-wrapper hook-name="procedure.fields" />
 
-      <template v-if="hasPermission('feature_use_plis')">
-        <dp-select
-          id="r_plisId"
-          class="mb-3"
-          :label="{ text: Translator.trans('name'), hint: Translator.trans('explanation.plis.procedurename') }"
-          name="r_plisId"
-          :options="plisNameOptions"
-          required
-        />
-
-        <dl>
-          <dt
-            class="weight--bold"
-            v-text="Translator.trans('public.participation.desc')"
-          />
-          <dd
-            id="js__plisPlanungsanlass"
-            class="u-m-0 lbl__hint"
-            v-text="Translator.trans('planningcause.select.hint')"
-          />
-        </dl>
-      </template>
-
       <dp-input
-        v-else
         id="r_name"
         v-model="procedureName"
         :label="{ text: Translator.trans('name') }"
@@ -201,12 +160,6 @@
           :calendars-after="2"
           enforce-plausible-dates
         />
-
-        <p
-          v-if="hasPermission('feature_use_plis')"
-          id="js__statusBox"
-          class="sr-only flash"
-        />
       </fieldset>
 
       <div
@@ -300,12 +253,6 @@ export default {
       type: String,
       required: false,
       default: () => '',
-    },
-
-    plisNameOptions: {
-      type: Array,
-      required: false,
-      default: () => [],
     },
 
     procedureTemplateHint: {

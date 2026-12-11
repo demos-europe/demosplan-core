@@ -90,6 +90,8 @@ services:
 
     DemosEurope\DemosplanAddon\Contracts\Services\MailServiceInterface: '@demosplan\DemosPlanCoreBundle\Logic\MailService'
 
+    DemosEurope\DemosplanAddon\Contracts\Services\CustomerUrlGeneratorInterface: '@demosplan\DemosPlanCoreBundle\Logic\Customer\CustomerUrlGenerator'
+
     demosplan\DemosPlanCoreBundle\Logic\Ai\AiModeResolver:
         arguments:
             $providers: !tagged_iterator 'dplan.ai.mode.provider'
@@ -587,12 +589,6 @@ services:
     demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\LoginFormAuthenticator:
         $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapper'
 
-    demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiHHAuthenticator:
-        $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHH'
-
-    demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiHHStaticAuthenticator:
-        $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHHStatic'
-
     demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiSHAuthenticator:
         $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySH'
 
@@ -907,7 +903,6 @@ services:
         tags:
             - name: dplan.json_api_transformer
 
-    demosplan\DemosPlanCoreBundle\Logic\Report\MasterPublicAgencyReportEntryFactory: ~
     demosplan\DemosPlanCoreBundle\Logic\Report\OrganisationReportEntryFactory: ~
     demosplan\DemosPlanCoreBundle\Logic\Report\ProcedureReportEntryFactory: ~
 
@@ -1261,17 +1256,6 @@ services:
     demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySHStatic:
         lazy: true
         parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySH
-
-    demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHH:
-        lazy: true
-        parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGateway
-
-    demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHHStatic:
-        lazy: true
-        parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHH
-
-    demosplan\DemosPlanCoreBundle\Logic\User\MasterToebService:
-        lazy: true
 
     demosplan\DemosPlanCoreBundle\EventSubscriber\OrganisationUpdateSubscriber:
         tags:

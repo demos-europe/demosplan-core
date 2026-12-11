@@ -21,7 +21,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
@@ -52,7 +52,7 @@ class SchedulerTriggerCommand extends Command
      */
     public function __construct(
         private readonly MessageBusInterface $messageBus,
-        #[TaggedIterator('scheduler.schedule_provider')]
+        #[AutowireIterator('scheduler.schedule_provider')]
         private readonly iterable $schedulers,
     ) {
         parent::__construct();

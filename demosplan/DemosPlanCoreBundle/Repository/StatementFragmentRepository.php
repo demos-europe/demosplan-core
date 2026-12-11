@@ -197,7 +197,7 @@ class StatementFragmentRepository extends CoreRepository implements ArrayInterfa
 
             $statementFragment->setText($this->sanitize($statementFragment->getText(), [$this->obscureTag]));
 
-            $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
+            $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
             $validator->validate($statementFragment, null, [StatementFragment::VALIDATION_GROUP_MANDATORY]);
 
             $em = $this->getEntityManager();

@@ -36,6 +36,8 @@
             var sw = new L.LatLng(bbsw[0], bbsw[1]);
             var ne = new L.LatLng(bbne[0], bbne[1]);
             var bbox = new L.LatLngBounds(sw,ne);
+            // Only the top of the map box is visible on load, so procedures at the extent's southern edge need room below to be centred
+            var maxBbox = new L.LatLngBounds(new L.LatLng(sw.lat - 0.2 * (ne.lat - sw.lat), sw.lng), ne);
 
             {% block initialSettings %}
                 var initialZoom = 8;
@@ -55,7 +57,7 @@
                         //crs: mapprojection,
                         //maxZoom: 14,
                         minZoom: minZoom,
-                        bounds: bbox,
+                        bounds: maxBbox,
                         transparent: true
 
                     });
@@ -64,14 +66,15 @@
             map = L.map('map', {
                 center: new L.LatLng(initialLat, initialLon),
                 zoom: initialZoom,
-                zoomSnap: 0.5,
+                zoomSnap: 0.25,
+                zoomDelta: 0.5,
                 layers: [publicBaselayer],
-                maxBounds: bbox,
+                maxBounds: maxBbox,
                 attributionControl: false
             });
 
             L.control.attribution({
-                prefix: '{{ map.mapAttribution|default|replace({'{currentYear}': 'now'|date('Y')})|wysiwyg }}' || Translator.trans('map.attribution.default', {
+                prefix: '{{ map.mapAttribution|default|replace({'{currentYear}': 'now'|date('Y')})|wysiwyg|e('js') }}' || Translator.trans('map.attribution.default', {
                     linkImprint: Routing.generate('DemosPlan_misccontent_static_imprint'),
                     currentYear: {{ 'now' | date('Y') }}
                 })
@@ -92,7 +95,7 @@
 
             markersLayer = L.markerClusterGroup();
             {# test for valid procedure coordinates via twig regex #}
-            {% for publicProcedure in publicProcedures|filter(publicProcedure => publicProcedure.settings.coordinate|split(',')[0] matches '/^[-+]?[0-9]*\\.?[0-9]+$/' and publicProcedure.settings.coordinate|split(',')[1] matches '/^[-+]?[0-9]*\\.?[0-9]+$/') %}
+            {% for publicProcedure in publicProcedures|filter(publicProcedure => publicProcedure.settings.coordinate matches '/^[-+]?[0-9]*\\.?[0-9]+,[-+]?[0-9]*\\.?[0-9]+$/') %}
                 popupMarker = {% include '@DemosPlanCore/DemosPlanMap/map_public_participation_popup.html.twig' with {
                     procedureTitle: getProcedureName(publicProcedure),
                     periodStart: getProcedureStartDate(publicProcedure)|dplanDateAnnotated ,
@@ -186,7 +189,8 @@
                 }
 
                 proceduresLength > 0 && visibleMarkers.length > 0 && (hasPermission('feature_public_index_map_fit_bounds') || isFilteredUrl)
-                    ?  map.fitBounds(markersLayer.getBounds().pad(0.2))
+                    // maxZoom keeps a single procedure from opening at street level
+                    ?  map.fitBounds(markersLayer.getBounds().pad(0.1), { maxZoom: 12 })
                     :  map.setView(map.options.center, map.options.zoom)
             }
         });

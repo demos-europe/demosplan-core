@@ -32,9 +32,6 @@ final class DepartmentResourceType extends DplanResourceType
     public function isAvailable(): bool
     {
         return $this->currentUser->hasAnyPermissions(
-            // Resource is needed for moving users from one department to another, which is only needed
-            // if the feature_mastertoeblist permission is enabled.
-            'feature_mastertoeblist',
             // Managing users includes access to their departments
             'area_manage_users',
             // Departments are included in the response when fragments are updated

@@ -44,9 +44,8 @@ class StatementAttachment implements UuidEntityInterface, StatementAttachmentInt
 
     /**
      * @var string
-     *
-     * @IsValidStatementAttachmentType()
      */
+    #[IsValidStatementAttachmentType]
     #[ORM\Column(type: 'string', nullable: false)]
     protected $type;
 

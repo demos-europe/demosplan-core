@@ -339,7 +339,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_use_mastertoeblist',
                     'feature_admin_assessmenttable_export_docx_condensed',
                     'feature_admin_element_edit',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
@@ -371,7 +370,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_map_layer_contextual_help',
                     'feature_map_new_statement',
                     'feature_map_wmts',
-                    'feature_mastertoeblist',
                     'feature_new_statement',
                     'feature_obscure_text',
                     'feature_optional_tag_propagation',
@@ -412,7 +410,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_tag',
                     'feature_statements_vote_may_vote',
-                    'feature_switchorga',
                     'feature_toggle_public_participation_publication',
                     'feature_user_add',
                     'feature_user_delete',
@@ -3032,6 +3029,7 @@ class PermissionsTest extends FunctionalTestCase
         bool $isMember,
         array $allowedPermissions,
         array $disallowedPermissions,
+        bool $isProcedureTemplate = false,
     ): void {
         // do debug a specific permission enable debugging and paste dataset name
         $debugPermission = false;
@@ -3051,6 +3049,7 @@ class PermissionsTest extends FunctionalTestCase
         }
 
         $inviteOrgaForDataInput = in_array(Role::PROCEDURE_DATA_INPUT, $roles);
+        $this->procedure['master'] = $isProcedureTemplate;
 
         $this->setUpSessionForTestCase($isInProcedure, $ownsProcedure, $isMember);
 
@@ -3090,7 +3089,8 @@ class PermissionsTest extends FunctionalTestCase
                 'procedurePublicParticipationPhase',
                 'isInProcedure',
                 'ownsProcedure',
-                'isMember'
+                'isMember',
+                'isProcedureTemplate'
             );
 
             foreach ($allowedPermissions as $permission) {
@@ -3347,6 +3347,8 @@ class PermissionsTest extends FunctionalTestCase
             ->willReturn($this->procedure['orgaId']);
         $stub->method('isDeleted')
             ->willReturn(false);
+        $stub->method('getMaster')
+            ->willReturn($this->procedure['master'] ?? false);
 
         if ($testCase['isMember']) {
             $stub->method('getOrganisation')
@@ -3434,6 +3436,7 @@ class PermissionsTest extends FunctionalTestCase
             sprintf('[%s] ownsProcedure', $failureMetaData['ownsProcedure'] ? 'x' : ' '),
             sprintf('[%s] isInProcedure', $failureMetaData['isInProcedure'] ? 'x' : ' '),
             sprintf('[%s] isMember', $failureMetaData['isMember'] ? 'x' : ' '),
+            sprintf('[%s] isProcedureTemplate', ($failureMetaData['isProcedureTemplate'] ?? false) ? 'x' : ' '),
         ];
 
         $roleClassReflection = new ReflectionClass(Role::class);

@@ -12,12 +12,11 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\ProcedureMasterTemplateConstraintValidator;
 use Symfony\Component\Validator\Constraint;
 
-/**
- * @Annotation
- */
+#[Attribute]
 class ProcedureMasterTemplateConstraint extends Constraint
 {
     public $message = 'Only procedure templates can be a master template: {procedureId}';

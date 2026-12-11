@@ -10,7 +10,6 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
-use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
@@ -31,7 +30,6 @@ use demosplan\DemosPlanCoreBundle\Logic\User\OrgaHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Repository\OrgaTypeRepository;
-use demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiHHAuthenticator;
 use Exception;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -42,7 +40,6 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
-use Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface;
 
 class DemosPlanOrgaController extends BaseController
 {
@@ -190,8 +187,13 @@ class DemosPlanOrgaController extends BaseController
      */
     #[DplanPermissions(['area_manage_orgadata', 'feature_orga_logo_edit'])]
     #[Route(path: '/organisation/branding/edit/{orgaId}', name: 'DemosPlan_orga_branding_edit', options: ['expose' => true])]
-    public function editOrgaBranding(Request $request, FileUploadService $fileUploadService, OrgaTypeRepository $orgaTypeRepository, $orgaId)
+    public function editOrgaBranding(Request $request, CurrentUserService $currentUser, FileUploadService $fileUploadService, OrgaTypeRepository $orgaTypeRepository, $orgaId)
     {
+        $accessPreventionRedirect = $this->preventInvalidOrgaAccess((string) $orgaId, $currentUser->getUser());
+        if ($accessPreventionRedirect instanceof RedirectResponse) {
+            return $accessPreventionRedirect;
+        }
+
         $requestPost = $request->request;
 
         if (0 < (is_countable($requestPost) ? count($requestPost) : 0)) { // always true
@@ -199,18 +201,7 @@ class DemosPlanOrgaController extends BaseController
             $data = $this->handleRequestForSingleOrga($requestPost);
             $data['logo'] = $fileUploadService->prepareFilesUpload($request, 'r_orgaLogo');
 
-            if (isset($data['logo'])
-                && ('' !== $data['logo'] || ('' === $data['logo'] && $deleteLogo))
-            ) {
-                $updatedOrganisation = $this->userHandler->updateOrga($orgaId, $data);
-                if ($updatedOrganisation instanceof Orga) {
-                    if ('' === $data['logo']) {
-                        $this->getMessageBag()->add('confirm', 'confirm.file.deleted');
-                    } else {
-                        $this->getMessageBag()->add('confirm', 'confirm.file.uploaded');
-                    }
-                }
-            }
+            $this->updateOrgaLogo($orgaId, $data, $deleteLogo);
 
             // reload of page to prevent repeated form submission
             return $this->redirectToRoute('DemosPlan_orga_branding_edit', ['orgaId' => $orgaId]);
@@ -225,6 +216,24 @@ class DemosPlanOrgaController extends BaseController
                 'title'        => 'user.edit.orga.branding',
             ]
         );
+    }
+
+    /**
+     * @throws MessageBagException
+     */
+    private function updateOrgaLogo(string $orgaId, array $data, bool $deleteLogo): void
+    {
+        if (!isset($data['logo']) || ('' === $data['logo'] && !$deleteLogo)) {
+            return;
+        }
+
+        $updatedOrganisation = $this->userHandler->updateOrga($orgaId, $data);
+        if (!$updatedOrganisation instanceof Orga) {
+            return;
+        }
+
+        $message = '' === $data['logo'] ? 'confirm.file.deleted' : 'confirm.file.uploaded';
+        $this->getMessageBag()->add('confirm', $message);
     }
 
     /**
@@ -317,41 +326,6 @@ class DemosPlanOrgaController extends BaseController
                 'title'        => 'user.admin.orgas',
             ]
         );
-    }
-
-    /**
-     * Wechsle die Organisation eines Users.
-     *
-     * @throws Exception
-     */
-    #[DplanPermissions('feature_switchorga')]
-    #[Route(path: '/organisation/switch', name: 'DemosPlan_user_switch_orga')]
-    public function switchOrga(
-        CurrentUserInterface $currentUser,
-        OsiHHAuthenticator $osiHHAuthenticator,
-        Request $request,
-        UserAuthenticatorInterface $userAuthenticator,
-    ): Response {
-        // Wenn es zwei Organisationen zu dem User gibt, tausche die aktive Session aus
-        if ($currentUser->getUser()->hasTwinUser()) {
-            $this->logger->info('Switch user Orga');
-
-            return $userAuthenticator->authenticateUser(
-                $currentUser->getUser()->getTwinUser(),          // the User object you just created
-                $osiHHAuthenticator,
-                $request,
-            );
-        }
-
-        $this->getLogger()->warning('Tried to switch orga but no user twin found');
-        $this->getMessageBag()->add('error', 'error.organisation.not.switched');
-
-        $redirectTo = $this->generateUrl('core_home_loggedin');
-        if ($request->headers->has('referer')) {
-            $redirectTo = $request->headers->get('referer');
-        }
-
-        return $this->redirect($redirectTo);
     }
 
     /**

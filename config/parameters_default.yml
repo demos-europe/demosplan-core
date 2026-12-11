@@ -347,6 +347,12 @@ parameters:
     # TUS resumable upload cache TTL in seconds (how long incomplete uploads are remembered)
     tus_cache_ttl: 604800  # 1 week
 
+    # Directory for resumable uploads while they are in progress, must not be served by the web server
+    tus_upload_dir: '%kernel.project_dir%/var/tus-uploads'
+
+    # Maximum total size of a single resumable upload in bytes, set via env TUS_MAX_UPLOAD_SIZE
+    tus_max_upload_size: '%env(int:TUS_MAX_UPLOAD_SIZE)%'
+
     # Chunk size in bytes for large file uploads in the browser
     upload_chunk_size: '%env(int:UPLOAD_CHUNK_SIZE)%'
 
@@ -417,6 +423,8 @@ parameters:
     map_getfeatureinfo_url2_v3_layer: ""
     map_getfeatureinfo_url2_v4: ""
     map_getfeatureinfo_url2_v4_layer: ""
+    # WMS used to check whether a clicked coordinate lies in the procedure's planning area
+    map_getfeatureinfo_url_planning_area: ""
 
     # Should information from Destatis and OpengeoDB be used?
     # Information about Datasources could be found in
@@ -572,13 +580,6 @@ parameters:
     #### project specific settings
 
 
-    ## Bobhh
-    # #refactor: Could soon be deleted when procedures in bobhh are always created via cockpit
-    lgv_plis_base_url: ''
-    lgv_xplanbox_base_url: ''
-    # #refactor: could be removed, intranet user may use internet now
-    gateway_url_intern: ''
-    xplan_layer_base_url: ''
     # Enables communication to XTA message broker
     # XBauleitplanung plugin will fetch messages from the XTA inbox (thus emptying it) and
     # try to create procedures from the messages

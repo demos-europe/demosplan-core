@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableViewMode;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportType;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Exception;
 use Tests\Base\FunctionalTestCase;
 
@@ -61,7 +62,7 @@ class AssessmentHandlerTest extends FunctionalTestCase
         $file1->setHash('df055eb7-5405-425b-9e21-7faa63f69a70');
         $file1->setDescription('session: ee39542b87bc4d0cab7700646d250028');
         $file1->setName('asdf_testdokument.pdf');
-        $file1->setPath(__DIR__.'/../../../../../app/cache/test/files');
+        $file1->setPath(DemosPlanPath::getTemporaryPath('files'));
         $file1->setFilename('testdokument.pdf');
         $file1->setTags(',,Demos Test');
         $file1->setAuthor('0a8ca8ee-ce50-432b-a376-935d4fd5aacb');

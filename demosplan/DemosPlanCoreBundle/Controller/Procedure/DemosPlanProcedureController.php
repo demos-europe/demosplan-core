@@ -80,7 +80,6 @@ use demosplan\DemosPlanCoreBundle\Logic\User\AddressBookEntryService;
 use demosplan\DemosPlanCoreBundle\Logic\User\BrandingService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
-use demosplan\DemosPlanCoreBundle\Logic\User\MasterToebService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
 use demosplan\DemosPlanCoreBundle\Repository\EntitySyncLinkRepository;
@@ -614,7 +613,6 @@ class DemosPlanProcedureController extends BaseController
                 'r_master',
                 'r_mapExtent',
                 'r_name',
-                'r_plisId',
                 'r_procedure_type',
                 'r_publicParticipationContact',
                 'r_startdate',
@@ -749,7 +747,6 @@ class DemosPlanProcedureController extends BaseController
         );
 
         $templateVars['breadcrumb'] = $breadcrumb;
-        $templateVars = $this->procedureService->setPlisInTemplateVars($templateVars);
 
         // Formulardaten verarbeiten
         $inData = $this->prepareIncomingData($request, 'new');
@@ -849,7 +846,6 @@ class DemosPlanProcedureController extends BaseController
         );
 
         $templateVars['breadcrumb'] = $breadcrumb;
-        $templateVars = $this->procedureService->setPlisInTemplateVars($templateVars);
 
         // Formulardaten verarbeiten
         $inData = $this->prepareIncomingData($request, 'new');
@@ -919,69 +915,6 @@ class DemosPlanProcedureController extends BaseController
                 'templateVars' => $templateVars,
                 'title'        => $translator->trans('procedure.master.new', [], 'page-title'),
                 'form'         => $form,
-            ]
-        );
-    }
-
-    /**
-     * TöB hinzufügen Liste.
-     *
-     * @param string $procedure
-     *
-     * @return RedirectResponse|Response
-     *
-     * @throws Exception
-     */
-    #[DplanPermissions(['area_main_procedures', 'area_admin_invitable_institution'])]
-    #[Route(path: '/verfahren/{procedure}/einstellungen/benutzer/hinzufuegen/mastertoeblist', name: 'DemosPlan_procedure_member_add_mastertoeblist', options: ['expose' => true])]
-    public function administrationNewMemberListMastertoeblist(
-        CurrentProcedureService $currentProcedureService,
-        MasterToebService $masterToebService,
-        Request $request,
-        ServiceStorage $serviceStorage,
-        $procedure,
-    ) {
-        // Storage initialisieren
-        $requestPost = $request->request->all();
-
-        if (\array_key_exists('orga_add', $requestPost)) {
-            $addorgas = $requestPost['orga_add'];
-            $storageResult = $serviceStorage->addOrgaToProcedureHandler($procedure, $addorgas);
-
-            if (true === $storageResult) {
-                $this->getMessageBag()->add('confirm', 'confirm.invitable_institutions.added');
-
-                return new RedirectResponse(
-                    $this->generateUrl(
-                        'DemosPlan_procedure_member_index',
-                        ['procedure' => $procedure]
-                    )
-                );
-            }
-
-            $this->getMessageBag()->add('warning', 'warning.invitable_institution.not.added');
-        }
-
-        $templateVars = [];
-        // Template Variable aus Storage Ergebnis erstellen(Output)
-        $masterToebOrgas = $masterToebService->getMasterToebs(true);
-        $procedureOrgaIds = $currentProcedureService->getProcedureWithCertainty()->getOrganisationIds();
-
-        // Stelle nur die Orgas dar, die noch nicht zugewiesen sind
-        foreach ($masterToebOrgas as $masterToebOrga) {
-            if (!\in_array($masterToebOrga['oId'], $procedureOrgaIds, true)) {
-                $templateVars['orgas'][] = $masterToebOrga;
-            }
-        }
-
-        $template = '@DemosPlanCore/DemosPlanProcedure/administration_new_member_list_mastertoeblist.html.twig';
-
-        return $this->render(
-            $template,
-            [
-                'templateVars' => $templateVars,
-                'title'        => 'procedure.public.agency.add',
-                'procedure'    => $procedure,
             ]
         );
     }

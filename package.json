@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "demosplan-core",
-  "version": "v4.70.1",
+  "version": "v4.73.0",
   "scripts": {
     "dev:blp": "cross-env ./fe build blp",
     "dev:bimschgsh": "cross-env ./fe build bimschgsh",
@@ -88,7 +88,7 @@
     "d3-transition": "^3.0.1",
     "dayjs": "^1.11.23",
     "deep-object-diff": "^1.1.9",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "font-awesome": "^4.7.0",
     "fscreen": "^1.2.0",
     "intl-messageformat": "^11.2.14",
@@ -114,7 +114,6 @@
     "uuid": "^14.0.2",
     "vue": "3.5.43",
     "vue-scrollto": "^2.20.0",
-    "vuedraggable": "^2.24.3",
     "vuex": "^4.0.2"
   },
   "devDependencies": {
@@ -146,7 +145,6 @@
     "eslint-import-resolver-alias": "^1.1.2",
     "eslint-plugin-import-x": "^4.17.1",
     "eslint-plugin-jquery": "^1.5.1",
-    "eslint-plugin-n": "^17.23.1",
     "eslint-plugin-vue": "^10.12.0",
     "eslint-plugin-vuejs-accessibility": "^2.6.0",
     "glob": "^14.0.2",
@@ -198,8 +196,8 @@
     "glob@^10.3.7": "10.5.0",
     "glob@^10.3.10": "10.5.0",
     "glob@^10.4.2": "10.5.0",
-    "minimatch@npm:9.0.1": "^9.0.7",
-    "qs@npm:~6.12.3": "6.16.1"
+    "qs@npm:~6.12.3": "6.16.1",
+    "minimatch": "^11.0.10"
   },
   "packageManager": "yarn@4.2.2"
 }

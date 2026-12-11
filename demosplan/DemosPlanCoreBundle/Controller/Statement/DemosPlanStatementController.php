@@ -311,6 +311,8 @@ class DemosPlanStatementController extends BaseController
                 return $this->redirectToRoute('DemosPlan_statement_list_draft', $redirectParameters);
             }
 
+            $draftStatementHandler->assertDraftStatementsAccessible((array) ($inData['item_check'] ?? []), $procedureId);
+
             $user = $this->currentUser->getUser();
 
             if ($requestPost->has('pdfExport')) {
@@ -1088,6 +1090,7 @@ class DemosPlanStatementController extends BaseController
 
             // save
             $inData['procedureId'] = $procedure;
+            $this->draftStatementHandler->assertDraftStatementsAccessible([$inData['r_ident'] ?? ''], $procedure);
             $storageResult = $this->draftStatementHandler->updateDraftStatement($inData);
 
             if (false !== $storageResult && \array_key_exists('id', $storageResult)
@@ -1261,6 +1264,8 @@ class DemosPlanStatementController extends BaseController
         string $backRoute,
         string $breadcrumbTitleKey,
     ): Response {
+        $this->draftStatementHandler->assertDraftStatementsAccessible([$statementID], $procedure);
+
         try {
             // Add breadcrumb item
             $breadcrumb->addItem([
@@ -1497,6 +1502,7 @@ class DemosPlanStatementController extends BaseController
             $this->permissions->checkPermission(
                 'feature_statements_released_group_submit'
             );
+            $draftStatementHandler->assertDraftStatementsAccessible([$statementID], $procedure);
             // Storage Formulardaten übergeben
             $storageResult = $draftStatementHandler->publishHandler(
                 [$statementID]
@@ -1540,6 +1546,7 @@ class DemosPlanStatementController extends BaseController
             $this->permissions->checkPermission(
                 'feature_statements_released_group_submit'
             );
+            $draftStatementHandler->assertDraftStatementsAccessible([$statementID], $procedure);
             // Storage Formulardaten übergeben
             $storageResult = $draftStatementHandler->unpublishHandler(
                 [$statementID]
@@ -1573,6 +1580,7 @@ class DemosPlanStatementController extends BaseController
     public function getDraftStatementAjax(DocumentHandler $documentHandler, LocationReferenceSplitService $locationReferenceSplitService, StatementHandler $statementHandler, string $procedureId, $draftStatementId): JsonResponse
     {
         try {
+            $this->draftStatementHandler->assertDraftStatementsAccessible([$draftStatementId], $procedureId);
             $draftStatement = $statementHandler->getDraftStatement($draftStatementId);
 
             // prepare the response
@@ -1873,6 +1881,9 @@ class DemosPlanStatementController extends BaseController
      */
     protected function deleteStatement(TranslatorInterface $translator, $_route, $procedure, bool $released, string $draftStatementId): RedirectResponse
     {
+        // checked outside of the try block, otherwise a denied access would be reported as a regular delete error
+        $this->draftStatementHandler->assertDraftStatementsAccessible([$draftStatementId], $procedure);
+
         try {
             if ($released) {
                 $this->permissions->checkPermission(
@@ -1923,6 +1934,7 @@ class DemosPlanStatementController extends BaseController
         $this->permissions->checkPermission(
             'feature_statements_draft_release'
         );
+        $this->draftStatementHandler->assertDraftStatementsAccessible($statementIds, $procedure);
 
         $storageResult = false;
         $redirectRoute = 'DemosPlan_statement_list_draft';
@@ -2011,6 +2023,7 @@ class DemosPlanStatementController extends BaseController
         );
         $requestPost = $request->request;
         $draftStatementHandler = $this->draftStatementHandler;
+        $draftStatementHandler->assertDraftStatementsAccessible([$statementId], $procedure->getId());
 
         // Storage Formulardaten uebergeben
         $storageResult = $draftStatementHandler->rejectHandler($statementId, $requestPost->get('reject_reason'));
@@ -2138,6 +2151,7 @@ class DemosPlanStatementController extends BaseController
         }
 
         if ($isStatementValid) {
+            $this->draftStatementHandler->assertDraftStatementsAccessible($requestPost->all('item_check'), $procedure);
             $receiverId = $requestPost->get('r_receiver', '');
             // if r_receiver has to be required we need a value to submit form
             if ('none' === $receiverId) {

@@ -41,7 +41,7 @@ class RpcSegmentsBulkEditorDispatchTest extends FunctionalTestCase
     public function testEventDispatchedOnceWithDeduplicatedStatementsWhenTagsChange(): void
     {
         $procedure = ProcedureFactory::createOne();
-        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure->_real());
+        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure);
         $topic = TagTopicFactory::createOne(['procedure' => $procedure]);
         $tag = TagFactory::createOne(['topic' => $topic]);
 
@@ -63,7 +63,7 @@ class RpcSegmentsBulkEditorDispatchTest extends FunctionalTestCase
             }
         );
 
-        $this->sut->execute($procedure->_real(), [$this->buildRequest(
+        $this->sut->execute($procedure, [$this->buildRequest(
             [$segment1->getId(), $segment2->getId()],
             [$tag->getId()],
         )]);
@@ -78,7 +78,7 @@ class RpcSegmentsBulkEditorDispatchTest extends FunctionalTestCase
     public function testEventNotDispatchedWhenNoTagsChange(): void
     {
         $procedure = ProcedureFactory::createOne();
-        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure->_real());
+        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure);
         $segment = SegmentFactory::createOne(['procedure' => $procedure]);
 
         $dispatched = false;
@@ -89,7 +89,7 @@ class RpcSegmentsBulkEditorDispatchTest extends FunctionalTestCase
             }
         );
 
-        $this->sut->execute($procedure->_real(), [$this->buildRequest([$segment->getId()])]);
+        $this->sut->execute($procedure, [$this->buildRequest([$segment->getId()])]);
 
         self::assertFalse($dispatched, 'Event must not be dispatched when no tags are added or removed.');
     }
@@ -97,7 +97,7 @@ class RpcSegmentsBulkEditorDispatchTest extends FunctionalTestCase
     public function testNoSegmentTouchedAndNoEventWhenCustomFieldUpdateFails(): void
     {
         $procedure = ProcedureFactory::createOne();
-        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure->_real());
+        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure);
         $topic = TagTopicFactory::createOne(['procedure' => $procedure]);
         $tag = TagFactory::createOne(['topic' => $topic]);
 
@@ -123,7 +123,7 @@ class RpcSegmentsBulkEditorDispatchTest extends FunctionalTestCase
         // update throw. The request also carries a tag change, which must not
         // be applied to any segment when the request fails as a whole.
         $unknownCustomField = ['id' => '00000000-0000-4000-8000-000000000000', 'value' => 'irrelevant'];
-        $response = $this->sut->execute($procedure->_real(), [$this->buildRequest(
+        $response = $this->sut->execute($procedure, [$this->buildRequest(
             [$segment1->getId(), $segment2->getId()],
             [$tag->getId()],
             [$unknownCustomField],

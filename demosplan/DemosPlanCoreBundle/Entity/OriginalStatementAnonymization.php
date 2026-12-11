@@ -44,9 +44,8 @@ class OriginalStatementAnonymization implements OriginalStatementAnonymizationIn
 
     /**
      * @var StatementInterface
-     *
-     * @IsOriginalStatementConstraint()
      */
+    #[IsOriginalStatementConstraint]
     #[ORM\JoinColumn(referencedColumnName: '_st_id', nullable: false)]
     #[ORM\ManyToOne(targetEntity: Statement::class, inversedBy: 'anonymizations')]
     protected $statement;

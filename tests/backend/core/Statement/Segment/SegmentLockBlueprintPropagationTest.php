@@ -45,11 +45,11 @@ class SegmentLockBlueprintPropagationTest extends FunctionalTestCase
 
     public function testCopyPlacesPropagatesLockedFlagFromBlueprintToClone(): void
     {
-        $blueprint = ProcedureFactory::createOne()->_real();
+        $blueprint = ProcedureFactory::createOne();
         PlaceFactory::createOne(['procedure' => $blueprint, 'name' => 'locked-step', 'locked' => true]);
         PlaceFactory::createOne(['procedure' => $blueprint, 'name' => 'unlocked-step', 'locked' => false]);
 
-        $target = ProcedureFactory::createOne()->_real();
+        $target = ProcedureFactory::createOne();
 
         $this->invokeProtectedMethod(
             [$this->sut, 'copyPlaces'],

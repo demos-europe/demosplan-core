@@ -78,25 +78,19 @@ use Gedmo\Mapping\Annotation as Gedmo;
 use Symfony\Component\Validator\Constraints as Assert;
 use UnexpectedValueException;
 
-/**
- * @ClaimConstraint()
- *
- * @CorrectDateOrderConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @ConsistentAnonymousOrgaConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @FormDefinitionConstraint()
- *
- * @MatchingSubmitTypesConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @OriginalReferenceConstraint()
- *
- * @PrePersistUniqueInternIdConstraint(groups={StatementInterface::IMPORT_VALIDATION})
- *
- * @SimilarStatementSubmittersSameProcedureConstraint(groups={"Default", "manual_create"})
- */
+#[ClaimConstraint]
+#[CorrectDateOrderConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[ConsistentAnonymousOrgaConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[FormDefinitionConstraint]
+#[MatchingSubmitTypesConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[OriginalReferenceConstraint]
+#[PrePersistUniqueInternIdConstraint(groups: [StatementInterface::IMPORT_VALIDATION])]
+#[SimilarStatementSubmittersSameProcedureConstraint(groups: ['Default', 'manual_create'])]
 #[ORM\Table(name: '_statement')]
 #[ORM\UniqueConstraint(name: 'internId_procedure', columns: ['_st_intern_id', '_p_id'])]
+#[ORM\Index(name: 'procedure_extern_id', columns: ['_p_id', '_st_extern_id'])]
+#[ORM\Index(name: 'procedure_source_statement_id', columns: ['_p_id', 'source_statement_id'])]
+#[ORM\Index(name: 'procedure_order_in_procedure', columns: ['_p_id', 'order_in_procedure'])]
 #[ORM\InheritanceType('SINGLE_TABLE')]
 #[ORM\DiscriminatorColumn(name: 'entity_type', type: 'string')]
 #[ORM\DiscriminatorMap(['Statement' => 'Statement', 'Segment' => 'demosplan\DemosPlanCoreBundle\Entity\Statement\Segment'])]
@@ -1239,19 +1233,6 @@ class Statement extends CoreEntity implements UuidEntityInterface, StatementInte
     public function getPriority(): string
     {
         return $this->priority;
-    }
-
-    /**
-     * Get prioritySort.
-     *
-     * Rewrites emptystrings with "zzz" in order to move them last
-     * in sorted elasticsearch lists.
-     *
-     * @return string
-     */
-    public function getPrioritySort()
-    {
-        return '' == $this->priority ? 'zzz' : $this->priority;
     }
 
     /**
