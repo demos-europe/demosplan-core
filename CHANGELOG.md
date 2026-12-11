@@ -20,6 +20,15 @@
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
 
+## v4.75.0 (2026-12-08)
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
 ## v4.74.0 (2026-12-08)
 - The public procedure description can hold up to 10000 characters again
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
