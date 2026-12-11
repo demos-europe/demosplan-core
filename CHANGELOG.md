@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
 
 ## v4.69.4 (2026-12-11)
 - Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
