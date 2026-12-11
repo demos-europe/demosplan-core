@@ -13,47 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory;
 
 use demosplan\DemosPlanCoreBundle\Entity\MailTemplate;
-use Doctrine\ORM\EntityRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<MailTemplate>
- *
- * @method        MailTemplate|Proxy                        create(array|callable $attributes = [])
- * @method static MailTemplate|Proxy                        createOne(array $attributes = [])
- * @method static MailTemplate|Proxy                        find(object|array|mixed $criteria)
- * @method static MailTemplate|Proxy                        findOrCreate(array $attributes)
- * @method static MailTemplate|Proxy                        first(string $sortedField = 'id')
- * @method static MailTemplate|Proxy                        last(string $sortedField = 'id')
- * @method static MailTemplate|Proxy                        random(array $attributes = [])
- * @method static MailTemplate|Proxy                        randomOrCreate(array $attributes = [])
- * @method static EntityRepository|ProxyRepositoryDecorator repository()
- * @method static MailTemplate[]|Proxy[]                    all()
- * @method static MailTemplate[]|Proxy[]                    createMany(int $number, array|callable $attributes = [])
- * @method static MailTemplate[]|Proxy[]                    createSequence(iterable|callable $sequence)
- * @method static MailTemplate[]|Proxy[]                    findBy(array $attributes)
- * @method static MailTemplate[]|Proxy[]                    randomRange(int $min, int $max, array $attributes = [])
- * @method static MailTemplate[]|Proxy[]                    randomSet(int $number, array $attributes = [])
- *
- * @phpstan-method        MailTemplate&Proxy<MailTemplate> create(array|callable $attributes = [])
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> createOne(array $attributes = [])
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> find(object|array|mixed $criteria)
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> findOrCreate(array $attributes)
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> first(string $sortedField = 'id')
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> last(string $sortedField = 'id')
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> random(array $attributes = [])
- * @phpstan-method static MailTemplate&Proxy<MailTemplate> randomOrCreate(array $attributes = [])
- * @phpstan-method static ProxyRepositoryDecorator<MailTemplate, EntityRepository> repository()
- * @phpstan-method static list<MailTemplate&Proxy<MailTemplate>> all()
- * @phpstan-method static list<MailTemplate&Proxy<MailTemplate>> createMany(int $number, array|callable $attributes = [])
- * @phpstan-method static list<MailTemplate&Proxy<MailTemplate>> createSequence(iterable|callable $sequence)
- * @phpstan-method static list<MailTemplate&Proxy<MailTemplate>> findBy(array $attributes)
- * @phpstan-method static list<MailTemplate&Proxy<MailTemplate>> randomRange(int $min, int $max, array $attributes = [])
- * @phpstan-method static list<MailTemplate&Proxy<MailTemplate>> randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<MailTemplate>
  */
-final class MailTemplateFactory extends PersistentProxyObjectFactory
+final class MailTemplateFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

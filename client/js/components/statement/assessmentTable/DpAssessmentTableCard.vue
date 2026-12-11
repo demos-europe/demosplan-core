@@ -415,7 +415,7 @@
                     class="u-5-of-6 relative"
                     href="#"
                     rel="noopener"
-                    @click.prevent.stop="toggleMapModal(JSON.parse(statement.polygon))"
+                    @click.prevent.stop="openMapModal(JSON.parse(statement.polygon))"
                   >
                     {{ Translator.trans('see') }}
                   </a>
@@ -822,6 +822,11 @@ export default {
     },
   },
 
+  inject: [
+    'movedStatement',
+    'openMapModal',
+  ],
+
   emits: [
     'statement:addToSelection',
     'statement:updated',
@@ -1053,6 +1058,14 @@ export default {
              this.statement.isSubmittedByCitizen
     },
 
+  },
+
+  watch: {
+    movedStatement (moveToProcedureParams) {
+      if (moveToProcedureParams) {
+        this.handleMoveToProcedure(moveToProcedureParams)
+      }
+    },
   },
 
   methods: {
@@ -1313,8 +1326,6 @@ export default {
 
             if (this.$refs[field]) {
               updatedField = field
-              //  Handle components that use <dp-edit-field>
-              this.$refs[field].finishEditing?.()
 
               //  Handle components that have a loading state by themselves
               if (hasOwnProp(this.$refs[field].$data, 'loading')) {
@@ -1328,13 +1339,13 @@ export default {
           }
 
           this.markEntityUpdated(this.statementId)
-          // Used in DpEditField to disable editing
-          this.$root.$emit('saveSuccess', this.statementId, 'statement')
+          // Ref names don't always match the saved field (e.g. elementId / elements), so close all edit fields of the card
+          Object.values(this.$refs).flat().forEach(ref => ref?.finishEditing?.())
 
           return updatedField
         })
         .then(updatedField => {
-          this.$root.$emit('entityTextSaved:' + this.statementId, { entityId: this.statementId, field: updatedField }) // Used in EditableText.vue to update short and full texts
+          this.$refs[updatedField]?.syncSavedText?.(updatedField)
         })
     },
 
@@ -1348,10 +1359,6 @@ export default {
 
     statementDate (d) {
       return formatDate(d)
-    },
-
-    toggleMapModal (drawingData) {
-      this.$root.$emit('toggleMapModal', drawingData)
     },
 
     toggleSelection () {
@@ -1417,8 +1424,6 @@ export default {
   },
 
   mounted () {
-    this.$root.$on('statement:moveToProcedure', (moveToProcedureParams) => this.handleMoveToProcedure(moveToProcedureParams))
-
     // If the tab change has been triggered by filter modal (all filters applied on fragments) we have to lazy load fragments. We set an observer to observe current element scroll position. If element is in viewport or 50px below, the fragments will be fetched (the fetchStatementsFragments function will be triggered) and observer will be disconnected from this element.
     if (this.tab === 'fragments') {
       this.intersectionObserver = new IntersectionObserver((e) => {

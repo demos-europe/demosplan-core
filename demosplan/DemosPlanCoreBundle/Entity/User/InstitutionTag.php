@@ -20,6 +20,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\UuidEntityInterface;
 use demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
 use demosplan\DemosPlanCoreBundle\Repository\InstitutionTagRepository;
+use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
@@ -77,6 +78,11 @@ class InstitutionTag extends CoreEntity implements UuidEntityInterface, Institut
     #[ORM\Column(type: 'datetime', nullable: false)]
     #[Gedmo\Timestampable(on: 'update')]
     private $modificationDate;
+
+    public function __construct()
+    {
+        $this->taggedInstitutions = new ArrayCollection();
+    }
 
     public function getId(): ?string
     {

@@ -90,7 +90,7 @@ class PlanningDocumentCategoryDetailsResourceTypeTest extends FunctionalTestCase
     private function createProcedure(): Procedure
     {
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
 
         return $procedure;
     }
@@ -98,7 +98,7 @@ class PlanningDocumentCategoryDetailsResourceTypeTest extends FunctionalTestCase
     private function createUser(): User
     {
         /** @var User $user */
-        $user = UserFactory::createOne(['deleted' => false])->_real();
+        $user = UserFactory::createOne(['deleted' => false]);
 
         return $user;
     }
@@ -109,7 +109,7 @@ class PlanningDocumentCategoryDetailsResourceTypeTest extends FunctionalTestCase
         $element = ElementsFactory::createOne([
             'procedure' => $procedure,
             'enabled'   => $enabled,
-        ])->_real();
+        ]);
 
         return $element;
     }

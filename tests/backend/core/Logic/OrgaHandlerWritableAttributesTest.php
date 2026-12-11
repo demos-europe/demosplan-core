@@ -32,8 +32,8 @@ class OrgaHandlerWritableAttributesTest extends FunctionalTestCase
         $this->sut = self::getContainer()->get(OrgaHandler::class);
 
         $role = self::getContainer()->get(RoleHandler::class)->getRoleByCode(RoleInterface::CUSTOMER_MASTER_USER);
-        $orga = OrgaFactory::createOne()->_real();
-        $customerMasterUser = UserFactory::createOne()->_real();
+        $orga = OrgaFactory::createOne();
+        $customerMasterUser = UserFactory::createOne();
         self::assertInstanceOf(Orga::class, $orga);
         self::assertInstanceOf(User::class, $customerMasterUser);
         $customerMasterUser->setOrga($orga);
