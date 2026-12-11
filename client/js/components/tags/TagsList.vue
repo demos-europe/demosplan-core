@@ -2,9 +2,19 @@
   <div>
     <tags-list-header />
 
+    <dp-inline-notification
+      v-if="canViewTagDescription"
+      class="my-2"
+      data-cy="tagsList:descriptionNotification"
+      :message="Translator.trans('tag.description.notification.message')"
+      :title="Translator.trans('tag.description.notification.title')"
+      type="warning"
+    />
+
     <div class="flex items-center u-mb-0_5">
       <a
         :href="exportTagListUrl"
+        data-cy="tagsList:export"
         download
       >
         <i
@@ -18,47 +28,58 @@
     <tags-create-form
       :is-master-procedure="isMasterProcedure"
       :procedure-id="procedureId"
+      data-cy="tagsList:createForm"
     />
+
+    <div
+      v-if="canViewTagDescription"
+      class="flex items-center gap-1 mb-2"
+    >
+      <dp-toggle
+        v-model="showOnlyTagsWithoutDescription"
+        :aria-label="descriptionFilterLabel"
+        data-cy="tagsList:showOnlyTagsWithoutDescription"
+      />
+      <span
+        aria-hidden="true"
+        data-cy="tagsList:showOnlyTagsWithoutDescriptionLabel"
+        v-text="descriptionFilterLabel"
+      />
+    </div>
 
     <dp-tree-list
       v-if="transformedCategories"
       class="mb-4"
       align-toggle="center"
       :tree-data="transformedCategories"
-      :options="{
-        branchesSelectable: false,
-        dragAcrossBranches: true,
-        dragLeaves: true,
-        leavesSelectable: false,
-        selectOn: {
-          parentSelect: true,
-          childDeselect: true
-        }
-      }"
+      :options="treeListOptions"
       :branch-identifier="isBranch"
+      data-cy="tagsList:treeList"
       @end="handleTagReorder"
     >
       <template v-slot:header>
-        <div class="flex">
-          <div class="ml-4 flex-1">
+        <div class="flex leading-4 items-center h-full">
+          <div
+            class="ml-4 flex-1"
+            data-cy="tagsList:header:title"
+          >
             {{ Translator.trans('topic.or.tag') }}
           </div>
 
-          <addon-wrapper hook-name="tag.extend.form" />
+          <addon-wrapper
+            hook-name="tag.extend.form"
+            :class="{ 'w-9': canViewTagDescription }"
+            data-cy="tagsList:header:addon"
+            @tag-filter:set="setAddonTagFilter"
+          />
 
           <div
-            v-if="hasPermission('feature_tag_default_assignee')"
-            class="ml-1 flex-none w-10"
+            v-for="header in headers"
+            :key="header.key"
+            :class="['ml-1 flex-none', header.class]"
+            :data-cy="`tagsList:header:${header.key}`"
           >
-            {{ Translator.trans('assignee') }}
-          </div>
-
-          <div class="ml-1 flex-none w-9">
-            {{ Translator.trans('boilerplates') }}
-          </div>
-
-          <div class="ml-1 flex-none w-8 text-right">
-            {{ Translator.trans('actions') }}
+            {{ Translator.trans(header.label) }}
           </div>
         </div>
       </template>
@@ -68,6 +89,7 @@
           :node-element="nodeElement"
           :is-in-edit-state="isInEditState"
           :procedure-id="procedureId"
+          :data-cy="`tagsList:topic:${nodeElement.id}`"
           type="TagTopic"
           @abort="closeEditForm"
           @delete="deleteItem"
@@ -80,6 +102,7 @@
           :node-element="nodeElement"
           :is-in-edit-state="isInEditState"
           :procedure-id="procedureId"
+          :data-cy="`tagsList:tag:${nodeElement.id}`"
           type="Tag"
           @abort="closeEditForm"
           @delete="deleteItem"
@@ -89,19 +112,25 @@
       </template>
     </dp-tree-list>
 
-    <dp-loading v-else />
+    <dp-loading
+      v-else
+      data-cy="tagsList:loading"
+    />
 
     <tags-import-form
       class="mb-1"
       :procedure-id="procedureId"
+      data-cy="tagsList:importForm"
     />
   </div>
 </template>
 
 <script>
 import {
+  DpInlineNotification,
   DpLoading,
   dpRpc,
+  DpToggle,
   DpTreeList,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
@@ -110,12 +139,15 @@ import TagListEditForm from './TagListEditForm.vue'
 import TagsCreateForm from './TagsCreateForm.vue'
 import TagsImportForm from './TagsImportForm.vue'
 import TagsListHeader from './TagsListHeader.vue'
+
 export default {
   name: 'TagsList',
 
   components: {
     AddonWrapper,
+    DpInlineNotification,
     DpLoading,
+    DpToggle,
     DpTreeList,
     TagsCreateForm,
     TagsImportForm,
@@ -138,8 +170,16 @@ export default {
 
   data () {
     return {
+      /*
+       * Additional tag filter provided by an addon via the event 'tagFilter:set'. It is applied together with
+       * the check for a missing description, so that only tags included by the addon are shown, and it
+       * replaces the label of the filter toggle.
+       * Shape: { includesTag: Function(tag): Boolean, label: String }
+       */
+      addonTagFilter: null,
       dataIsRequested: false,
       isInEditState: '',
+      showOnlyTagsWithoutDescription: false,
     }
   },
 
@@ -150,6 +190,25 @@ export default {
     ...mapState('TagTopic', {
       TagTopic: 'items',
     }),
+
+    canViewTagDescription () {
+      return hasPermission('field_tag_description')
+    },
+
+    descriptionFilterLabel () {
+      return this.addonTagFilter?.label ?? Translator.trans('tag.filter.without.description')
+    },
+
+    headers () {
+      const headers = [
+        { key: 'description', label: 'description', class: 'w-9', permission: 'field_tag_description' },
+        { key: 'defaultAssignee', label: 'assignee', class: 'w-10', permission: 'feature_tag_default_assignee' },
+        { key: 'boilerplate', label: 'boilerplates', class: 'w-9' },
+        { key: 'actions', label: 'actions', class: 'w-8 text-right' },
+      ]
+
+      return headers.filter(header => !header.permission || hasPermission(header.permission))
+    },
 
     exportTagListUrl () {
       return Routing.generate('DemosPlan_statement_administration_tags_export', {
@@ -163,7 +222,9 @@ export default {
         .sort((a, b) => a.attributes.title.localeCompare(b.attributes.title, undefined, { numeric: true, sensitivity: 'base' }))
         .map(category => {
           const { attributes, id, relationships, type } = category
-          const tags = category.relationships?.tags?.data.length > 0 ? Object.values(category.relationships.tags.list()) : []
+          const allTags = category.relationships?.tags?.data.length > 0 ? Object.values(category.relationships.tags.list()) : []
+          const tags = this.showOnlyTagsWithoutDescription ?
+            allTags.filter(tag => this.matchesDescriptionAndAddonFilter(tag)) : allTags
 
           return {
             id,
@@ -184,6 +245,28 @@ export default {
             type,
           }
         })
+        // While filtering, hide topics that have no tags left to show
+        .filter(category => !this.showOnlyTagsWithoutDescription || category.children.length > 0)
+    },
+
+    treeListOptions () {
+      /*
+       * Drag and drop is disabled while the description filter is active: the tree then only shows a subset
+       * of the tags, so the drop index reported by the tree refers to the filtered list and would be saved
+       * as a wrong sort position for the complete list of tags in that topic.
+       */
+      const isDragAndDropEnabled = !this.showOnlyTagsWithoutDescription
+
+      return {
+        branchesSelectable: false,
+        dragAcrossBranches: isDragAndDropEnabled,
+        dragLeaves: isDragAndDropEnabled,
+        leavesSelectable: false,
+        selectOn: {
+          parentSelect: true,
+          childDeselect: true,
+        },
+      }
     },
   },
 
@@ -327,9 +410,15 @@ export default {
       const tagAttributes = hasDefaultAssignee ?
         ['boilerplate', 'defaultAssignee', 'sortIndex', 'title'] :
         ['boilerplate', 'sortIndex', 'title']
+
+      if (this.canViewTagDescription) {
+        tagAttributes.push('description')
+      }
+
       const include = hasDefaultAssignee ?
         'tags,tags.boilerplate,tags.defaultAssignee' :
         'tags,tags.boilerplate'
+
       const fields = {
         Tag: tagAttributes.join(),
         TagTopic: topicAttributes.join(),
@@ -349,6 +438,18 @@ export default {
       }).then(() => {
         this.dataIsRequested = false
       })
+    },
+
+    /**
+     * A tag matches if it has no description. If an addon has set a tag filter (see addonTagFilter), the tag
+     * also has to be included by that filter. Without an addon filter, every tag without a description matches.
+     */
+    matchesDescriptionAndAddonFilter (tag) {
+      if (tag.attributes.description) {
+        return false
+      }
+
+      return this.addonTagFilter?.includesTag(tag) ?? true
     },
 
     // Persist new tag order within a topic — optimistic update + rollback on failure
@@ -412,6 +513,10 @@ export default {
         .then(() => {
           this.closeEditForm()
         })
+    },
+
+    setAddonTagFilter ({ includesTag, label }) {
+      this.addonTagFilter = { includesTag, label }
     },
 
     setEditState ({ id }) {

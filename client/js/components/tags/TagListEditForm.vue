@@ -4,7 +4,7 @@
       v-if="isInEditState === nodeElement.id"
       :id="`edit-${type}-${nodeElement.id}`"
       v-model="unsavedItem.title"
-      aria-labelledby="categoryOrTagLabel"
+      :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
       class="flex-1"
     />
     <div
@@ -15,25 +15,66 @@
     <addon-wrapper
       :addon-props="{ tag: nodeElement }"
       hook-name="tag.edit.form"
+      class="flex w-9"
+      :class="[ canViewTagDescription ? 'justify-center' : 'justify-start' ]"
     />
+    <div
+      v-if="canViewTagDescription"
+      class="flex justify-center w-9 ml-1"
+    >
+      <dp-popover
+        v-if="nodeElement.attributes.description"
+        :aria-label="Translator.trans('tag.description.show', { tag: nodeElement.attributes.title })"
+        close-button
+        :panel-label="Translator.trans('tag.description.popover.title', { tag: nodeElement.attributes.title })"
+        variant="subtle"
+      >
+        <template v-slot:trigger>
+          <dp-icon
+            aria-hidden="true"
+            icon="file-text"
+          />
+        </template>
+        <div class="w-13">
+          <div class="pl-4 pr-5 pb-4">
+            <h3
+              class="m-0 text-base font-semibold"
+              v-text="Translator.trans('tag.description.popover.title', {
+                tag: nodeElement.attributes.title
+              })"
+            />
+          </div>
+
+          <div class="max-h-12 overflow-y-auto break-words whitespace-pre-line px-4 pb-4">
+            {{ nodeElement.attributes.description }}
+          </div>
+        </div>
+      </dp-popover>
+    </div>
     <div
       v-if="hasPermission('feature_tag_default_assignee')"
       class="ml-1 flex-none w-10 break-words"
       v-text="defaultAssigneeName"
     />
-    <div class="ml-1 flex-none w-9 text-center">
-      <dp-contextual-help
-        v-if="nodeElement.relationships?.boilerplate"
-        icon="file"
-        :text="nodeElement.relationships.boilerplate.attributes.title"
-      />
+    <div class="ml-1 flex w-9 justify-center">
+      <template v-if="nodeElement.relationships?.boilerplate">
+        <dp-contextual-help
+          icon="puzzle-piece"
+          :text="nodeElement.relationships.boilerplate.attributes.title"
+        />
+        <span
+          class="sr-only"
+          v-text="`${Translator.trans('boilerplate')}: ${nodeElement.relationships.boilerplate.attributes.title}`"
+        />
+      </template>
     </div>
     <div class="ml-1 flex-none justify-center w-8 flex">
       <button
         v-if="isInEditState !== nodeElement.id && nodeElement.type !== 'Tag'"
-        :aria-label="Translator.trans('item.edit')"
+        :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
         class="btn--blank o-link--default"
         :data-cy="`tags:edit${type}`"
+        type="button"
         @click="editItem"
       >
         <dp-icon
@@ -43,7 +84,7 @@
       </button>
       <a
         v-if="isInEditState !== nodeElement.id && nodeElement.type === 'Tag'"
-        :aria-label="Translator.trans('item.edit')"
+        :aria-label="Translator.trans('edit.entity', { entity: nodeElement.attributes.title })"
         class="btn--blank o-link--default"
         :data-cy="`tags:edit${type}`"
         :href="Routing.generate('DemosPlan_statement_administration_tag', { tag: nodeElement.id, procedure: procedureId })"
@@ -55,9 +96,10 @@
       </a>
       <button
         v-if="isInEditState !== nodeElement.id"
-        :aria-label="Translator.trans('delete')"
+        :aria-label="Translator.trans('delete.entity', { entity: nodeElement.attributes.title })"
         class="btn--blank o-link--default"
-        :data-cy="`tags:abortEdit${type}`"
+        :data-cy="`tags:delete${type}`"
+        type="button"
         @click="deleteItem"
       >
         <dp-icon
@@ -73,6 +115,7 @@
           :aria-label="Translator.trans('save')"
           class="btn--blank o-link--default u-mr-0_25"
           :data-cy="`tags:save${type}`"
+          type="button"
           @click="saveItem"
         >
           <dp-icon
@@ -84,6 +127,7 @@
           class="btn--blank o-link--default"
           :data-cy="`tags:abortEdit${type}`"
           :aria-label="Translator.trans('abort')"
+          type="button"
           @click="abort"
         >
           <dp-icon
@@ -107,6 +151,7 @@ import {
   DpContextualHelp,
   DpIcon,
   DpInput,
+  DpPopover,
 } from '@demos-europe/demosplan-ui'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
 
@@ -119,6 +164,7 @@ export default {
     DpContextualHelp,
     DpIcon,
     DpInput,
+    DpPopover,
   },
 
   props: {
@@ -159,6 +205,10 @@ export default {
   },
 
   computed: {
+    canViewTagDescription () {
+      return hasPermission('field_tag_description')
+    },
+
     defaultAssigneeName () {
       const assignee = this.nodeElement.relationships?.defaultAssignee
 
