@@ -56,7 +56,7 @@ class SentryHandler implements HandlerInterface, ProcessableHandlerInterface, Fo
                         continue;
                     }
                     // only add extra infos on app messages
-                    $channels = ['app', 'dplan'];
+                    $channels = ['app', 'dplan', 'pii'];
                     if (in_array($record->channel, $channels, true)) {
                         $decodedValue = $value;
                         try {
