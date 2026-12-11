@@ -12,6 +12,7 @@ namespace Tests\Core\User\Functional;
 
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
+use demosplan\DemosPlanCoreBundle\Entity\PersonalDataLogEntry;
 use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
 use demosplan\DemosPlanCoreBundle\Entity\User\Address;
 use demosplan\DemosPlanCoreBundle\Entity\User\AddressBookEntry;
@@ -225,6 +226,34 @@ class UserServiceTest extends FunctionalTestCase
             'password'      => md5('myPassword2'),
         ];
         $user = $this->sut->addUser($data);
+    }
+
+    public function testCheckUniqueEmailAndLoginLogsConflictWithCustomersButEmailOnlyAsPii(): void
+    {
+        $email = $this->testUser->getEmail();
+
+        static::assertFalse($this->sut->checkUniqueEmailAndLogin($email));
+
+        /** @var PersonalDataLogEntry $entry */
+        $entry = $this->getEntityManager()->getRepository(PersonalDataLogEntry::class)
+            ->findOneBy(['message' => 'Given Email or Login is not unique as email or login'], ['created' => 'DESC']);
+        static::assertInstanceOf(PersonalDataLogEntry::class, $entry);
+
+        $piiContext = json_decode((string) $entry->getPiiContext(), true, 512, JSON_THROW_ON_ERROR);
+        static::assertSame($email, $piiContext['emailOrLogin']);
+        static::assertContains($this->testUser->getId(), $piiContext['conflictingUserIds']);
+
+        $nonPiiContext = (string) $entry->getNonPiiContext();
+        static::assertStringNotContainsString($email, $nonPiiContext);
+        $nonPiiContext = json_decode($nonPiiContext, true, 512, JSON_THROW_ON_ERROR);
+        static::assertArrayHasKey('currentCustomer', $nonPiiContext);
+        static::assertSame(1, $nonPiiContext['conflictingUserCount']);
+        $expectedUserCustomers = array_values(array_unique(array_map(
+            static fn ($customer): string => $customer->getSubdomain(),
+            $this->testUser->getCustomers()
+        )));
+        static::assertEqualsCanonicalizing($expectedUserCustomers, $nonPiiContext['conflictingUserCustomers']);
+        static::assertArrayHasKey('conflictingOrgaCustomers', $nonPiiContext);
     }
 
     public function testFindDistinctUserByEmailOrLoginFindsUserByExactLogin(): void

@@ -34,6 +34,7 @@ use demosplan\DemosPlanCoreBundle\Exception\NullPointerException;
 use demosplan\DemosPlanCoreBundle\Exception\PasswordAlreadyUsedException;
 use demosplan\DemosPlanCoreBundle\Exception\UserAlreadyExistsException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
+use demosplan\DemosPlanCoreBundle\Logger\PiiAwareLogger;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Logger\ProdLogger;
@@ -131,6 +132,7 @@ class UserService implements UserServiceInterface
         private readonly LoggerInterface $logger,
         private readonly ManagerRegistry $doctrine,
         private readonly ParameterBagInterface $parameterBag,
+        private readonly PiiAwareLogger $piiLogger,
     ) {
         $this->addressService = $addressService;
         $this->contentService = $serviceContent;
@@ -1417,19 +1419,79 @@ class UserService implements UserServiceInterface
 
         $uniqueAsEmail = $this->checkUniqueAsEmail($userToUpdate, $stringToCheck);
         if (!$uniqueAsEmail) {
-            $this->logger->error('Given Email or Login is not unique as email or login', ['email' => $stringToCheck]);
+            $this->logNotUniqueEmailOrLogin('Given Email or Login is not unique as email or login', (string) $stringToCheck, $userToUpdate);
 
             return false;
         }
 
         $uniqueAsLogin = $this->checkUniqueAsLogin($userToUpdate, $stringToCheck);
         if (!$uniqueAsLogin) {
-            $this->logger->error('Given Login or Login is not unique as email or login', ['login' => $stringToCheck]);
+            $this->logNotUniqueEmailOrLogin('Given Login or Login is not unique as email or login', (string) $stringToCheck, $userToUpdate);
 
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * Customer subdomains show whether the email/login exists in another customer only.
+     */
+    private function logNotUniqueEmailOrLogin(string $message, string $emailOrLogin, mixed $userToUpdate): void
+    {
+        $ignoreUserId = $userToUpdate instanceof User ? $userToUpdate->getId() : null;
+        $conflictingUsers = [];
+        $foundUsers = [
+            ...$this->userRepository->findBy(['email' => $emailOrLogin, 'deleted' => false]),
+            ...$this->userRepository->findBy(['login' => $emailOrLogin, 'deleted' => false]),
+        ];
+        foreach ($foundUsers as $user) {
+            if ($user->getId() !== $ignoreUserId) {
+                $conflictingUsers[$user->getId()] = $user;
+            }
+        }
+
+        $userCustomers = [];
+        $orgaCustomers = [];
+        foreach ($conflictingUsers as $user) {
+            foreach ($user->getCustomers() as $customer) {
+                $userCustomers[] = $customer?->getSubdomain();
+            }
+            $orga = $user->getOrga();
+            if ($orga instanceof Orga) {
+                foreach ($orga->getCustomers() as $customer) {
+                    $orgaCustomers[] = $customer->getSubdomain();
+                }
+            }
+        }
+
+        $this->piiLogger->warning($message, [
+            'pii'                      => [
+                'emailOrLogin'       => $emailOrLogin,
+                'conflictingUserIds' => array_keys($conflictingUsers),
+            ],
+            'emailDomain'              => $this->extractEmailDomain($emailOrLogin),
+            'currentCustomer'          => $this->getCurrentCustomerSubdomain(),
+            'conflictingUserCount'     => count($conflictingUsers),
+            'conflictingUserCustomers' => array_values(array_unique(array_filter($userCustomers))),
+            'conflictingOrgaCustomers' => array_values(array_unique($orgaCustomers)),
+        ]);
+    }
+
+    private function getCurrentCustomerSubdomain(): ?string
+    {
+        try {
+            return $this->customerService->getCurrentCustomer()->getSubdomain();
+        } catch (CustomerNotFoundException) {
+            return null;
+        }
+    }
+
+    private function extractEmailDomain(string $email): ?string
+    {
+        $atPosition = strrpos($email, '@');
+
+        return false === $atPosition ? null : substr($email, $atPosition + 1);
     }
 
     /**

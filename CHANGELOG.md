@@ -5,6 +5,10 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- A rejected registration or user creation because the email or login is already taken no longer writes the
+  address to the log. The full record goes to the personal data log; the log line carries its reference, the email
+  domain, the current customer and the customers of the existing user and their organisation
+- Personal data log references and their context are attached to Sentry events
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
   saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and

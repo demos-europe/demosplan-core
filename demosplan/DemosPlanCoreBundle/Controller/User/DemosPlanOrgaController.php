@@ -498,7 +498,7 @@ class DemosPlanOrgaController extends BaseController
             $this->getMessageBag()->add('confirm', 'confirm.orga.register.request');
         } catch (EmailAddressInUseException|LoginNameInUseException $e) {
             $this->getMessageBag()->add('error', 'error.login.or.email.not.unique');
-            $this->logger->error($e->getMessage());
+            $this->logger->info('Orga registration rejected: email or login already in use', ['exception' => $e::class]);
         } catch (Exception $e) {
             $this->getMessageBag()->add('error', 'error.orga.register.request');
             $this->logger->error($e->getMessage());
