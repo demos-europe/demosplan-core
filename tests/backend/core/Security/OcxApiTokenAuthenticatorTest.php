@@ -42,7 +42,18 @@ class OcxApiTokenAuthenticatorTest extends UnitTestCase
         $this->sut = new OcxApiTokenAuthenticator($this->tokenService);
     }
 
-    public function testValidTokenResolvesItsUserAndCustomer(): void
+    public static function headersWithToken(): array
+    {
+        return [
+            'bearer'                     => [['Authorization' => 'Bearer dplan_ocx_token']],
+            'ocx token header'           => [['OCX-Token' => 'dplan_ocx_token']],
+            'ocx token behind basic'     => [['Authorization' => 'Basic cHJveHk6c2VjcmV0', 'OCX-Token' => 'dplan_ocx_token']],
+            'ocx token wins over bearer' => [['Authorization' => 'Bearer other', 'OCX-Token' => 'dplan_ocx_token']],
+        ];
+    }
+
+    #[DataProvider('headersWithToken')]
+    public function testValidTokenResolvesItsUserAndCustomer(array $headers): void
     {
         $user = $this->createMock(User::class);
         $user->method('getLogin')->willReturn('login');
@@ -55,7 +66,7 @@ class OcxApiTokenAuthenticatorTest extends UnitTestCase
             ->method('findActiveToken')
             ->with('dplan_ocx_token')
             ->willReturn($apiToken);
-        $request = $this->requestWithAuthorization('Bearer dplan_ocx_token');
+        $request = $this->requestWithHeaders($headers);
 
         $passport = $this->sut->authenticate($request);
 
@@ -78,19 +89,21 @@ class OcxApiTokenAuthenticatorTest extends UnitTestCase
     public static function headersWithoutToken(): array
     {
         return [
-            'no header'    => [null],
-            'not bearer'   => ['Basic dplan_ocx_token'],
-            'empty bearer' => ['Bearer   '],
+            'no header'                  => [[]],
+            'not bearer'                 => [['Authorization' => 'Basic dplan_ocx_token']],
+            'empty bearer'               => [['Authorization' => 'Bearer   ']],
+            'empty ocx token'            => [['OCX-Token' => '  ']],
+            'empty ocx token and bearer' => [['Authorization' => 'Bearer dplan_ocx_token', 'OCX-Token' => '']],
         ];
     }
 
     #[DataProvider('headersWithoutToken')]
-    public function testRejectsMissingToken(?string $header): void
+    public function testRejectsMissingToken(array $headers): void
     {
         $this->tokenService->expects(self::never())->method('findActiveToken');
 
         $this->expectException(CustomUserMessageAuthenticationException::class);
-        $this->sut->authenticate($this->requestWithAuthorization($header));
+        $this->sut->authenticate($this->requestWithHeaders($headers));
     }
 
     public function testRejectsTokenWithoutUser(): void
@@ -98,7 +111,7 @@ class OcxApiTokenAuthenticatorTest extends UnitTestCase
         $this->tokenService->method('findActiveToken')->willReturn(null);
 
         $this->expectException(CustomUserMessageAuthenticationException::class);
-        $this->sut->authenticate($this->requestWithAuthorization('Bearer dplan_ocx_token'));
+        $this->sut->authenticate($this->requestWithHeaders(['Authorization' => 'Bearer dplan_ocx_token']));
     }
 
     /**
@@ -120,11 +133,14 @@ class OcxApiTokenAuthenticatorTest extends UnitTestCase
         }
     }
 
-    private function requestWithAuthorization(?string $header): Request
+    /**
+     * @param array<string, string> $headers
+     */
+    private function requestWithHeaders(array $headers): Request
     {
         $request = new Request();
-        if (null !== $header) {
-            $request->headers->set('Authorization', $header);
+        foreach ($headers as $name => $value) {
+            $request->headers->set($name, $value);
         }
 
         return $request;

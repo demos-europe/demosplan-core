@@ -31,7 +31,8 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
 
 /**
  * Authenticates OCX senders by an {@see OcxApiToken}
- * sent as `Authorization: Bearer <token>`.
+ * sent as `OCX-Token: <token>` or `Authorization: Bearer <token>`.
+ * `OCX-Token` wins, as `Authorization` may belong to an intermediary such as a Basic Auth proxy.
  */
 class OcxApiTokenAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
@@ -39,6 +40,8 @@ class OcxApiTokenAuthenticator extends AbstractAuthenticator implements Authenti
      * Request attribute holding the id of the customer the API token was issued for.
      */
     public const CUSTOMER_ID_ATTRIBUTE = '_ocx_customer_id';
+
+    public const TOKEN_HEADER = 'OCX-Token';
 
     public function __construct(private readonly OcxApiTokenService $tokenService)
     {
@@ -51,7 +54,7 @@ class OcxApiTokenAuthenticator extends AbstractAuthenticator implements Authenti
 
     public function authenticate(Request $request): Passport
     {
-        $token = $this->extractBearerToken($request);
+        $token = $this->extractToken($request);
         if (null === $token) {
             throw new CustomUserMessageAuthenticationException('Missing API token.');
         }
@@ -100,8 +103,14 @@ class OcxApiTokenAuthenticator extends AbstractAuthenticator implements Authenti
         return $response;
     }
 
-    private function extractBearerToken(Request $request): ?string
+    private function extractToken(Request $request): ?string
     {
+        if ($request->headers->has(self::TOKEN_HEADER)) {
+            $key = trim((string) $request->headers->get(self::TOKEN_HEADER));
+
+            return '' === $key ? null : $key;
+        }
+
         $header = (string) $request->headers->get('Authorization', '');
         if (!str_starts_with($header, 'Bearer ')) {
             return null;
