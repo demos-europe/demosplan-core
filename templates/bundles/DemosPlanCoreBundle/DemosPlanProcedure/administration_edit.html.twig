@@ -446,7 +446,7 @@
                                                 data-dp-validate-error-fieldname="{{ 'procedure.description.public'|trans }}"
                                                 :toolbar-items="{ linkButton: true, listButtons: false }"
                                                 :maxlength="interfaceCharLimits.externalDesc"
-                                                value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
+                                                model-value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
                                             </dp-editor>
                                         </div>
                                     {% endblock oeb_desc %}
@@ -494,7 +494,7 @@
                                             data-dp-validate-error-fieldname="{{ 'public.participation.contact'|trans }}"
                                             :toolbar-items="{ linkButton: true, listButtons: false }"
                                             :maxlength="2000"
-                                            value="{{ proceduresettings.publicParticipationContact|default((hasPermission('feature_require_procedure_contact_person') ? '' : 'notspecified')|trans ) }}"
+                                            model-value="{{ proceduresettings.publicParticipationContact|default((hasPermission('feature_require_procedure_contact_person') ? '' : 'notspecified')|trans ) }}"
                                             {% if hasPermission('feature_require_procedure_contact_person') %}required{% endif %}>
                                         </dp-editor>
                                     </div>
@@ -606,7 +606,7 @@
                                             showPlainHint: true
                                         } %}
                                         <dp-editor
-                                            value="{{ proceduresettings.settings.links|default }}"
+                                            model-value="{{ proceduresettings.settings.links|default }}"
                                             hidden-input="r_links"
                                             ref="r_links"
                                             :toolbar-items="{ linkButton: true }" >

@@ -209,7 +209,7 @@
                         {{ "linkbox"|trans }}
                     </label>
                     <dp-editor
-                        value="{{ proceduresettings.settings.links|default() }}"
+                        model-value="{{ proceduresettings.settings.links|default() }}"
                         hidden-input="r_links"
                         ref="r_links"
                         :toolbar-items="{ linkButton: true }" >
@@ -224,7 +224,7 @@
                         </p>
                     </label>
                     <dp-editor
-                        value="{{ proceduresettings.publicParticipationContact|default( "notspecified"|trans ) }}"
+                        model-value="{{ proceduresettings.publicParticipationContact|default( "notspecified"|trans ) }}"
                         hidden-input="r_publicParticipationContact"
                         :toolbar-items="{ listButtons: false }">
                     </dp-editor>

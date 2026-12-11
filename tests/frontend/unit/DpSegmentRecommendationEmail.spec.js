@@ -147,8 +147,8 @@ describe('DpSegmentRecommendationEmail', () => {
 
     const editors = wrapper.findAllComponents({ name: 'DpEditor' })
 
-    expect(editors[0].props('value')).toBe('<p>Segment text</p>')
-    expect(editors[1].props('value')).toBe('<p>Recommendation</p>')
+    expect(editors[0].props('modelValue')).toBe('<p>Segment text</p>')
+    expect(editors[1].props('modelValue')).toBe('<p>Recommendation</p>')
   })
 
   it('disables the recommendation checkbox if the segment has none', async () => {

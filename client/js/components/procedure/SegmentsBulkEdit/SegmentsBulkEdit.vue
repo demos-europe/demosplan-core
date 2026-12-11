@@ -389,6 +389,7 @@ import {
   CleanHtml,
   dpApi,
   DpDatepicker,
+  DpEditor,
   DpMultiselect,
   DpRadio,
   dpRpc,
@@ -418,11 +419,7 @@ export default {
     ActionStepperResponse,
     DpBoilerPlateModal,
     DpDatepicker,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpInlineNotification: defineAsyncComponent(async () => {
       const { DpInlineNotification } = await import('@demos-europe/demosplan-ui')
 

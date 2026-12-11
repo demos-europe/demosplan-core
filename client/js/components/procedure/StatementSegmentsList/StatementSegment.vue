@@ -181,8 +181,8 @@
             linkButton: true
           }"
           :tus-endpoint="dplan.paths.tusEndpoint"
-          :value="recommendationForEditor"
-          @input="updateRecommendation"
+          :model-value="recommendationForEditor"
+          @update:model-value="updateRecommendation"
         >
           <template v-slot:modal="modalProps">
             <dp-boiler-plate-modal
@@ -533,6 +533,7 @@ import {
   DpConfirmDialog,
   DpContextualHelp,
   DpDatepicker,
+  DpEditor,
   DpIcon,
   DpLabel,
   DpLoading,
@@ -549,7 +550,6 @@ import { embedBoilerplateContent, stripBoilerplateContent } from './utils/boiler
 import { mapActions, mapMutations, mapState } from 'vuex'
 import CustomField from '@DpJs/components/customFields/CustomField.vue'
 import CustomFieldsList from '@DpJs/components/customFields/CustomFieldsList.vue'
-import { defineAsyncComponent } from 'vue'
 import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
 import DpClaim from '@DpJs/components/statement/DpClaim.vue'
 import ImageModal from '@DpJs/components/shared/ImageModal.vue'
@@ -576,11 +576,7 @@ export default {
     DpContextualHelp,
     DpClaim,
     DpDatepicker,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpIcon,
     DpLabel,
     DpLoading,
