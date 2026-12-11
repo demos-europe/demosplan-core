@@ -834,17 +834,8 @@ export default {
       versionHistoryReloadKey: 'reloadKey',
     }),
 
-    // Number of selected options of the applied filter (groups are no conditions)
     appliedFilterCount () {
       return Object.values(this.getLastAppliedFilterQuery).filter(filter => filter.condition).length
-    },
-
-    isFilterPanelOpen () {
-      return this.activeSlidebarPanel === 'filter'
-    },
-
-    isSlidebarOpen () {
-      return this.activeSlidebarPanel !== null
     },
 
     emptyListMessage () {
@@ -859,6 +850,14 @@ export default {
       return this.appliedFilterCount > 0 ?
         `${Translator.trans('filter')} (${this.appliedFilterCount})` :
         Translator.trans('filter')
+    },
+
+    isFilterPanelOpen () {
+      return this.activeSlidebarPanel === 'filter'
+    },
+
+    isSlidebarOpen () {
+      return this.activeSlidebarPanel !== null
     },
 
     assignableUsers () {
@@ -1269,10 +1268,6 @@ export default {
         })
     },
 
-    /**
-     * Called by apply as well as by reset in ListFilterPanel. The panel has already committed the
-     * selection as the last applied filter query of the FilterFlyout store, which the request reads.
-     */
     applyFilter () {
       this.updateSessionStorage(`${this.procedureId}:statementListFilter`, this.getLastAppliedFilterQuery)
       this.resetSelection()
@@ -1522,8 +1517,6 @@ export default {
         'submitDate',
         'submitName',
         'submitType',
-        // Always false outside of a coupled source procedure
-        'synchronized',
         'text',
         'textIsTruncated',
         // Relationships:
@@ -1531,8 +1524,21 @@ export default {
         'sourceAttachment',
       ]
 
+      if (this.isSourceAndCoupledProcedure) {
+        statementFields.push('synchronized')
+      }
+
       if (hasPermission('field_statements_custom_fields')) {
         statementFields.push('customFields')
+      }
+
+      const defaultFilter = {
+        'filter[procedureId]': this.procedureId,
+      }
+      const filter = {
+        ...defaultFilter,
+        // Custom field filter: customField[<fieldId>][]=<optionId>
+        ...this.transformFiltersToApiPlatform(this.getLastAppliedFilterQuery),
       }
 
       this.fetchStatements({
@@ -1566,10 +1572,7 @@ export default {
         includePlaceholders: 1,
         page,
         itemsPerPage: this.pagination.perPage,
-        // The access rules may allow statements of other procedures, so the list is restricted to the current one
-        'filter[procedureId]': this.procedureId,
-        // Custom field filter: customField[<fieldId>][]=<optionId>
-        ...this.transformFiltersToApiPlatform(this.getLastAppliedFilterQuery),
+        ...filter,
         order: this.getOrderParams(),
         ...(this.searchValue !== '' ?
           {
