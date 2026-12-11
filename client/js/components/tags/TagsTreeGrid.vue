@@ -50,70 +50,63 @@
   </dp-tree-list>
 </template>
 
-<script>
+<script setup lang="ts">
+import { computed, type CSSProperties } from 'vue'
 import { DpTreeList } from '@demos-europe/demosplan-ui'
 
-const ALIGN_CLASSES = {
+type Alignment = 'start' | 'center' | 'end'
+
+interface ColumnDefinition {
+  key: string
+  label?: string
+  // Tailwind spacing step (9 = w-9); columns without width share the remaining space
+  width?: number
+  align?: Alignment
+  permission?: string
+  headerClass?: string
+}
+
+interface Column extends ColumnDefinition {
+  alignClasses: { header: string, cell: string }
+}
+
+interface Props {
+  branchIdentifier: (payload: { node: unknown }) => boolean
+  // Single source of truth for header and row layout
+  columnDefinitions: ColumnDefinition[]
+  options?: Record<string, unknown>
+  treeData: unknown[]
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  options: () => ({}),
+})
+
+defineOptions({
+  name: 'TagsTreeGrid',
+  inheritAttrs: false,
+})
+
+const ALIGN_CLASSES: Record<Alignment, Column['alignClasses']> = {
   start: { header: 'text-left', cell: 'justify-start' },
   center: { header: 'text-center', cell: 'justify-center' },
   end: { header: 'text-right', cell: 'justify-end' },
 }
 
 // Same tokens as Tailwind's w-* and gap-* classes; 0 is explicit because not every theme defines --spacing-0
-const spacing = step => step === 0 ? '0px' : `var(--spacing-${step}, var(--dp-space-${step}))`
+const spacing = (step: number): string => step === 0 ? '0px' : `var(--spacing-${step}, var(--dp-space-${step}))`
 
-export default {
-  name: 'TagsTreeGrid',
+// Cell classes are for flex cells in rows, so header text and cell content align the same way
+const columns = computed<Column[]>(() => props.columnDefinitions
+  .filter(column => !column.permission || hasPermission(column.permission))
+  .map(column => ({ ...column, alignClasses: ALIGN_CLASSES[column.align ?? 'start'] })))
 
-  components: {
-    DpTreeList,
-  },
-
-  inheritAttrs: false,
-
-  props: {
-    branchIdentifier: {
-      type: Function,
-      required: true,
-    },
-
-    /**
-     * Single source of truth for header and row layout.
-     * Shape: [{ key: String, label?: String, width?: Number, align?: 'start'|'center'|'end', permission?: String, headerClass?: String }]
-     * width is a Tailwind spacing step (9 = w-9). Columns without width share the remaining space.
-     */
-    columnDefinitions: {
-      type: Array,
-      required: true,
-    },
-
-    options: {
-      type: Object,
-      default: () => ({}),
-    },
-
-    treeData: {
-      type: Array,
-      required: true,
-    },
-  },
-
-  computed: {
-    // Cell classes are for flex cells in rows, so header text and cell content align the same way
-    columns () {
-      return this.columnDefinitions
-        .filter(column => !column.permission || hasPermission(column.permission))
-        .map(column => ({ ...column, alignClasses: ALIGN_CLASSES[column.align ?? 'start'] }))
-    },
-
-    // Named areas let row cells be placed by key, so their DOM order does not have to match the definition
-    gridStyle () {
-      return {
-        columnGap: spacing(3),
-        gridTemplateAreas: `"${this.columns.map(column => column.key).join(' ')}"`,
-        gridTemplateColumns: this.columns.map(column => column.width === undefined ? 'minmax(0, 1fr)' : spacing(column.width)).join(' '),
-      }
-    },
-  },
-}
+// Named areas let row cells be placed by key, so their DOM order does not have to match the definition
+const gridStyle = computed<CSSProperties>(() => ({
+  columnGap: spacing(3),
+  gridTemplateAreas: `"${columns.value.map(column => column.key).join(' ')}"`,
+  gridTemplateColumns: columns.value
+    .map(column => column.width === undefined ? 'minmax(0, 1fr)' : spacing(column.width))
+    .join(' '),
+}))
 </script>
