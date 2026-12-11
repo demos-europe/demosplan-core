@@ -38,7 +38,7 @@
               icon="sliders-horizontal"
               icon-size="small"
               variant="outline"
-              @click="toggleFilterSlidebar"
+              @click="openSlidebar('filter')"
             />
             <dp-button
               v-tooltip="Translator.trans('filter.reset')"
@@ -168,13 +168,12 @@
       </div>
     </dp-sticky-element>
 
-    <!-- Slidebar with the version history or the filter -->
     <dp-slidebar
-      :open="isSlidebarOpen || isFilterOpen"
+      :open="isSlidebarOpen"
       @close="closeSlidebar"
     >
       <version-history
-        v-show="isSlidebarOpen"
+        v-show="isVersionHistoryOpen"
         :entity-id="versionHistoryEntity?.id"
         :entity-type="versionHistoryEntity?.type"
         :extern-id="versionHistoryEntity?.externId"
@@ -186,10 +185,10 @@
         ref="listFilterPanel"
         :filters="{}"
         :initial-filter="initialFilter"
-        :is-active="isFilterOpen"
+        :is-active="isFilterPanelOpen"
         :procedure-id="procedureId"
         entity="STATEMENT"
-        @close="isFilterOpen = false"
+        @close="closeSlidebar"
         @filter-apply="applyFilter"
       />
     </dp-slidebar>
@@ -369,7 +368,7 @@
                   class="block btn--blank o-link--default leading-[2] whitespace-nowrap hover:underline active:underline"
                   data-cy="listStatements:statementVersionHistory"
                   type="button"
-                  @click="showHistory({ externId, id, type: 'statement' })"
+                  @click="showHistory({ externId, id, type: 'statement' }); openSlidebar('versionHistory')"
                 >
                   {{ Translator.trans('history') }}
                 </button>
@@ -750,6 +749,7 @@ export default {
     ]
 
     return {
+      activeSlidebarPanel: null,
       claimLoadingIds: [],
       columnSelectorKey: 0,
       // Prefilled so the column selector starts with the defaults when localStorage is empty
@@ -775,9 +775,7 @@ export default {
         createHeaderField('segmentsCount', Translator.trans('segments'), 150),
         createHeaderField('customFieldsCollection', Translator.trans('custom.fields.collection'), 220),
       ],
-      // Applied filter restored from the session, so the filter panel starts with it
       initialFilter: this.getItemFromSessionStorage(`${this.procedureId}:statementListFilter`) ?? {},
-      isFilterOpen: false,
       isFullscreen: false,
       lsKey: {
         // LocalStorage keys
@@ -831,7 +829,7 @@ export default {
     }),
 
     ...mapState('VersionHistorySlidebar', {
-      isSlidebarOpen: 'isOpen',
+      isVersionHistoryOpen: 'isOpen',
       versionHistoryEntity: 'entity',
       versionHistoryReloadKey: 'reloadKey',
     }),
@@ -839,6 +837,14 @@ export default {
     // Number of selected options of the applied filter (groups are no conditions)
     appliedFilterCount () {
       return Object.values(this.getLastAppliedFilterQuery).filter(filter => filter.condition).length
+    },
+
+    isFilterPanelOpen () {
+      return this.activeSlidebarPanel === 'filter'
+    },
+
+    isSlidebarOpen () {
+      return this.activeSlidebarPanel !== null
     },
 
     emptyListMessage () {
@@ -996,15 +1002,6 @@ export default {
 
     storageKeyPagination () {
       return `${this.currentUserId}:${this.procedureId}:paginationStatementList`
-    },
-  },
-
-  watch: {
-    // The slidebar shows either the version history or the filter
-    isSlidebarOpen (isOpen) {
-      if (isOpen) {
-        this.isFilterOpen = false
-      }
     },
   },
 
@@ -1283,8 +1280,11 @@ export default {
     },
 
     closeSlidebar () {
-      this.setIsOpen(false)
-      this.isFilterOpen = false
+      if (this.activeSlidebarPanel === 'versionHistory') {
+        this.setVersionHistoryOpenState(false)
+      }
+
+      this.activeSlidebarPanel = null
     },
 
     // Puts the filter restored from the session into the FilterFlyout store, before the first request reads it
@@ -1302,13 +1302,9 @@ export default {
       this.$refs.listFilterPanel?.resetAllFilters()
     },
 
-    toggleFilterSlidebar () {
-      if (!this.isFilterOpen) {
-        // The slidebar shows either the version history or the filter
-        this.setIsOpen(false)
-      }
-
-      this.isFilterOpen = !this.isFilterOpen
+    openSlidebar (panel) {
+      this.activeSlidebarPanel = panel
+      this.setVersionHistoryOpenState(panel === 'versionHistory')
     },
 
     applySearch (term) {
@@ -1428,6 +1424,10 @@ export default {
           show: true,
         },
       })
+    },
+
+    setVersionHistoryOpenState (isOpen) {
+      this.setIsOpen(isOpen)
     },
 
     storeToggledStatements () {

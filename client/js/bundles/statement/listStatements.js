@@ -37,7 +37,6 @@ const stores = {
 const pageSpecificApi3Modules = {
   Statement: [
     'list',
-    'get',
   ],
 }
 

@@ -9,15 +9,10 @@ All rights reserved
 
 <documentation>
   <!--
-  ListFilterPanel renders one accordion per filter category (e.g. tags, assignee, place, procedure
-  custom fields) in the slidebar of a list (segments list, statement list). Reuses FilterFlyout's
-  checkbox/search content and filter-building logic, but keeps currentQuery/appliedQuery per category
-  so one shared pair of buttons resets/applies all categories at once.
-  The parent controls the visibility via `isActive` and closes the slidebar on `close`.
-  Lists without static filters (`filters` is empty) only show the custom field categories.
-  List specific settings (custom field permission, AND/OR per filter type, ...) live in LIST_FILTER_PANEL_CONFIG,
-  selected via `entity`.
-  Emits `filterApply` and `filterOptions:request`, same payloads as FilterFlyout.
+  `ListFilterPanel` renders an accordion per filter category (e.g. tags, assignee, place, procedure, custom fields) in a list's sidebar (segments or statements).
+   It reuses `FilterFlyout`'s checkbox/search UI and filter logic, but maintains separate `currentQuery`/`appliedQuery` states per category. A shared pair of buttons applies or resets all filters at once.
+   The parent controls visibility via `isActive` and handles closing via `close`. If no static filters are available, only custom field categories are shown.
+   List-specific settings (permissions, AND/OR logic, etc.) are defined in `LIST_FILTER_PANEL_CONFIG` and selected by `entity`.
   -->
 </documentation>
 
@@ -379,7 +374,6 @@ export default {
 
     const getCustomFieldOptions = (field) => field.attributes.options.map((option) => ({ ...option, selected: false }))
 
-    // One category per field with a separate column
     const addSeparateCustomFieldCategory = (field) => {
       const id = getCustomFieldCategoryId(field)
 
@@ -571,7 +565,7 @@ export default {
       const mergedFilter = categories.reduce((acc, category) => ({ ...acc, ...getFilter(category) }), {})
 
       categories.forEach((category) => {
-        category.appliedQuery = structuredClone(category.currentQuery)
+        category.appliedQuery = [...category.currentQuery]
       })
 
       /*
@@ -614,7 +608,7 @@ export default {
     // Sync the local view to the applied state after the store discards unapplied changes
     const resetCategoryView = (category) => {
       resetSearch(category)
-      category.currentQuery = structuredClone(category.appliedQuery)
+      category.currentQuery = [...category.appliedQuery]
       setIsExpanded({ categoryId: category.id, isExpanded: false })
     }
 
@@ -692,8 +686,8 @@ export default {
           () => store.getters['FilterFlyout/getInitialFlyoutFilterIdsByCategoryId'](category.id),
           (newIds, oldIds) => {
             if (newIds && JSON.stringify(newIds) !== JSON.stringify(oldIds)) {
-              category.currentQuery = structuredClone(newIds)
-              category.appliedQuery = structuredClone(newIds)
+              category.currentQuery = [...newIds]
+              category.appliedQuery = [...newIds]
             }
           },
           { deep: true },
@@ -745,8 +739,8 @@ export default {
       categories.forEach((category) => {
         const matchingFilterIds = filtersByPath[category.path] || []
 
-        category.currentQuery = structuredClone(matchingFilterIds)
-        category.appliedQuery = structuredClone(matchingFilterIds)
+        category.currentQuery = [...matchingFilterIds]
+        category.appliedQuery = [...matchingFilterIds]
       })
     }
 
