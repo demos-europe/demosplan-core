@@ -123,6 +123,7 @@
             authUsersOptions,
             handleAutoSwitchPhaseUpdate,
             interfaceCharLimits,
+            isInterfaceAddonLoaded,
             selectAllAuthUsers,
             setInterfaceAddonLoaded,
             setInterfaceWarningModalRef,
@@ -432,11 +433,20 @@
                                             <label class="inline-block u-mb-0" for="counter_oeb_desc_input">
                                                 {{ "procedure.description.public"|trans }}
                                             </label>
-                                            {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
-                                                helpText: 'text.procedure.description.wizard'|trans,
-                                                cssClasses:'mb-1',
-                                                showPlainHint: true
-                                            } %}
+                                            <template v-if="isInterfaceAddonLoaded">
+                                                {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                    helpText: 'text.procedure.description.wizard.interface'|trans,
+                                                    cssClasses:'mb-1',
+                                                    showPlainHint: true
+                                                } %}
+                                            </template>
+                                            <template v-else>
+                                                {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                    helpText: 'text.procedure.description.wizard'|trans,
+                                                    cssClasses:'mb-1',
+                                                    showPlainHint: true
+                                                } %}
+                                            </template>
 
                                             <dp-editor
                                                 id="counter_oeb_desc_input"
@@ -444,7 +454,7 @@
                                                 data-cy="procedureInfo:procedureDescriptionPublic"
                                                 data-dp-validate-error-fieldname="{{ 'procedure.description.public'|trans }}"
                                                 :toolbar-items="{ linkButton: true, listButtons: false }"
-                                                :maxlength="interfaceCharLimits.externalDesc"
+                                                :maxlength="10000"
                                                 value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
                                             </dp-editor>
                                         </div>

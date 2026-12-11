@@ -33,6 +33,8 @@ class FileExtension extends ExtensionBase
         FileService $fileService,
         #[Autowire('%upload_chunk_size%')]
         private readonly int|string $uploadChunkSize = 'Infinity',
+        #[Autowire('%tus_max_upload_size%')]
+        private readonly int $tusMaxUploadSize = 0,
     ) {
         parent::__construct($container);
         $this->fileService = $fileService;
@@ -162,9 +164,8 @@ class FileExtension extends ExtensionBase
     ) {
         $elementId = $fieldName.'-'.str_replace('.', '', uniqid('', true));
 
-        // Do not allow to pass a value higher that the value found in php.ini
-        $maxFileSizeFromPhpIni = $this->convertPhpiniShorthandvaluesToBytes(ini_get('upload_max_filesize'));
-        $maxFileSize = $maxFileSize > 0 ? min($maxFileSize, $maxFileSizeFromPhpIni) : $maxFileSizeFromPhpIni;
+        $serverLimit = $this->getServerUploadLimit();
+        $maxFileSize = $maxFileSize > 0 ? min($maxFileSize, $serverLimit) : $serverLimit;
 
         $data = [
             'element_id'              => $elementId,
@@ -185,5 +186,15 @@ class FileExtension extends ExtensionBase
         ];
 
         return $this->twig->render('@DemosPlanCore/Extension/fileupload.html.twig', $data);
+    }
+
+    /**
+     * Uploads go through tus, so its limit applies in addition to php.ini.
+     */
+    public function getServerUploadLimit(): int
+    {
+        $phpIniLimit = (int) $this->convertPhpiniShorthandvaluesToBytes(ini_get('upload_max_filesize'));
+
+        return $this->tusMaxUploadSize > 0 ? min($phpIniLimit, $this->tusMaxUploadSize) : $phpIniLimit;
     }
 }
