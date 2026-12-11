@@ -230,8 +230,8 @@
               </span>
             </template>
             <template v-slot:externId="rowData">
-              <!-- Negative margins align the id with the column header; the gap keeps the id and unlock buttons from being clicked by mistake -->
-              <div class="flex items-center gap-1 whitespace-nowrap">
+              <!-- Negative margins align the id with the column header -->
+              <div class="flex items-center whitespace-nowrap">
                 <dp-popover
                   v-if="statementsObject[rowData.relationships?.parentStatement?.data?.id]"
                   :aria-label="`#${rowData.attributes.externId} ${Translator.trans('details.show')}`"
