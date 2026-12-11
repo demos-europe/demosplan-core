@@ -76,6 +76,17 @@
 - The procedure protocol PDF has a proper document title
 - The Keycloak role Datenerfassung is mapped to the data input role
 
+## v4.69.4 (2026-12-11)
+- Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
+
+## v4.69.3 (2026-12-08)
+- Text inserted from a recommendation tab now appears in the segment editor right away, not only after saving
+- Large file uploads are sent in chunks of `UPLOAD_CHUNK_SIZE` bytes (default 100 MiB) instead of a single request: the planning document zip import, statement attachments and every upload using the Twig `fileupload()` helper
+- The file reference of a planning document can hold up to 1024 characters (was 256); a document that is still too long is reported as not importable instead of aborting the import with a technical error (ado-58855)
+
+## v4.69.2 (2026-12-07)
+- Security dependency updates
+
 ## v4.69.1 (2026-11-19)
 - Security update: PHP 8.4.28 and nginx 1.30.7
 
