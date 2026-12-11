@@ -63,7 +63,7 @@
                             :multiple="true"
                             :options="agencies"
                             track-by="id"
-                            @input="sortSelected('Agencies')">
+                            @update:model-value="sortSelected('Agencies')">
                             <template v-slot:option="{ props }">
                                 {% verbatim %}{{ props.option.name }}{% endverbatim %}
                             </template>
@@ -95,7 +95,7 @@
                             :options="authUsers"
                             :selection-controls="true"
                             track-by="id"
-                            @input="sortSelected('AuthUsers')"
+                            @update:model-value="sortSelected('AuthUsers')"
                             @selectAll="selectAllAuthUsers"
                             @deselectAll="unselectAllAuthUsers">
                             <template v-slot:option="{ props }">
