@@ -13,6 +13,7 @@ namespace demosplan\DemosPlanCoreBundle\Command;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocument;
 use demosplan\DemosPlanCoreBundle\Entity\File;
+use demosplan\DemosPlanCoreBundle\Entity\News\News;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -30,7 +31,7 @@ use Throwable;
 
 #[AsCommand(
     name: 'dplan:files:fix-procedure-mismatches',
-    description: 'Find and (with --apply) fix _elements/_single_doc references pointing at files owned by a different procedure. Dry-run by default.',
+    description: 'Find and (with --apply) fix _elements/_single_doc/_news references pointing at files owned by a different procedure. Dry-run by default.',
 )]
 class FixProcedureFileMismatchesCommand extends CoreCommand
 {
@@ -90,41 +91,38 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
 
         $io->title('Procedure/file mismatch '.($apply ? 'fix' : 'audit (dry-run)'));
 
-        $elementIds = $this->findMismatchedReferenceIds(
-            '_elements',
-            '_e_id',
-            '_e_file',
-            '_e_deleted',
-            $procedureId,
-            $includeDeleted,
-            $limit
-        );
-        $singleDocIds = $this->findMismatchedReferenceIds(
-            '_single_doc',
-            '_sd_id',
-            '_sd_document',
-            '_sd_deleted',
-            $procedureId,
-            $includeDeleted,
-            $limit
-        );
+        $targets = $this->getReferenceTargets();
+        $idsByTarget = [];
+        foreach ($targets as $label => $target) {
+            $idsByTarget[$label] = $this->findMismatchedReferenceIds(
+                $target['table'],
+                $target['idColumn'],
+                $target['fileColumn'],
+                $target['deletedColumn'],
+                $procedureId,
+                $includeDeleted,
+                $limit
+            );
+        }
 
         $io->section('Discovery');
         $io->table(
             ['Reference table', 'Broken references'],
-            [
-                ['_elements', count($elementIds)],
-                ['_single_doc', count($singleDocIds)],
-            ]
+            array_map(
+                static fn (string $label, array $ids): array => [$label, count($ids)],
+                array_keys($idsByTarget),
+                $idsByTarget
+            )
         );
 
-        if ([] === $elementIds && [] === $singleDocIds) {
+        $total = array_sum(array_map(count(...), $idsByTarget));
+        if (0 === $total) {
             $io->success('Nothing to fix.');
 
             return Command::SUCCESS;
         }
 
-        $this->reportByOwningProcedure($io, $elementIds, $singleDocIds);
+        $this->reportByOwningProcedure($io, $targets, $idsByTarget);
 
         if (!$apply) {
             $io->note('Dry-run only. No changes made. Re-run with --apply to fix.');
@@ -132,33 +130,29 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
             return Command::SUCCESS;
         }
 
-        if ($input->isInteractive() && !$io->confirm(
-            sprintf(
-                'About to fix %d _elements and %d _single_doc references. Continue?',
-                count($elementIds),
-                count($singleDocIds)
-            ),
-            false
-        )) {
+        if ($input->isInteractive() && !$io->confirm(sprintf('About to fix %d references. Continue?', $total), false)) {
             $io->warning('Aborted.');
 
             return Command::SUCCESS;
         }
 
         $io->section('Applying fixes');
-        $elementsResult = $this->applyFixes($io, $elementIds, fn (string $id): string => $this->fixElement($id));
-        $singleDocsResult = $this->applyFixes($io, $singleDocIds, fn (string $id): string => $this->fixSingleDoc($id));
+        $results = [];
+        foreach ($targets as $label => $target) {
+            $results[$label] = $this->applyFixes($io, $idsByTarget[$label], $target['fix']);
+        }
 
         $io->section('Summary');
         $io->table(
             ['Reference table', 'Fixed', 'Skipped (file missing)', 'Errors'],
-            [
-                ['_elements',   $elementsResult['fixed'],   $elementsResult['skipped'],   $elementsResult['errors']],
-                ['_single_doc', $singleDocsResult['fixed'], $singleDocsResult['skipped'], $singleDocsResult['errors']],
-            ]
+            array_map(
+                static fn (string $label, array $result): array => [$label, $result['fixed'], $result['skipped'], $result['errors']],
+                array_keys($results),
+                $results
+            )
         );
 
-        if ($elementsResult['errors'] > 0 || $singleDocsResult['errors'] > 0) {
+        if (array_sum(array_column($results, 'errors')) > 0) {
             $io->warning('Completed with errors. Inspect the log for details.');
 
             return Command::FAILURE;
@@ -167,6 +161,43 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
         $io->success('Done.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @return array<string, array{table: string, idColumn: string, fileColumn: string, deletedColumn: string, fix: callable(string): string}>
+     */
+    private function getReferenceTargets(): array
+    {
+        return [
+            '_elements' => [
+                'table'         => '_elements',
+                'idColumn'      => '_e_id',
+                'fileColumn'    => '_e_file',
+                'deletedColumn' => '_e_deleted',
+                'fix'           => fn (string $id): string => $this->fixElement($id),
+            ],
+            '_single_doc' => [
+                'table'         => '_single_doc',
+                'idColumn'      => '_sd_id',
+                'fileColumn'    => '_sd_document',
+                'deletedColumn' => '_sd_deleted',
+                'fix'           => fn (string $id): string => $this->fixSingleDoc($id),
+            ],
+            '_news._n_pdf' => [
+                'table'         => '_news',
+                'idColumn'      => '_n_id',
+                'fileColumn'    => '_n_pdf',
+                'deletedColumn' => '_n_deleted',
+                'fix'           => fn (string $id): string => $this->fixNewsFile($id, 'pdf'),
+            ],
+            '_news._n_picture' => [
+                'table'         => '_news',
+                'idColumn'      => '_n_id',
+                'fileColumn'    => '_n_picture',
+                'deletedColumn' => '_n_deleted',
+                'fix'           => fn (string $id): string => $this->fixNewsFile($id, 'picture'),
+            ],
+        ];
     }
 
     /**
@@ -224,24 +255,29 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
     }
 
     /**
-     * @param list<string> $elementIds
-     * @param list<string> $singleDocIds
+     * @param array<string, array{table: string, idColumn: string}> $targets
+     * @param array<string, list<string>>                           $idsByTarget
      */
-    private function reportByOwningProcedure(SymfonyStyle $io, array $elementIds, array $singleDocIds): void
+    private function reportByOwningProcedure(SymfonyStyle $io, array $targets, array $idsByTarget): void
     {
         $unionParts = [];
         $params = [];
         $types = [];
 
-        if ([] !== $elementIds) {
-            $unionParts[] = 'SELECT _p_id, COUNT(*) AS cnt FROM _elements WHERE _e_id IN (:eids) GROUP BY _p_id';
-            $params['eids'] = $elementIds;
-            $types['eids'] = ArrayParameterType::STRING;
-        }
-        if ([] !== $singleDocIds) {
-            $unionParts[] = 'SELECT _p_id, COUNT(*) AS cnt FROM _single_doc WHERE _sd_id IN (:sdids) GROUP BY _p_id';
-            $params['sdids'] = $singleDocIds;
-            $types['sdids'] = ArrayParameterType::STRING;
+        $i = 0;
+        foreach ($idsByTarget as $label => $ids) {
+            if ([] === $ids) {
+                continue;
+            }
+            $param = 'ids'.$i++;
+            $unionParts[] = sprintf(
+                'SELECT _p_id, COUNT(*) AS cnt FROM %s WHERE %s IN (:%s) GROUP BY _p_id',
+                $targets[$label]['table'],
+                $targets[$label]['idColumn'],
+                $param
+            );
+            $params[$param] = $ids;
+            $types[$param] = ArrayParameterType::STRING;
         }
         if ([] === $unionParts) {
             return;
@@ -361,6 +397,34 @@ class FixProcedureFileMismatchesCommand extends CoreCommand
         }
 
         $singleDoc->setDocument($newFile->getFileString());
+
+        return self::OUTCOME_FIXED;
+    }
+
+    private function fixNewsFile(string $id, string $field): string
+    {
+        $news = $this->entityManager->find(News::class, $id);
+        if (!$news instanceof News) {
+            throw new RuntimeException(sprintf('News %s not found', $id));
+        }
+
+        $oldFile = 'pdf' === $field ? $news->getPdf() : $news->getPicture();
+        $newFile = $this->fileService->createCopyOfFile($oldFile, $news->getPId());
+        if (null === $newFile) {
+            $this->logger->warning('Skipped news — source file missing', [
+                '_n_id'   => $id,
+                'field'   => $field,
+                'oldFile' => $oldFile,
+            ]);
+
+            return self::OUTCOME_SKIPPED;
+        }
+
+        if ('pdf' === $field) {
+            $news->setPdf($newFile->getFileString());
+        } else {
+            $news->setPicture($newFile->getFileString());
+        }
 
         return self::OUTCOME_FIXED;
     }

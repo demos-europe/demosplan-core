@@ -10,6 +10,8 @@
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
   phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
 - The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
 
 ## v4.76.0 (2026-12-08)
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
