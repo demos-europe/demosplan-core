@@ -57,7 +57,7 @@
                 {{ translations.changed_warning|wysiwyg }}
             </p>
 
-            <form action="{{ path('DemosPlan_user_login_osi_legacy', {'Token': templateVars.lastUsername|default, 'TokenTest': templateVars.lastUsername|default, 'project': 'bobhh'}) }}" method="post">
+            <form action="{{ path('DemosPlan_user_login_osi_legacy', {'Token': templateVars.lastUsername|default, 'TokenTest': templateVars.lastUsername|default}) }}" method="post">
                 {{ include('@DemosPlanCore/DemosPlanCore/includes/csrf.html.twig') }}
 
                 <h3 class="u-mt-2 u-mb-0_75">{{ translations.changed_question }}</h3>

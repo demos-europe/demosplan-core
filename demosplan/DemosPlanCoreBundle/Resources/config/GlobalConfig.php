@@ -483,15 +483,6 @@ class GlobalConfig implements GlobalConfigInterface
      */
     protected $procedureUserRestrictedAccess = false;
 
-    // Bobhh
-    /** @var string */
-    protected $lgvPlisBaseUrl;
-    /** @var string */
-    protected $lgvXplanboxBaseUrl;
-    /** @var string */
-    protected $gatewayURLintern;
-    // End Bobhh
-
     // Robobsh
     /** @var string */
     protected $geoWfsStatementLinien;
@@ -542,11 +533,6 @@ class GlobalConfig implements GlobalConfigInterface
      * @var bool
      */
     private $mapEnableWmtsExport;
-
-    /**
-     * @var string
-     */
-    private $xPlanLayerBaseUrl;
 
     /**
      * @var bool
@@ -742,12 +728,6 @@ class GlobalConfig implements GlobalConfigInterface
         $this->roleGroupsFaqVisibility = $parameterBag->get('role_groups_faq_visibility');
 
         // project specific params
-
-        // Bobhh
-        $this->lgvPlisBaseUrl = $parameterBag->get('lgv_plis_base_url');
-        $this->lgvXplanboxBaseUrl = $parameterBag->get('lgv_xplanbox_base_url');
-        $this->xPlanLayerBaseUrl = $parameterBag->get('xplan_layer_base_url');
-        $this->gatewayURLintern = $parameterBag->get('gateway_url_intern');
 
         // Robobsh
         $this->geoWfsStatementLinien = $parameterBag->get('geo_wfs_statement_linien');
@@ -1440,26 +1420,6 @@ class GlobalConfig implements GlobalConfigInterface
     public function isProdMode(): bool
     {
         return 'prod' === $this->getKernelEnvironment();
-    }
-
-    public function getLgvPlisBaseUrl(): string
-    {
-        return $this->lgvPlisBaseUrl;
-    }
-
-    public function getLgvXplanboxBaseUrl(): string
-    {
-        return $this->lgvXplanboxBaseUrl;
-    }
-
-    public function getXPlanLayerBaseUrl(): string
-    {
-        return $this->xPlanLayerBaseUrl;
-    }
-
-    public function getGatewayURLintern(): string
-    {
-        return $this->gatewayURLintern;
     }
 
     public function getGeoWfsStatementLinien(): string
