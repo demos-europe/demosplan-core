@@ -8,11 +8,14 @@
 </license>
 
 <template>
-  <div class="c-statement-meta-tooltip flow-root">
-    <div v-if="isSegmentWithPlace || isSegmentWithAssignee">
-      <div class="weight--bold u-pb-0_5 u-pl-0">
+  <div class="w-[480px] max-w-full">
+    <div
+      v-if="hasSegmentSection"
+      class="p-3"
+    >
+      <p class="mb-1 font-semibold">
         {{ Translator.trans('segment') }} {{ segment.attributes.externId }}
-      </div>
+      </p>
       <dl class="mb-0 grid [&>dd]:ml-0 grid-cols-[2fr_3fr] gap-x-3 gap-y-0.5">
         <template v-if="isSegmentWithPlace">
           <dt class="text-muted">
@@ -33,19 +36,9 @@
       class="p-3"
       :class="{ 'border-t border-neutral-light-3': hasSegmentSection }"
     >
-      <div class="mb-1 flex items-start justify-between gap-2">
-        <p class="mb-0 font-semibold">
-          {{ Translator.trans('statement') }}
-        </p>
-        <button
-          v-if="toggleButton && !hasSegmentSection"
-          class="btn--blank o-link--default"
-          data-cy="pinInformation"
-          @click="$emit('toggle')"
-        >
-          {{ Translator.trans('information.pin') }}
-        </button>
-      </div>
+      <p class="mb-1 font-semibold">
+        {{ Translator.trans('statement') }}
+      </p>
 
       <statement-meta-data
         :statement="statement"
