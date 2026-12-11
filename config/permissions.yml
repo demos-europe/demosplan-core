@@ -308,12 +308,6 @@ area_manage_departments:
     label: 'manage departments page'
     loginRequired: true
     parent: area_manage
-area_manage_mastertoeblist:
-    description: 'Displays a page to manage the Mastertöb-List'
-    expose: true
-    label: 'manage Mastertöbliste page'
-    loginRequired: true
-    parent: area_manage
 area_manage_orgadata:
     description: 'allows the user to edit the data for its own organisation'
     label: 'edit data for its own organisation'
@@ -354,10 +348,6 @@ area_map_participation_area:
     expose: true
     label: 'Planzeichnung in der Beteiligungsebene'
     loginRequired: false
-area_merge_mastertoeblist:
-    description: 'Shows a page to merge the mastertöb-list into organisation'
-    label: 'page to merge Mastertöblist in organisations'
-    loginRequired: true
 area_mydata:
     description: 'displays the personal data page for the user'
     label: 'my data page'
@@ -457,10 +447,6 @@ area_public_participation:
     expose: true
     label: 'public participation area'
     loginRequired: false
-area_report_mastertoeblist:
-    description: 'Displays a page with the changes (report) of the master töb list'
-    label: 'Master-TöB-List report'
-    loginRequired: true
 area_report_invitable_institutionlistchanges:
     label: 'Anzeige in der Liste der teilnehmenden Institutionen'
     description: 'Zeige die Institution in der Liste der teilnehmenden Institutionen an'
@@ -587,13 +573,6 @@ area_terms_of_use:
     expose: true
     label: 'Permission to enable a terms of use page'
     loginRequired: false
-area_use_mastertoeblist:
-    description: |-
-        This is related to "area_manage_mastertoeblist". If the user has no admin permissions,
-        they can only use the mastertöbList, and not edit
-    expose: true
-    label: 'use Mastertöbliste'
-    loginRequired: true
 feature_2fa:
     expose: true
     label: 'Allow two-factor authentication'
@@ -747,11 +726,6 @@ feature_alternative_newsletter:
     expose: false
     label: 'Usage of an external service to provide newsletters instead of the internal one.'
     loginRequired: false
-feature_assessmenttable_special_sorting:
-    description: 'Introduces a special (nested) sort type of assessment table for HH to be used for presentations/discussions with authorities (politicians).'
-    label: 'Special sort type for HH'
-    loginRequired: true
-    parent: feature_assessmenttable
 feature_assessmenttable_export:
     label: 'Gibt an ob aus der Abwägungstabelle exportiert (Word, PDF, Drucken, ...) werden kann, oder nicht'
     loginRequired: true
@@ -1271,19 +1245,6 @@ feature_json_rpc_post:
     expose: true
     label: 'Allows accessing the generic JSON:RPC post action.'
     loginRequired: false
-feature_keep_street_on_anonymize:
-    description: |-
-        In some cases it is considered sufficient to keep the street name when the GDPR consent of a statement is
-        revoked and thus the statement data being anonymized (assuming the street number will be removed).
-        A special case are street names without a street number/(an empty street number field). These are either
-        A) old data, where the user had only one field to enter the street name and street number and thus the
-        street number field is now emtpy or B) an adress with a street name but no street number. In both cases
-        the street name will be anonymized if the street number field is empty, even if this permission
-        is enabled to not jeapardize the anomyzation.
-    expose: false
-    label: 'If enabled the street will not be anonymized.'
-    loginRequired: false
-    parent: feature_statement_gdpr_consent
 feature_layer_groups_alternate_visibility:
     description: |-
         Activate feature to show only layers from one category simultaneously.
@@ -1428,10 +1389,6 @@ feature_map_wmts:
     label: 'Nutze WMTS in der Karte'
     loginRequired: true
     parent: area_map_participation_area
-feature_mastertoeblist:
-    description: 'If enabled the user has the masterToeb as existing Orga to select predefined Töbs from the Gateway'
-    label: 'activate Mastertöbliste'
-    loginRequired: true
 feature_new_statement:
     expose: true
     label: 'Stell. verfassen'
@@ -1781,11 +1738,6 @@ feature_procedure_export_include_segments:
     expose: false
     label: 'Procedure export with segments'
     loginRequired: true
-feature_procedure_external_desc_crop:
-    description: 'Crop external procedure description'
-    label: 'Crop external procedure description'
-    loginRequired: false
-    parent: area_main_procedures
 feature_procedure_filter_any:
     description: 'Enables filtering the procedure list in public_index.'
     label: 'May use filter in procedure list'
@@ -2837,9 +2789,6 @@ feature_spellcheck:
     expose: true
     label: 'Enables spellcheck via LanguageTool'
     loginRequired: false
-feature_switchorga:
-    label: 'Organisation Fachplanung und Institution wechseln'
-    loginRequired: true
 feature_tag_default_assignee:
     description: |-
         Allows linking a default assignee to a tag. The assignee can be managed in the tag
@@ -2859,15 +2808,6 @@ feature_use_data_input_orga:
     description: 'Enable possibility to input statements for helping orgas'
     label: 'Are helping data input orgas enabled in this project?'
     loginRequired: false
-feature_use_plis:
-    description: 'Fetch procedure bounding box from external service plis'
-    expose: true
-    label: 'Fetch procedure bounding box from external service plis'
-    loginRequired: true
-feature_use_xplanbox:
-    description: 'Fetch procedure bounding box from external service xplanbo'
-    label: 'Fetch procedure bounding box from external service xplanbox'
-    loginRequired: true
 feature_user_add:
     description: 'allows the user to create a new user'
     expose: true
@@ -2896,11 +2836,6 @@ feature_user_list:
     label: 'fetch users from the API route.'
     loginRequired: true
 # Only needed for user list in one specific project
-feature_user_list_extended:
-    description: 'Allows the current user to fetch an extended list of users the current user is allowed to see from the JSON:API route.'
-    expose: true
-    label: 'fetch extended list of users from the API route.'
-    loginRequired: true
 feature_xplan_defaultlayers:
     label: 'Benutze vordefinierte XPlanLayer'
     expose: true

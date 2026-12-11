@@ -168,7 +168,6 @@ class ProcedureToLegacyConverter
             'organisationIds'                       => $nonPlanningOfficeOrganisationIds,
             'planningOffices'                       => $planningOfficeOrganisations,
             'planningOfficesIds'                    => $planningOfficeIds,
-            'plisId'                                => $procedure->getPlisId(),
             'procedureBehaviorDefinition'           => $procedure->getProcedureBehaviorDefinition(),
             'procedureCategories'                   => $procedure->getProcedureCategories(),
             'procedureType'                         => $procedure->getProcedureType(),

@@ -1,6 +1,4 @@
 
-    {% set hasOrgaSwitcher = hasPermission('feature_switchorga') and currentUser.hasTwinUser %}
-
     {% if currentUser.loggedin %}
 
         {# loggedin state of userbox #}
@@ -15,26 +13,10 @@
                 aria-haspopup="true"
                 data-cy="currentUser">
 
-                {# if OrgaSwitcher user is a toeb, indicate with different color #}
                 {%  block loggedInCurrentUser %}
-                    <span class="{{ 'c-flyout__trigger-inner'|prefixClass }} {{ hasOrgaSwitcher and hasPermission('role_participant') ? 'color-highlight'|prefixClass : '' }}" data-extern-dataport="userMenuTrigger">
-
-                        {% if hasOrgaSwitcher %} {# if there are two sessions, indicate this by appending another icon to trigger. #}
-
-                            {# if OrgaSwitcher user is a toeb, additionally indicate with different user icon #}
-                            <i class="{{ 'fa u-mr-0_125'|prefixClass }} {{ hasPermission('role_participant') ? 'fa-user-circle-o'|prefixClass : 'fa-user'|prefixClass }}" aria-hidden="true"></i>
-
-                            {{ currentUser.firstname }} {{ currentUser.lastname }}
-                            <i class="{{ 'fa fa-exchange u-ml-0_125'|prefixClass }}" aria-hidden="true"></i>
-
-                        {% else %}
-
-                            {# this is what normal users see #}
-                            <i class="{{ 'fa fa-user u-mr-0_125'|prefixClass }}" aria-hidden="true"></i>
-                            {{ currentUser.firstname }} {{ currentUser.lastname }}
-
-                        {% endif %}
-
+                    <span class="{{ 'c-flyout__trigger-inner'|prefixClass }}" data-extern-dataport="userMenuTrigger">
+                        <i class="{{ 'fa fa-user u-mr-0_125'|prefixClass }}" aria-hidden="true"></i>
+                        {{ currentUser.firstname }} {{ currentUser.lastname }}
                     </span>
                 {%  endblock loggedInCurrentUser %}
             </a>
@@ -204,23 +186,10 @@
                     </a>
                 {% endif %}
 
-                {# allow user to switch between two sessions - bobhh permission #}
-                {% if hasOrgaSwitcher %}
-                    <a
-                        class="{{ 'c-flyout__item c-flyout__item--btn u-mt-0_5 flow-root'|prefixClass }}"
-                        href="{{ path('DemosPlan_user_switch_orga') }}"
-                        data-actionmenu-menuitem>
-                        <i class="{{ 'fa fa-exchange float-left u-mt-0_125'|prefixClass }}" aria-hidden="true"></i>
-                        <span class="{{ 'block u-ml'|prefixClass }}">
-                            {{- "organisation.switch"|trans -}}
-                        </span>
-                    </a>
-                {% endif %}
-
                 {# logout button #}
                 {% block logoutButton %}
                     <a
-                        class="{{ 'c-flyout__item c-flyout__item--btn flow-root'|prefixClass }} {{ hasOrgaSwitcher ? '' : ' u-mt-0_5'|prefixClass }}"
+                        class="{{ 'c-flyout__item c-flyout__item--btn flow-root'|prefixClass }} {{ 'u-mt-0_5'|prefixClass }}"
                         data-actionmenu-menuitem
                         data-extern-dataport="logout"
                         data-cy="logout"

@@ -392,7 +392,6 @@ fos_elastica:
                 publicVerified: {type: keyword, index: false}
                 publicVerifiedTranslation: {type: keyword, index: false}
                 priority: {type: keyword, index: true}
-                prioritySort: {type: keyword, index: true}
                 elementId: {type: keyword, index: true}
                 elementTitle:
                     type: text

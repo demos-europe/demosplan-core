@@ -35,15 +35,14 @@
     {% set subnav = [
         {
             current: true,
-            href: path('DemosPlan_user_mastertoeblist_report'),
-            label: 'invitable_institution.master.report',
-            feature: 'area_report_mastertoeblist',
+            href: path('DemosPlan_user_list'),
+            label: 'user.administrate',
+            feature: 'area_manage_users'
         },
         {
-            href: path('DemosPlan_user_mastertoeblist_merge'),
-            label: 'invitable_institution.master.merge'|trans,
-            feature: 'area_merge_mastertoeblist',
-            icon: 'fa-bomb'
+            href: path('DemosPlan_orga_list'),
+            label: 'organisations.administer',
+            feature: 'area_manage_orgas'
         }
     ]|filter(item => item.feature is not defined or hasPermission(item.feature)) %}
 

@@ -100,34 +100,6 @@
       </dp-multiselect>
     </div>
 
-    <!-- Bob-HH displays an additional hint regarding user data. -->
-    <!-- @improve T18818 -->
-    <div
-      v-if="isBobHH"
-      class="layout__item w-full -mt-3"
-    >
-      <dp-inline-notification
-        v-if="currentRole === '0'"
-        :message="Translator.trans('statement.citizen.assessment.table.print')"
-        class="mb-3"
-        type="info"
-      />
-
-      <dp-inline-notification
-        v-if="currentRole === '1'"
-        :message="Translator.trans('statement.invitable_institution.assessment.table.print')"
-        class="mb-3"
-        type="info"
-      />
-
-      <dp-inline-notification
-        v-if="currentRole === '1' && !submitter.entityId"
-        :message="institutionNotificationText"
-        class="mb-3"
-        type="warning"
-      />
-    </div>
-
     <!-- Hidden field to pass the selected institution's organisation ID -->
     <input
       type="hidden"
@@ -135,7 +107,7 @@
       :value="selectedOrgaId"
     >
 
-    <!-- User fields that are specific to institutions: orga, department. These fields shall not be changeable in Bob-HH, but visible and present to submit their values when filled by autoFill function -->
+    <!-- User fields that are specific to institutions: orga, department -->
     <template
       v-if="hasPermission('feature_institution_participation') && currentRole === '1' && (hasPermission('field_statement_meta_orga_name') || hasPermission('field_statement_meta_orga_department_name')) && participationGuestOnly === false"
     >
@@ -149,7 +121,6 @@
           text: Translator.trans('invitable_institution')
         }"
         name="r_orga_name"
-        :readonly="isBobHH"
         :required="true"
       /><!--
    --><dp-input
@@ -162,7 +133,6 @@
           text: translateFieldLabel({ field: 'department', label: 'department' })
         }"
         name="r_orga_department_name"
-        :readonly="isBobHH"
       />
     </template>
 
@@ -184,7 +154,7 @@
 </template>
 
 <script>
-import { CleanHtml, DpContextualHelp, DpInlineNotification, DpInput, DpMultiselect, hasOwnProp } from '@demos-europe/demosplan-ui'
+import { CleanHtml, DpContextualHelp, DpInput, DpMultiselect, hasOwnProp } from '@demos-europe/demosplan-ui'
 
 const emptySubmitterData = {
   city: '',
@@ -202,7 +172,6 @@ export default {
 
   components: {
     DpContextualHelp,
-    DpInlineNotification,
     DpInput,
     DpMultiselect,
   },
@@ -436,22 +405,6 @@ export default {
     //  Shortcut for permission checks for citizen select
     hasCitizenSelect () {
       return hasPermission('feature_statement_create_autofill_submitter_citizens')
-    },
-
-    // Notification message guiding the user to add or select an institution
-    institutionNotificationText () {
-      if (this.currentListIsEmpty) {
-        return Translator.trans('institution.add', {
-          href: Routing.generate('DemosPlan_procedure_member_index', { procedure: this.procedureId }),
-        })
-      }
-
-      return Translator.trans('institution.select')
-    },
-
-    //  Shortcut to check project name
-    isBobHH () {
-      return PROJECT && PROJECT === 'bobhh'
     },
 
     //  These are the options of the select, as filtered by the currently selected `r_roles`-radio

@@ -42,7 +42,6 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const GROUP_PARAGRAPH = 'paragraph';
     final public const GROUP_ELEMENT = 'element';
     final public const GROUP_STATEMENT = 'statement';
-    final public const GROUP_MASTER_PUBLIC_AGENCY = 'mastertoeb';
     final public const GROUP_ORGA = 'orga';
     final public const GROUP_USER = 'user';
 
@@ -75,7 +74,6 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const IDENTIFIER_TYPE_PROCEDURE_PHASE_DEFINITION = 'procedurePhaseDefinition';
     final public const IDENTIFIER_TYPE_STATEMENT = 'statement';
     final public const IDENTIFIER_TYPE_FINAL_MAIL = 'finalMail';
-    final public const IDENTIFIER_TYPE_MASTER_PUBLIC_AGENCY = 'masterToeb';
     final public const IDENTIFIER_TYPE_ORGANISATION = 'orga';
     final public const IDENTIFIER_TYPE_USER = 'user';
 

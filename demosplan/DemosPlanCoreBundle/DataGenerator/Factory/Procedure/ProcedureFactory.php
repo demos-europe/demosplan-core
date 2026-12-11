@@ -54,7 +54,6 @@ class ProcedureFactory extends PersistentObjectFactory
             'municipalCode'                         => self::faker()->countryCode(),
             'name'                                  => 'default Procedure',
             'orgaName'                              => self::faker()->company(),
-            'plisId'                                => self::faker()->uuid(),
             'publicParticipation'                   => true,
             'publicParticipationContact'            => self::faker()->text(255),
             'publicParticipationPublicationEnabled' => false,

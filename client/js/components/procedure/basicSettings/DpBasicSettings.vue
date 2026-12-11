@@ -229,7 +229,6 @@ export default {
        */
       extraFieldsPayload: null,
       isInterfaceAddonLoaded: false,
-      isLoadingPlisData: false,
     }
   },
 

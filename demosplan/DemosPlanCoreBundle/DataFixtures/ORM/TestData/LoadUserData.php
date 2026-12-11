@@ -15,7 +15,6 @@ use demosplan\DemosPlanCoreBundle\Entity\Slug;
 use demosplan\DemosPlanCoreBundle\Entity\User\Address;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
-use demosplan\DemosPlanCoreBundle\Entity\User\MasterToeb;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
@@ -1142,8 +1141,6 @@ class LoadUserData extends TestFixture
         $manager->persist($orga9);
 
         $orga10 = new Orga();
-        $masterToeb = new MasterToeb();
-        $masterToeb->setOrga($orga10);
         $orga10->setName('Functional Test MastertToeb Orga');
         $orga10->addCustomerAndOrgaType($customer, $orgaType);
         $orga10->setShowname(true);
@@ -1155,7 +1152,6 @@ class LoadUserData extends TestFixture
         $orga10->addUser($this->getReference(self::TEST_USER_2_PLANNER_ADMIN));
         $orga10->addDepartment($this->getReference('testDepartmentMasterToeb'));
         $manager->persist($orga10);
-        $manager->persist($masterToeb);
 
         $orga11 = new Orga();
         $orga11->setName('Behörde für Stadtentwicklung und Wohnen');
@@ -1192,7 +1188,6 @@ class LoadUserData extends TestFixture
         $this->setReference('deletedOrga', $orga7);
         $this->setReference(self::DATA_INPUT_ORGA, $orga8);
         $this->setReference('dataInputOrga2', $orga9);
-        $this->setReference('orgaWithMasterToeb', $orga10);
         $this->setReference(self::TEST_ORGA_WITH_REJECTED_ORGA_TYPE, $orga12);
 
         $anonymousUser = new User();
