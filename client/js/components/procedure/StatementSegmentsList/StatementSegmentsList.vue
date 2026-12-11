@@ -506,7 +506,7 @@ export default {
 
     // This statement is the group's head (the cluster statement itself), not one of its members
     isCluster () {
-      return Boolean(this.statement?.attributes?.isCluster)
+      return hasPermission('feature_statement_cluster') && Boolean(this.statement?.attributes?.isCluster)
     },
 
     isCurrentUserAssigned () {
@@ -528,7 +528,7 @@ export default {
 
     // A statement is a group member when it points to a head statement
     isGroupMember () {
-      return Boolean(this.statement?.relationships?.headStatement?.data)
+      return hasPermission('feature_statement_cluster') && Boolean(this.statement?.relationships?.headStatement?.data)
     },
 
     navigationSource () {

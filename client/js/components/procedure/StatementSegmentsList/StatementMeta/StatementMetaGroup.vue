@@ -63,7 +63,7 @@ All rights reserved
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { DpAccordion, dpApi, DpButtonRow, DpInput, DpSlidingPagination } from '@demos-europe/demosplan-ui'
+import { DpAccordion, dpApi, DpButtonRow, DpInput, DpSlidingPagination, hasPermission } from '@demos-europe/demosplan-ui'
 import { redirectToStatementListWithGroupResolvedToast } from '../../Shared/utils/redirectToStatementListWithGroupResolvedToast'
 import SelectedStatementsList from '@DpJs/components/statement/SelectedStatementsList.vue'
 
@@ -88,7 +88,7 @@ const PAGE_SIZE = 15
 
 const currentPage = ref(1)
 const initialGroupName = ref('')
-const isCluster = computed(() => props.statement.attributes.isCluster)
+const isCluster = computed(() => hasPermission('feature_statement_cluster') && props.statement.attributes.isCluster)
 const groupName = ref('')
 const groupStatements = ref([])
 const paginatedStatements = computed(
