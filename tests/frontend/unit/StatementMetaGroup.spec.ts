@@ -36,7 +36,7 @@ const mountComponent = () => shallowMount(StatementMetaGroup, {
 describe('StatementMetaGroup', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    Object.assign(globalThis.Routing, { getBaseUrl: () => '' })
+    Object.assign(Routing, { getBaseUrl: () => '' })
     mockDpApiGet.mockResolvedValue({
       data: {
         data: {
