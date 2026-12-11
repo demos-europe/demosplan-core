@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Logic\Ocx;
 
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
-use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobContextRestorer;
+use demosplan\DemosPlanCoreBundle\Logic\AsyncJobContextRestorer;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
 use demosplan\DemosPlanCoreBundle\Security\Ocx\OcxRequestContext;
 use LogicException;
@@ -32,7 +32,7 @@ class OcxWorkerContext
      * Projects alias the interface to their own subclass; the concrete class would be another instance.
      */
     public function __construct(
-        private readonly ExportJobContextRestorer $contextRestorer,
+        private readonly AsyncJobContextRestorer $contextRestorer,
         private readonly PermissionsInterface $permissions,
     ) {
     }
