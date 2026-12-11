@@ -94,14 +94,24 @@ class ParagraphService implements ParagraphServiceInterface
      */
     public function getParaDocumentObjectList($procedureId, $elementId): array
     {
-        return $this->paragraphRepository->findBy([
-            'procedure' => $procedureId,
-            'element'   => $elementId,
-            'visible'   => [1, 2],
-            'deleted'   => false,
-        ], [
-            'order' => Criteria::ASC,
-        ]);
+        $queryBuilder = $this->paragraphRepository->createQueryBuilder('paragraph')
+            ->addSelect('child')
+            ->leftJoin('paragraph.children', 'child')
+            ->where('paragraph.procedure = :procedureId')
+            ->andWhere('paragraph.visible IN (:visible)')
+            ->andWhere('paragraph.deleted = false')
+            ->setParameter('procedureId', $procedureId)
+            ->setParameter('visible', [1, 2])
+            ->orderBy('paragraph.order', 'ASC')
+            ->addOrderBy('child.order', 'ASC');
+
+        if (null === $elementId) {
+            $queryBuilder->andWhere('paragraph.element IS NULL');
+        } else {
+            $queryBuilder->andWhere('paragraph.element = :elementId')->setParameter('elementId', $elementId);
+        }
+
+        return $queryBuilder->getQuery()->getResult();
     }
 
     /**
