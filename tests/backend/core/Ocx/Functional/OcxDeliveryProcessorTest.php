@@ -393,7 +393,7 @@ class OcxDeliveryProcessorTest extends FunctionalTestCase
         $existing = TagFactory::createOne([
             'title' => 'Vorhanden',
             'topic' => TagTopicFactory::createOne(['procedure' => $this->procedure, 'title' => 'Alt']),
-        ])->_real();
+        ]);
         $entry = $this->statementEntry([
             // same case: MySQL compares titles case-insensitively, the SQLite test database does not
             'tags'     => [['title' => 'Vorhanden', 'category' => null, 'centralId' => null]],
@@ -717,9 +717,9 @@ class OcxDeliveryProcessorTest extends FunctionalTestCase
 
         $statement = StatementFactory::createOne([
             'procedure'      => $procedure,
-            'original'       => $original->_real(),
+            'original'       => $original,
             'recommendation' => $recommendation,
-        ])->_real();
+        ]);
         self::assertInstanceOf(Statement::class, $statement);
 
         return $statement;

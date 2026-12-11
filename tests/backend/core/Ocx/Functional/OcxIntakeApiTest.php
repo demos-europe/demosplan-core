@@ -164,8 +164,8 @@ class OcxIntakeApiTest extends FunctionalTestCase
         $procedure = $this->getEntityManager()->find(Procedure::class, $this->procedure->getId());
         $target = StatementFactory::createOne([
             'procedure' => $procedure,
-            'original'  => StatementFactory::createOne(['procedure' => $procedure])->_real(),
-        ])->_real();
+            'original'  => StatementFactory::createOne(['procedure' => $procedure]),
+        ]);
         $example = $this->readExample('responses-roundtrip', 'entries-1.json');
         $entries = json_decode($example, true, 512, JSON_THROW_ON_ERROR);
         // replaced in the text, since decoding to arrays would turn empty `extensions` objects into lists
