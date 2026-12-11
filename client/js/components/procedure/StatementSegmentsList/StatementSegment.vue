@@ -11,8 +11,12 @@
   <div
     :id="`segment_${segment.id}`"
     ref="statementSegment"
-    class="segment-list-row"
-    :class="{'segment-list-row--assigned': isAssignedToMe && !isLocked, 'fullscreen': isFullscreen, 'rounded-lg': !isFullscreen}"
+    class="segment-list-row bg-surface"
+    :class="{
+      'segment-list-row--assigned border border-neutral border-l-4 border-l-interactive': isAssignedToMe && !isLocked,
+      'fullscreen': isFullscreen,
+      'rounded-lg': !isFullscreen
+    }"
     @mouseenter="isHover = true"
     @mouseleave="isHover = false"
   >
@@ -243,24 +247,24 @@
           {{ `${Translator.trans('version')}: ${recommendationVersionNumber}` }}
         </span>
       </div>
-      <segment-tags
+      <div
         v-if="isAssignedToMe && !isLocked"
-        :segment-id="segment.id"
-        :tags="segmentTags"
-        @update="updateSegmentTags"
-      />
-      <div v-if="isAssignedToMe && !isLocked">
+        class="bg-surface flex flex-col gap-3 p-3 rounded-sm shadow-sm"
+      >
+        <segment-tags
+          :segment-id="segment.id"
+          :tags="segmentTags"
+          @update="updateSegmentTags"
+        />
         <dp-checkbox
           :id="'showWorkflowFields_' + segment.id"
           v-model="showWorkflowFields"
           :label="{
+            bold: true,
             text: Translator.trans('workflow.change.assignee.place')
           }"
         />
-        <div
-          v-if="showWorkflowFields"
-          class="my-2"
-        >
+        <div v-if="showWorkflowFields">
           <dp-label
             class="mb-0.5 mt-2"
             :text="Translator.trans('assignee')"
@@ -324,6 +328,13 @@
               </div>
             </template>
           </dp-multiselect>
+          <dp-inline-notification
+            v-if="showLockWithoutRecommendationHint"
+            :message="Translator.trans('segment.recommendation.none.lock.hint')"
+            class="mt-2"
+            data-cy="statementSegment:lockWithoutRecommendationHint"
+            type="info"
+          />
         </div>
 
         <dp-checkbox
@@ -331,13 +342,11 @@
           :id="`showAdditionalFields_${segment.id}`"
           v-model="showAdditionalFields"
           :label="{
+            bold: true,
             text: Translator.trans('fields.more.edit')
           }"
         />
-        <div
-          v-if="showAdditionalFields"
-          class="my-2"
-        >
+        <div v-if="showAdditionalFields">
           <dp-datepicker
             v-if="hasPermission('field_statement_deadline')"
             :id="`deadline_${segment.id}`"
@@ -399,8 +408,7 @@
     </div>
     <div class="py-2 text-right px-2">
       <div
-        class="segment-list-toolbar"
-        :class="isAssignedToMe && !isLocked ? '' : 'segment-list-toolbar--dark'"
+        class="segment-list-toolbar bg-surface-medium"
       >
         <button
           v-tooltip="{
@@ -534,6 +542,7 @@ import {
   DpContextualHelp,
   DpDatepicker,
   DpIcon,
+  DpInlineNotification,
   DpLabel,
   DpLoading,
   DpMultiselect,
@@ -553,6 +562,7 @@ import { defineAsyncComponent } from 'vue'
 import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
 import DpClaim from '@DpJs/components/statement/DpClaim.vue'
 import ImageModal from '@DpJs/components/shared/ImageModal.vue'
+import { isEmptyHtml } from '@DpJs/lib/shared/isEmptyHtml'
 import RecommendationModal from '../Shared/RecommendationModal.vue'
 import SegmentTags from './SegmentTags.vue'
 import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
@@ -582,6 +592,7 @@ export default {
       return DpEditor
     }),
     DpIcon,
+    DpInlineNotification,
     DpLabel,
     DpLoading,
     DpMultiselect,
@@ -833,6 +844,14 @@ export default {
       const placeId = this.segment.relationships?.place?.data?.id
 
       return !!this.placeItems[placeId]?.attributes?.locked
+    },
+
+    showLockWithoutRecommendationHint () {
+      // With linked boilerplates, the stored text has empty tags; the editor content has them filled in
+      const isEditorContentReady = this.canLinkBoilerplate && this.recommendationEmbedded !== null && !this.recommendationEmbeddedLoading
+      const recommendation = isEditorContentReady ? this.recommendationForEditor : this.segment.attributes.recommendation
+
+      return !!this.selectedPlace.locked && isEmptyHtml(recommendation)
     },
 
     lockTooltipText () {
