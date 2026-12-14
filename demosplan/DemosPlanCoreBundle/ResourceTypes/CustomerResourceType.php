@@ -78,7 +78,6 @@ final class CustomerResourceType extends DplanResourceType
             'area_manage_orgas',
             'area_manage_orgas_all',
             'area_organisations',
-            'area_report_mastertoeblist',
             'feature_platform_logo_edit',
             'feature_customer_branding_edit',
             'feature_imprint_text_customized_view',
@@ -114,7 +113,6 @@ final class CustomerResourceType extends DplanResourceType
             'area_manage_orgas',
             'area_manage_orgas_all',
             'area_organisations',
-            'area_report_mastertoeblist',
             'feature_organisation_user_list',
         );
     }
@@ -135,7 +133,6 @@ final class CustomerResourceType extends DplanResourceType
             'area_manage_orgas',
             'area_manage_orgas_all',
             'area_organisations',
-            'area_report_mastertoeblist',
             'feature_organisation_user_list',
         )) {
             $configBuilder->id->filterable()->sortable();

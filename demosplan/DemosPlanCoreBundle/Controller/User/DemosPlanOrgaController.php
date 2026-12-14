@@ -10,7 +10,6 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
-use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
@@ -31,7 +30,6 @@ use demosplan\DemosPlanCoreBundle\Logic\User\OrgaHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Repository\OrgaTypeRepository;
-use demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiHHAuthenticator;
 use Exception;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -42,7 +40,6 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
-use Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface;
 
 class DemosPlanOrgaController extends BaseController
 {
@@ -329,41 +326,6 @@ class DemosPlanOrgaController extends BaseController
                 'title'        => 'user.admin.orgas',
             ]
         );
-    }
-
-    /**
-     * Wechsle die Organisation eines Users.
-     *
-     * @throws Exception
-     */
-    #[DplanPermissions('feature_switchorga')]
-    #[Route(path: '/organisation/switch', name: 'DemosPlan_user_switch_orga')]
-    public function switchOrga(
-        CurrentUserInterface $currentUser,
-        OsiHHAuthenticator $osiHHAuthenticator,
-        Request $request,
-        UserAuthenticatorInterface $userAuthenticator,
-    ): Response {
-        // Wenn es zwei Organisationen zu dem User gibt, tausche die aktive Session aus
-        if ($currentUser->getUser()->hasTwinUser()) {
-            $this->logger->info('Switch user Orga');
-
-            return $userAuthenticator->authenticateUser(
-                $currentUser->getUser()->getTwinUser(),          // the User object you just created
-                $osiHHAuthenticator,
-                $request,
-            );
-        }
-
-        $this->getLogger()->warning('Tried to switch orga but no user twin found');
-        $this->getMessageBag()->add('error', 'error.organisation.not.switched');
-
-        $redirectTo = $this->generateUrl('core_home_loggedin');
-        if ($request->headers->has('referer')) {
-            $redirectTo = $request->headers->get('referer');
-        }
-
-        return $this->redirect($redirectTo);
     }
 
     /**

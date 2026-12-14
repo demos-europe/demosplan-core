@@ -13,7 +13,6 @@ namespace demosplan\DemosPlanCoreBundle\Command\Data;
 use demosplan\DemosPlanCoreBundle\Entity\Slug;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
-use demosplan\DemosPlanCoreBundle\Entity\User\MasterToeb;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
@@ -66,13 +65,6 @@ class GenerateOrganisationCommand extends DataProviderCommand
             'toeb'
         );
 
-        $this->addOption(
-            'with-mastertoeb',
-            'm',
-            InputOption::VALUE_NONE,
-            'Should MasterToeb Entries be generated for each Orga?'
-        );
-
         $this->addArgument(
             'amount',
             InputArgument::OPTIONAL,
@@ -100,8 +92,6 @@ class GenerateOrganisationCommand extends DataProviderCommand
      */
     protected function handle(): int
     {
-        $withMastertoeb = $this->getOption('with-mastertoeb');
-
         $orgaType = $this->getOption('type');
         $orgaTypeMap = [
             'toeb'           => OrgaType::PUBLIC_AGENCY,
@@ -119,7 +109,7 @@ class GenerateOrganisationCommand extends DataProviderCommand
             $progressBar->setMessage('Generating orgas...');
 
             for ($i = 0; $i < $amount; ++$i) {
-                $this->createOrga($withMastertoeb);
+                $this->createOrga();
                 $progressBar->advance();
             }
             $this->em->flush();
@@ -133,10 +123,7 @@ class GenerateOrganisationCommand extends DataProviderCommand
         return 0;
     }
 
-    /**
-     * @param bool $withMastertoeb
-     */
-    private function createOrga($withMastertoeb = false)
+    private function createOrga(): void
     {
         $department = new Department();
         $department->setName(Department::DEFAULT_DEPARTMENT_NAME);
@@ -161,27 +148,6 @@ class GenerateOrganisationCommand extends DataProviderCommand
         $orgaStatusInCustomer->setShowlist(true);
 
         $orga->addStatusInCustomer($orgaStatusInCustomer);
-
-        if ($withMastertoeb) {
-            $masterToeb = new MasterToeb();
-            $masterToeb->setOrgaName($orga->getName())
-                ->setDepartmentName($department->getName())
-                ->setOrga($orga)
-                ->setDepartment($department)
-                ->setDistrictAltona($this->faker->numberBetween(0, 2))
-                ->setDistrictBergedorf($this->faker->numberBetween(0, 2))
-                ->setDistrictEimsbuettel($this->faker->numberBetween(0, 2))
-                ->setDistrictHarburg($this->faker->numberBetween(0, 2))
-                ->setDistrictHHMitte($this->faker->numberBetween(0, 2))
-                ->setDistrictHHNord($this->faker->numberBetween(0, 2))
-                ->setDistrictWandsbek($this->faker->numberBetween(0, 2))
-                ->setDocumentAgreement($this->faker->numberBetween(0, 1))
-                ->setDocumentRoughAgreement($this->faker->numberBetween(0, 1))
-                ->setDocumentNotice($this->faker->numberBetween(0, 1))
-                ->setDocumentAssessment($this->faker->numberBetween(0, 1))
-                ->setDistrictBsu($this->faker->numberBetween(0, 2));
-            $this->em->persist($masterToeb);
-        }
 
         $this->em->persist($orga);
     }

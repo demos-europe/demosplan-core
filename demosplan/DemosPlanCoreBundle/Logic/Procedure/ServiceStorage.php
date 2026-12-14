@@ -257,7 +257,6 @@ class ServiceStorage implements ProcedureServiceStorageInterface
         $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, 'desc');
         $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, 'externalDesc');
         $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, 'copymaster');
-        $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, 'plisId');
         $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, 'publicParticipationContact');
         $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, 'publicParticipationPublicationEnabled');
         $procedureData = $this->arrayHelper->addToArrayIfKeyExists($procedureData, $data, AbstractProcedureFormTypeInterface::AGENCY_MAIN_EMAIL_ADDRESS, '');

@@ -73,6 +73,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
@@ -139,7 +140,11 @@ class DemosPlanStatementController extends BaseController
             $itemsToExport[] = $requestGet['sId'];
         }
 
-        $file = $this->draftStatementService->generatePdf($draftStatementList, $type, $procedure, $itemsToExport);
+        try {
+            $file = $this->draftStatementService->generatePdf($draftStatementList, $type, $procedure, $itemsToExport);
+        } catch (DraftStatementNotFoundException $e) {
+            throw new NotFoundHttpException($e->getMessage(), $e);
+        }
 
         if ('' === $file->getContent()) {
             throw new RuntimeException('PDF-Export fehlgeschlagen');

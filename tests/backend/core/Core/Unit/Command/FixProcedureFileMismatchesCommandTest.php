@@ -17,6 +17,7 @@ use demosplan\DemosPlanCoreBundle\Command\FixProcedureFileMismatchesCommand;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocument;
 use demosplan\DemosPlanCoreBundle\Entity\File;
+use demosplan\DemosPlanCoreBundle\Entity\News\News;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use Doctrine\DBAL\Connection;
@@ -34,6 +35,8 @@ class FixProcedureFileMismatchesCommandTest extends TestCase
 {
     private const ELEMENT_DISCOVERY_SQL_FRAGMENT = 'FROM _elements ref';
     private const SINGLE_DOC_DISCOVERY_SQL_FRAGMENT = 'FROM _single_doc ref';
+    private const NEWS_PDF_DISCOVERY_SQL_FRAGMENT = 'ref._n_pdf';
+    private const NEWS_PICTURE_DISCOVERY_SQL_FRAGMENT = 'ref._n_picture';
 
     private Connection&MockObject $connection;
     private EntityManagerInterface&MockObject $entityManager;
@@ -222,10 +225,87 @@ class FixProcedureFileMismatchesCommandTest extends TestCase
         self::assertStringContainsString('Completed with errors', $tester->getDisplay());
     }
 
-    public function testProcedureOptionRestrictsBothQueries(): void
+    public function testDryRunListsNewsReferences(): void
+    {
+        $this->stubDiscovery(elementIds: [], singleDocIds: [], newsPdfIds: ['n1'], newsPictureIds: ['n2']);
+        $this->stubReportByOwningProcedure();
+
+        $this->fileService->expects(self::never())->method('createCopyOfFile');
+
+        $tester = $this->makeTester();
+        $tester->execute([]);
+
+        self::assertSame(0, $tester->getStatusCode());
+        $display = $tester->getDisplay();
+        self::assertStringContainsString('_news._n_pdf', $display);
+        self::assertStringContainsString('_news._n_picture', $display);
+        self::assertStringContainsString('Dry-run only', $display);
+    }
+
+    public function testApplyFixesNewsPdfMismatch(): void
+    {
+        $this->stubDiscovery(elementIds: [], singleDocIds: [], newsPdfIds: ['n1']);
+        $this->stubReportByOwningProcedure();
+
+        $news = $this->createMock(News::class);
+        $news->method('getPId')->willReturn('proc-derived');
+        $news->method('getPdf')->willReturn('info.pdf:old-ident:789:application/pdf');
+        $news->expects(self::once())->method('setPdf')->with('info.pdf:new-ident:789:application/pdf');
+        $news->expects(self::never())->method('setPicture');
+
+        $newFile = $this->createMock(File::class);
+        $newFile->method('getFileString')->willReturn('info.pdf:new-ident:789:application/pdf');
+
+        $this->entityManager
+            ->expects(self::once())
+            ->method('find')
+            ->with(News::class, 'n1')
+            ->willReturn($news);
+
+        $this->fileService
+            ->expects(self::once())
+            ->method('createCopyOfFile')
+            ->with('info.pdf:old-ident:789:application/pdf', 'proc-derived')
+            ->willReturn($newFile);
+
+        $tester = $this->makeTester();
+        $tester->execute(['--apply' => true], ['interactive' => false]);
+
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertStringContainsString('Done', $tester->getDisplay());
+    }
+
+    public function testApplyFixesNewsPictureMismatch(): void
+    {
+        $this->stubDiscovery(elementIds: [], singleDocIds: [], newsPictureIds: ['n1']);
+        $this->stubReportByOwningProcedure();
+
+        $news = $this->createMock(News::class);
+        $news->method('getPId')->willReturn('proc-derived');
+        $news->method('getPicture')->willReturn('pic.png:old-ident:321:image/png');
+        $news->expects(self::once())->method('setPicture')->with('pic.png:new-ident:321:image/png');
+        $news->expects(self::never())->method('setPdf');
+
+        $newFile = $this->createMock(File::class);
+        $newFile->method('getFileString')->willReturn('pic.png:new-ident:321:image/png');
+
+        $this->entityManager->method('find')->with(News::class, 'n1')->willReturn($news);
+        $this->fileService
+            ->expects(self::once())
+            ->method('createCopyOfFile')
+            ->with('pic.png:old-ident:321:image/png', 'proc-derived')
+            ->willReturn($newFile);
+
+        $tester = $this->makeTester();
+        $tester->execute(['--apply' => true], ['interactive' => false]);
+
+        self::assertSame(0, $tester->getStatusCode());
+    }
+
+    public function testProcedureOptionRestrictsAllQueries(): void
     {
         $this->connection
-            ->expects(self::exactly(2))
+            ->expects(self::exactly(4))
             ->method('fetchFirstColumn')
             ->willReturnCallback(function (string $sql, array $params): array {
                 // Both discovery queries share the generic alias "ref".
@@ -246,7 +326,7 @@ class FixProcedureFileMismatchesCommandTest extends TestCase
     public function testIncludeDeletedOwnersDropsDeletedFilter(): void
     {
         $this->connection
-            ->expects(self::exactly(2))
+            ->expects(self::exactly(4))
             ->method('fetchFirstColumn')
             ->willReturnCallback(function (string $sql): array {
                 self::assertStringNotContainsString('p._p_deleted = 0', $sql);
@@ -288,17 +368,29 @@ class FixProcedureFileMismatchesCommandTest extends TestCase
     /**
      * @param list<string> $elementIds
      * @param list<string> $singleDocIds
+     * @param list<string> $newsPdfIds
+     * @param list<string> $newsPictureIds
      */
-    private function stubDiscovery(array $elementIds, array $singleDocIds): void
-    {
+    private function stubDiscovery(
+        array $elementIds,
+        array $singleDocIds,
+        array $newsPdfIds = [],
+        array $newsPictureIds = [],
+    ): void {
         $this->connection
             ->method('fetchFirstColumn')
-            ->willReturnCallback(static function (string $sql) use ($elementIds, $singleDocIds): array {
+            ->willReturnCallback(static function (string $sql) use ($elementIds, $singleDocIds, $newsPdfIds, $newsPictureIds): array {
                 if (str_contains($sql, self::ELEMENT_DISCOVERY_SQL_FRAGMENT)) {
                     return $elementIds;
                 }
                 if (str_contains($sql, self::SINGLE_DOC_DISCOVERY_SQL_FRAGMENT)) {
                     return $singleDocIds;
+                }
+                if (str_contains($sql, self::NEWS_PDF_DISCOVERY_SQL_FRAGMENT)) {
+                    return $newsPdfIds;
+                }
+                if (str_contains($sql, self::NEWS_PICTURE_DISCOVERY_SQL_FRAGMENT)) {
+                    return $newsPictureIds;
                 }
 
                 return [];

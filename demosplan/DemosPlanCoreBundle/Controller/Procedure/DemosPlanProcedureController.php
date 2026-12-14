@@ -224,6 +224,18 @@ class DemosPlanProcedureController extends BaseController
         }
     }
 
+    #[DplanPermissions('area_demosplan')]
+    #[Route(
+        path: '/{shortUrlPrefix}/{slug}',
+        name: 'core_procedure_slug_any_case',
+        requirements: ['shortUrlPrefix' => '[pP][lL][aA][nN]'],
+        priority: -1
+    )]
+    public function procedureSlugAnyCase(string $slug): RedirectResponse
+    {
+        return $this->redirectToRoute('core_procedure_slug', ['slug' => $slug], Response::HTTP_MOVED_PERMANENTLY);
+    }
+
     /**
      * Übersicht über das Verfahren.
      *
@@ -613,7 +625,6 @@ class DemosPlanProcedureController extends BaseController
                 'r_master',
                 'r_mapExtent',
                 'r_name',
-                'r_plisId',
                 'r_procedure_type',
                 'r_publicParticipationContact',
                 'r_startdate',
@@ -748,7 +759,6 @@ class DemosPlanProcedureController extends BaseController
         );
 
         $templateVars['breadcrumb'] = $breadcrumb;
-        $templateVars = $this->procedureService->setPlisInTemplateVars($templateVars);
 
         // Formulardaten verarbeiten
         $inData = $this->prepareIncomingData($request, 'new');
@@ -848,7 +858,6 @@ class DemosPlanProcedureController extends BaseController
         );
 
         $templateVars['breadcrumb'] = $breadcrumb;
-        $templateVars = $this->procedureService->setPlisInTemplateVars($templateVars);
 
         // Formulardaten verarbeiten
         $inData = $this->prepareIncomingData($request, 'new');
