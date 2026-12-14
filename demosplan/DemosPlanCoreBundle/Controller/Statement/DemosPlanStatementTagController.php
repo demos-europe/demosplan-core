@@ -13,6 +13,7 @@ namespace demosplan\DemosPlanCoreBundle\Controller\Statement;
 use Carbon\Carbon;
 use DemosEurope\DemosplanAddon\Contracts\Events\UpdateTagEventInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
+use DemosEurope\DemosplanAddon\Contracts\Exceptions\TagImportHeaderExceptionInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\Tag\UpdateTagEvent;
@@ -248,6 +249,9 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
                     $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags');
                 } catch (DuplicatedTagTitleException $e) {
                     $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
+                } catch (TagImportHeaderExceptionInterface $e) {
+                    // Thrown by core or by an addon, the user gets the unknown column titles
+                    $this->addTagImportHeaderMessage($e);
                 } catch (TagImportValidationException $e) {
                     // The reasons are logged by the import, the user only gets the affected rows
                     $this->addTagImportValidationMessage($e);
@@ -277,5 +281,39 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
             'rows'     => implode(', ', $rowNumbers),
             'showRows' => count($rowNumbers) > self::MAX_LISTED_INVALID_IMPORT_ROWS ? 'no' : 'yes',
         ]);
+    }
+
+    private function addTagImportHeaderMessage(TagImportHeaderExceptionInterface $exception): void
+    {
+        $validColumns = $this->quoteTagImportTitles($exception->getValidColumnTitles());
+
+        if ($exception->hasNoValidColumnTitles()) {
+            $this->getMessageBag()->add('error', 'error.import.tag.header.none', ['validColumns' => $validColumns]);
+
+            return;
+        }
+
+        $unknownColumnTitles = $exception->getUnknownColumnTitles();
+        $suggestions = [];
+        foreach (array_filter($unknownColumnTitles) as $unknownTitle => $suggestedTitle) {
+            $suggestions[] = $this->quoteTagImportTitles([(string) $unknownTitle]).' → '
+                .$this->quoteTagImportTitles([$suggestedTitle]);
+        }
+
+        $this->getMessageBag()->add('error', 'error.import.tag.header.unknown', [
+            'count'          => count($unknownColumnTitles),
+            'columns'        => $this->quoteTagImportTitles(array_map('strval', array_keys($unknownColumnTitles))),
+            'hasSuggestions' => [] === $suggestions ? 'no' : 'yes',
+            'suggestions'    => implode(', ', $suggestions),
+            'validColumns'   => $validColumns,
+        ]);
+    }
+
+    /**
+     * @param list<string> $titles
+     */
+    private function quoteTagImportTitles(array $titles): string
+    {
+        return implode(', ', array_map(static fn (string $title): string => '"'.$title.'"', $titles));
     }
 }

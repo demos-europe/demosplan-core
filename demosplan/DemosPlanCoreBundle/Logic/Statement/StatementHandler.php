@@ -21,8 +21,10 @@ use DemosEurope\DemosplanAddon\Contracts\Events\ManualStatementCreatedEventInter
 use DemosEurope\DemosplanAddon\Contracts\Handler\StatementHandlerInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
+use DemosEurope\DemosplanAddon\Exception\TagImportHeaderException;
 use DemosEurope\DemosplanAddon\Logic\ApiRequest\ResourceObject;
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use DemosEurope\DemosplanAddon\Validator\TagImportHeaderValidator;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Paragraph;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocument;
@@ -138,18 +140,6 @@ use function is_string;
 class StatementHandler extends CoreHandler implements StatementHandlerInterface
 {
     use RefreshElasticsearchIndexTrait;
-
-    // Column titles of the tag import file, the columns are located by these titles
-    private const TAG_IMPORT_COLUMN_ASSIGNEE = 'Bearbeiter*in';
-    private const TAG_IMPORT_COLUMN_BOILERPLATE = 'Textbausteininhalt';
-    private const TAG_IMPORT_COLUMN_TAG = 'Schlagwortname';
-    private const TAG_IMPORT_COLUMN_TOPIC = 'Thema';
-    private const TAG_IMPORT_COLUMN_USE_BOILERPLATE = 'Textbaustein (ja/nein)';
-    // Positions in files whose titles do not match (legacy layout without assignee column)
-    private const TAG_IMPORT_LEGACY_BOILERPLATE_COLUMN = 3;
-    private const TAG_IMPORT_LEGACY_TAG_COLUMN = 1;
-    private const TAG_IMPORT_LEGACY_TOPIC_COLUMN = 0;
-    private const TAG_IMPORT_LEGACY_USE_BOILERPLATE_COLUMN = 2;
 
     /** @var DraftStatementService */
     protected $draftStatementService;
@@ -269,6 +259,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         private readonly ManagerRegistry $doctrine,
         private readonly LocationReferenceSplitService $locationReferenceSplitService,
         private readonly TagImportAssigneeResolver $tagImportAssigneeResolver,
+        private readonly TagImportHeaderValidator $tagImportHeaderValidator,
     ) {
         parent::__construct($messageBag);
         $this->assignService = $assignService;
@@ -2370,7 +2361,8 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         $newTags = $event->getTags();
 
         if (empty($newTags)) {
-            $newTags = $this->parseTagImportRecords($records, $columnTitles);
+            // The header row is already consumed, the event may have moved the iterator
+            $newTags = $this->parseTagImportRecords(array_slice($convertedRecords, 1), $columnTitles);
         }
 
         // Validate the assignees of all rows before anything is persisted
@@ -2452,50 +2444,58 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
     }
 
     /**
-     * Parses the records of an imported tag list. All columns are located by their header, so the order of
-     * the columns does not matter and files without the optional assignee column keep working.
-     * If a header is missing, the position of the legacy layout is used.
+     * Parses the records of an imported tag list. All columns are located by the titles of the header row, so
+     * the order of the columns does not matter and the optional assignee column may be missing.
+     * The headers are validated first, there is no fallback to column positions.
      *
-     * @param array<int, string> $columnTitles
+     * @param array<int, array<int, string>> $records       the data rows without the header row
+     * @param array<int, string>             $columnTitles
      *
      * @return list<array{topic: string, tag: string, assignee: string, useBoilerplate: bool, boilerplate: string, rowNumber: int}>
+     *
+     * @throws TagImportHeaderException if the header row contains unknown titles or no valid title
      */
-    private function parseTagImportRecords(ArrayIterator $records, array $columnTitles): array
+    private function parseTagImportRecords(array $records, array $columnTitles): array
     {
-        $topicColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_TOPIC)
-            ?? self::TAG_IMPORT_LEGACY_TOPIC_COLUMN;
-        $tagColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_TAG)
-            ?? self::TAG_IMPORT_LEGACY_TAG_COLUMN;
-        $assigneeColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_ASSIGNEE);
-        $useBoilerplateColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_USE_BOILERPLATE)
-            ?? self::TAG_IMPORT_LEGACY_USE_BOILERPLATE_COLUMN;
-        $boilerplateColumn = $this->findTagImportColumn($columnTitles, self::TAG_IMPORT_COLUMN_BOILERPLATE)
-            ?? self::TAG_IMPORT_LEGACY_BOILERPLATE_COLUMN;
+        $dataRows = array_filter($records, fn (array $dataset): bool => !$this->isEmptyTagImportRow($dataset));
+        // Nothing to import, so the headers do not matter
+        if ([] === $dataRows) {
+            return [];
+        }
+
+        $this->tagImportHeaderValidator->assertValid($columnTitles, $this->tagImportHeaderValidator->getCoreTitles());
+
+        $topicColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_TOPIC);
+        $tagColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_TAG);
+        $assigneeColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_ASSIGNEE);
+        $useBoilerplateColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_USE_BOILERPLATE);
+        $boilerplateColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_BOILERPLATE);
 
         $tags = [];
-        // The header is row 1 of the spreadsheet
-        $rowNumber = 1;
-        while ($records->valid()) {
-            $dataset = $records->current();
-            $records->next();
-            ++$rowNumber;
-
-            // Do not use line if all fields are empty
-            if (array_reduce($dataset, static fn ($carry, $item) => $carry && '' === $item, true)) {
-                continue;
-            }
-
+        foreach ($dataRows as $index => $dataset) {
+            $useBoilerplate = null === $useBoilerplateColumn ? '' : ($dataset[$useBoilerplateColumn] ?? '');
             $tags[] = [
-                'topic'          => $dataset[$topicColumn] ?? '',
-                'tag'            => $dataset[$tagColumn] ?? '',
+                'topic'          => null === $topicColumn ? '' : ($dataset[$topicColumn] ?? ''),
+                'tag'            => null === $tagColumn ? '' : ($dataset[$tagColumn] ?? ''),
                 'assignee'       => null === $assigneeColumn ? '' : trim($dataset[$assigneeColumn] ?? ''),
-                'useBoilerplate' => isset($dataset[$useBoilerplateColumn]) && 'ja' === $dataset[$useBoilerplateColumn],
-                'boilerplate'    => $dataset[$boilerplateColumn] ?? '',
-                'rowNumber'      => $rowNumber,
+                'useBoilerplate' => 'ja' === $useBoilerplate,
+                'boilerplate'    => null === $boilerplateColumn ? '' : ($dataset[$boilerplateColumn] ?? ''),
+                // The header is row 1 of the spreadsheet, so the first data row is row 2
+                'rowNumber'      => $index + 2,
             ];
         }
 
         return $tags;
+    }
+
+    /**
+     * A row is empty if all of its fields are empty.
+     *
+     * @param array<int, string> $dataset
+     */
+    private function isEmptyTagImportRow(array $dataset): bool
+    {
+        return array_reduce($dataset, static fn ($carry, $item) => $carry && '' === $item, true);
     }
 
     /**
@@ -2520,22 +2520,6 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 'tagTitle' => $tag->getTitle(),
             ]);
         }
-    }
-
-    /**
-     * @param array<int, string> $columnTitles
-     *
-     * @return int|null index of the column with the given title (trimmed, case-insensitive) or null if missing
-     */
-    private function findTagImportColumn(array $columnTitles, string $title): ?int
-    {
-        foreach ($columnTitles as $index => $columnTitle) {
-            if (mb_strtolower(trim((string) $columnTitle)) === mb_strtolower($title)) {
-                return $index;
-            }
-        }
-
-        return null;
     }
 
     /**
