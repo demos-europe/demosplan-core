@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
   saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
