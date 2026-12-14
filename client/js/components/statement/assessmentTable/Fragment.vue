@@ -43,7 +43,7 @@ useful info about the component:
           :title="Object.keys(selectedElements).length > 0 ? Translator.trans('unselect.entity.first', {entity: Translator.trans('fragment')}) : false"
         >
         <span
-          v-tooltip="`${Translator.trans('fragment.created')} ${fragmentCreatedDate}<br>${Translator.trans('fragment.id')}: ${fragment.displayId}`"
+          v-tooltip="fragmentTooltip"
           class="inline-block u-ml-0_125 weight--bold"
         >
           {{ fragment.displayId }}
@@ -422,6 +422,7 @@ import DpClaim from '../DpClaim.vue'
 import DpEditFieldMultiSelect from './DpEditFieldMultiSelect.vue'
 import DpEditFieldSingleSelect from './DpEditFieldSingleSelect.vue'
 import EditableText from './EditableText.vue'
+import { escapeHtml } from '@DpJs/lib/shared/escapeHtml'
 import TableCardFlyoutMenu from './TableCardFlyoutMenu.vue'
 
 export default {
@@ -482,6 +483,11 @@ export default {
 
     fragmentCreatedDate () {
       return formatDate(this.fragment.created)
+    },
+
+    fragmentTooltip () {
+      return `${Translator.trans('fragment.created')} ${escapeHtml(this.fragmentCreatedDate)}<br>` +
+        `${Translator.trans('fragment.id')}: ${escapeHtml(this.fragment.displayId)}`
     },
 
     isClaimed () {
