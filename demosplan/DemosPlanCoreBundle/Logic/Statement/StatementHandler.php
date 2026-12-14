@@ -2448,7 +2448,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
      * the order of the columns does not matter and the optional assignee column may be missing.
      * The headers are validated first, there is no fallback to column positions.
      *
-     * @param array<int, array<int, string>> $records       the data rows without the header row
+     * @param array<int, array<int, string>> $records      the data rows without the header row
      * @param array<int, string>             $columnTitles
      *
      * @return list<array{topic: string, tag: string, assignee: string, useBoilerplate: bool, boilerplate: string, rowNumber: int}>
