@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Map screenshots of statements request every WMS parameter once, so servers that reject repeated parameters
+  (e.g. ArcGIS) deliver their overlay layers again
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
   saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
