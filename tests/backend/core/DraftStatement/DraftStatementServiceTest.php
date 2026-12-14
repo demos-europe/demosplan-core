@@ -20,12 +20,14 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementAttribute;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementMeta;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\DraftStatementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementListUserFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\DraftStatementResult;
 use Exception;
 use Illuminate\Support\Collection as IlluminateCollection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Base\FunctionalTestCase;
 
 class DraftStatementServiceTest extends FunctionalTestCase
@@ -122,6 +124,31 @@ class DraftStatementServiceTest extends FunctionalTestCase
 
         // Assert
         static::assertArrayNotHasKey('resolvedCustomFields', $result[0]);
+    }
+
+    /**
+     * @throws Exception
+     */
+    #[DataProvider('unknownSingleStatementProvider')]
+    public function testGeneratePdfSingleThrowsNotFoundForUnknownStatement(?array $itemsToExport): void
+    {
+        // Arrange
+        $procedureId = $this->testDraftStatement->getProcedureId();
+
+        // Assert
+        $this->expectException(DraftStatementNotFoundException::class);
+
+        // Act
+        $this->sut->generatePdf([], 'single', $procedureId, $itemsToExport);
+    }
+
+    public static function unknownSingleStatementProvider(): array
+    {
+        return [
+            'no id'      => [null],
+            'empty id'   => [['']],
+            'unknown id' => [['00000000-0000-0000-0000-000000000000']],
+        ];
     }
 
     public function testCopyDraftStatementVersion()

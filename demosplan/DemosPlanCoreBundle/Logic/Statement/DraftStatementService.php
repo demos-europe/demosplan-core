@@ -28,6 +28,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatementVersion;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\DraftStatementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
@@ -873,7 +874,11 @@ class DraftStatementService
 
                 $filenameSuffix = $this->translator->trans('export.filenames.statement.single.suffix');
                 // Die Stellungnahme kann nicht übergeben werden, rufe sie ab
-                $statement = $this->getSingleDraftStatement($itemsToExport[0]);
+                $statementId = (string) ($itemsToExport[0] ?? '');
+                $statement = '' === $statementId ? null : $this->getSingleDraftStatement($statementId);
+                if (null === $statement) {
+                    throw DraftStatementNotFoundException::createFromId($statementId);
+                }
                 $statement = $this->attachResolvedCustomFields($statement, $procedureId);
                 $templateVars['statement'] = $statement;
                 $itemsToExport = null;
