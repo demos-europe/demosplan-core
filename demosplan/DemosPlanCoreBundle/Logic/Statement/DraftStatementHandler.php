@@ -32,6 +32,7 @@ use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\ToBy;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -46,6 +47,8 @@ use Twig_Error_Syntax;
  */
 class DraftStatementHandler extends CoreHandler
 {
+    private const SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY = 'submittedDraftStatementIds';
+
     /** @var DraftStatementService */
     protected $draftStatementService;
 
@@ -255,7 +258,7 @@ class DraftStatementHandler extends CoreHandler
 
     /**
      * Draft statements are accessible within their procedure: public users only see their own drafts,
-     * all other users the drafts of their organisation.
+     * all other users the drafts of their organisation. The shared guest user owns no drafts.
      */
     public function isDraftStatementAccessible(string $draftStatementId, string $procedureId): bool
     {
@@ -268,6 +271,9 @@ class DraftStatementHandler extends CoreHandler
         }
 
         $user = $this->currentUser->getUser();
+        if ($user->isDefaultGuestUser()) {
+            return false;
+        }
         if ($user->isPublicUser()) {
             return $draftStatement->getUId() === $user->getId();
         }
@@ -287,6 +293,33 @@ class DraftStatementHandler extends CoreHandler
                 throw new AccessDeniedException('Draft statement is not accessible.');
             }
         }
+    }
+
+    /**
+     * Lets the session that submitted a draft statement export it, also when the submitter does not own it,
+     * e.g. as a guest.
+     */
+    public function rememberSubmittedDraftStatement(SessionInterface $session, string $draftStatementId): void
+    {
+        if ('' === $draftStatementId) {
+            return;
+        }
+        $draftStatementIds = $session->get(self::SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY, []);
+        $draftStatementIds[] = $draftStatementId;
+        $session->set(self::SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY, array_values(array_unique($draftStatementIds)));
+    }
+
+    /**
+     * @throws AccessDeniedException
+     */
+    public function assertDraftStatementExportable(SessionInterface $session, string $draftStatementId, string $procedureId): void
+    {
+        $submittedIds = $session->get(self::SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY, []);
+        if ('' !== $draftStatementId && in_array($draftStatementId, $submittedIds, true)) {
+            return;
+        }
+
+        $this->assertDraftStatementsAccessible([$draftStatementId], $procedureId);
     }
 
     /**
