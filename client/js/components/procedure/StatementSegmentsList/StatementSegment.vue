@@ -32,31 +32,35 @@
             <p class="mb-1 font-semibold">
               {{ Translator.trans('segment') }} {{ segment.attributes.externId }}
             </p>
-            <dl class="mb-0 grid [&>dd]:ml-0 grid-cols-[2fr_3fr] gap-x-3 gap-y-0.5">
+            <dl class="mb-0 grid grid-cols-[2fr_3fr] gap-x-3 gap-y-0.5">
               <template v-if="segment.relationships.place">
                 <dt class="text-muted">
                   {{ Translator.trans('workflow.place') }}
                 </dt>
-                <dd>{{ segmentPlace.name }}</dd>
+                <dd class="ml-0">
+                  {{ segmentPlace.name }}
+                </dd>
               </template>
               <template v-if="assignee.name !== ''">
                 <dt class="text-muted">
                   {{ Translator.trans('assignee') }}
                 </dt>
-                <dd>{{ assignee.name }}</dd>
+                <dd class="ml-0">
+                  {{ assignee.name }}
+                </dd>
               </template>
             </dl>
           </div>
 
           <div class="border-t border-neutral-light-3 p-3">
-            <dl class="mb-0 grid [&>dd]:ml-0 grid-cols-[2fr_3fr] gap-x-3">
+            <dl class="mb-0 grid grid-cols-[2fr_3fr] gap-x-3">
               <dt class="text-muted">
                 {{ Translator.trans('tags') }}
               </dt>
               <!-- Receives the focus once the "show more" button is gone -->
               <dd
                 ref="tagList"
-                class="flex flex-wrap items-center gap-1 outline-none"
+                class="ml-0 flex flex-wrap items-center gap-1 outline-none"
                 tabindex="-1"
               >
                 <template v-if="segmentTags.length">
@@ -102,7 +106,7 @@
                 <p class="mb-1 font-semibold text-muted">
                   {{ Translator.trans('custom.fields.collection') }}
                 </p>
-                <dl class="mb-0 grid [&>dd]:ml-0 grid-cols-[2fr_3fr] gap-x-3 gap-y-0.5">
+                <dl class="mb-0 grid grid-cols-[2fr_3fr] gap-x-3 gap-y-0.5">
                   <template
                     v-for="{ field, definition } in fieldsWithDefinitions"
                     :key="field.id"
@@ -111,7 +115,9 @@
                       <dt class="text-muted">
                         {{ definition.attributes.name }}
                       </dt>
-                      <dd>{{ resolveCustomFieldLabels(definition, field.value).join(', ') }}</dd>
+                      <dd class="ml-0">
+                        {{ resolveCustomFieldLabels(definition, field.value).join(', ') }}
+                      </dd>
                     </template>
                   </template>
                 </dl>
