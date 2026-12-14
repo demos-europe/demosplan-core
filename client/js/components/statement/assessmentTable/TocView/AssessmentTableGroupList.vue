@@ -11,40 +11,41 @@
   <ul class="o-list o-list--card">
     <assessment-table-group
       v-for="subgroup in subgroups"
-      :csrf-token="csrfToken"
       :key="`subGroup:${subgroup.title}`"
+      :csrf-token="csrfToken"
       :count="1"
-      :group="subgroup" />
+      :group="subgroup"
+    />
   </ul>
 </template>
 
 <script>
-import AssessmentTableGroup from './AssessmentTableGroup'
+import AssessmentTableGroup from './AssessmentTableGroup.vue'
 import { mapGetters } from 'vuex'
 
 export default {
   name: 'AssessmentTableGroupList',
 
   components: {
-    AssessmentTableGroup
+    AssessmentTableGroup,
   },
 
   props: {
     csrfToken: {
       type: String,
-      required: true
+      required: true,
     },
 
     formDefinitions: {
       type: Object,
       required: false,
-      default: () => ({})
-    }
+      default: () => ({}),
+    },
   },
 
   computed: {
-    ...mapGetters('statement', {
-      getToc: 'getToc'
+    ...mapGetters('Statement', {
+      getToc: 'getToc',
     }),
 
     /**
@@ -53,7 +54,7 @@ export default {
      */
     subgroups () {
       return this.getToc.subgroups
-    }
-  }
+    },
+  },
 }
 </script>

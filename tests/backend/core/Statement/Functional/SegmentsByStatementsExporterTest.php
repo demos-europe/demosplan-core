@@ -12,74 +12,252 @@ declare(strict_types=1);
 
 namespace Tests\Core\Statement\Functional;
 
-use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadStatementData;
+use Cocur\Slugify\Slugify;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementMetaFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
-use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementMeta;
+use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
+use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Logic\Export\PhpWordConfigurator;
 use demosplan\DemosPlanCoreBundle\Logic\Segment\SegmentsByStatementsExporter;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
+use League\Csv\Reader;
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Shared\Converter;
+use PhpOffice\PhpWord\Style\Table;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\Base\FunctionalTestCase;
 
 class SegmentsByStatementsExporterTest extends FunctionalTestCase
 {
+    private ?Statement $testStatement;
+
+    private ?StatementMeta $testStatementeMeta;
+
     /**
      * @var SegmentsByStatementsExporter
      */
     protected $sut;
 
+    private ?Slugify $slugify;
+
+    private ?string $authorColumnTitle = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->sut = $this->getContainer()->get(SegmentsByStatementsExporter::class);
+        $this->slugify = $this->getContainer()->get(Slugify::class);
+        $this->testStatement = StatementFactory::createOne();
+        $this->testStatementeMeta = StatementMetaFactory::createOne();
+        $this->testStatement->setMeta($this->testStatementeMeta);
+        $this->authorColumnTitle = $this->getContainer()->get(TranslatorInterface::class)->trans('author');
     }
 
-    public function testMapStatementsToPathInZipWithTrueDuplicate(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
+    /**
+     * @dataProvider getCensorParams
+     */
+    public function testInternalStatementNeedsToBeCensored(
+        bool $censorCitizenData,
+        bool $censorInstitutionData,
+    ): void {
+        $procedure = ProcedureFactory::createOne();
+        $internalStatement = StatementFactory::createOne(['procedure' => $procedure]);
 
-        $statement = $this->getStatementReference(LoadStatementData::TEST_STATEMENT);
-        $this->sut->mapStatementsToPathInZip([$statement, $statement]);
+        $censored = $this->sut->needsToBeCensored(
+            $internalStatement,
+            $censorCitizenData,
+            $censorInstitutionData
+        );
+
+        if ($censorInstitutionData) {
+            static::assertTrue($censored);
+        } else {
+            static::assertFalse($censored);
+        }
     }
 
-    public function testMapStatementsToPathInZipWithSuperficialDuplicate(): void
-    {
-        self::markSkippedForCIIntervention();
+    /**
+     * @dataProvider getCensorParams
+     */
+    public function testExternalStatementNeedsToBeCensored(
+        bool $censorCitizenData,
+        bool $censorInstitutionData,
+    ): void {
+        $citizenOrganisation = $this->find(Orga::class, User::ANONYMOUS_USER_ORGA_ID);
+        $procedure = ProcedureFactory::createOne();
+        $externalStatement = StatementFactory::createOne(['organisation' => $citizenOrganisation, 'procedure' => $procedure]);
 
-        $statementA = $this->createMinimalTestStatement('a', 'a', 'a');
-        $statementB = $this->createMinimalTestStatement('b', 'a', 'a');
+        $censored = $this->sut->needsToBeCensored(
+            $externalStatement,
+            $censorCitizenData,
+            $censorInstitutionData
+        );
 
-        $statements = $this->sut->mapStatementsToPathInZip([$statementA, $statementB]);
-
-        $expectedAKey = 'statement_submit_name_a (statement_intern_id_a-statement_id_a).docx';
-        self::assertArrayHasKey($expectedAKey, $statements);
-        self::assertSame($statementA, $statements[$expectedAKey]);
-        $expectedBKey = 'statement_submit_name_a (statement_intern_id_a-statement_id_b).docx';
-        self::assertArrayHasKey($expectedBKey, $statements);
-        self::assertSame($statementB, $statements[$expectedBKey]);
+        if ($censorCitizenData) {
+            static::assertTrue($censored);
+        } else {
+            static::assertFalse($censored);
+        }
     }
 
-    public function testMapStatementsToPathInZipWithoutDuplicate(): void
+    /**
+     * Test censoring on exporting a segment of statement.
+     */
+    public function testExportCensoredSegments(): void
     {
-        self::markSkippedForCIIntervention();
+        $phpWord = PhpWordConfigurator::getPreConfiguredPhpWord();
 
-        $statementA = $this->createMinimalTestStatement('a', 'a', 'a');
-        $statementB = $this->createMinimalTestStatement('b', 'b', 'b');
+        $styles = [
+            'orientation'  => ExportTemplate::LANDSCAPE->value,
+            'marginLeft'   => Converter::cmToTwip(1.27),
+            'marginRight'  => Converter::cmToTwip(1.27),
+        ];
 
-        $statements = $this->sut->mapStatementsToPathInZip([$statementA, $statementB]);
+        $section = $phpWord->addSection($styles);
+        $tableHeaders = [];
+        $statement = $this->createMinimalTestStatement('xyz', 'xyz', 'xyz');
 
-        $expectedAKey = 'statement_submit_name_a (statement_intern_id_a).docx';
-        self::assertArrayHasKey($expectedAKey, $statements);
-        self::assertSame($statementA, $statements[$expectedAKey]);
-        $expectedBKey = 'statement_submit_name_b (statement_intern_id_b).docx';
-        self::assertArrayHasKey($expectedBKey, $statements);
-        self::assertSame($statementB, $statements[$expectedBKey]);
+        $this->sut->exportStatement($section, $statement, $tableHeaders, false);
+        /** @var Table $table */
+        $authorName = $section->getElements()[0]->getRows()[0]->getCells()[0]->getElements()[0]->getText();
+        static::assertEquals('statement_author_name_xyz', $authorName);
+
+        $section = $phpWord->addSection($styles);
+        $this->sut->exportStatement($section, $statement, $tableHeaders, true);
+        /** @var Table $table */
+        $authorName = $section->getElements()[0]->getRows()[0]->getCells()[0]->getElements()[0]->getText();
+        static::assertEquals('', $authorName);
     }
 
-    private function createMinimalTestStatement(string $idSuffix, string $internIdSuffix, string $submitterNameSuffix): Statement
-    {
-        $statement = new Statement();
-        $statement->setId("statement_id_$idSuffix");
-        $statement->setInternId("statement_intern_id_$internIdSuffix");
-        $statement->getMeta()->setSubmitName("statement_submit_name_$submitterNameSuffix");
+    /**
+     * Test censoring on exporting a single statement submitted by an institution.
+     *
+     * @dataProvider getCensorParams
+     */
+    public function testExportCensoringOnInternalStatement(
+        bool $censorCitizenData,
+        bool $censorInstitutionData,
+    ): void {
+        $procedure = ProcedureFactory::createOne();
+        $internalStatement = StatementFactory::createOne(['procedure' => $procedure]);
+        $authorName = $this->exportAndGetAuthorName($internalStatement, $censorCitizenData, $censorInstitutionData);
 
-        return $statement;
+        if ($censorInstitutionData) {
+            static::assertEquals('', $authorName);
+        } else {
+            static::assertEquals('Einreichende Person unbekannt', $authorName);
+        }
+    }
+
+    /**
+     * Test censoring on exporting a single statement submitted by an citizen.
+     *
+     * @dataProvider getCensorParams
+     */
+    public function testExportCensoringOnExternalStatement(
+        bool $censorCitizenData,
+        bool $censorInstitutionData,
+    ): void {
+        $citizenOrganisation = $this->find(Orga::class, User::ANONYMOUS_USER_ORGA_ID);
+        $procedure = ProcedureFactory::createOne();
+        $externalStatement = StatementFactory::createOne(
+            ['organisation' => $citizenOrganisation, 'procedure' => $procedure]
+        );
+
+        $authorName = $this->exportAndGetAuthorName($externalStatement, $censorCitizenData, $censorInstitutionData);
+
+        if ($censorCitizenData) {
+            static::assertEquals('', $authorName);
+        } else {
+            static::assertEquals('Einreichende Person unbekannt', $authorName);
+        }
+    }
+
+    private function exportAndGetAuthorName(
+        Statement $statement,
+        bool $censorCitizenData,
+        bool $censorInstitutionData,
+    ): string {
+        // Word2007
+        $exportResult = $this->sut->export(
+            $statement->getProcedure(),
+            $statement,
+            [],
+            $censorCitizenData,
+            $censorInstitutionData,
+            false
+        );
+
+        /** @var PhpWord $word */
+        $section = $exportResult->getPhpWord()->getSection(0);
+
+        return $section->getElements()[0]->getRows()[0]->getCells()[0]->getElements()[0]->getText();
+    }
+
+    public function testExportAllCsvForUnsegmentedStatement(): void
+    {
+        $this->pushSessionRequestOntoStack();
+        $statement = $this->createMinimalTestStatement('csv-unsegmented', 'csv-unsegmented', 'csv-unsegmented');
+
+        $csv = $this->sut->exportAllCsv($statement);
+
+        static::assertStringStartsWith("\xEF\xBB\xBF", $csv);
+        static::assertStringNotContainsString('Array', $csv);
+
+        $reader = Reader::fromString($csv);
+        $reader->setHeaderOffset(0);
+        $records = iterator_to_array($reader->getRecords(), false);
+
+        static::assertCount(1, $records);
+        static::assertSame('statement_author_name_csv-unsegmented', $records[0][$this->authorColumnTitle]);
+    }
+
+    public function testExportAllCsvForSegmentedStatement(): void
+    {
+        $this->pushSessionRequestOntoStack();
+        $statement = $this->createMinimalTestStatement('csv-segmented', 'csv-segmented', 'csv-segmented');
+        $this->createMinimalTestSegment($statement, 'csv-segment-a');
+        $this->createMinimalTestSegment($statement, 'csv-segment-b');
+
+        $csv = $this->sut->exportAllCsv($statement);
+
+        static::assertStringNotContainsString('Array', $csv);
+
+        $reader = Reader::fromString($csv);
+        $reader->setHeaderOffset(0);
+        $records = iterator_to_array($reader->getRecords(), false);
+
+        static::assertCount(2, $records);
+        // The export inherits the parent statement's author for each of its segments' rows —
+        // segment-level author names are not used, hence both rows share the same value here.
+        $authorNames = array_column($records, $this->authorColumnTitle);
+        static::assertSame(['statement_author_name_csv-segmented', 'statement_author_name_csv-segmented'], $authorNames);
+    }
+
+    /**
+     * `AssessmentTableXlsExporter` (used by `exportAllCsv()`/`exportAllXlsx()` via `selectFormat()`)
+     * requires a session on the request stack the moment any of its methods are called — a
+     * kernel-booted test never establishes one on its own.
+     */
+    private function pushSessionRequestOntoStack(): void
+    {
+        $request = new Request();
+        $request->setSession($this->setUpMockSession());
+        $this->getContainer()->get(RequestStack::class)->push($request);
+    }
+
+    public function getCensorParams(): array
+    {
+        return [
+            [true, true],
+            [false, false],
+            [true, false],
+            [false, true],
+        ];
     }
 }

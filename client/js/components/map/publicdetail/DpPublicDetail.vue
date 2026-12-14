@@ -7,36 +7,38 @@
   All rights reserved
 </license>
 
+<template>
+  <div>
+    <slot
+      :active-action-box-tab="activeActionBoxTab"
+      :active-statement="activeStatement"
+      :active-tab="activeTab"
+      :check-key-event="checkKeyEvent"
+      :fold-open-toolbar-items="foldOpenToolbarItems"
+      :handle-fullscreen-focus="handleFullscreenFocus"
+      :handle-location-drawing="handleLocationDrawing"
+      :prefix-class="prefixClass"
+      :set-ref="setRef"
+      :statement="statement"
+      :toggle-statement-modal="toggleStatementModal"
+      :toggle-tabs="toggleTabs"
+      :update="update"
+      :update-statement-and-open-modal="updateStatementAndOpenModal"
+    />
+  </div>
+</template>
+
 <script>
 import { mapMutations, mapState } from 'vuex'
-import CustomLayer from '@DpJs/components/map/publicdetail/controls/CustomLayer'
-import DpLayerLegend from '@DpJs/components/map/publicdetail/controls/legendList/DpLayerLegend'
-import DpPublicLayerListWrapper from '@DpJs/components/map/publicdetail/controls/layerlist/DpPublicLayerListWrapper'
-import DpPublicSurvey from '@DpJs/components/procedure/survey/DpPublicSurvey'
-import DpUnfoldToolbarControl from '@DpJs/components/map/publicdetail/controls/DpUnfoldToolbarControl'
-import Map from '@DpJs/components/map/publicdetail/Map'
-import MapTools from '@DpJs/components/map/publicdetail/controls/MapTools'
-import { DpContextualHelp, prefixClassMixin } from '@demos-europe/demosplan-ui'
-import StatementModal from '@DpJs/components/statement/publicStatementModal/StatementModal'
+import { prefixClassMixin } from '@demos-europe/demosplan-ui'
+import { useSlotRefs } from '@DpJs/composables/useSlotRefs'
 
+/*
+ * The components the Twig markup uses are registered on the app by the bundle entrypoints, not here:
+ * as scoped slot content it's compiled in the app's scope, not in this component's
+ */
 export default {
   name: 'DpPublicDetail',
-
-  components: {
-    DpContextualHelp,
-    'dp-custom-layer': CustomLayer,
-    DpLayerLegend,
-    'dp-map': Map,
-    'dp-map-tools': MapTools,
-    DpPublicLayerListWrapper,
-    DpPublicSurvey,
-    DpUnfoldToolbarControl,
-    DpVideoPlayer: async () => {
-      const { DpVideoPlayer } = await import('@demos-europe/demosplan-ui')
-      return DpVideoPlayer
-    },
-    StatementModal
-  },
 
   mixins: [prefixClassMixin],
 
@@ -44,45 +46,48 @@ export default {
     isMapEnabled: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
     },
 
     procedureId: {
       required: true,
-      type: String
+      type: String,
     },
 
     userId: {
       required: true,
-      type: String
-    }
+      type: String,
+    },
+  },
+
+  setup () {
+    const { setRef, slotRefs } = useSlotRefs()
+
+    return { setRef, slotRefs }
   },
 
   data () {
     return {
       activeTab: this.isMapEnabled ? '#procedureDetailsMap' : '#procedureDetailsDocumentlist',
-      consultationTokenInputField: '',
       focusableElements: [],
-      lastFocusedElement: ''
+      lastFocusedElement: '',
     }
   },
 
   computed: {
-    ...mapState('publicStatement', [
+    ...mapState('PublicStatement', [
       'activeActionBoxTab',
-      'showMapHint',
       'initForm',
       'statement',
-      'localStorageName'
     ]),
 
     activeStatement () {
       return this.initForm !== JSON.stringify(this.statement)
-    }
+    },
   },
 
   methods: {
-    ...mapMutations('publicStatement', ['initialiseStore', 'update', 'updateHighlighted', 'updateStatement']),
+    ...mapMutations('PublicStatement', ['initialiseStore', 'update', 'updateHighlighted']),
 
     checkKeyEvent (event) {
       if (this.isFullscreen) {
@@ -93,6 +98,7 @@ export default {
           event.preventDefault()
           const eventTargetIndex = this.focusableElements.findIndex(el => el === event.target)
           const last = this.focusableElements.length - 1
+
           if (this.focusableElements.length < 2) {
             // Do nothing if only 1 or no elements to focus
           } else if (event.shiftKey === false && event.target === this.focusableElements[last]) {
@@ -103,10 +109,19 @@ export default {
             this.focusableElements[last].focus()
           } else {
             const idxToFocus = event.shiftKey ? eventTargetIndex - 1 : eventTargetIndex + 1
+
             this.focusableElements[idxToFocus].focus()
           }
         }
       }
+    },
+
+    foldOpenToolbarItems (items) {
+      items.forEach(item => {
+        if (this.slotRefs[item] && typeof this.slotRefs[item].fold === 'function') {
+          this.slotRefs[item].fold()
+        }
+      })
     },
 
     getFocusableElements () {
@@ -127,15 +142,20 @@ export default {
       }
     },
 
+    handleLocationDrawing (payload) {
+      this.slotRefs.statementModal.setLocation(payload, false)
+    },
+
     isElementVisible (el) {
       const isInDom = el.offsetParent !== null
       const style = window.getComputedStyle(el)
       const isDisplayed = style.display !== 'none' && style.opacity !== '0'
+
       return isInDom && isDisplayed
     },
 
     toggleStatementModal (updateStatementPayload) {
-      this.$refs.statementModal.toggleModal(true, updateStatementPayload)
+      this.slotRefs.statementModal.toggleModal(true, updateStatementPayload)
     },
 
     toggleTabs (tabId) {
@@ -143,16 +163,12 @@ export default {
       history.pushState(null, null, this.activeTab)
     },
 
-    toggleMapHint (state = false) {
-      this.update({ key: 'showMapHint', val: state })
-    },
-
     updateStatementAndOpenModal (updateStatementPayload) {
       this.toggleStatementModal(updateStatementPayload)
       // This is doubled to start the green fading and allow to start at change again
       this.updateHighlighted({ key: 'documents', val: false })
       this.updateHighlighted({ key: 'documents', val: true })
-    }
+    },
   },
 
   created () {
@@ -161,9 +177,10 @@ export default {
 
   mounted () {
     const currentHash = window.document.location.hash.split('?')[0]
-    if (['#procedureDetailsMap', '#procedureDetailsDocumentlist', '#procedureDetailsStatementsPublic', '#procedureDetailsSurvey'].includes(currentHash)) {
+
+    if (['#procedureDetailsMap', '#procedureDetailsDocumentlist', '#procedureDetailsStatementsPublic'].includes(currentHash)) {
       this.toggleTabs(currentHash)
     }
-  }
+  },
 }
 </script>

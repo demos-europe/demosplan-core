@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\ResourceTypes;
 
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceType;
 use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
 use EDT\PathBuilding\End;
@@ -25,6 +26,9 @@ use EDT\PathBuilding\End;
  * @property-read End $ident
  * @property-read End $title
  * @property-read End $text
+ * @property-read End $verified
+ * @property-read End $pendingDeletion not exposed as a readable attribute, used only in
+ *                 {@see BoilerplateResourceType::getAccessConditions()}
  * @property-read End $categoriesTitle @deprecated use a relationship instead
  * @property-read End $procedureId @deprecated use a relationship instead
  * @property-read ProcedureResourceType $procedure
@@ -53,20 +57,26 @@ final class BoilerplateResourceType extends DplanResourceType
 
     public function isAvailable(): bool
     {
-        return $this->currentUser->hasPermission('area_admin_boilerplates');
+        // DPLAN-18271, Clarified Decision 12: the editor fetches boilerplate content for
+        // unlink materialization via this resource type — caseworkers with only
+        // feature_segment_recommendation_edit (not area_admin_boilerplates) must pass this
+        // gate too, or that content fetch fails for exactly the target audience.
+        return $this->currentUser->hasAnyPermissions('area_admin_boilerplates', 'feature_segment_recommendation_edit');
     }
 
     protected function getAccessConditions(): array
     {
         $procedure = $this->currentProcedureService->getProcedure();
-        if (null === $procedure) {
+        if (!$procedure instanceof Procedure) {
             return [$this->conditionFactory->false()];
         }
 
-        return [$this->conditionFactory->propertyHasValue(
-            $procedure->getId(),
-            $this->procedure->id
-        )];
+        return [
+            $this->conditionFactory->propertyHasValue($procedure->getId(), $this->procedure->id),
+            // DPLAN-18271: a boilerplate pending async deletion is, conceptually, already
+            // gone (see BoilerplateDeletionService) — must not be listed or fetched.
+            $this->conditionFactory->propertyHasValue(false, $this->pendingDeletion),
+        ];
     }
 
     public function getDefaultSortMethods(): array
@@ -87,6 +97,8 @@ final class BoilerplateResourceType extends DplanResourceType
                 ->readable(true, fn (Boilerplate $boilerplate): string => $this->htmlSanitizer->purify($boilerplate->getText())),
             $this->createAttribute($this->categoriesTitle)
                 ->readable(true, fn (Boilerplate $boilerplate): array => $boilerplate->getCategoryTitles()),
+            $this->createAttribute($this->verified)
+                ->readable(true, fn (Boilerplate $boilerplate): bool => $boilerplate->isVerified()),
             // defaultInclude used because of recursion
             $this->createToOneRelationship($this->group)->readable(true, null, true),
         ];

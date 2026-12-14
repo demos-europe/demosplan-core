@@ -12,16 +12,16 @@
  */
 
 import { DpDataTableExtended, dpValidate } from '@demos-europe/demosplan-ui'
-import AlternativeLogin from '@DpJs/components/user/AlternativeLogin'
+import AlternativeLogin from '@DpJs/components/user/AlternativeLogin.vue'
+import IdpLoginForm from '@DpJs/components/user/IdpLoginForm/IdpLoginForm.vue'
 import { initialize } from '@DpJs/InitVue'
-import RegisterFlyout from '@DpJs/components/user/RegisterFlyout'
-import SamlLoginForm from '@DpJs/components/user/samlLoginForm/SamlLoginForm'
+import RegisterFlyout from '@DpJs/components/user/RegisterFlyout.vue'
 
 const components = {
   AlternativeLogin,
   DpDataTableExtended,
   RegisterFlyout,
-  SamlLoginForm
+  IdpLoginForm,
 }
 
 initialize(components).then(() => {

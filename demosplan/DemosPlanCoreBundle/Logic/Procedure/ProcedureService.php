@@ -12,9 +12,11 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Procedure;
 
 use Carbon\Carbon;
 use DateTime;
+use DateTimeInterface;
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedurePhaseDefinitionInterface;
 use DemosEurope\DemosplanAddon\Contracts\Events\PostNewProcedureCreatedEventInterface;
 use DemosEurope\DemosplanAddon\Contracts\Events\PostProcedureDeletedEventInterface;
 use DemosEurope\DemosplanAddon\Contracts\Events\PostProcedureUpdatedEventInterface;
@@ -28,11 +30,15 @@ use demosplan\DemosPlanCoreBundle\Entity\Location;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateCategory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateGroup;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateUsage;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\InstitutionMail;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureSettings;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureSubscription;
+use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
 use demosplan\DemosPlanCoreBundle\Entity\Setting;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
@@ -53,7 +59,6 @@ use demosplan\DemosPlanCoreBundle\Exception\ProcedureNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\DateHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityContentChangeService;
@@ -64,13 +69,17 @@ use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\LocationService;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
+use demosplan\DemosPlanCoreBundle\Logic\Segment\SegmentLockEnforcementService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
+use demosplan\DemosPlanCoreBundle\Logic\Workflow\ProfilerService;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
 use demosplan\DemosPlanCoreBundle\Repository\BoilerplateCategoryRepository;
 use demosplan\DemosPlanCoreBundle\Repository\BoilerplateGroupRepository;
 use demosplan\DemosPlanCoreBundle\Repository\BoilerplateRepository;
+use demosplan\DemosPlanCoreBundle\Repository\BoilerplateUsageRepository;
+use demosplan\DemosPlanCoreBundle\Repository\CustomFieldConfigurationRepository;
 use demosplan\DemosPlanCoreBundle\Repository\ElementsRepository;
 use demosplan\DemosPlanCoreBundle\Repository\EntityContentChangeRepository;
 use demosplan\DemosPlanCoreBundle\Repository\FileRepository;
@@ -82,6 +91,7 @@ use demosplan\DemosPlanCoreBundle\Repository\ParagraphRepository;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureElasticsearchRepository;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureSubscriptionRepository;
+use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
 use demosplan\DemosPlanCoreBundle\Repository\SettingRepository;
 use demosplan\DemosPlanCoreBundle\Repository\SingleDocumentRepository;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
@@ -95,10 +105,11 @@ use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\BoilerplateVO;
 use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\ProcedureFormData;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\TransactionRequiredException;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
@@ -108,18 +119,20 @@ use EDT\Querying\Contracts\PathException;
 use EDT\Querying\Contracts\SortMethodInterface;
 use Exception;
 use FOS\ElasticaBundle\Persister\ObjectPersisterInterface;
+use Illuminate\Support\Collection;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Throwable;
-use Tightenco\Collect\Support\Collection;
 use TypeError;
+use Webmozart\Assert\Assert;
 
-class ProcedureService extends CoreService implements ProcedureServiceInterface
+class ProcedureService implements ProcedureServiceInterface
 {
     /**
      * @var ObjectPersisterInterface
@@ -170,6 +183,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         private readonly BoilerplateCategoryRepository $boilerplateCategoryRepository,
         private readonly BoilerplateGroupRepository $boilerplateGroupRepository,
         private readonly BoilerplateRepository $boilerplateRepository,
+        private readonly BoilerplateUsageRepository $boilerplateUsageRepository,
+        private readonly BoilerplateTextChangePropagator $boilerplateTextChangePropagator,
         ContentService $contentService,
         private readonly CurrentUserInterface $currentUser,
         private readonly CustomerService $customerService,
@@ -196,16 +211,18 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         private readonly OrgaService $orgaService,
         private readonly ParagraphRepository $paragraphRepository,
         Permissions $permissions,
-        private readonly PhasePermissionsetLoader $phasePermissionsetLoader,
         private readonly PlaceRepository $placeRepository,
         private readonly Plis $plis,
         private readonly PrepareReportFromProcedureService $prepareReportFromProcedureService,
         private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
+        private readonly ProcedureDeletionLogService $procedureDeletionLogService,
         private readonly ProcedureElasticsearchRepository $procedureElasticsearchRepository,
         private readonly ProcedureRepository $procedureRepository,
         private readonly ProcedureSubscriptionRepository $procedureSubscriptionRepository,
         private readonly ProcedureToLegacyConverter $procedureToLegacyConverter,
         private readonly ProcedureTypeService $procedureTypeService,
+        private readonly SegmentLockEnforcementService $segmentLockEnforcementService,
+        private readonly SegmentRepository $segmentRepository,
         private readonly SettingRepository $settingRepository,
         private readonly SingleDocumentRepository $singleDocumentRepository,
         private readonly SortMethodFactory $sortMethodFactory,
@@ -216,7 +233,11 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         UserService $userService,
         private readonly ValidatorInterface $validator,
         private readonly AccessControlService $accessControlPermissionService,
-        private readonly string $environment
+        private readonly string $environment,
+        private readonly CustomFieldConfigurationRepository $customFieldConfigurationRepository,
+        private readonly LoggerInterface $logger,
+        private readonly ProfilerService $profilerService,
+        private readonly LockFactory $lockFactory,
     ) {
         $this->contentService = $contentService;
         $this->elementsService = $elementsService;
@@ -260,12 +281,15 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     public function switchPhasesOfProceduresUntilNow(): array
     {
         $proceduresToSwitch = $this->getProceduresToSwitchUntilNow();
+        $this->logger->debug('Found '.\count($proceduresToSwitch).' procedures to switch phases');
 
         $externalProcedureCounter = 0;
         $internalProcedureCounter = 0;
         $entitiesToPersist = [];
 
         foreach ($proceduresToSwitch as $procedure) {
+            $this->logger->info('Switching phase of procedure '.$procedure->getName().' ('.$procedure->getId().')');
+
             // determine user; needs to be done before the phase change as it is lost afterwards
             $changeUserInternal = $procedure->getSettings()->getDesignatedPhaseChangeUser();
             $changeUserExternal = $procedure->getSettings()->getDesignatedPublicPhaseChangeUser();
@@ -282,6 +306,10 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             $internalPhaseSwitched = $this->switchToDesignatedPhase($procedure);
             $procedureAfterExternalAndInternalChange = $this->cloneProcedure($procedure);
             $fallbackReportUserName = $this->translator->trans('user.deleted');
+
+            $this->logger->info('Result of changes for phase switch (not persisted): external: ',
+                ['external' => $externalPhaseSwitched, 'internal' => $internalPhaseSwitched]
+            );
 
             // create either a single report entry if the same user did both changes or two separate
             // changes for separate users
@@ -330,13 +358,23 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             }
 
             if ($internalPhaseSwitched || $externalPhaseSwitched) {
-                $entitiesToPersist[] = $procedure;
+                // directly update procedure in loop to create report entries
+                // and dispatch events
+                $this->updateProcedureObject($procedure);
+
+                // unfortunately php/doctrine is not able to fetch the unmodified procedure
+                // from the database **before** the update of the modified object in updateProcedureObject,
+                // so we need to dispatch the event here again
+                $this->eventDispatcher->dispatch(
+                    new PostProcedureUpdatedEvent($originalProcedure, $procedure),
+                    PostProcedureUpdatedEventInterface::class
+                );
             }
         }
 
         $entitiesToPersist = array_filter(
             $entitiesToPersist,
-            static fn (?object $entityToPersist): bool => null !== $entityToPersist
+            static fn (?object $entityToPersist): bool => $entityToPersist instanceof ReportEntry
         );
 
         $this->procedureRepository->updateObjects($entitiesToPersist);
@@ -385,7 +423,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
         if ($this->currentUser->hasAllPermissions('feature_use_plis', 'feature_use_xplanbox')) {
             // bei nonJS ist r_name nicht vorhanden
-            $hasName = \array_key_exists('r_name', $inData) && 0 < \strlen((string) $inData['r_name']);
+            $hasName = \array_key_exists('r_name', $inData) && '' !== (string) $inData['r_name'];
 
             // set publicProcedureParticipationEnabled flag to false
             $inData['r_publicParticipationPublicationEnabled'] = 0;
@@ -491,24 +529,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      *
      * @throws Exception
      */
-    public function getProceduresWithEndedParticipation(array $writePhaseKeys, bool $internal = true): array
+    public function getProceduresWithEndedParticipation(bool $internal = true): array
     {
-        return $this->procedureRepository->getProceduresWithEndedParticipation($writePhaseKeys, $internal);
-    }
-
-    public function getAmountOfProcedures(): int
-    {
-        return $this->procedureRepository->getNumberOfProcedures();
-    }
-
-    protected function getOrgaService(): OrgaService
-    {
-        return $this->orgaService;
-    }
-
-    protected function getEntityContentChangeService(): EntityContentChangeService
-    {
-        return $this->entityContentChangeService;
+        return $this->procedureRepository->getProceduresWithEndedParticipation($internal);
     }
 
     /**
@@ -519,10 +542,10 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      *
      * @throws Exception
      */
-    public function getProcedureFullList(string $search = '', bool $toLegacy = true)
+    public function getProcedureFullList(?Customer $customer = null, $search = '', bool $toLegacy = true)
     {
         try {
-            $procedures = $this->procedureRepository->getFullList(false);
+            $procedures = $this->procedureRepository->getFullList(false, false, $customer);
 
             if (!$toLegacy) {
                 return $procedures;
@@ -554,14 +577,24 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      *
      * @param int $limit
      *
-     * @return Procedure[]|null
+     * @return Procedure[]
      *
      * @throws Exception
      */
-    public function getDeletedProcedures($limit = 100_000_000)
+    public function getDeletedProcedures($limit = 100_000_000, ?DateTimeInterface $deletedBefore = null): array
     {
         try {
-            return $this->procedureRepository->findBy(['deleted' => true], null, $limit);
+            if (!$deletedBefore instanceof DateTimeInterface) {
+                return $this->procedureRepository->findBy(['deleted' => true], null, $limit);
+            }
+
+            return $this->procedureRepository->createQueryBuilder('p')
+                ->where('p.deleted = true')
+                ->andWhere('p.deletedDate <= :deletedBefore')
+                ->setParameter('deletedBefore', $deletedBefore)
+                ->setMaxResults($limit)
+                ->getQuery()
+                ->getResult();
         } catch (Exception $e) {
             $this->logger->warning('Fehler beim Abruf der getProcedureDeleted: ', [$e]);
             throw $e;
@@ -597,7 +630,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         $sort = null,
         bool $template = false,
         $toLegacy = true,
-        $excludeArchived = true
+        $excludeArchived = true,
     ) {
         try {
             $adminConditions = $this->getAdminProcedureConditions($template, $user);
@@ -617,6 +650,22 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
             $procedureList = $this->procedureRepository->getEntities($conditions, $sortMethods);
 
+            // Add master templates for the user's organization when fetching templates.
+            // This cannot be expressed as a condition on the query above: the platform master
+            // blueprint has customer = NULL, while the query is limited to the current customer
+            // whenever a 'customer' filter key is present. See getMasterTemplatesForUser().
+            if ($template && null !== $user->getOrganisationId()) {
+                $masterTemplates = $this->getMasterTemplatesForUser($user);
+                // Merge and deduplicate procedures by their ID to prevent duplicates
+                $allProcedures = array_merge($procedureList, $masterTemplates);
+                $uniqueProcedures = [];
+                foreach ($allProcedures as $procedure) {
+                    $uniqueProcedures[$procedure->getId()] = $procedure;
+                }
+                // Re-index array to maintain numeric keys
+                $procedureList = array_values($uniqueProcedures);
+            }
+
             if ($toLegacy) {
                 $procedureList = \collect($procedureList)->map($this->procedureToLegacyConverter->convertToLegacy(...))->all();
             }
@@ -626,6 +675,37 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             $this->logger->warning('Fehler beim Abruf der ProcedureAdminList: ', [$e]);
             throw $e;
         }
+    }
+
+    /**
+     * Get master templates that belong to the user's organization.
+     * Master templates have masterTemplate = true and are accessible to all users in the same organization.
+     *
+     * This deliberately bypasses the condition-based query in
+     * {@link self::getProcedureAdminList()} rather than contributing a condition to it. The
+     * platform master blueprint is a per-installation singleton that sits outside customer
+     * scope — its customer column is NULL — whereas that query is restricted to the current
+     * customer whenever a 'customer' filter key is present, which the blueprint list handler
+     * always sets. A condition could therefore never match it.
+     *
+     * Ownership is a separate concern and is not bypassed here: whether the blueprint can
+     * actually be opened is decided by
+     * {@link OwnsProcedureConditionFactory::isMasterTemplate()}.
+     *
+     * @return array<int, Procedure>
+     */
+    private function getMasterTemplatesForUser(User $user): array
+    {
+        $organisationId = $user->getOrganisationId();
+        if (null === $organisationId) {
+            return [];
+        }
+
+        return $this->procedureRepository->findBy([
+            'orga'           => $organisationId,
+            'masterTemplate' => true,
+            'deleted'        => false,
+        ]);
     }
 
     /**
@@ -681,19 +761,6 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         try {
             /** @var Procedure|null $procedure */
             $procedure = $this->procedureRepository->get($procedureId);
-            // set converted phase names for easier use in templates
-            if ($procedure instanceof Procedure) {
-                $procedure->setPhaseName(
-                    $this->globalConfig->getPhaseNameWithPriorityInternal(
-                        $procedure->getPhase()
-                    )
-                );
-                $procedure->setPublicParticipationPhaseName(
-                    $this->globalConfig->getPhaseNameWithPriorityExternal(
-                        $procedure->getPublicParticipationPhase()
-                    )
-                );
-            }
 
             return $procedure;
         } catch (Exception $e) {
@@ -723,8 +790,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      * Current user can assign statements & datasets to authorized user. To do that, we need a list. This gets the list.
      *
      * @param string $procedureId
-     * @param User   $user                            User is needed as s/he ony may see
-     *                                                Members of same Organisation; if no user was given then the current user will be used
+     * @param User   $user                            User is needed as s/he only may see
+     *                                                members of same organisation; if no user was given then the current user will be used
      * @param bool   $excludeUser                     exclude given user from list?
      * @param bool   $excludeProcedureAuthorizedUsers filter users who may not administer this Procedure
      *
@@ -736,9 +803,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         $procedureId,
         ?User $user = null,
         $excludeUser = false,
-        $excludeProcedureAuthorizedUsers = true
+        $excludeProcedureAuthorizedUsers = true,
     ): Collection {
-        if (null === $user) {
+        if (!$user instanceof User) {
             $user = $this->currentUser->getUser();
         }
 
@@ -798,7 +865,22 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      */
     public function addProcedureEntity(array $data, string $currentUserId): Procedure
     {
+        // DPLAN-11634: Creating a procedure from a blueprint copies its sub-entities
+        // (elements, paragraphs, topics, ...) within a single transaction, taking FK
+        // locks on the shared blueprint rows. Concurrent creations from the same
+        // blueprint can therefore deadlock (SQLSTATE 40001 / 1213). Serialize them with
+        // a per-blueprint lock so they queue instead of contending for the same locks.
+        $blueprintId = $data['copymaster'] ?? null;
+        $blueprintId = $blueprintId instanceof Procedure ? $blueprintId->getId() : $blueprintId;
+        $lock = null;
+        $doctrineConnection = $this->entityManager->getConnection();
+
         try {
+            if (null !== $blueprintId) {
+                $lock = $this->lockFactory->createLock('procedure-create-from-blueprint-'.$blueprintId, ttl: 300);
+                $lock->acquire(blocking: true);
+            }
+
             // T15853 + T10976: default while allowing complete deletion of emailTitle by customer:
             $data['settings']['emailTitle'] ??= '';
             if ('' === $data['settings']['emailTitle']) {
@@ -806,7 +888,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
                     $this->translator->trans('participation.invitation').': '.($data['name'] ?? '');
             }
             // T34551 all procedures shall get a customer relation
-            // - defalt-customer-blueprint relations are set within the customer only
+            // - default-customer-blueprint relations are set within the customer only
             // if a customer is given inside the procedure related $data array then
             // that signals the procedure should be used as the default-customer-blueprint.
             $setProcedureAsDefaultCustomerBlueprint = false;
@@ -817,14 +899,13 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             }
             // Wrap creation of procedure in a transaction to be able to validate the whole procedure
             // including subentities
-            $doctrineConnection = $this->entityManager->getConnection();
             $doctrineConnection->beginTransaction();
 
             $newProcedure = $this->procedureRepository->add($data);
 
             if ($setProcedureAsDefaultCustomerBlueprint) {
                 $customer = $data['customer'];
-                if ($this->isCustomerMasterBlueprintExisting($customer->getId())) {
+                if ($customer->getDefaultProcedureBlueprint() instanceof Procedure) {
                     $this->messageBag->add(
                         'warning',
                         'customer.master.blueprint.changed',
@@ -835,9 +916,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
                 $this->customerService->updateCustomer($customer);
             }
 
-            /** @var string|null $blueprintId */
-            $blueprintId = $data['copymaster'] ?? null;
-            $blueprintId = $blueprintId instanceof Procedure ? $blueprintId->getId() : $blueprintId;
+            Assert::false($this->getProcedure($blueprintId)?->isDeleted());
             $newProcedure = $this->setAuthorizedUsersToProcedure($newProcedure, $blueprintId, $currentUserId);
             $newProcedure = $this->addCurrentOrgaToPlanningOffices($newProcedure, $currentUserId);
 
@@ -875,7 +954,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
             /** @var PostNewProcedureCreatedEvent $postNewProcedureCreatedEvent */
             $postNewProcedureCreatedEvent = $this->eventDispatcher->dispatch(
-                new PostNewProcedureCreatedEvent($newProcedure, $data['procedureCoupleToken']),
+                new PostNewProcedureCreatedEvent($newProcedure, $data['procedureCoupleToken'], $blueprintId),
                 PostNewProcedureCreatedEventInterface::class
             );
 
@@ -889,41 +968,71 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             return $newProcedure;
         } catch (Exception $e) {
             $this->logger->warning('Create Procedure failed Message: ', [$e]);
+            $this->rollBackOpenTransactions($doctrineConnection);
             throw $e;
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    /**
+     * Leave no transaction open after a failed creation, even if a savepoint rollback already failed.
+     */
+    private function rollBackOpenTransactions(Connection $connection): void
+    {
+        while ($connection->isTransactionActive()) {
+            try {
+                $connection->rollBack();
+            } catch (Throwable $rollbackException) {
+                $this->logger->warning('Rollback after failed procedure creation failed: ', [$rollbackException]);
+                break;
+            }
         }
     }
 
     /**
      * Mark a procedure as deleted to be purged by maintenancetask.
      *
-     * @param string|array $procedureIds
+     * @param array<string> $procedureIds
      *
      * @throws Exception
      */
     public function deleteProcedure($procedureIds): void
     {
+        $deletionCount = 0;
         try {
-            if (!\is_array($procedureIds)) {
-                $procedureIds = [$procedureIds];
-            }
-
             foreach ($procedureIds as $procedureId) {
                 $data = [
                     'ident'    => $procedureId,
-                    'customer' => null,
                     'deleted'  => true,
                 ];
 
+                $procedure = $this->getProcedure($procedureId);
+                if (!$procedure instanceof Procedure) {
+                    throw ProcedureNotFoundException::createFromId($procedureId);
+                }
+                if ($procedure->isCustomerMasterBlueprint()) {
+                    // procedure deletion is just a flag, therefore additional logic is needed to ensure
+                    // this deleted procedure is not longer set as defaultProcedureBlueprint
+                    $procedure->getCustomer()?->setDefaultProcedureBlueprint(null);
+                    $this->customerService->updateCustomer($procedure->getCustomer());
+                }
+
                 try {
-                    $this->updateProcedureWithoutReport($data);
-                    $this->getLogger()->info('Procedure marked as deleted: '.\var_export($procedureId, true));
+                    $this->updateProcedure($data);
+                    $this->procedureDeletionLogService->logSoftDelete($procedure, $this->currentUser->getUser());
+                    $this->logger->info('Procedure marked as deleted: '.\var_export($procedureId, true));
+                    ++$deletionCount;
                 } catch (Exception $e) {
-                    $this->getLogger()->warning("Mark Procedure '$procedureId' as deleted failed Message: ", [$e]);
+                    $this->logger->warning("Mark Procedure '$procedureId' as deleted failed Message: ", [$e]);
                     throw $e;
                 }
             }
+            if ($deletionCount > 0) {
+                $this->messageBag->add('confirm', 'confirm.entries.marked.deleted');
+            }
         } catch (Exception $e) {
-            $this->getLogger()->warning('Mark Procedure as deleted failed Message: ', [$e]);
+            $this->logger->warning('Mark Procedure as deleted failed Message: ', [$e]);
             throw $e;
         }
     }
@@ -984,40 +1093,22 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
                 throw ProcedureNotFoundException::createFromId($procedureId);
             }
             $numberOfDeletedReports = $this->deleteReports($procedure);
-            $this->getLogger()->info($numberOfDeletedReports.' Reports were deleted.');
+            $this->logger->info($numberOfDeletedReports.' Reports were deleted.');
 
             // @improve: T12924
             $numberOfDeletedEntityContentChanges = $this->deleteEntityContentChanges($procedure);
-            $this->getLogger()->info($numberOfDeletedEntityContentChanges.' EntityContentChanges were deleted.');
+            $this->logger->info($numberOfDeletedEntityContentChanges.' EntityContentChanges were deleted.');
 
             $numberOfDeletedStatements = $this->deleteStatements($procedure);
-            $this->getLogger()->info($numberOfDeletedStatements.' Statements were deleted.');
+            $this->logger->info($numberOfDeletedStatements.' Statements were deleted.');
 
             $numberOfDeletedDraftStatements = $this->deleteDraftStatements($procedure);
-            $this->getLogger()->info($numberOfDeletedDraftStatements.' DraftStatements were deleted.');
+            $this->logger->info($numberOfDeletedDraftStatements.' DraftStatements were deleted.');
 
             $numberOfDeletedDraftStatementVersions = $this->deleteDraftStatementVersions($procedure);
-            $this->getLogger()->info($numberOfDeletedDraftStatementVersions.' DraftStatementVersions were deleted.');
+            $this->logger->info($numberOfDeletedDraftStatementVersions.' DraftStatementVersions were deleted.');
 
             $repository->deleteRelatedEntitiesOfProcedure($procedureId);
-
-            // delete pregenerated zips in filedirectory/procedure
-            $filesPath = $fileService->getFilesPathAbsolute();
-            if (\is_dir($filesPath.'/procedure/'.$procedureId)) {
-                try {
-                    $fs = new Filesystem();
-                    $fs->remove($filesPath.'/procedure/'.$procedureId);
-                    $fs = null;
-                } catch (Exception $e) {
-                    $this->getLogger()->error(
-                        'Could not delete orphaned Directory  '.$filesPath.'/procedure/'.$procedureId.'. Reason: '.$e
-                    );
-                }
-            } else {
-                $this->getLogger()->info(
-                    'Pregenerated zips folder not found. '.$filesPath.'/procedure/'.$procedureId
-                );
-            }
 
             // delete Procedure
             $repository->delete($procedureId);
@@ -1044,7 +1135,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      *
      * @throws Exception
      */
-    public function updateProcedure($data)
+    public function updateProcedure($data, bool $createReports = true, $isSystem = false)
     {
         try {
             $data['ident'] ??= $data['id'];
@@ -1073,24 +1164,18 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
                 $this->logger->info('Procedure updated without known user');
             }
             $procedure = $this->procedureRepository->update($data['ident'], $data);
-            $this->eventDispatcher->dispatch(
-                new PostProcedureUpdatedEvent($sourceProcedure, $procedure),
-                PostProcedureUpdatedEventInterface::class
-            );
 
-            $procedure = $this->phasePermissionsetLoader->loadPhasePermissionsets($procedure);
-            // always update elasticsearch as changes that where made only in
-            // ProcedureSettings not automatically trigger an ES update
-            if (DemosPlanKernel::ENVIRONMENT_TEST !== $this->environment) {
-                $this->getEsProcedurePersister()->replaceOne($procedure);
+            $procedure = $this->handleProcedurePostUpdateOperations($sourceProcedure, $procedure);
+
+            if ($createReports) {
+                $destinationProcedure = $this->procedureRepository->get($data['ident']);
+
+                $this->prepareReportFromProcedureService->createReportEntry(
+                    $sourceProcedure,
+                    $destinationProcedure,
+                    $isSystem
+                );
             }
-
-            $destinationProcedure = $this->procedureRepository->get($data['ident']);
-
-            $this->prepareReportFromProcedureService->createReportEntry(
-                $sourceProcedure,
-                $destinationProcedure,
-            );
 
             // convert procedure to match legacy arraystructure
             return $this->procedureToLegacyConverter->convertToLegacy($procedure);
@@ -1103,11 +1188,11 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     /**
      * Update of a procedure-object.
      *
-     * @return array|Procedure
+     * @return array|ProcedureInterface
      *
      * @throws Exception
      */
-    public function updateProcedureObject(Procedure $procedureToUpdate)
+    public function updateProcedureObject(ProcedureInterface $procedureToUpdate)
     {
         try {
             // this method cant create report entry, because doctrine cant get "un"updated procedure from DB:
@@ -1118,19 +1203,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             $sourceProcedure = $this->cloneProcedure($procedureToUpdate);
 
             $procedure = $this->procedureRepository->updateObject($procedureToUpdate);
-
-            // always update elasticsearch as changes that where made only in
-            // ProcedureSettings not automatically trigger an ES update
-            if (DemosPlanKernel::ENVIRONMENT_TEST !== $this->environment) {
-                $this->getEsProcedurePersister()->replaceOne($procedure);
-            }
-
             $destinationProcedure = $this->procedureRepository->get($procedure->getId());
 
-            $this->eventDispatcher->dispatch(
-                new PostProcedureUpdatedEvent($sourceProcedure, $destinationProcedure),
-                PostProcedureUpdatedEventInterface::class
-            );
+            $destinationProcedure = $this->handleProcedurePostUpdateOperations($sourceProcedure, $destinationProcedure);
 
             // create report with the sourceProcedure including the related settings
             $this->prepareReportFromProcedureService->createReportEntry(
@@ -1140,46 +1215,28 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
             return $procedure;
         } catch (Exception $e) {
-            $this->getLogger()->warning('Update Procedure Object failed Message: ', [$e]);
+            $this->logger->warning('Update Procedure Object failed Message: ', [$e]);
             throw $e;
         }
     }
 
     /**
-     * Update eines Verfahren ohne einen Reporteintrag zu generieren & ohne eine Session zu benötigen
-     * (z.B. aus einem ConsoleCommand).
-     *
-     * @param array $data
-     *
-     * @return array
-     *
-     * @throws Exception
+     * Common post-update operations for procedures: event dispatching and ES reindexing.
      */
-    public function updateProcedureWithoutReport($data)
+    private function handleProcedurePostUpdateOperations(Procedure $sourceProcedure, Procedure $updatedProcedure): Procedure
     {
-        try {
-            if (!isset($data['ident'])) {
-                throw new \InvalidArgumentException('Ident is missing');
-            }
+        // Dispatch event
+        $this->eventDispatcher->dispatch(
+            new PostProcedureUpdatedEvent($sourceProcedure, $updatedProcedure),
+            PostProcedureUpdatedEventInterface::class
+        );
 
-            $sourceProcedure = $this->cloneProcedure($this->procedureRepository->get($data['ident']));
-            $procedure = $this->procedureRepository->update($data['ident'], $data);
-            $this->eventDispatcher->dispatch(
-                new PostProcedureUpdatedEvent($sourceProcedure, $procedure),
-                PostProcedureUpdatedEventInterface::class
-            );
-
-            // always update elasticsearch as changes that where made only in
-            // ProcedureSettings not automatically trigger an ES update
-            if (DemosPlanKernel::ENVIRONMENT_TEST !== $this->environment) {
-                $this->getEsProcedurePersister()->replaceOne($procedure);
-            }
-
-            return $this->procedureToLegacyConverter->convertToLegacy($procedure);
-        } catch (Exception $e) {
-            $this->logger->warning('Update Procedure without Report failed Message: ', [$e]);
-            throw $e;
+        // Update Elasticsearch
+        if (DemosPlanKernel::ENVIRONMENT_TEST !== $this->environment) {
+            $this->getEsProcedurePersister()->replaceOne($updatedProcedure);
         }
+
+        return $updatedProcedure;
     }
 
     /**
@@ -1194,9 +1251,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     public function getPublicList($esQuery): array
     {
         try {
-            $this->profilerStart('ES');
+            $this->profilerService->profilerStart(ProfilerService::ELASTICSEARCH_PROFILER);
             $procedureList = $this->procedureElasticsearchRepository->searchProcedures($esQuery);
-            $this->profilerStop('ES');
+            $this->profilerService->profilerStop(ProfilerService::ELASTICSEARCH_PROFILER);
 
             return $procedureList;
         } catch (Exception $e) {
@@ -1313,7 +1370,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             // Get Postleitzahl vom Verfahren
             $locationService = $this->locationService;
             $procedure = $this->getProcedure($procedureId);
-            if (null === $procedure) {
+            if (!$procedure instanceof Procedure) {
                 throw new Exception('Procedure not found. '.$procedureId);
             }
             if (null === $procedure->getLocationPostCode() || '' === $procedure->getLocationPostCode()) {
@@ -1417,23 +1474,27 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
     private function resetDesignatedPhaseSwitch(ProcedureSettings $procedureSettings): void
     {
-        $procedureSettings->setDesignatedPhase(null);
         $procedureSettings->setDesignatedSwitchDate(null);
         $procedureSettings->setDesignatedEndDate(null);
         $procedureSettings->setDesignatedPhaseChangeUser(null);
+        $procedureSettings->getProcedure()
+            ->getPhaseObject()
+            ->setDesignatedPhaseDefinition(null);
     }
 
     private function resetDesignatedPublicPhaseSwitch(ProcedureSettings $procedureSettings): void
     {
-        $procedureSettings->setDesignatedPublicPhase(null);
         $procedureSettings->setDesignatedPublicSwitchDate(null);
         $procedureSettings->setDesignatedPublicEndDate(null);
         $procedureSettings->setDesignatedPublicPhaseChangeUser(null);
+        $procedureSettings->getProcedure()
+            ->getPublicParticipationPhaseObject()
+            ->setDesignatedPhaseDefinition(null);
     }
 
     private function getUserIdOrNull(?User $user): ?string
     {
-        return null === $user ? null : $user->getId();
+        return $user instanceof User ? $user->getId() : null;
     }
 
     /**
@@ -1495,9 +1556,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         try {
             $boilerplateCategory = $this->boilerplateCategoryRepository->findOneBy(['procedure' => $procedureId, 'title' => $category]);
 
-            return $boilerplateCategory instanceof BoilerplateCategory ? $boilerplateCategory->getBoilerplates()->toArray() : [];
+            return $boilerplateCategory instanceof BoilerplateCategory ? $boilerplateCategory->getBoilerplatesExcludingPendingDeletion() : [];
         } catch (Exception $e) {
-            throw new HttpException($e->getCode());
+            throw new HttpException($e->getCode(), $e->getMessage(), $e);
         }
     }
 
@@ -1512,7 +1573,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         string $procedureId,
         bool $includeNewsCategory = true,
         bool $includeEmailCategory = true,
-        bool $includeConsiderationCategory = true
+        bool $includeConsiderationCategory = true,
     ): array {
         return $this->boilerplateCategoryRepository->getBoilerplateCategoryList(
             $procedureId,
@@ -1549,24 +1610,53 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         try {
             $data['procedure'] = $this->getProcedure($procedureId);
 
-            return $this->boilerplateRepository->add($data);
-        } catch (Exception) {
-            $this->logger->warning('Post boilerplate failed');
+            $addToCategories = [];
+            if ($this->currentUser->hasPermission('feature_enable_default_consideration_BoilerplateCategory')) {
+                // add consideration as BoilerplateCategory by default
+                $addToCategories[] = 'consideration';
+            }
+
+            return $this->boilerplateRepository->add($data, $addToCategories);
+        } catch (Exception $e) {
+            $this->logger->warning('Post boilerplate failed', [$e]);
         }
 
         return false;
     }
 
     /**
-     * Removes a boilerplate object from the database.
+     * Flags a boilerplate for deletion (DPLAN-18271). The row itself is not removed here:
+     * materializing this boilerplate's content into every one of its usages could be slow
+     * for a heavily-used boilerplate, and this method must not risk a request timeout.
+     * A recurring background job ({@see BoilerplateDeletionService})
+     * picks up flagged rows, materializes and deletes them.
      *
      * @param string $boilerplateId
      *
      * @throws Exception
      */
-    public function deleteBoilerplate($boilerplateId): bool
+    public function prepareBoilerplateDeletion($boilerplateId): bool
     {
-        return $this->boilerplateRepository->delete($boilerplateId);
+        $boilerplate = $this->boilerplateRepository->get($boilerplateId);
+        if (null === $boilerplate) {
+            return false;
+        }
+
+        $boilerplate->setPendingDeletion(true);
+        $this->entityManager->persist($boilerplate);
+        $this->entityManager->flush();
+
+        return true;
+    }
+
+    /**
+     * @see BoilerplateRepository::findPendingDeletion()
+     *
+     * @return Boilerplate[]
+     */
+    public function getBoilerplatesPendingDeletion(int $limit): array
+    {
+        return $this->boilerplateRepository->findPendingDeletion($limit);
     }
 
     /**
@@ -1605,6 +1695,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     /**
      * Loads a specific boilerplateentry from the DB and edit this text and/or title.
      *
+     * Does NOT propagate a changed text: recommendations using the boilerplate get no version or
+     * history entry and are not reindexed. Use {@see updateBoilerplateVO()} to change the text.
+     *
      * @param string $boilerplateId - Identify the boilerplate, which is to be updated
      * @param array  $data          - Contains the keys and values, which are to be updated
      *
@@ -1626,38 +1719,32 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      *
      * @param string $procedureId Verfahrens-ID
      * @param string $orga        Organisation
-     * @param string $phase
      *
      * @throws Exception
      */
-    public function addInstitutionMail($procedureId, $orga, $phase): void
+    public function addInstitutionMail(string $procedureId, string $orga, ProcedurePhaseDefinition $phaseDefinition): void
     {
         $procedure = $this->getProcedure($procedureId);
         $data = [
-            'procedure' => $procedure,
-            'orga'      => $orga,
-            'phase'     => $phase,
+            'procedure'       => $procedure,
+            'orga'            => $orga,
+            'phaseDefinition' => $phaseDefinition,
         ];
 
         $this->institutionMailRepository->add($data);
     }
 
     /**
-     * Liefert Liste aller versendeten Einladungs-Emails der angegebenen Phase.
-     *
-     * @param string $procedureId Verfahrens-ID
-     * @param string $phase       Phase des Verfahrens
-     *
-     * @return array
+     * Returns a list of all invitation emails sent for the specified phase.
      *
      * @throws Exception
      */
-    public function getInstitutionMailList($procedureId, $phase = null)
+    public function getInstitutionMailList(string $procedureId, ProcedurePhaseDefinition $phaseDefinition): array
     {
         try {
             $data = [
-                'procedure'      => $procedureId,
-                'procedurePhase' => $phase,
+                'procedure'       => $procedureId,
+                'phaseDefinition' => $phaseDefinition,
             ];
 
             $institutionMailResult = $this->institutionMailRepository->findBy($data);
@@ -1707,11 +1794,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     public function getProceduresForDataInputOrga(string $orgaId): array
     {
         try {
-            $allowedPhases = $this->globalConfig->getInternalPhaseKeys('read||write');
-
-            return $this->procedureRepository->getProceduresForDataInputOrga($orgaId, $allowedPhases);
+            return $this->procedureRepository->getProceduresForDataInputOrga($orgaId);
         } catch (Exception $e) {
-            $this->getLogger()->warning('Fehler beim Abruf der getProceduresForDataInputOrga: ', [$e]);
+            $this->logger->warning('Fehler beim Abruf der getProceduresForDataInputOrga: ', [$e]);
             throw $e;
         }
     }
@@ -1774,7 +1859,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
     public function isCustomerMasterBlueprintExisting(string $customerId): bool
     {
-        return $this->customerService->findCustomerById($customerId)?->getDefaultProcedureBlueprint() instanceof Procedure;
+        return $this->customerService->findCustomerById($customerId)->getDefaultProcedureBlueprint() instanceof Procedure;
     }
 
     /**
@@ -1829,7 +1914,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         try {
             foreach ($organisations as $organisation) {
                 if (!$organisation instanceof Orga) {
-                    $this->getLogger()->warning('Could not add Orga to Procedure Orga:'.DemosPlanTools::varExport($organisation, true));
+                    $this->logger->warning('Could not add Orga to Procedure Orga:'.DemosPlanTools::varExport($organisation, true));
                     continue;
                 }
                 $procedure->addOrganisation($organisation);
@@ -1837,7 +1922,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
             $this->procedureRepository->updateObject($procedure);
         } catch (Exception $e) {
-            $this->getLogger()->warning('Add Orga to Procedure failed Reason: ', [$e]);
+            $this->logger->warning('Add Orga to Procedure failed Reason: ', [$e]);
 
             throw $e;
         }
@@ -1854,7 +1939,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             $procedure->removeOrganisation($organisation);
             $this->procedureRepository->updateObject($procedure);
         } catch (Exception $e) {
-            $this->getLogger()->warning('Remove Orga from Procedure failed Reason: ', [$e]);
+            $this->logger->warning('Remove Orga from Procedure failed Reason: ', [$e]);
 
             return false;
         }
@@ -1883,30 +1968,17 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     }
 
     /**
-     * Checks if given string is in procedurephases.yml listed as publicPhases and therefore a "valid" phasekey.
-     * Null is also a "valid" phase as "designatedPhase".
-     *
-     * @param string $phaseName - name of the public phase
-     *
-     * @return bool - true if the given $phaseName is null or in the list of public procedurephases of this project
-     */
-    protected function isValidDesignatedPublicPhase($phaseName)
-    {
-        return \in_array($phaseName, $this->globalConfig->getExternalPhaseKeys()) || null === $phaseName;
-    }
-
-    /**
      * Check if the given procedure have a designated public date to switch on AND a public phase to switch to.
      *
      * @return bool true if designated phase and date are not null, otherwise false
      */
     public function isAutoSwitchOfPublicPhasePossible(Procedure $procedure): bool
     {
-        $procedureSettings = $procedure->getSettings();
+        $participationPhase = $procedure->getPublicParticipationPhaseObject();
 
-        return null !== $procedureSettings->getDesignatedPublicSwitchDate()
-            && null !== $procedureSettings->getDesignatedPublicPhase()
-            && null !== $procedureSettings->getDesignatedPublicEndDate();
+        return $participationPhase->getDesignatedSwitchDate() instanceof DateTime
+            && $participationPhase->getDesignatedPhaseDefinition() instanceof ProcedurePhaseDefinitionInterface
+            && $participationPhase->getDesignatedEndDate() instanceof DateTime;
     }
 
     /**
@@ -1916,11 +1988,11 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      */
     public function isAutoSwitchOfPhasePossible(Procedure $procedure): bool
     {
-        $procedureSettings = $procedure->getSettings();
+        $institutionPhase = $procedure->getPhaseObject();
 
-        return null !== $procedureSettings->getDesignatedSwitchDate()
-            && null !== $procedureSettings->getDesignatedPhase()
-            && null !== $procedureSettings->getDesignatedEndDate();
+        return $institutionPhase->getDesignatedSwitchDate() instanceof DateTime
+            && $institutionPhase->getDesignatedPhaseDefinition() instanceof ProcedurePhaseDefinitionInterface
+            && $institutionPhase->getDesignatedEndDate() instanceof DateTime;
     }
 
     /**
@@ -1936,7 +2008,15 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         $procedureSettings = $procedure->getSettings();
 
         if (!$this->isAutoSwitchOfPhasePossible($procedure)) {
-            $this->logger->info('Automatic phase switch prevented because of incomplete settings.', [$procedure->getId()]);
+            $this->logger->info('Automatic phase switch prevented because of incomplete settings.',
+                [
+                    'id'         => $procedure->getId(),
+                    'switchDate' => $procedure->getPhaseObject()->getDesignatedSwitchDate(),
+                    'phaseId'    => $procedure->getPhaseObject()->getDesignatedPhaseDefinition()?->getId(),
+                    'phaseName'  => $procedure->getPhaseObject()->getDesignatedPhaseDefinition()?->getName(),
+                    'endDate'    => $procedure->getPhaseObject()->getDesignatedEndDate(),
+                ]
+            );
 
             $this->resetDesignatedPhaseSwitch($procedureSettings);
 
@@ -1945,6 +2025,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
         $switchDate = $procedureSettings->getDesignatedSwitchDate();
         if (Carbon::now()->lessThan($switchDate)) {
+            $this->logger->info('Did not switch phase because switch date is in the future.', [$procedure->getId()]);
             // do not reset phase switch as public and internal phase switch may
             // have different timestamps. In that case one of them would be deleted
             // silently
@@ -1954,7 +2035,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
         try {
             $procedure->setStartDate($procedureSettings->getDesignatedSwitchDate());
-            $procedure->setPhase($procedureSettings->getDesignatedPhase());
+            $designatedPhaseDefinition = $procedure->getPhaseObject()->getDesignatedPhaseDefinition();
+            $procedure->getPhaseObject()->setPhaseDefinition($designatedPhaseDefinition);
             $procedure->setEndDate($procedureSettings->getDesignatedEndDate());
 
             $this->resetDesignatedPhaseSwitch($procedureSettings);
@@ -1982,11 +2064,22 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         $procedureSettings = $procedure->getSettings();
 
         if (!$this->isAutoSwitchOfPublicPhasePossible($procedure)) {
+            $this->logger->info('Auto switch public phase is not possible',
+                [
+                    'id'         => $procedure->getId(),
+                    'switchDate' => $procedure->getPublicParticipationPhaseObject()->getDesignatedSwitchDate(),
+                    'phaseId'    => $procedure->getPublicParticipationPhaseObject()->getDesignatedPhaseDefinition()?->getId(),
+                    'phaseName'  => $procedure->getPublicParticipationPhaseObject()->getDesignatedPhaseDefinition()?->getName(),
+                    'endDate'    => $procedure->getPublicParticipationPhaseObject()->getDesignatedEndDate(),
+                ]
+            );
+
             return false;
         }
 
         $publicSwitchDate = $procedureSettings->getDesignatedPublicSwitchDate();
         if (Carbon::now()->lessThan($publicSwitchDate)) {
+            $this->logger->info('Did not switch public phase because switch date is in the future.', [$procedure->getId(), $publicSwitchDate, Carbon::now()]);
             // do not reset phase switch as public and internal phase switch may
             // have different timestamps. In that case one of them would be deleted
             // silently
@@ -1996,7 +2089,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
         try {
             $procedure->setPublicParticipationStartDate($procedureSettings->getDesignatedPublicSwitchDate());
-            $procedure->setPublicParticipationPhase($procedureSettings->getDesignatedPublicPhase());
+            $designatedPublicPhaseDefinition = $procedure->getPublicParticipationPhaseObject()->getDesignatedPhaseDefinition();
+            $procedure->getPublicParticipationPhaseObject()->setPhaseDefinition($designatedPublicPhaseDefinition);
             $procedure->setPublicParticipationEndDate($procedureSettings->getDesignatedPublicEndDate());
 
             $this->resetDesignatedPublicPhaseSwitch($procedureSettings);
@@ -2041,7 +2135,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     /**
      * Deletes the given institutionMail Entries.
      *
-     * @param institutionMail[] $institutionMails - list of institutionMail entries to delete
+     * @param InstitutionMail[] $institutionMails - list of institutionMail entries to delete
      *
      * @throws Exception
      */
@@ -2173,6 +2267,18 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             throw new Exception('Boilerplate with id: '.$boilerplateVO->getId().' not found');
         }
 
+        // an actual content change means the boilerplate no longer matches the blueprint original
+        if ($boilerplate->getTitle() !== $boilerplateVO->getTitle()
+            || $boilerplate->getText() !== $boilerplateVO->getText()) {
+            $boilerplate->setVerified(false);
+        }
+
+        // an explicitly given verified state (permission-gated in the edit form) wins over the automatic reset
+        if (null !== $boilerplateVO->getVerified()) {
+            $boilerplate->setVerified($boilerplateVO->getVerified());
+        }
+
+        $oldText = $boilerplate->getText();
         $boilerplate->setTitle($boilerplateVO->getTitle());
         $boilerplate->setText($boilerplateVO->getText());
 
@@ -2193,6 +2299,11 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             $boilerplate->setGroup($group);
         }
 
+        // recommendations using this boilerplate render its new text, so they need history entries and reindexing
+        if ($oldText !== $boilerplate->getText()) {
+            return $this->boilerplateTextChangePropagator->saveAndPropagate($boilerplate, $oldText);
+        }
+
         return $this->boilerplateRepository->updateObject($boilerplate);
     }
 
@@ -2201,7 +2312,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      *
      * @param string $procedureId - Identifies the Procedure, of the BoilerpalteGroup to create
      *
-     * @return Boilerplate|void
+     * @return Boilerplate|null
      */
     public function addBoilerplateGroupVO($procedureId, BoilerplateGroupVO $groupVO)
     {
@@ -2215,6 +2326,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         } catch (Exception $e) {
             $this->logger->error('Could not add Boilerplate: ', [$e]);
         }
+
+        return null;
     }
 
     /**
@@ -2250,6 +2363,12 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
             $boilerplate->setTitle($boilerplateVO->getTitle());
             $boilerplate->setText($boilerplateVO->getText());
 
+            // an explicitly given verified state (permission-gated in the create form) is applied,
+            // otherwise the new boilerplate keeps the default (not verified)
+            if (null !== $boilerplateVO->getVerified()) {
+                $boilerplate->setVerified($boilerplateVO->getVerified());
+            }
+
             // resolve & set categories:
             $categories = [];
             /** @var BoilerplateCategoryVO $boilerplateCategoryVO */
@@ -2269,6 +2388,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         } catch (Exception $e) {
             $this->logger->error('Could not add Boilerplate: ', [$e]);
         }
+
+        return null;
     }
 
     /**
@@ -2279,6 +2400,157 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     public function getBoilerplateById($boilerplateId)
     {
         return $this->boilerplateRepository->findOneBy(['ident' => $boilerplateId]);
+    }
+
+    /**
+     * Loads a boilerplate only if it exists and belongs to the given procedure.
+     *
+     * @throws Exception
+     */
+    public function getBoilerplateOfProcedure(string $boilerplateId, string $procedureId): ?Boilerplate
+    {
+        $boilerplate = $this->getBoilerplateById($boilerplateId);
+        if (!$boilerplate instanceof Boilerplate || $boilerplate->getProcedureId() !== $procedureId) {
+            return null;
+        }
+
+        return $boilerplate;
+    }
+
+    /**
+     * Records that the given boilerplate was inserted into the recommendations
+     * of the segments identified by `$segmentIds` (bulk edit). Only segments that
+     * exist and belong to the procedure are recorded. Idempotent per
+     * boilerplate/segment pair. Single edits no longer record usages here: their
+     * usage rows are reconciled from the tags in the saved text (DPLAN-18271).
+     *
+     * @param array<int, mixed> $segmentIds
+     *
+     * @return int the number of valid segments the usage was recorded for
+     */
+    public function addBoilerplateUsages(Boilerplate $boilerplate, array $segmentIds, string $procedureId): int
+    {
+        try {
+            $segments = $this->resolveSegmentsForProcedure($segmentIds, $procedureId);
+            if ([] === $segments) {
+                return 0;
+            }
+
+            $this->boilerplateUsageRepository->addUsages($boilerplate, $segments);
+
+            return count($segments);
+        } catch (Exception $e) {
+            // Recording the usage is non-critical: the boilerplate text was
+            // inserted regardless, so the failure is only logged.
+            $this->logger->error(
+                'Failed to record boilerplate usage',
+                ['boilerplateId' => $boilerplate->getId(), 'procedureId' => $procedureId, 'exception' => $e]
+            );
+
+            return 0;
+        }
+    }
+
+    /**
+     * Statements/Segments whose recommendation the given boilerplate was inserted
+     * into, prepared for display on the boilerplate edit page. Returns an empty array
+     * for unsaved boilerplates or when the current user may not list usages.
+     *
+     * `statementId` is the top-level Statement the recommendation belongs to: for a
+     * Segment usage that's its parent statement; for a plain top-level Statement usage
+     * (DPLAN-18271 widened this relation to allow both) that's the statement itself.
+     * Plain statements have no workflow place, so `placeId`/`placeName` are null and
+     * `locked` is false for them.
+     *
+     * @return array<int, array{
+     *     id: string,
+     *     type: 'segment'|'statement',
+     *     externId: string,
+     *     statementId: string,
+     *     assigneeName: string|null,
+     *     placeId: string|null,
+     *     placeName: string|null,
+     *     locked: bool,
+     *     recommendation: string,
+     * }>
+     *
+     * @throws Exception
+     */
+    public function getBoilerplateUsagesForDisplay(string $boilerplateId, string $procedureId): array
+    {
+        if ('new' === $boilerplateId || !$this->permissions->hasPermission('feature_boilerplate_usage_list')) {
+            return [];
+        }
+
+        // The edit route only authorizes the procedure in the URL; a boilerplate id from elsewhere must not leak its rows.
+        if (null === $this->getBoilerplateOfProcedure($boilerplateId, $procedureId)) {
+            return [];
+        }
+
+        // Without the project-wide lock feature a locked place has no effect, so don't display it as locked.
+        $lockFeatureEnabled = $this->permissions->hasPermission('feature_segment_lock_by_workflow_place');
+
+        return array_map(
+            static function (BoilerplateUsage $usage) use ($lockFeatureEnabled): array {
+                $statementOrSegment = $usage->getStatementOrSegment();
+                $segment = $statementOrSegment instanceof Segment ? $statementOrSegment : null;
+                $place = $segment?->getPlace();
+
+                return [
+                    'id'             => $statementOrSegment->getId(),
+                    'type'           => null === $segment ? 'statement' : 'segment',
+                    'externId'       => $statementOrSegment->getExternId(),
+                    'statementId'    => $segment?->getParentStatementOfSegment()->getId() ?? $statementOrSegment->getId(),
+                    'assigneeName'   => $statementOrSegment->getAssignee()?->getFullname(),
+                    'placeId'        => $place?->getId(),
+                    'placeName'      => $place?->getName(),
+                    'locked'         => $lockFeatureEnabled && true === $place?->isLocked(),
+                    'recommendation' => $statementOrSegment->getRecommendation(),
+                ];
+            },
+            $this->boilerplateUsageRepository->getUsagesForBoilerplate($boilerplateId)
+        );
+    }
+
+    /**
+     * Number of statements/segments whose recommendation uses the given boilerplate. Not
+     * permission-gated, unlike {@see getBoilerplateUsagesForDisplay()}: saving a changed text
+     * rewrites all of them, so the confirmation must not depend on who may list them.
+     *
+     * @throws Exception
+     */
+    public function getBoilerplateUsageCount(string $boilerplateId, string $procedureId): int
+    {
+        if ('new' === $boilerplateId || null === $this->getBoilerplateOfProcedure($boilerplateId, $procedureId)) {
+            return 0;
+        }
+
+        return $this->boilerplateUsageRepository->countUsagesForBoilerplate($boilerplateId);
+    }
+
+    /**
+     * Resolves the given segment IDs to the segments that exist and belong to
+     * the procedure, in a single query. Non-string and empty IDs are ignored.
+     *
+     * @param array<int, mixed> $segmentIds
+     *
+     * @return array<int, Segment>
+     *
+     * @throws Exception
+     */
+    private function resolveSegmentsForProcedure(array $segmentIds, string $procedureId): array
+    {
+        $validIds = array_values(array_filter(
+            $segmentIds,
+            static fn ($segmentId): bool => is_string($segmentId) && '' !== $segmentId
+        ));
+
+        // Only record usage for segments that actually receive the inserted
+        // text: when segment-lock enforcement applies, locked segments are
+        // skipped by the recommendation edit and must not be recorded either.
+        return $this->segmentLockEnforcementService->isEnforcementApplicable()
+            ? $this->segmentRepository->findUnlockedByIdsForProcedure($validIds, $procedureId)
+            : $this->segmentRepository->findByIdsForProcedure($validIds, $procedureId);
     }
 
     /**
@@ -2402,16 +2674,13 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
      */
     public function isUserAuthorized(string $procedureId, ?User $user = null): bool
     {
-        if (null === $user) {
+        if (!$user instanceof User) {
             $user = $this->currentUser->getUser();
         }
         $authorizedUsers = $this->getAuthorizedUsers($procedureId, $user);
         $authorizedUserIds = $authorizedUsers->transform(static fn (User $user) => $user->getId());
-        if ($authorizedUserIds->contains($user->getId())) {
-            return true;
-        }
 
-        return false;
+        return $authorizedUserIds->contains($user->getId());
     }
 
     /**
@@ -2461,7 +2730,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     public function resetMapHint(string $procedureId): void
     {
         $procedure = $this->getProcedure($procedureId);
-        if (null === $procedure) {
+        if (!$procedure instanceof Procedure) {
             throw ProcedureNotFoundException::createFromId($procedureId);
         }
         $defaultMapHintText = $procedure->getProcedureUiDefinition()?->getMapHintDefault();
@@ -2481,7 +2750,7 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
     public function isProcedureInCustomer(string $procedureId, string $subdomain): bool
     {
         $procedure = $this->getProcedure($procedureId);
-        if (null === $procedure) {
+        if (!$procedure instanceof Procedure) {
             $this->logger->warning('Could not find Procedure', ['procedureId' => $procedure]);
 
             return false;
@@ -2556,10 +2825,10 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         array $filters,
         $search,
         $excludeArchived,
-        bool $limitProcedureTemplatesToCustomer
+        bool $limitProcedureTemplatesToCustomer,
     ): array {
         $conditions = [];
-        if (\is_string($search) && 0 < \strlen($search)) {
+        if (\is_string($search) && '' !== $search) {
             $conditions[] = $this->conditionFactory->propertyHasStringContainingCaseInsensitiveValue(
                 $search,
                 ['name']
@@ -2567,7 +2836,9 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         }
 
         if (isset($filters['municipalCode']) && \is_array($filters['municipalCode'])) {
-            $conditions[] = $this->conditionFactory->propertyHasAnyOfValues($filters['municipalCode'], ['municipalCode']);
+            $conditions[] = [] === $filters['municipalCode']
+                ? $this->conditionFactory->false()
+                : $this->conditionFactory->propertyHasAnyOfValues($filters['municipalCode'], ['municipalCode']);
         }
 
         if ($limitProcedureTemplatesToCustomer) {
@@ -2576,14 +2847,12 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
                 $this->customerService->getCurrentCustomer()->getId(),
                 Paths::procedure()->customer->id
             );
-            if (!$this->permissions->hasPermission('feature_admin_customer_master_procedure_template')) {
-                // Just exclude the default-customer-blueprint if exists
-                if (null !== $this->customerService->getCurrentCustomer()->getDefaultProcedureBlueprint()) {
-                    $conditions[] = $this->conditionFactory->propertyHasNotValue(
-                        $this->customerService->getCurrentCustomer()->getDefaultProcedureBlueprint()->getId(),
-                        Paths::procedure()->id
-                    );
-                }
+            // Just exclude the default-customer-blueprint if exists
+            if (!$this->permissions->hasPermission('feature_admin_customer_master_procedure_template') && null !== $this->customerService->getCurrentCustomer()->getDefaultProcedureBlueprint()) {
+                $conditions[] = $this->conditionFactory->propertyHasNotValue(
+                    $this->customerService->getCurrentCustomer()->getDefaultProcedureBlueprint()->getId(),
+                    Paths::procedure()->id
+                );
             }
         }
 
@@ -2601,24 +2870,16 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
         if ($excludeArchived) {
             // todo: use Paths::procedure() here instead of array of strings to define the paths.
             $conditions[] = $this->conditionFactory->anyConditionApplies(
-                $this->conditionFactory->propertyHasNotValue('closed', ['phase', 'key']),
-                $this->conditionFactory->propertyHasNotValue('closed', ['publicParticipationPhase', 'key'])
+                $this->conditionFactory->propertyHasNotValue(true, ['phase', 'phaseDefinition', 'closingPhase']),
+                $this->conditionFactory->propertyHasNotValue(true, ['publicParticipationPhase', 'phaseDefinition', 'closingPhase'])
             );
         }
-
-        // may be simplified
-        $hiddenPhases = \array_unique(
-            \array_merge(
-                $this->globalConfig->getInternalPhaseKeys('hidden'),
-                $this->globalConfig->getExternalPhaseKeys('hidden')
-            )
-        );
 
         if (isset($filters['excludeHiddenPhases'])) {
             // Include only procedures where at least one phase is not hidden
             $conditions[] = $this->conditionFactory->anyConditionApplies(
-                $this->conditionFactory->propertyHasNotAnyOfValues($hiddenPhases, ['phase', 'key']),
-                $this->conditionFactory->propertyHasNotAnyOfValues($hiddenPhases, ['publicParticipationPhase', 'key']),
+                $this->conditionFactory->propertyHasNotValue('hidden', ['phase', 'phaseDefinition', 'permissionSet']),
+                $this->conditionFactory->propertyHasNotValue('hidden', ['publicParticipationPhase', 'phaseDefinition', 'permissionSet']),
             );
         }
 
@@ -2734,6 +2995,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
 
         $this->copyPlaces($blueprintId, $newProcedure);
 
+        $this->customFieldConfigurationRepository->copy($blueprintId, $newProcedure);
+
         /** @var NewProcedureAdditionalDataEvent $additionalDataEvent */
         $additionalDataEvent = $this->eventDispatcher->dispatch(new NewProcedureAdditionalDataEvent($newProcedure));
 
@@ -2780,6 +3043,8 @@ class ProcedureService extends CoreService implements ProcedureServiceInterface
                 $sourcePlace->getSortIndex()
             );
             $newPlace->setDescription($sourcePlace->getDescription());
+            $newPlace->setSolved($sourcePlace->getSolved());
+            $newPlace->setLocked($sourcePlace->isLocked());
             $violations = $this->validator->validate($newPlace);
             if (0 !== $violations->count()) {
                 throw ViolationsException::fromConstraintViolationList($violations);

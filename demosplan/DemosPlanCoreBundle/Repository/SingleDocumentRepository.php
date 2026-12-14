@@ -17,8 +17,8 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Exception\ProcedureNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementElementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
-use Doctrine\ORM\ORMException;
 use Exception;
 
 /**
@@ -29,11 +29,9 @@ class SingleDocumentRepository extends CoreRepository implements ArrayInterface
     /**
      * Add single document entry.
      *
-     * @return SingleDocument
-     *
      * @throws Exception
      */
-    public function add(array $data)
+    public function add(array $data): SingleDocument
     {
         try {
             $em = $this->getEntityManager();
@@ -279,7 +277,7 @@ class SingleDocumentRepository extends CoreRepository implements ArrayInterface
         if (array_key_exists('text', $data)) {
             $entity->setText($data['text']);
         }
-        if (array_key_exists('pId', $data) && 0 < strlen((string) $data['pId'])) {
+        if (array_key_exists('pId', $data) && '' !== (string) $data['pId']) {
             $procedure = $em->getReference(Procedure::class, $data['pId']);
             if (!$procedure instanceof Procedure) {
                 throw ProcedureNotFoundException::createFromId($data['pId']);
@@ -295,7 +293,7 @@ class SingleDocumentRepository extends CoreRepository implements ArrayInterface
         if (array_key_exists('symbol', $data)) {
             $entity->setSymbol($data['symbol']);
         }
-        if (array_key_exists('elementId', $data) && 0 < strlen((string) $data['elementId'])) {
+        if (array_key_exists('elementId', $data) && '' !== (string) $data['elementId']) {
             $element = $em->getReference(Elements::class, $data['elementId']);
             if (!$element instanceof Elements) {
                 throw StatementElementNotFoundException::createFromId($data['elementId']);

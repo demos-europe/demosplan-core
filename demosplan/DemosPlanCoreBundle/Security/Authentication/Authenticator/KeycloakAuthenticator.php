@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Logic\OAuth\AccessTokenLogContextBuilder;
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
 use KnpU\OAuth2ClientBundle\Security\Authenticator\OAuth2Authenticator;
 use Psr\Log\LoggerInterface;
@@ -32,7 +33,8 @@ class KeycloakAuthenticator extends OAuth2Authenticator implements Authenticatio
         private readonly ClientRegistry $clientRegistry,
         private readonly LoggerInterface $logger,
         private readonly RouterInterface $router,
-        private readonly KeycloakUserBadgeCreator $keycloakUserBadgeCreator
+        private readonly KeycloakUserBadgeCreator $keycloakUserBadgeCreator,
+        private readonly AccessTokenLogContextBuilder $accessTokenLogContextBuilder,
     ) {
     }
 
@@ -46,7 +48,9 @@ class KeycloakAuthenticator extends OAuth2Authenticator implements Authenticatio
     {
         $client = $this->clientRegistry->getClient('keycloak');
         $accessToken = $this->fetchAccessToken($client);
-        $this->logger->info('login attempt', ['accessToken' => $accessToken ?? null]);
+        $this->logger->info('oauthAuthenticator: login attempt', [
+            'accessToken' => $this->accessTokenLogContextBuilder->build($accessToken),
+        ]);
 
         $userIdentifier = $accessToken->getToken();
         $resourceOwner = $client->fetchUserFromToken($accessToken);
@@ -60,7 +64,7 @@ class KeycloakAuthenticator extends OAuth2Authenticator implements Authenticatio
     {
         /** @var User $user */
         $user = $token->getUser();
-        $this->logger->info('User was logged in via OAuth', ['id' => $user->getId(), 'roles' => $user->getDplanRolesString()]);
+        $this->logger->info('oauthAuthenticator: User was logged in via OAuth', ['id' => $user->getId(), 'roles' => $user->getDplanRolesString()]);
 
         // propagate user login to session
         $request->getSession()->set('userId', $user->getId());
@@ -73,7 +77,7 @@ class KeycloakAuthenticator extends OAuth2Authenticator implements Authenticatio
 
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
     {
-        $this->logger->warning('Login via Keycloak failed', ['exception' => $exception]);
+        $this->logger->warning('oauthAuthenticator: Login via Keycloak failed', ['exception' => $exception]);
         $targetUrl = $this->router->generate('core_login_idp_error');
 
         return new RedirectResponse($targetUrl);

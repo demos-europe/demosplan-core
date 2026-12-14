@@ -12,11 +12,16 @@ namespace Tests\Core\Procedure\Functional;
 
 use Carbon\Carbon;
 use DateTime;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\BoilerplateFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\SegmentFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceLinkageFactory;
 use demosplan\DemosPlanCoreBundle\Logic\Map\MapService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureHandler;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
+use demosplan\DemosPlanCoreBundle\Repository\BoilerplateRepository;
 use Exception;
 use Tests\Base\FunctionalTestCase;
 
@@ -35,16 +40,59 @@ class ProcedureHandlerTest extends FunctionalTestCase
     {
         parent::setUp();
 
-        $this->sut = self::$container->get('dplan.procedure');
-        $this->mapService = self::$container->get(MapService::class);
+        $this->sut = self::getContainer()->get('dplan.procedure');
+        $this->mapService = self::getContainer()->get(MapService::class);
         $this->testProcedure = $this->fixtures->getReference('testProcedure');
     }
 
     public function testGetAllProceduresWithSoonEndingPhases(): void
     {
-        $externalWritePhaseKeys = $this->sut->getDemosplanConfig()->getInternalPhaseKeys('write');
-        $procedures = $this->sut->getAllProceduresWithSoonEndingPhases($externalWritePhaseKeys, 7);
+        $procedures = $this->sut->getAllProceduresWithSoonEndingPhases(7);
         static::assertCount(1, $procedures);
+    }
+
+    /**
+     * DPLAN-18271: called on a recurring tick by
+     * {@see \demosplan\DemosPlanCoreBundle\MessageHandler\PurgePendingBoilerplateDeletionsMessageHandler}.
+     * Also the first real proof that DI resolves BoilerplateDeletionService into
+     * ProcedureHandler's constructor — no prior test exercised that wiring.
+     */
+    public function testPurgePendingBoilerplateDeletionsProcessesAllFlaggedBoilerplates(): void
+    {
+        $entityManager = self::getContainer()->get('doctrine.orm.entity_manager');
+        $boilerplateWithUsage = BoilerplateFactory::createOne(['text' => 'Inhalt A']);
+        $boilerplateWithUsageId = $boilerplateWithUsage->getId();
+        $boilerplateWithoutUsage = BoilerplateFactory::createOne(['text' => 'Inhalt B']);
+        $boilerplateWithoutUsageId = $boilerplateWithoutUsage->getId();
+        $segment = SegmentFactory::createOne([
+            'procedure'                => $boilerplateWithUsage->getProcedure(),
+            'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplateWithUsage->getProcedure()]),
+        ]);
+        $entityManager->refresh($segment);
+        $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateWithUsageId}\"></dp-boilerplate>");
+        $entityManager->flush();
+        $entityManager->refresh($boilerplateWithUsage);
+
+        $procedureService = self::getContainer()->get(ProcedureService::class);
+        static::assertTrue($procedureService->prepareBoilerplateDeletion($boilerplateWithUsageId));
+        static::assertTrue($procedureService->prepareBoilerplateDeletion($boilerplateWithoutUsageId));
+
+        $purgedCount = $this->sut->purgePendingBoilerplateDeletions(5);
+
+        static::assertSame(2, $purgedCount);
+        static::assertSame('Inhalt A', $segment->getRecommendationEmbedded());
+        $boilerplateRepository = self::getContainer()->get(BoilerplateRepository::class);
+        static::assertNull($boilerplateRepository->get($boilerplateWithUsageId));
+        static::assertNull($boilerplateRepository->get($boilerplateWithoutUsageId));
+    }
+
+    public function testPurgePendingBoilerplateDeletionsRespectsTheLimit(): void
+    {
+        BoilerplateFactory::createMany(3, ['pendingDeletion' => true]);
+
+        $purgedCount = $this->sut->purgePendingBoilerplateDeletions(2);
+
+        static::assertSame(2, $purgedCount);
     }
 
     /**
@@ -76,9 +124,6 @@ class ProcedureHandlerTest extends FunctionalTestCase
      */
     public function testSwitchToEvaluationPhasesOnEndOfParticipationPhase(): void
     {
-        $internalWritePhaseKeys = $this->sut->getDemosplanConfig()->getInternalPhaseKeys('write');
-        $externalWritePhaseKeys = $this->sut->getDemosplanConfig()->getExternalPhaseKeys('write');
-
         $currentDate = new DateTime();
         $idsOfEndedInternalParticipation = [];
         $idsOfEndedExternalParticipation = [];
@@ -87,12 +132,15 @@ class ProcedureHandlerTest extends FunctionalTestCase
         $procedures = $this->getEntries(Procedure::class, ['deleted' => false]);
 
         foreach ($procedures as $procedure) {
+            if ($procedure->getMaster() || $procedure->isMasterTemplate()) {
+                continue;
+            }
             if ($procedure->getEndDate() < $currentDate
-                && in_array($procedure->getPhase(), $internalWritePhaseKeys, true)) {
+                && 'write' === $procedure->getPhaseObject()->getPhaseDefinition()->getPermissionSet()) {
                 $idsOfEndedInternalParticipation[] = $procedure->getId();
             }
             if ($procedure->getPublicParticipationEndDate() < $currentDate
-                && in_array($procedure->getPublicParticipationPhase(), $externalWritePhaseKeys, true)) {
+                && 'write' === $procedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getPermissionSet()) {
                 $idsOfEndedExternalParticipation[] = $procedure->getId();
             }
         }
@@ -112,12 +160,15 @@ class ProcedureHandlerTest extends FunctionalTestCase
         $procedures = $this->getEntries(Procedure::class, ['deleted' => false]);
 
         foreach ($procedures as $procedure) {
+            if ($procedure->getMaster() || $procedure->isMasterTemplate()) {
+                continue;
+            }
             if ($procedure->getEndDate() < $currentDate
-                && in_array($procedure->getPhase(), $internalWritePhaseKeys, true)) {
+                && 'write' === $procedure->getPhaseObject()->getPhaseDefinition()->getPermissionSet()) {
                 $endedInternalParticipation[] = $procedure;
             }
             if ($procedure->getPublicParticipationEndDate() < $currentDate
-                && in_array($procedure->getPublicParticipationPhase(), $externalWritePhaseKeys, true)) {
+                && 'write' === $procedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getPermissionSet()) {
                 $endedExternalParticipation[] = $procedure;
             }
         }
@@ -131,11 +182,6 @@ class ProcedureHandlerTest extends FunctionalTestCase
      */
     public function testDataOnSwitchToEvaluationPhasesOnEndOfParticipationPhase(): void
     {
-        $internalWritePhaseKeys = $this->sut->getDemosplanConfig()->getInternalPhaseKeys('write');
-        $externalWritePhaseKeys = $this->sut->getDemosplanConfig()->getExternalPhaseKeys('write');
-        $internalPhaseName = $this->sut->getDemosplanConfig()->getPhaseNameWithPriorityInternal('evaluating');
-        $externalPhaseName = $this->sut->getDemosplanConfig()->getPhaseNameWithPriorityExternal('evaluating');
-
         /** @var Procedure[] $procedures */
         $procedures = $this->getEntries(Procedure::class, ['deleted' => false]);
         $currentDate = new DateTime();
@@ -144,12 +190,15 @@ class ProcedureHandlerTest extends FunctionalTestCase
 
         // setup:
         foreach ($procedures as $procedure) {
+            if ($procedure->getMaster() || $procedure->isMasterTemplate()) {
+                continue;
+            }
             if ($procedure->getEndDate() < $currentDate
-                && in_array($procedure->getPhase(), $internalWritePhaseKeys, true)) {
+                && 'write' === $procedure->getPhaseObject()->getPhaseDefinition()->getPermissionSet()) {
                 $datesOfEndedInternalParticipationProcedures[$procedure->getId()] = $procedure->getEndDate();
             }
             if ($procedure->getPublicParticipationEndDate() < $currentDate
-                && in_array($procedure->getPublicParticipationPhase(), $externalWritePhaseKeys, true)) {
+                && 'write' === $procedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getPermissionSet()) {
                 $datesOfEndedExternalParticipationProcedures[$procedure->getId()] = $procedure->getPublicParticipationEndDate();
             }
         }
@@ -163,7 +212,8 @@ class ProcedureHandlerTest extends FunctionalTestCase
         foreach ($datesOfEndedInternalParticipationProcedures as $procedureId => $endDate) {
             /** @var Procedure $procedure */
             $procedure = $this->find(Procedure::class, $procedureId);
-            static::assertEquals('evaluating', $procedure->getPhase());
+            static::assertSame('read', $procedure->getPhaseObject()->getPhaseDefinition()->getPermissionSet());
+            static::assertSame('finished', $procedure->getPhaseObject()->getPhaseDefinition()->getParticipationState());
             static::assertEquals(
                 Carbon::instance($procedure->getEndDate())->endOfDay(),
                 Carbon::instance($endDate)->endOfDay()
@@ -173,7 +223,14 @@ class ProcedureHandlerTest extends FunctionalTestCase
         foreach ($datesOfEndedExternalParticipationProcedures as $procedureId => $endDate) {
             /** @var Procedure $procedure */
             $procedure = $this->find(Procedure::class, $procedureId);
-            static::assertEquals('evaluating', $procedure->getPublicParticipationPhase());
+            static::assertSame(
+                'read',
+                $procedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getPermissionSet()
+            );
+            static::assertSame(
+                'finished',
+                $procedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getParticipationState()
+            );
             static::assertEquals(
                 Carbon::instance($procedure->getPublicParticipationEndDate())->endOfDay(),
                 Carbon::instance($endDate)->endOfDay()

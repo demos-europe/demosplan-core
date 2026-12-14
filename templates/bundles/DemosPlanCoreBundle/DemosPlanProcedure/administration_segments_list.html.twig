@@ -2,31 +2,70 @@
 {% set procedure = procedureId %}
 
 {% block component_part %}
-    {% include '@DemosPlanCore/DemosPlanCore/includes/base_pageheader.html.twig' with {
+    {% embed '@DemosPlanCore/DemosPlanCore/includes/base_pageheader.html.twig' with {
         heading: 'segments'|trans,
-        subnav: [
-            {
-                href: path('DemosPlan_procedure_import', { 'procedureId': procedure, '_fragment': 'ExcelImport' }),
-                label: 'import.options.xls',
-                icon: 'fa-upload',
-                feature: 'feature_segments_import_excel',
-                datacy: 'segmentsList:importOptionsXLS'
-            }
-        ]|filter(item => item.feature is not defined or hasPermission(item.feature)),
         flush: true
     } %}
+        {% block pageheader_actions %}
+            {% if hasPermission('feature_procedure_user_filter_sets') %}
+                <segments-bookmarks-button
+                    ref="bookmarksButton"
+                    @click="$refs.segmentsList.openBookmarks()">
+                </segments-bookmarks-button>
+            {% endif %}
+        {% endblock %}
+    {% endembed %}
 
-    {# Version History Slidebar #}
-    <dp-slidebar>
-        <dp-version-history procedure-id="{{ procedure }}"></dp-version-history>
-    </dp-slidebar>
+    {# Version history, send-via-mail and filter panels, driven by the SegmentSlidebar store. Each panel toggles its own visibility. #}
+    <segment-slidebar v-slot="{ slidebar }">
+        <version-history
+            v-if="slidebar.showTab === 'history'"
+            :entity-id="slidebar.segmentId"
+            :extern-id="slidebar.externId"
+            entity-type="segment"
+            procedure-id="{{ procedure }}"
+        ></version-history>
+        <dp-segment-recommendation-email
+            current-user-email="{{ currentUser.email }}"
+            procedure-name="{{ procedureObject.name }}"
+        ></dp-segment-recommendation-email>
+        <segments-list-filter
+            ref="segmentsListFilter"
+            :filters="JSON.parse('{{ filterNames|json_encode|e('js', 'utf-8') }}')"
+            :initial-filter="JSON.parse('{{ segmentListQuery.filter|json_encode|e('js', 'utf-8') }}')"
+            procedure-id="{{ procedure }}"
+            @filter-apply="$refs.segmentsList.sendFilterQuery($event)"
+            @filter-options:request="$refs.segmentsList.sendFilterOptionsRequest($event)"
+        ></segments-list-filter>
+        {# Custom side panel content #}
+
+        {% if hasPermission('feature_procedure_user_filter_sets') %}
+            <segments-bookmarks
+                procedure-id="{{ procedure }}"
+                :custom-field-definitions="$refs.segmentsList?.customFieldDefinitions || []"
+                :total-column-count="$refs.segmentsList?.selectableColumns?.length || 0"
+                :filters="JSON.parse('{{ filterNames|json_encode|e('js', 'utf-8') }}')"
+                :has-query-state="{{ (segmentListQuery.filter is not empty or segmentListQuery.searchPhrase is not empty or segmentListQuery.viewSettings is not empty) ? 'true' : 'false' }}"
+                @apply-bookmark="$refs.segmentsList.applyBookmarkSettings($event); $refs.segmentsListFilter.syncFromBookmark($event.attributes.filter)"
+                @has-unsaved-changes="$refs.bookmarksButton.setHasUnsavedChanges($event)"
+                @no-bookmark="$refs.segmentsList.applyInitialView()"
+                @reset-view="$refs.segmentsList.applyBookmarkSettings(null)"
+                @update-button-text="$refs.bookmarksButton.updateButtonText($event)">
+            </segments-bookmarks>
+        {% endif %}
+    </segment-slidebar>
 
     <segments-list
-        :filters="JSON.parse('{{ filterNames|json_encode|e('js', 'utf-8') }}')"
+        ref="segmentsList"
         procedure-id="{{ procedure }}"
         current-user-id="{{ currentUser.ident }}"
+        :is-read-only="{{ procedureObject.readOnly ? 'true' : 'false' }}"
+        :filter-names="JSON.parse('{{ filterNames|json_encode|e('js', 'utf-8') }}')"
         :initial-filter="JSON.parse('{{ segmentListQuery.filter|json_encode|e('js', 'utf-8') }}')"
-        initial-search-term="{{ segmentListQuery.searchPhrase|default }}">
+        initial-search-term="{{ segmentListQuery.searchPhrase|default }}"
+        {# Empty when the hash carries no view settings, in which case it arrives as [] rather than {} #}
+        :initial-view-settings="JSON.parse('{{ segmentListQuery.viewSettings|json_encode|e('js', 'utf-8') }}')"
+        @reset-filters="$refs.segmentsListFilter.resetAllFilters(); $refs.bookmarksButton?.updateButtonText('{{ 'views'|trans }}')">
     </segments-list>
 {% endblock %}
 

@@ -20,11 +20,10 @@ use demosplan\DemosPlanCoreBundle\Entity\StatementAttachment;
 use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedGuestException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementElementNotFoundException;
-use demosplan\DemosPlanCoreBundle\Logic\Document\ParagraphService;
+use demosplan\DemosPlanCoreBundle\Logic\Export\AssessmentTableFormattingTrait;
 use demosplan\DemosPlanCoreBundle\Logic\Export\DocxExporter;
 use demosplan\DemosPlanCoreBundle\Logic\Export\PhpWordConfigurator;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
-use demosplan\DemosPlanCoreBundle\Logic\Grouping\StatementEntityGroup;
 use demosplan\DemosPlanCoreBundle\Logic\Map\MapService;
 use demosplan\DemosPlanCoreBundle\Logic\MessageBag;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureHandler;
@@ -33,25 +32,26 @@ use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Tools\ServiceImporter;
 use demosplan\DemosPlanCoreBundle\Twig\Extension\PageTitleExtension;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use demosplan\DemosPlanCoreBundle\ValueObject\AssessmentTable\StatementHandlingResult;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\PresentableOriginalStatement;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\ValuedLabel;
 use demosplan\DemosPlanCoreBundle\ValueObject\ToBy;
 use Exception;
+use Illuminate\Support\Collection;
+use League\Flysystem\FilesystemOperator;
 use PhpOffice\PhpWord\Element\AbstractContainer;
-use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\Element\Table;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Shared\Html;
 use PhpOffice\PhpWord\SimpleType\Jc;
 use PhpOffice\PhpWord\Writer\WriterInterface;
 use Psr\Log\LoggerInterface;
-use ReflectionException;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Form\FormFactory;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use Tightenco\Collect\Support\Collection;
 use Twig\Environment;
 
 use function collect;
@@ -66,6 +66,8 @@ use function substr;
 
 class AssessmentTableServiceOutput
 {
+    use AssessmentTableFormattingTrait;
+
     final public const EXPORT_SORT_BY_PARAGRAPH_FRAGMENTS_ONLY = 'byParagraphFragmentsOnly';
     final public const EXPORT_SORT_BY_PARAGRAPH = 'byParagraph';
     final public const EXPORT_SORT_DEFAULT = 'default';
@@ -132,19 +134,19 @@ class AssessmentTableServiceOutput
         private readonly DocxExporter $docxExporter,
         Environment $twig,
         FileService $serviceFiles,
+        private readonly FilesystemOperator $defaultStorage,
         FormFactoryInterface $formFactory,
         GlobalConfigInterface $config,
         MapService $serviceMap,
         LoggerInterface $logger,
         private readonly PageTitleExtension $pageTitleExtension,
-        private readonly ParagraphService $paragraphService,
         ProcedureHandler $procedureHandler,
         PermissionsInterface $permissions,
         ServiceImporter $serviceImport,
         private readonly StatementHandler $statementHandler,
         StatementService $statementService,
         private readonly TranslatorInterface $translator,
-        ValidatorInterface $validator
+        ValidatorInterface $validator,
     ) {
         $this->assessmentTableServiceStorage = $assessmentTableServiceStorage;
         $this->config = $config;
@@ -176,7 +178,7 @@ class AssessmentTableServiceOutput
         $rParams,
         $aggregationsOnly = false,
         $aggregationsMinDocumentCount = 1,
-        $addAllAggregations = true
+        $addAllAggregations = true,
     ): StatementHandlingResult {
         $orgaId = $this->currentUser->getUser()->getOrganisationId();
 
@@ -403,12 +405,17 @@ class AssessmentTableServiceOutput
 
                 $section->addTextBreak();
                 $image = $presentableOriginalStatement->getImage();
-                if (null !== $image) {
-                    $docxImageTag = $this->getDocxImageTag($image);
-                    Html::addHtml($section, $docxImageTag);
+                if ((null !== $image) && $this->defaultStorage->fileExists($image)) {
+                    // temporary local file is needed for PhpWord
+                    $fs = new Filesystem();
+                    $tmpFilePath = DemosPlanPath::getTemporaryPath(random_int(10, 9999999).'.png');
+                    $fs->dumpFile($tmpFilePath, $this->defaultStorage->read($image));
+                    Html::addHtml($section, $this->getDocxImageTag($tmpFilePath));
                     $section->addText($this->translator->trans('map.attribution.exports', [
                         'currentYear' => date('Y'),
                     ]));
+                    // unfortunately it is not possible to clean up the temporary file
+                    // as the file is still in use by the Word document which is returned as a streamed response
                 }
             }
         }
@@ -454,10 +461,23 @@ class AssessmentTableServiceOutput
         }
 
         $rParams['case_worker'] = $user->getFullname();
+        // actions apply to the statement checked above only
+        $rParams['request']['ident'] = $ident;
 
         $this->assessmentTableServiceStorage->executeAdditionalSingleViewAction($rParams);
 
         return $this->statementService->getStatementByIdent($ident);
+    }
+
+    /**
+     * Whether the last {@see self::singleStatementHandler()} call was aborted
+     * because the proposed authoredDate would be later than the submitDate.
+     *
+     * @return bool true if the cross-field validation rejected the last update
+     */
+    public function hasDateOrderError(): bool
+    {
+        return $this->assessmentTableServiceStorage->hasDateOrderError();
     }
 
     /**
@@ -497,11 +517,7 @@ class AssessmentTableServiceOutput
         $planningOfficerOfProcedure = in_array($orgaId, $planningOfficeIds);
         $dataInputOrgaOfProcedure = in_array($orgaId, $dataInputOrganisationIds);
 
-        if ($ownerOfProcedure || $planningOfficerOfProcedure || $dataInputOrgaOfProcedure) {
-            return true;
-        }
-
-        return false;
+        return $ownerOfProcedure || $planningOfficerOfProcedure || $dataInputOrgaOfProcedure;
     }
 
     public function replaceDataOfEsStatementFields(array $statement): array
@@ -516,7 +532,7 @@ class AssessmentTableServiceOutput
      */
     public function replacePhase(array $statement): array
     {
-        $statement['phase'] = $this->statementService->getInternalOrExternalPhaseName($statement);
+        $statement['phase'] = $this->statementService->getProcedurePhaseNameFromArray($statement);
 
         return $statement;
     }
@@ -563,23 +579,25 @@ class AssessmentTableServiceOutput
         StatementHandlingResult $outputResult,
         string $templateName,
         bool $anonym,
+        bool $numberStatements,
         string $exportType,
         ViewOrientation $viewOrientation,
         array $requestPost,
         string $sortType,
-        string $viewMode = AssessmentTableViewMode::DEFAULT_VIEW
+        string $viewMode = AssessmentTableViewMode::DEFAULT_VIEW,
+        bool $includeStatementMetadataRow = false,
     ): WriterInterface {
-        $this->docxExporter->setProcedureHandler($this->getProcedureHandler());
-
         return $this->docxExporter->generateDocx(
             $outputResult,
             $templateName,
             $anonym,
+            $numberStatements,
             $exportType,
             $viewOrientation,
             $requestPost,
             $sortType,
-            $viewMode
+            $viewMode,
+            $includeStatementMetadataRow
         );
     }
 
@@ -591,49 +609,9 @@ class AssessmentTableServiceOutput
         );
     }
 
-    /**
-     * Get default Docx Page Styles.
-     */
-    protected function getDefaultDocxPageStyles(ViewOrientation $orientation): array
+    protected function getLogger(): LoggerInterface
     {
-        $styles = [];
-        // Benutze das ausgewählte Format
-        $styles['orientation'] = [];
-        // im Hochformat werden für LibreOffice anderen Breiten benötigt
-        $styles['cellWidthTotal'] = 10000;
-        $styles['firstCellWidth'] = 1500;
-        $styles['cellWidth'] = 3850;
-        $styles['cellWidthSecondThird'] = 7500;
-
-        $tableStyle = $this->getDefaultDocxTableStyle();
-        $styles['tableStyle'] = $tableStyle;
-        $styles['cellStyleStatementDetails'] = ['gridSpan' => 2, 'bgColor' => 'f0f0f5', 'valign' => 'top'];
-        $styles['textStyleStatementDetails'] = ['bold' => true];
-        $styles['textStyleStatementDetailsParagraphStyles'] = ['spaceAfter' => 0];
-        $styles['cellHeading'] = ['align' => 'center', 'valign' => 'center'];
-        $styles['cellHeadingText'] = ['bold' => true, 'valign' => 'center', 'align' => 'center', 'name' => 'Arial', 'size' => 9];
-        $styles['cellTop'] = ['valign' => 'top'];
-
-        if ($orientation->isLandscape()) {
-            $styles['cellWidthTotal'] = 14000;
-            $styles['orientation'] = ['orientation' => 'landscape'];
-            $styles['firstCellWidth'] = 2000;
-            $styles['cellWidth'] = 6000;
-            $styles['cellWidthSecondThird'] = 12000;
-        }
-
-        return $styles;
-    }
-
-    protected function getDefaultDocxTableStyle(): \PhpOffice\PhpWord\Style\Table
-    {
-        $tableStyle = new \PhpOffice\PhpWord\Style\Table();
-        $tableStyle->setLayout(\PhpOffice\PhpWord\Style\Table::LAYOUT_FIXED)
-            ->setBorderColor($this->tableStyle['borderColor'])
-            ->setBorderSize($this->tableStyle['borderSize'])
-            ->setCellMargin($this->tableStyle['cellMargin']);
-
-        return $tableStyle;
+        return $this->logger;
     }
 
     /**
@@ -708,115 +686,6 @@ class AssessmentTableServiceOutput
     }
 
     /**
-     * Generate Html imagetag to be used in PhphWord Html::addHtml().
-     *
-     * @param string $imageFile
-     * @param int    $maxWidth  maximum image width in pixel
-     *
-     * @return string
-     */
-    protected function getDocxImageTag($imageFile, $maxWidth = 500)
-    {
-        $imgTag = '';
-        $width = 300;
-        $height = 300;
-        $margin = 10;
-        if (!file_exists($imageFile)) {
-            return $imgTag;
-        }
-
-        // get Image size
-        $imageInfo = getimagesize($imageFile);
-        if (2 < (is_countable($imageInfo) ? count($imageInfo) : 0)) {
-            $width = $imageInfo[0] - $margin;
-            $height = $imageInfo[1] - $margin;
-        }
-
-        // check that picture is not wider than allowed
-        if ($width > $maxWidth) {
-            $factor = $width / $maxWidth;
-
-            // resize Image
-            if (0 != $factor) {
-                $width /= $factor;
-                $height /= $factor;
-            }
-            $this->logger->info('Docx Image resize to width: '.$width.' and height: '.$height);
-        }
-
-        return '<img height="'.$height.'" width="'.$width.'" src="'.$imageFile.'"/>';
-    }
-
-    /**
-     * Statement in unified data format.
-     *
-     * @return array - formatted statement
-     *
-     * @throws ReflectionException
-     *
-     * @deprecated Use {@link formatStatementObject} instead
-     */
-    public function formatStatementArray(array $statement): array
-    {
-        return [
-            'type'                          => 'statement',
-            'attachments'                   => $statement['attachments'] ?? null,
-            'authoredDate'                  => $statement['meta']['authoredDate'] ?? null,
-            'cluster'                       => $statement['cluster'] ?? null,
-            'documentTitle'                 => $statement['document']['title'] ?? null,
-            'externId'                      => $statement['externId'] ?? null,
-            'formerExternId'                => $statement['formerExternId'] ?? null,
-            'elementTitle'                  => $statement['element']['title'] ?? null,
-            'files'                         => $statement['files'] ?? null,
-            'orgaName'                      => $statement['meta']['orgaName'] ?? null,
-            'orgaDepartmentName'            => $statement['meta']['orgaDepartmentName'] ?? null,
-            'originalId'                    => $statement['original']['ident'] ?? null,
-            'paragraphTitle'                => $statement['paragraph']['title'] ?? null,
-            'parentId'                      => $statement['parent']['ident'] ?? null,
-            'polygon'                       => $statement['polygon'] ?? null,
-            'publicAllowed'                 => $statement['publicAllowed'] ?? null,
-            'publicCheck'                   => $statement['publicCheck'] ?? null,
-            'publicStatement'               => $statement['publicStatement'] ?? null,
-            'publicVerified'                => $statement['publicVerified'] ?? null,
-            'publicVerifiedTranslation'     => $statement['publicVerifiedTranslation'] ?? null,
-            'recommendation'                => $statement['recommendation'] ?? null,
-            'submit'                        => $statement['submit'] ?? null,
-            'submitName'                    => $statement['meta']['submitName'] ?? null,
-            'authorName'                    => $statement['meta']['authorName'] ?? null,
-            'text'                          => $statement['text'] ?? null,
-            'votes'                         => $statement['votes'] ?? null,
-            'votesNum'                      => $statement['votesNum'] ?? null,
-            'likesNum'                      => $statement['likesNum'] ?? null,
-            'fragments'                     => [],
-            'userState'                     => $statement['meta']['userState'] ?? null,
-            'userOrganisation'              => $statement['meta']['userOrganisation'] ?? null,
-            'userGroup'                     => $statement['meta']['userGroup'] ?? null,
-            'movedToProcedureName'          => $statement['movedToProcedureName'] ?? null,
-            'movedFromProcedureName'        => $statement['movedFromProcedureName'] ?? null,
-            'userPosition'                  => $statement['meta']['userPosition'] ?? null,
-            'isClusterStatement'            => $statement['isClusterStatement'] ?? null,
-            'name'                          => $statement['name'] ?? null,
-            'isSubmittedByCitizen'          => $statement['isSubmittedByCitizen'] ?? null,
-        ];
-    }
-
-    /**
-     * Statement in unified data format.
-     *
-     * @return array formatted statement
-     *
-     * @throws ReflectionException
-     */
-    public function formatStatementObject(Statement $statement): array
-    {
-        $item = $this->statementService->convertToLegacy($statement);
-        $item['parent'] = $this->statementService->convertToLegacy($statement->getParent());
-        $item['original'] = $this->statementService->convertToLegacy($statement->getOriginal());
-
-        return $this->formatStatementArray($item);
-    }
-
-    /**
      * Fragment in unified data format.
      *
      * @return array - formatted fragment
@@ -839,45 +708,6 @@ class AssessmentTableServiceOutput
     }
 
     /**
-     * Fragment in unified data format.
-     *
-     * @return array - formatted fragment
-     *
-     * @throws Exception
-     *
-     * @deprecated Use {@link formatFragmentObject} instead
-     */
-    public function formatFragmentArray(array $statement, array $fragment): array
-    {
-        $tmpElementId = $fragment['elementId'];
-        $tmpElementTitle = $fragment['elementTitle'];
-
-        $item = $this->formatStatementArray($statement);
-        $item['sortIndex'] = $fragment['sortIndex'];
-
-        // override selected item fields with fragment content:
-        $item['type'] = 'fragment';
-        $item['created'] = $fragment['created'] ?? null;
-
-        $item['text'] = '';
-        $item['recommendation'] = '';
-        // we need to fetch Fragment, as text fields are not mapped in statement
-        // index for performance reasons
-        $statementFragment = $this->statementHandler->getStatementFragment($fragment['id']);
-        if ($statementFragment instanceof StatementFragment) {
-            // pretend as if consideration would be an recommendation
-            // as it has the same behaviour
-            $item['recommendation'] = $statementFragment->getConsideration();
-            $item['text'] = $statementFragment->getText();
-        }
-
-        $item['elementId'] = $tmpElementId;
-        $item['elementTitle'] = $tmpElementTitle;
-
-        return $item;
-    }
-
-    /**
      * Collects Departments and usernames of clustered statements.
      *
      * @param array $item
@@ -887,49 +717,62 @@ class AssessmentTableServiceOutput
     public function collectClusterOrgaOutputForExport($item)
     {
         $departments = collect([]);
-        $translator = $this->translator;
         foreach ($item['cluster'] as $clusteredStatement) {
-            if (array_key_exists('publicStatement', $clusteredStatement)
-                && Statement::EXTERNAL === $clusteredStatement['publicStatement']) {
-                // set 'Bürger'
-                $key = $translator->trans('public').': '.$translator->trans(
-                    'role.citizen'
-                );
-            } else {
-                // set OrgaName
-                $clusteredStatement['oName'] =
-                    (!array_key_exists(
-                        'oName',
-                        $clusteredStatement
-                    ) || '' == $clusteredStatement['oName']) ?
-                        $translator->trans('not.specified') :
-                        $clusteredStatement['oName'];
-
-                // set DepartmentName
-                $clusteredStatement['dName'] =
-                    (!array_key_exists(
-                        'dName',
-                        $clusteredStatement
-                    ) || '' == $clusteredStatement['dName']) ?
-                        $translator->trans('not.specified') :
-                        $clusteredStatement['dName'];
-
-                $key = $translator->trans(
-                    'institution'
-                ).': '.$clusteredStatement['oName'].', '.$clusteredStatement['dName'];
-            }
-
-            // collect usernames in departments of orgas
-            // if orga + department not already in collection:
-            if (!$departments->has($key)) {
-                $departments->put($key, collect([]));
-            }
-
-            // collect names of users under orga+department
-            $departments->get($key)->push($clusteredStatement['uName']);
+            $key = $this->generateDepartmentKey($clusteredStatement);
+            $this->addUserToDepartment($departments, $key, $clusteredStatement['uName']);
         }
 
         return $departments;
+    }
+
+    /**
+     * Generate department key for clustered statement.
+     */
+    private function generateDepartmentKey(array $clusteredStatement): string
+    {
+        if ($this->isPublicStatement($clusteredStatement)) {
+            return $this->translator->trans('public').': '.$this->translator->trans('role.citizen');
+        }
+
+        $orgaName = $this->getFieldValueOrDefault($clusteredStatement, 'oName');
+        $departmentName = $this->getFieldValueOrDefault($clusteredStatement, 'dName');
+
+        return $this->translator->trans('institution').': '.$orgaName.', '.$departmentName;
+    }
+
+    /**
+     * Check if statement is from public/citizen.
+     */
+    private function isPublicStatement(array $clusteredStatement): bool
+    {
+        return array_key_exists('publicStatement', $clusteredStatement)
+            && Statement::EXTERNAL === $clusteredStatement['publicStatement'];
+    }
+
+    /**
+     * Get field value or return default "not specified" translation.
+     */
+    private function getFieldValueOrDefault(array $clusteredStatement, string $fieldName): string
+    {
+        return (!array_key_exists($fieldName, $clusteredStatement) || '' == $clusteredStatement[$fieldName])
+            ? $this->translator->trans('not.specified')
+            : $clusteredStatement[$fieldName];
+    }
+
+    /**
+     * Add user to department collection.
+     */
+    private function addUserToDepartment(Collection $departments, string $key, string $userName): void
+    {
+        if (!$departments->has($key)) {
+            $departments->put($key, collect([]));
+        }
+
+        /** @var Collection|null $department */
+        $department = $departments->get($key);
+        if ($department instanceof Collection) {
+            $department->push($userName);
+        }
     }
 
     /**
@@ -981,8 +824,8 @@ class AssessmentTableServiceOutput
         $statements = $table->getStatements();
         $totalResults = $table->getTotal();
 
-        if (null === $viewMode) {
-            $statements = $this->statementService->addSourceStatementAttachments($statements);
+        if (!$viewMode instanceof AssessmentTableViewMode) {
+            $statements = $this->statementService->addStatementAttachments($statements);
         }
 
         // give search back to fe to put it back into input field
@@ -1016,116 +859,6 @@ class AssessmentTableServiceOutput
             $table->getPager(),
             $table->getNavigation()
         );
-    }
-
-    /**
-     * @throws Exception
-     */
-    protected function renderGroup(
-        StatementEntityGroup $group,
-        callable $entriesRenderFunction,
-        Section $section,
-        int $depth = 0
-    ): void {
-        $section->addTitle($group->getTitle(), $depth + 2);
-
-        foreach ($group->getSubgroups() as $subgroup) {
-            $this->renderGroup(
-                $subgroup,
-                $entriesRenderFunction,
-                $section,
-                $depth + 1
-            );
-        }
-
-        if (0 !== (is_countable($group->getEntries()) ? count($group->getEntries()) : 0)) {
-            $entriesRenderFunction($section, $group->getEntries());
-        }
-    }
-
-    /**
-     * T10049
-     * Centralisation of logic to generate string of externId.
-     *
-     * Includes "Kopie von" in case of current statement is a copy of a statement and placeholder statement information.
-     *
-     * @param array $statementArray
-     *
-     * @deprecated use {@link AssessmentTableServiceOutput::createExternIdStringFromObject} instead
-     */
-    public function createExternIdString($statementArray): string
-    {
-        $externIdString = '';
-
-        // add "copyof"
-        if (isset($statementArray['originalId']) && isset($statementArray['parentId'])
-            && $statementArray['originalId'] != $statementArray['parentId']
-            && false === is_null($statementArray['parentId'])) {
-            $externIdString .= $this->translator->trans('copyof').' ';
-        }
-
-        $externIdString .= $statementArray['externId'];
-
-        // add former externID in case of statement was moved from another procedure
-
-        // was moved?
-        if (array_key_exists('formerExternId', $statementArray) && false === is_null($statementArray['formerExternId'])) {
-            $externIdString .= ' ('.$this->translator->trans('formerExternId').': '.$statementArray['formerExternId'].' '.$this->translator->trans('from').' '.$statementArray['movedFromProcedureName'].')';
-        } else {
-            if (array_key_exists('placeholderStatement', $statementArray)
-                && false === is_null($statementArray['placeholderStatement'])) {
-                // dont know, if $statementArray['placeholderStatement'] is an object or array. -> handle both cases:
-                if ($statementArray['placeholderStatement'] instanceof Statement) {
-                    $formerExternId = $statementArray['placeholderStatement']->getExternId();
-                    $nameOfFormerProcedure = $statementArray['placeholderStatement']->getProcedure()->getName();
-                } else {
-                    $formerExternId = $statementArray['placeholderStatement']['externId'];
-                    $nameOfFormerProcedure = $statementArray['placeholderStatement']['procedure']['name'];
-                }
-                $externIdString .= ' ('.$this->translator->trans('formerExternId').': '.$formerExternId.' '.$this->translator->trans('from').' '.$nameOfFormerProcedure.')';
-            }
-        }
-
-        // if statement was moved into another procedure, this will usually be displayed in the textfield of the statement
-        return $externIdString;
-    }
-
-    /**
-     * T10049
-     * Centralisation of logic to generate string of externId.
-     *
-     * Includes "Kopie von" in case of current statement is a copy of a statement and placeholder statement information.
-     */
-    public function createExternIdStringFromObject(Statement $statement): string
-    {
-        $externIdString = $statement->getExternId();
-
-        // add "copyof"
-        if (null !== $statement->getParentId()
-            && $statement->getOriginalId() != $statement->getParentId()) {
-            $externIdString = $this->translator->trans('copyof').' '.$externIdString;
-        }
-
-        // add former externID in case of statement was moved from another procedure
-        // was moved?
-        $placeholderStatement = $statement->getPlaceholderStatement();
-        if (null !== $statement->getFormerExternId()) {
-            $formerExternId = $statement->getFormerExternId();
-            $nameOfFormerProcedure = $statement->getMovedFromProcedureName();
-            $externIdString .= $this->createFormerProcedureSuffix($formerExternId, $nameOfFormerProcedure);
-        } elseif (null !== $placeholderStatement) {
-            $formerExternId = $placeholderStatement->getExternId();
-            $nameOfFormerProcedure = $placeholderStatement->getProcedure()->getName();
-            $externIdString .= $this->createFormerProcedureSuffix($formerExternId, $nameOfFormerProcedure);
-        }
-
-        // if statement was moved into another procedure, this will usually be displayed in the textfield of the statement
-        return $externIdString;
-    }
-
-    private function createFormerProcedureSuffix($formerExternId, $nameOfFormerProcedure): string
-    {
-        return ' ('.$this->translator->trans('formerExternId').': '.$formerExternId.' '.$this->translator->trans('from').' '.$nameOfFormerProcedure.')';
     }
 
     /**
@@ -1213,7 +946,7 @@ class AssessmentTableServiceOutput
         return $leadingComma && '' !== $dateString ? ', '.$dateString : $dateString;
     }
 
-    private function addRow(Table $table, ValuedLabel $valuedLabel, array $valueFontStyle = [], int $endnoteRef = null): void
+    private function addRow(Table $table, ValuedLabel $valuedLabel, array $valueFontStyle = [], ?int $endnoteRef = null): void
     {
         $styles = $this->getDefaultDocxPageStyles(ViewOrientation::createPortrait());
         $secondCellWidth = $styles['cellWidthSecondThird'];

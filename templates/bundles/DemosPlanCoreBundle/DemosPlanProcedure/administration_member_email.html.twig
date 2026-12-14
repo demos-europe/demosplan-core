@@ -20,6 +20,7 @@
 
     {% if selectedPublicAgencies|length == 0 %}
         <dp-inline-notification
+            class="mb-2"
             message="{{ 'invitable_institutions.select.explanation'|trans }}"
             type="warning"></dp-inline-notification>
     {% else %}
@@ -32,14 +33,16 @@
         {% endif %}
 
         <dp-inline-notification
+            class="mb-2"
             message="{{ message }}"
             type="{{ type }}"></dp-inline-notification>
 
         <dp-accordion
+            data-cy="administrationMemberEmail:recipients"
             title="{{ 'recipients'|trans }}"
-            class="u-mb"
+            class="mb-2"
             compressed>
-            <div class="u-mt-0_5">
+            <div class="mt-2">
                 <table class="c-table">
                     <thead>
                         <tr>
@@ -65,6 +68,7 @@
     {% endif %}
 
     <dp-inline-notification
+        class="mb-2"
         message="{{ 'invitable_institutions.invitation.hint'|trans }}"
         type="warning"></dp-inline-notification>
 
@@ -83,11 +87,21 @@
             >
         {% endfor %}
 
+        {% set translatedError = 'error.mandatoryfields'|trans %}
+        {% set attributeString = 'data-dp-validate-error="' ~ translatedError|e('html_attr') ~ '"' %}
+
         {{ uiComponent('form.row', {
             elements: [
                 {
                     label: { text: 'subject'|trans },
-                    control: { name: 'r_emailTitle', value: templateVars.procedure.settings.emailTitle, attributes: ['data-dp-validate-error=error.mandatoryfields'] },
+                    control: {
+                        name: 'r_emailTitle',
+                        value: templateVars.procedure.settings.emailTitle,
+                        attributes: [
+                            attributeString,
+                            'data-cy=administrationMemberEmail:emailTitle'
+                        ]
+                    },
                     type: 'text',
                     required: true
                 }
@@ -112,7 +126,17 @@
 
         {% set emailText = templateVars.procedure.settings.emailText|default %}
         {% if hasPermission('feature_email_invitable_institution_additional_invitation_text') and templateVars.emailTextAdded is defined %}
-            {% set emailText = emailText ~ '<br/><br/>' ~ templateVars.emailTextAdded|wysiwyg|nl2br %}
+            {# Remove existing footer to replace with updated one #}
+            {% set footerMarker = '---------' %}
+            {% set hasExistingFooter = false %}
+            {% if emailText and footerMarker in emailText %}
+                {% set emailTextParts = emailText|split(footerMarker) %}
+                {% set emailText = emailTextParts[0]|trim %}
+                {% set hasExistingFooter = true %}
+            {% endif %}
+            {# Add current footer with selected TÖBs - no br/br if footer existed #}
+            {% set spacing = hasExistingFooter ? '' : '<br/><br/>' %}
+            {% set emailText = emailText ~ spacing ~ templateVars.emailTextAdded|wysiwyg|nl2br %}
         {% endif %}
 
         <div class="{{ 'u-mb-0_75'|prefixClass }}">
@@ -123,6 +147,7 @@
             <dp-editor
                 id="r_emailText"
                 ref="r_emailText"
+                data-cy="administrationMemberEmail:emailText"
                 hidden-input="r_emailText"
                 :toolbar-items="{
                     headings: [1, 2, 3],
@@ -152,19 +177,22 @@
 
         <a
             href="{{ path('DemosPlan_procedure_member_index', {'procedure': procedureId}) }}"
-            class="btn btn--secondary text-left u-mt-0_5">
+            class="btn btn--secondary text-left u-mt-0_5"
+            data-cy="administrationMemberEmail:back">
             {{ 'back'|trans }}
         </a>
 
         <div class="flow-root inline text-right float-right u-mt-0_5 space-inline-s">
             <input
                 class="btn btn--secondary"
+                data-cy="administrationMemberEmail:draftSave"
                 type="submit"
                 value="{{ "draft.save"|trans }}"
                 name="updateEmailText">
             <button
                 type="submit"
                 class="btn btn--primary"
+                data-cy="administrationMemberEmail:sendInvitationEmail"
                 name="sendInvitationEmail"
                 {% if selectedPublicAgencies|length == 0 %}disabled{% endif %}>
                 {{ "email.send"|trans }}

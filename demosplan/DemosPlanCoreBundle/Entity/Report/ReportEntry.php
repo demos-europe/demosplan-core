@@ -15,9 +15,11 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\ReportEntryInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UuidEntityInterface;
 use DemosEurope\DemosplanAddon\Exception\JsonException;
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Repository\ReportRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Exception;
 use Gedmo\Mapping\Annotation as Gedmo;
@@ -25,27 +27,29 @@ use Seld\JsonLint\JsonParser;
 use Seld\JsonLint\ParsingException;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ORM\Table(name="_report_entries",indexes={
- *
- *     @ORM\Index(columns={"_re_category"}),
- *     @ORM\Index(columns={"_re_group"}),
- *     @ORM\Index(columns={"_re_identifier_type"}),
- *     @ORM\Index(columns={"_re_identifier"}),
- * })
- *
- * @ORM\Entity(repositoryClass="demosplan\DemosPlanCoreBundle\Repository\ReportRepository")
- */
+#[ORM\Table(name: '_report_entries')]
+#[ORM\Index(columns: ['_re_category'])]
+#[ORM\Index(columns: ['_re_group'])]
+#[ORM\Index(columns: ['_re_identifier_type'])]
+#[ORM\Index(columns: ['_re_identifier'])]
+#[ORM\Entity(repositoryClass: ReportRepository::class)]
 class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntryInterface
 {
     final public const GROUP_PROCEDURE = 'procedure';
+    final public const GROUP_PROCEDURE_PHASE_DEFINITION = 'procedurePhaseDefinition';
+    final public const GROUP_SINGLE_DOCUMENT = 'singleDocument';
+    final public const GROUP_PLAN_DRAW = 'planDraw';
+    final public const GROUP_PARAGRAPH = 'paragraph';
+    final public const GROUP_ELEMENT = 'element';
     final public const GROUP_STATEMENT = 'statement';
     final public const GROUP_MASTER_PUBLIC_AGENCY = 'mastertoeb';
     final public const GROUP_ORGA = 'orga';
+    final public const GROUP_USER = 'user';
 
     final public const CATEGORY_ADD = 'add';
     final public const CATEGORY_ANONYMIZE_META = 'anonymizeMeta';
     final public const CATEGORY_ANONYMIZE_TEXT = 'anonymizeText';
+    final public const CATEGORY_CHANGE = 'change';
     final public const CATEGORY_CHANGE_PHASES = 'changePhases';
     final public const CATEGORY_COPY = 'copy';
     final public const CATEGORY_DELETE = 'delete';
@@ -56,7 +60,10 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const CATEGORY_MERGE = 'merge';
     final public const CATEGORY_MOVE = 'move';
     final public const CATEGORY_ORGA_SHOWLIST_CHANGE = 'orgaShowlistChange';
+    final public const CATEGORY_ORGA_TWO_FACTOR_REQUIRED_CHANGE = 'orgaTwoFactorRequiredChange';
     final public const CATEGORY_REGISTER_INVITATION = 'register_invitation';
+    final public const CATEGORY_RESET_TWO_FACTOR = 'resetTwoFactor';
+    final public const CATEGORY_SETUP_TWO_FACTOR = 'setupTwoFactor';
     final public const CATEGORY_STATEMENT_SYNC_INSOURCE = 'syncStatementSourceCategory';
     final public const CATEGORY_STATEMENT_SYNC_INTARGET = 'syncStatementTargetCategory';
     final public const CATEGORY_UPDATE = 'update';
@@ -65,128 +72,111 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const LEVEL_INFO = 'INFO';
 
     final public const IDENTIFIER_TYPE_PROCEDURE = 'procedure';
+    final public const IDENTIFIER_TYPE_PROCEDURE_PHASE_DEFINITION = 'procedurePhaseDefinition';
     final public const IDENTIFIER_TYPE_STATEMENT = 'statement';
     final public const IDENTIFIER_TYPE_FINAL_MAIL = 'finalMail';
     final public const IDENTIFIER_TYPE_MASTER_PUBLIC_AGENCY = 'masterToeb';
     final public const IDENTIFIER_TYPE_ORGANISATION = 'orga';
+    final public const IDENTIFIER_TYPE_USER = 'user';
 
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_re_id", type="string", length=36, options={"fixed":true})
-     *
-     * @ORM\Id
-     *
-     * @ORM\GeneratedValue(strategy="CUSTOM")
-     *
-     * @ORM\CustomIdGenerator(class="\demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator")
      */
+    #[ORM\Column(name: '_re_id', type: 'string', length: 36, options: ['fixed' => true])]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'CUSTOM')]
+    #[ORM\CustomIdGenerator(class: UuidV4Generator::class)]
     protected $id;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_re_category", type="string", length=100, nullable=false, options={"fixed":true})
      */
     #[Assert\NotBlank]
+    #[ORM\Column(name: '_re_category', type: 'string', length: 100, nullable: false, options: ['fixed' => true])]
     protected $category;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_re_group", type="string", length=100, nullable=false, options={"fixed":true})
      */
     #[Assert\NotBlank]
+    #[ORM\Column(name: '_re_group', type: 'string', length: 100, nullable: false, options: ['fixed' => true])]
     protected $group;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_re_level", type="string", length=255, nullable=false, options={"fixed":true})
      */
-    protected $level = 'INFO';
+    #[ORM\Column(name: '_re_level', type: 'string', length: 255, nullable: false, options: ['fixed' => true])]
+    protected $level = ReportEntry::LEVEL_INFO;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_id", type="string", length=36, options={"fixed":true}, nullable=false)
      */
+    #[ORM\Column(name: '_u_id', type: 'string', length: 36, nullable: false, options: ['fixed' => true])]
     protected $userId;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_name", type="string", length=255, nullable=false, options={"fixed":true})
      */
     #[Assert\NotBlank]
+    #[ORM\Column(name: '_u_name', type: 'string', length: 255, nullable: false, options: ['fixed' => true])]
     protected $userName;
 
     /**
      * @var string
      *
-     * @ORM\Column(name="_s_id", type="string", length=36, options={"fixed":true}, nullable=false)
-     *
      * @deprecated this property doesn't seem to be in use anymore
      */
+    #[ORM\Column(name: '_s_id', type: 'string', length: 36, nullable: false, options: ['fixed' => true])]
     protected $sessionId = '';
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_re_identifier_type", type="string", length=50, nullable=false)
      */
     #[Assert\NotBlank]
+    #[ORM\Column(name: '_re_identifier_type', type: 'string', length: 50, nullable: false)]
     protected $identifierType;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_re_identifier", type="string", length=36, options={"fixed":true}, nullable=false)
      */
     #[Assert\NotBlank]
+    #[ORM\Column(name: '_re_identifier', type: 'string', length: 36, nullable: false, options: ['fixed' => true])]
     protected $identifier;
 
     /**
      * @var string
      *
-     * @ORM\Column(name="_re_message_mime_type", type="string", length=255, nullable=false)
-     *
      * @deprecated this property doesn't seem to be in use anymore, {@link $message} is always JSON
      */
+    #[ORM\Column(name: '_re_message_mime_type', type: 'string', length: 255, nullable: false)]
     protected $mimeType = '';
 
     /**
      * @var string always in JSON format (a simple string is considered valid JSON)
-     *
-     * @ORM\Column(name="_re_message", type="text", nullable=false, length=15000000)
      */
     #[Assert\NotBlank]
+    #[ORM\Column(name: '_re_message', type: 'text', length: 15000000, nullable: false)]
     protected $message;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_re_incoming", type="text", nullable=false, length=15000000)
      */
+    #[ORM\Column(name: '_re_incoming', type: 'text', length: 15000000, nullable: false)]
     protected $incoming = '';
 
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="create"), updateable = true
-     *
-     * @ORM\Column(name="_re_created_date", type="datetime", nullable=false)
      */
+    #[ORM\Column(name: '_re_created_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'create')]
     protected $createDate;
 
     /**
      * @var Customer
-     *
-     * @ORM\ManyToOne(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\Customer")
-     *
-     * @ORM\JoinColumn(name="_c_id", referencedColumnName="_c_id", nullable=false)
      */
     #[Assert\NotBlank]
+    #[ORM\JoinColumn(name: '_c_id', referencedColumnName: '_c_id', nullable: false)]
+    #[ORM\ManyToOne(targetEntity: Customer::class)]
     protected $customer;
 
     /**
@@ -197,11 +187,7 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     public function shouldBeIndexed()
     {
         try {
-            if ('statement' === $this->getGroup() && 'access' === $this->getCategory()) {
-                return false;
-            }
-
-            return true;
+            return !('statement' === $this->getGroup() && 'access' === $this->getCategory());
         } catch (Exception) {
             return false;
         }

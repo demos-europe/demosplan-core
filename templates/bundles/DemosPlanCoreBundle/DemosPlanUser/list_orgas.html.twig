@@ -32,27 +32,13 @@
             procedures-direct-link-prefix="{{ templateVars.proceduresDirectlinkPrefix }}"
             project-name="{{ projectName }}"
             :show-new-statement-notification="Boolean({{ will_receive_new_statement_notification }})"
-            :writable-fields="JSON.parse('{{ templateVars.writableOrgaFields|default([])|json_encode|e('js', 'utf-8') }}')">
+            :writable-fields="JSON.parse('{{ templateVars.writableOrgaFields|default([])|json_encode|e('js', 'utf-8') }}')"
+            @items:get="$refs.organisationList.fetchPendingAndAllOrganisations()">
         </dp-create-item>
     {% endif %}
 
-    {% if feedback.success_message is defined %}
-        <p class="flash flash-confirm">
-            <i class="fa fa-check-circle" aria-hidden="true"></i>
-            {{ feedback.success_message }}
-        </p>
-    {% endif %}
-    {% if feedback.fail_message is defined %}
-        <p class="flash flash-error">
-            {% for message in feedback.fail_message %}
-                <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
-                {{ message }}
-                <br>
-            {% endfor %}
-        </p>
-    {% endif %}
-
     <dp-organisation-list
+        ref="organisationList"
         :available-orga-types="JSON.parse('{{ orgaTypes|json_encode|e('js', 'utf-8') }}')"
         subdomain="{{ branding.customerSubdomain|default }}"
         :writable-fields="JSON.parse('{{ templateVars.writableOrgaFields|default([])|json_encode|e('js', 'utf-8') }}')"

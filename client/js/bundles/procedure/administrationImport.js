@@ -11,10 +11,14 @@
  * This is the entrypoint for administration_import.html.twig
  */
 
-import AdministrationImport from '@DpJs/components/procedure/AdministrationImport/AdministrationImport'
+import AdministrationImport from '@DpJs/components/procedure/AdministrationImport/AdministrationImport.vue'
 import { initialize } from '@DpJs/InitVue'
+import SegmentImportJobList from '@DpJs/components/procedure/AdministrationImport/SegmentImportJobList.vue'
 
-const components = { AdministrationImport }
+const components = {
+  AdministrationImport,
+  SegmentImportJobList,
+}
 const stores = {}
 const apiStores = ['AnnotatedStatementPdf']
 

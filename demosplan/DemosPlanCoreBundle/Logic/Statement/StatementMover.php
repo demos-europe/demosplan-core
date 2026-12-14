@@ -23,40 +23,38 @@ use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementElementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityContentChangeService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\StatementReportEntryFactory;
+use demosplan\DemosPlanCoreBundle\Repository\FileContainerRepository;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use Doctrine\DBAL\ConnectionException;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Psr\Log\LoggerInterface;
 
-class StatementMover extends CoreService
+class StatementMover
 {
-    /** @var LoggerInterface */
-    protected $logger;
-
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly ElementsService $elementsService,
+        private readonly FileContainerRepository $fileContainerRepository,
         private readonly PermissionsInterface $permissions,
         private readonly MessageBagInterface $messageBag,
         private readonly StatementService $statementService,
-        LoggerInterface $logger,
+        private readonly LoggerInterface $logger,
         private readonly StatementCopyAndMoveService $statementCopyAndMoveService,
         private readonly StatementHandler $statementHandler,
         private readonly EntityContentChangeService $entityContentChangeService,
         private readonly StatementReportEntryFactory $statementReportEntryFactory,
         private readonly ReportService $reportService,
-        private readonly StatementCopier $statementCopier
+        private readonly StatementCopier $statementCopier,
+        private readonly StatementRepository $statementRepository,
     ) {
-        $this->logger = $logger;
     }
 
     /**
@@ -72,7 +70,7 @@ class StatementMover extends CoreService
      *                                   will be deleted or kept. In case of EntityContentChanges where not
      *                                   deleted, they can be seen by owner of target procedure.
      *
-     * @return statement|false - Returns the moved Statement if successful, otherwise false
+     * @return Statement|false - Returns the moved Statement if successful, otherwise false
      *
      * @throws ConnectionException
      * @throws MessageBagException
@@ -85,7 +83,7 @@ class StatementMover extends CoreService
     public function moveStatementToProcedure(
         Statement $statementToMove,
         Procedure $targetProcedure,
-        bool $deleteVersionHistory = false
+        bool $deleteVersionHistory = false,
     ) {
         $doctrineConnection = $this->entityManager->getConnection();
         try {
@@ -109,9 +107,25 @@ class StatementMover extends CoreService
                 $placeholderStatement = $statementRepository->addObject(
                     $placeholderStatement
                 );
+                // DPLAN-18271: createPlaceholderStatement() clones $statementToMove via raw
+                // PHP clone(), so the placeholder's raw recommendation carries over
+                // verbatim, including any boilerplate tag, without going through
+                // setRecommendation() — no BoilerplateUsage relation gets reconciled. Must
+                // happen here, after addObject() assigns the placeholder its own persisted
+                // id: before that point the clone still shares $statementToMove's id (the
+                // custom id generator only overwrites it at persist time), so reconciling
+                // any earlier would operate on the wrong (source) statement's usages.
+                $placeholderStatement->setRecommendation('');
             }
 
             $statementToMove->setProcedure($targetProcedure);
+            // DPLAN-18271, decision 4 ("cross-procedure move/copy materializes the content
+            // and drops the link"): re-set through the setter with the already-substituted
+            // value so a boilerplate tag becomes frozen plain content and the now
+            // cross-procedure BoilerplateUsage relation is reconciled away — otherwise
+            // getRecommendation() keeps resolving a boilerplate that lives in a different
+            // procedure than this statement now does.
+            $statementToMove->setRecommendation($statementToMove->getRecommendation());
             // handle procedure-unique internID:
             $internIdIsUnique = $this->statementService->isInternIdUniqueForProcedure(
                 $statementToMove->getInternId(),
@@ -186,11 +200,22 @@ class StatementMover extends CoreService
             $lockedByAssignment = $this->statementService->isStatementObjectLockedByAssignment($statementToMove);
             if (!$lockedByAssignment) {
                 $statementToMove->setAssignee(null);
+                foreach ($statementToMove->getAttachments() as $attachment) {
+                    $file = $attachment->getFile();
+                    $file->setProcedure($targetProcedure);
+                    $attachment->setFile($file);
+                }
+                $statementFileContainers = $this->fileContainerRepository->getStatementFileContainers($statementToMove->getId());
+                foreach ($statementFileContainers as $fileContainer) {
+                    $file = $this->statementRepository->copyFile($fileContainer->getFile(), $statementToMove);
+                    $fileContainer->setFile($file);
+                    $this->fileContainerRepository->updateObject($fileContainer);
+                }
                 $updatedStatementToMove = $this->statementService->updateStatementFromObject(
                     $statementToMove,
                     true
                 );
-                // update $originalStatement to persist changes:
+
                 $updatedOriginalStatementToMove = $this->statementService->updateStatementFromObject(
                     $copyOfOriginalStatementToMove,
                     true,
@@ -318,14 +343,12 @@ class StatementMover extends CoreService
     {
         $placeholderStatement = clone $statementToMove;
 
-        // remove related Entitycollections
-        $placeholderStatement->setFragments([]);
-        $placeholderStatement->setVotes([]);
-        $placeholderStatement->setTags([]);
-        $placeholderStatement->setCounties([]);
-        $placeholderStatement->setMunicipalities([]);
-        $placeholderStatement->setPriorityAreas([]);
-        $placeholderStatement->setFiles([]);
+        // Reset collections via direct assignment instead of per-element setters.
+        // Placeholder is a fresh clone not present in any inverse collection,
+        // so the previous setCounties/setMunicipalities/setPriorityAreas calls
+        // hydrated huge mappedBy collections (e.g. County::$statements) for no
+        // data-side effect.
+        $placeholderStatement->resetCollectionsForPlaceholder();
         $placeholderStatement->setInternId(null);
         $placeholderStatement->setMovedStatement($statementToMove);
         $placeholderStatement->setExternId($statementToMove->getExternId()); // maybe Moved %externId%

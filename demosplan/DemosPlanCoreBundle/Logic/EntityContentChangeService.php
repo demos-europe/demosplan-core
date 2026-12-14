@@ -12,27 +12,43 @@ namespace demosplan\DemosPlanCoreBundle\Logic;
 
 use Carbon\Carbon;
 use DateTime;
+use DateTimeZone;
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\SegmentInterface;
+use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
 use demosplan\DemosPlanCoreBundle\Entity\EntityContentChange;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Entity\Workflow\Place;
 use demosplan\DemosPlanCoreBundle\Exception\EntityIdNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
 use demosplan\DemosPlanCoreBundle\Exception\NotYetImplementedException;
+use demosplan\DemosPlanCoreBundle\Logic\Customer\CustomerUrlGenerator;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\BoilerplateDeletionService;
+use demosplan\DemosPlanCoreBundle\Logic\Segment\SegmentLockEnforcementService;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\BoilerplateTagSubstitutionService;
+use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Repository\EntityContentChangeRepository;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldValueCreator;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\Common\Util\ClassUtils;
+use Doctrine\ORM\Exception\ORMException;
+use Doctrine\ORM\OptimisticLockException;
+use Doctrine\Persistence\ManagerRegistry;
 use Exception;
+use Illuminate\Support\Collection as SupportCollection;
 use InvalidArgumentException;
 use Jfcherng\Diff\DiffHelper;
+use Psr\Log\LoggerInterface;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionProperty;
-use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
-use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Throwable;
 use Twig\Environment;
@@ -42,8 +58,19 @@ use function array_key_exists;
 /**
  * Class EntityContentChangeService.
  */
-class EntityContentChangeService extends CoreService
+class EntityContentChangeService
 {
+    /**
+     * Discriminates a `recommendation` entry's stored `contentChange` as a
+     * {@see EntityContentChangeService::createBoilerplateMaterializationChangeEntry} notice
+     * rather than an ordinary diff. An ordinary diff is always stored as a JSON array; this
+     * marker lives under a JSON object's `type` key, so the two are structurally distinct
+     * and never ambiguous — {@see EntityContentChangeDisplayService} relies on this.
+     */
+    final public const BOILERPLATE_MATERIALIZED_CONTENT_CHANGE_TYPE = 'boilerplateMaterialized';
+
+    private const TIMEZONE = 'Europe/Berlin';
+
     /**
      * Mapping from classes to a list of properties, with each property mapping to a list of meta information.
      *
@@ -61,9 +88,15 @@ class EntityContentChangeService extends CoreService
         private readonly GlobalConfigInterface $globalConfig,
         private readonly MailService $mailService,
         private readonly RepositoryHelper $repositoryHelper,
-        private readonly RouterInterface $router,
+        private readonly CustomerUrlGenerator $customerUrlGenerator,
         TokenStorageInterface $tokenStorage,
-        private readonly TranslatorInterface $translator
+        private readonly TranslatorInterface $translator,
+        private readonly CustomFieldValueCreator $customFieldValueCreator,
+        private readonly CurrentUserService $currentUserService,
+        private readonly LoggerInterface $logger,
+        private readonly ManagerRegistry $doctrine,
+        private readonly SegmentLockEnforcementService $segmentLockEnforcementService,
+        private readonly BoilerplateTagSubstitutionService $boilerplateTagSubstitutionService,
     ) {
         $this->tokenStorage = $tokenStorage;
     }
@@ -128,6 +161,11 @@ class EntityContentChangeService extends CoreService
     public function getMappingValue(string $fieldName, string $class, string $key)
     {
         if (!isset($this->getFieldMapping($class)[$fieldName][$key])) {
+            // Cover custom field names: Use the name of the field in case of no translation key is set.
+            if ('translationKey' === $key) {
+                return $fieldName;
+            }
+
             return null;
         }
 
@@ -135,35 +173,49 @@ class EntityContentChangeService extends CoreService
     }
 
     /**
-     * Compares an incoming array or object with data from DB to determine differences as changes.
-     * The changes will be.
+     * Compares the original data with incoming updated object and returns the differences as array.
+     * Caution: This method makes various assumptions about the given data and the updated object. Please verify
+     * that it works for your case and, if necessary, update this method accordingly.
      *
-     * @param array|CoreEntity $incomingData
+     * Special case of custom fields:
+     * All custom fields of an Entity are stored in one json of this entity.
+     * The detected changes of custom fields are stored in a separate array.
+     * That's why the returning array can contain another array.
+     *
+     * @return array<string, string|array<string, string>>
+     *
+     * @throws InvalidDataException
      */
-    public function calculateChanges($incomingData, string $entityClass): array
+    public function calculateChanges(CoreEntity|array $incomingData, string $entityClass): array
     {
-        $changes = [];
+        $fieldsToTrack = $this->getFieldMappingForClass($entityClass);
+
         try {
             $relatedRepository = $this->repositoryHelper->getRepository($entityClass);
-            if ($incomingData instanceof CoreEntity) {
-                $preUpdateDataArray = $relatedRepository->getOriginalEntityData($incomingData);
-                $changes = $this->diffArrayAndObject($preUpdateDataArray, $incomingData);
-            } else {
-                $entityId = $this->entityHelper->extractId($incomingData);
-                $preUpdate = $relatedRepository->get($entityId);
-                $changes = $this->diffObjectAndArray($preUpdate, $incomingData);
-            }
-        } catch (Exception $e) {
-            $this->getLogger()->warning('Could not calculate content changes', [$e, $e->getTraceAsString()]);
-        }
 
-        return $changes;
+            if ($incomingData instanceof CoreEntity) {
+                return $this->calculateChangesOfStandardFieldsOfPreUpdateArrayAndPostUpdateObject(
+                    $relatedRepository->getOriginalEntityData($incomingData),
+                    $incomingData,
+                    $fieldsToTrack
+                );
+            }
+
+            return $this->calculateChangesOfStandardFieldsOfPreUpdateObjectAndPostUpdateArray(
+                $relatedRepository->get($this->entityHelper->extractId($incomingData)),
+                $incomingData,
+                $fieldsToTrack
+            );
+        } catch (Exception $e) {
+            $this->logger->warning('Could not calculate content changes', [$e, $e->getTraceAsString()]);
+            throw $e;
+        }
     }
 
     /**
      * @param CoreEntity[]|Collection $coreEntities
      */
-    protected function mapToIds($coreEntities): \Tightenco\Collect\Support\Collection
+    protected function mapToIds($coreEntities): SupportCollection
     {
         return collect($coreEntities)->map(fn (CoreEntity $item) => $item->getId());
     }
@@ -171,82 +223,32 @@ class EntityContentChangeService extends CoreService
     /**
      * @param CoreEntity[]|Collection $coreEntities
      */
-    protected function mapToContentChangeIdentifiers($coreEntities): \Tightenco\Collect\Support\Collection
+    protected function mapToContentChangeIdentifiers($coreEntities): SupportCollection
     {
         return collect($coreEntities)->map(fn (CoreEntity $item) => $item->getEntityContentChangeIdentifier())->sort();
-    }
-
-    /**
-     * @throws Exception
-     */
-    public function diffObjectAndArray(CoreEntity $preUpdateObject, array $incomingDataArray): array
-    {
-        $changes = [];
-        $class = ClassUtils::getClass($preUpdateObject);
-        foreach ($this->getFieldMapping($class) as $propertyName => $fieldMetaInfo) {
-            if (array_key_exists($propertyName, $incomingDataArray)) {
-                $methodName = $this->getGetterMethodName($preUpdateObject, $propertyName);
-                $postUpdateValue = $incomingDataArray[$propertyName];
-                $preUpdateValue = $preUpdateObject->$methodName();
-                $change = $this->createContentChangeData($preUpdateValue, $postUpdateValue, $propertyName, $class);
-                if (null !== $change) {
-                    $changes[$propertyName] = $change;
-                }
-            }
-        }
-
-        return $changes;
-    }
-
-    /**
-     * Compares the original data with incoming updated object and returns the differences as array.
-     * Caution: This method makes various assumptions about the given data and the updated object. Please verify
-     * that it works for your case and, if necessary, update this method accordingly.
-     *
-     * @throws InvalidDataException
-     * @throws Exception
-     */
-    public function diffArrayAndObject(array $preUpdateArray, CoreEntity $incomingUpdatedObject): array
-    {
-        $changes = [];
-        foreach ($this->getFieldMappingForClass(ClassUtils::getClass($incomingUpdatedObject)) as $propertyName => $fieldMetaInfo) {
-            $methodName = $this->getGetterMethodName($incomingUpdatedObject, $propertyName);
-            // If the entity is not managed by doctrine (e.g. because it was just created)
-            // we use `null` as pre update value.
-            $preUpdateValue = $preUpdateArray[$propertyName] ?? null;
-            $postUpdateValue = $incomingUpdatedObject->$methodName();
-            if ($preUpdateValue instanceof Collection) {
-                // getOriginalEntityData() seems to be ignore n:m association.
-                // use getSnapshot() to get "pre update" data
-                $preUpdateValue->initialize();
-                $preUpdateValue = $preUpdateValue->getSnapshot();
-            }
-
-            $change = $this->createContentChangeData($preUpdateValue, $postUpdateValue, $propertyName, ClassUtils::getClass($incomingUpdatedObject));
-            if (null !== $change) {
-                $changes[$propertyName] = $change;
-            }
-        }
-
-        return $changes;
     }
 
     /**
      * This method is build to handle different types of values and compare them.
      * Therefore the incoming values can be very various.
      *
-     * @param Collection|array|CoreEntity|User|DateTime|string $preUpdateValue
-     * @param Collection|array|CoreEntity|User|DateTime|string $postUpdateValue
-     * @param string                                           $entityType      is it a statement, fragment, etc?
-     *                                                                          Needs to match the mapping file
+     * @param Collection|array|CoreEntity|User|DateTime|string|null $preUpdateValue
+     * @param Collection|array|CoreEntity|User|DateTime|string|null $postUpdateValue
+     * @param string                                                $entityType      is it a statement, fragment,
+     *                                                                               etc? Needs to match the
+     *                                                                               mapping file
      *
      * @return string|null null in case of no change are calculated,
      *                     otherwise a EntityContentChange display compatible json-string
      *
      * @throws Exception
      */
-    public function createContentChangeData($preUpdateValue, $postUpdateValue, string $propertyName, string $entityType)
-    {
+    public function createContentChangeData(
+        $preUpdateValue,
+        $postUpdateValue,
+        string $propertyName,
+        string $entityType,
+    ) {
         if ($postUpdateValue !== $preUpdateValue) {
             if ($preUpdateValue instanceof Collection || is_array($preUpdateValue)) {
                 $preUpdateIdentifiers = $this->mapToContentChangeIdentifiers($preUpdateValue)->toArray();
@@ -278,7 +280,7 @@ class EntityContentChangeService extends CoreService
                 $postUpdateIdentifier = $postUpdateValue;
             }
 
-            // ensure defined values:
+            // ensure defined values (restored original logic):
             $preUpdateValue ??= '';
             $postUpdateValue ??= '';
             $preUpdateIdentifier ??= $preUpdateValue;
@@ -292,14 +294,59 @@ class EntityContentChangeService extends CoreService
                     $preUpdateValue = $this->convertToVersionString($preUpdateIdentifiers);
                     $postUpdateValue = $this->convertToVersionString($postUpdateIdentifiers);
 
-                    return $this->getUnifiedDiffOfTwoStrings($preUpdateValue, $postUpdateValue, $propertyName, $entityType);
+                    return $this->getUnifiedDiffOfTwoStrings(
+                        $preUpdateValue,
+                        $postUpdateValue,
+                        $propertyName,
+                        $entityType
+                    );
                 }
 
                 if (is_string($preUpdateValue) && is_string($postUpdateValue)) {
-                    return $this->getUnifiedDiffOfTwoStrings($preUpdateIdentifier, $postUpdateIdentifier, $propertyName, $entityType);
+                    return $this->getUnifiedDiffOfTwoStrings(
+                        $preUpdateIdentifier,
+                        $postUpdateIdentifier,
+                        $propertyName,
+                        $entityType
+                    );
+                }
+
+                // Handle mixed types: string vs array (e.g., empty string vs collection, or collection vs empty string)
+                if ((is_string($preUpdateValue) && is_array($postUpdateValue))
+                    || (is_array($preUpdateValue) && is_string($postUpdateValue))) {
+                    // Convert both to version strings for comparison
+                    $preVersionString = is_array($preUpdateValue)
+                        ? $this->convertToVersionString($preUpdateIdentifiers)
+                        : (string) $preUpdateIdentifier;
+                    $postVersionString = is_array($postUpdateValue)
+                        ? $this->convertToVersionString($postUpdateIdentifiers)
+                        : (string) $postUpdateIdentifier;
+
+                    return $this->getUnifiedDiffOfTwoStrings(
+                        $preVersionString,
+                        $postVersionString,
+                        $propertyName,
+                        $entityType
+                    );
                 }
 
                 // change detected, but not arrays or strings?
+                $this->logger->error('EntityContentChangeService: Unhandled type combination', [
+                    'propertyName'   => $propertyName,
+                    'entityType'     => $entityType,
+                    'preUpdateValue' => [
+                        'type'     => gettype($preUpdateValue),
+                        'value'    => is_scalar($preUpdateValue) ? $preUpdateValue : '[non-scalar]',
+                        'isArray'  => is_array($preUpdateValue),
+                        'isString' => is_string($preUpdateValue),
+                    ],
+                    'postUpdateValue' => [
+                        'type'     => gettype($postUpdateValue),
+                        'value'    => is_scalar($postUpdateValue) ? $postUpdateValue : '[non-scalar]',
+                        'isArray'  => is_array($postUpdateValue),
+                        'isString' => is_string($postUpdateValue),
+                    ],
+                ]);
                 throw new NotYetImplementedException('should have been string or array.');
             }
         }
@@ -327,7 +374,7 @@ class EntityContentChangeService extends CoreService
      *
      * @return array<int, EntityContentChange> (whitelisted) changes of Entity of given ID
      */
-    public function getChangesByEntityId(string $entityId, array $whitelistedFields = null): array
+    public function getChangesByEntityId(string $entityId, ?array $whitelistedFields = null): array
     {
         return $this->entityContentChangeRepository->getChangesByEntityId($entityId, $whitelistedFields);
     }
@@ -354,42 +401,395 @@ class EntityContentChangeService extends CoreService
     /**
      * Bulk version of addEntityContentChangeEntry.
      *
-     * @param bool $isReviewer determines if the current user is stored or the department of the current user
+     * @param array $changes    <string, string|array<string, string>>
+     * @param bool  $isReviewer determines if the current user is stored or the department of the current user
      */
-    public function addEntityContentChangeEntries(CoreEntity $updatedObject, array $changes, bool $isReviewer = false)
-    {
+    public function addEntityContentChangeEntries(
+        CoreEntity $updatedObject,
+        array $changes,
+        bool $isReviewer = false,
+    ): void {
         try {
-            $entries = $this->createEntityContentChangeEntries($updatedObject, $changes, $isReviewer, new DateTime());
+            $entries = $this->createEntityContentChangeEntries(
+                $updatedObject,
+                $changes,
+                $isReviewer,
+                new DateTime()
+            );
             $this->entityContentChangeRepository->persistAndDelete($entries, []);
         } catch (Exception $e) {
-            $this->getLogger()->warning('Unable on addEntityContentChangeEntry. ', [$e]);
-            throw new InvalidArgumentException('Unable on addEntityContentChangeEntry.');
+            $this->logger->warning('Unable on addEntityContentChangeEntry. ', [$e]);
+            throw new InvalidArgumentException('Unable on addEntityContentChangeEntry.', $e->getCode(), $e);
         }
     }
 
     /**
+     * @param array $changes    array<string, string|array<string, string>>
+     * @param bool  $isReviewer determines if the change was made in the name of department
+     *
      * @return array<int, EntityContentChange>
      */
-    public function createEntityContentChangeEntries(CoreEntity $updatedObject, array $changes, bool $isReviewer, DateTime $creationDate): array
-    {
+    public function createEntityContentChangeEntries(
+        CoreEntity $updatedObject,
+        array $changes,
+        bool $isReviewer,
+        DateTime $creationDate,
+        bool $isCustomFieldChange = false,
+    ): array {
         $changer = $this->determineChanger($isReviewer);
 
         $entries = [];
         foreach ($changes as $fieldName => $values) {
-            $entry = $this->maybeCreateEntityContentChangeEntry(
-                $updatedObject,
-                $fieldName,
-                $values,
-                $changer,
-                $creationDate
-            );
+            // indicates customField which is an array of changes
+            if (is_array($values)) {
+                $customFieldEntries = $this->createEntityContentChangeEntries(
+                    $updatedObject,
+                    $values,
+                    $isReviewer,
+                    $creationDate,
+                    true
+                );
 
-            if (null !== $entry) {
-                $entries[] = $entry;
+                $entries = array_merge($entries, $customFieldEntries);
+            } else {
+                $entry = $this->maybeCreateEntityContentChangeEntry(
+                    $updatedObject,
+                    $fieldName,
+                    $values,
+                    $changer,
+                    $creationDate,
+                    $isCustomFieldChange
+                );
+
+                if ($entry instanceof EntityContentChange) {
+                    $entries[] = $entry;
+                }
             }
         }
 
         return $entries;
+    }
+
+    /**
+     * Segment lock feature — Versionsverlauf entry for a single segment whose
+     * workflow place changed and crossed the lock/unlock boundary.
+     *
+     * No-op when old and new place are equally (un)locked, since there is no
+     * state change to record. The caller passes the *original* place (as
+     * read from the UnitOfWork change set or equivalent) and the *new* one.
+     *
+     * Persists the new entry without flushing. Two callers, two reasons:
+     *  - JSON:API PATCH via {{ @see SegmentLockEnforcementSubscriber }} —
+     *    flushing here would commit the segment's pending `place` change
+     *    before {{ @see StatementSegmentEventSubscriber::saveChangeHistory }}
+     *    runs at a lower priority and tries to diff it against the
+     *    original entity data, losing the place-change row from the
+     *    Versionsverlauf.
+     *  - Bulk RPC via {{ @see SegmentBulkEditorService::updateSegments }},
+     *    wrapped in {{ @see TransactionService::executeAndFlushInTransaction }}
+     *    — flushing mid-iteration breaks the all-or-nothing semantics of
+     *    the surrounding transaction (a later throw could no longer roll
+     *    back already-emitted entries).
+     *
+     * In both cases the surrounding flush (EDT request-end, or
+     * TransactionService end-of-callback) commits this entry alongside
+     * the segment update.
+     */
+    public function createSegmentLockedChangeEntryOnPlaceChange(
+        Segment $segment,
+        ?Place $oldPlace,
+        ?Place $newPlace,
+    ): void {
+        if (!$this->segmentLockEnforcementService->isFeatureEnabled()) {
+            return;
+        }
+
+        $oldLocked = $oldPlace instanceof Place && $oldPlace->isLocked();
+        $newLocked = $newPlace instanceof Place && $newPlace->isLocked();
+        if ($oldLocked === $newLocked) {
+            return;
+        }
+
+        $contentChange = $this->generateActualDiff(
+            $this->translateLockedState($oldLocked),
+            $this->translateLockedState($newLocked),
+            'locked',
+            Segment::class,
+            $this->lockedDiffOptions(),
+        );
+        if (null === $contentChange) {
+            return;
+        }
+
+        $entry = $this->createEntityContentChangeEntity(
+            $segment,
+            'locked',
+            $contentChange,
+            $this->determineChanger(false),
+            $this->doctrine->getManager()->getClassMetadata(Segment::class)->getName(),
+            new DateTime('now', new DateTimeZone(self::TIMEZONE)),
+        );
+        $this->entityContentChangeRepository->persistEntities([$entry]);
+    }
+
+    /**
+     * Versionsverlauf entry for a recommendation whose linked boilerplate was deleted and
+     * therefore materialized into the recommendation text (DPLAN-18271,
+     * {@see BoilerplateDeletionService}).
+     *
+     * Deliberately not a before/after diff: the substituted text is, by design, identical
+     * before and after materialization — only the raw, unsubstituted form (a
+     * `<dp-boilerplate>` reference tag) changes, and that raw form is never shown to a
+     * user. Showing a before/after comparison of identical substituted text would look
+     * like a no-op, so the stored `contentChange` is instead a small JSON object carrying
+     * the boilerplate's title and text, structurally distinct from the JSON array every
+     * ordinary diff stores. {@see EntityContentChangeDisplayService} recognizes this shape
+     * and renders a fixed notice instead of attempting a diff, and also skips it as an
+     * identity step when rolling back through the recommendation's other, ordinary diffs.
+     *
+     * Uses `recommendation` as the entity field (not a dedicated field name) so this entry
+     * sits chronologically alongside ordinary recommendation edits in the same
+     * Versionsverlauf timeline.
+     *
+     * Persists without flushing: the surrounding
+     * {@see TransactionService::executeAndFlushInTransaction}
+     * call commits this entry alongside the recommendation update and the boilerplate
+     * deletion.
+     */
+    public function createBoilerplateMaterializationChangeEntry(
+        Statement $statementOrSegment,
+        string $boilerplateTitle,
+        string $boilerplateText,
+    ): void {
+        $contentChange = Json::encode([
+            'type'             => self::BOILERPLATE_MATERIALIZED_CONTENT_CHANGE_TYPE,
+            'boilerplateTitle' => $boilerplateTitle,
+            'boilerplateText'  => $boilerplateText,
+        ]);
+
+        $entry = $this->createEntityContentChangeEntity(
+            $statementOrSegment,
+            SegmentInterface::RECOMMENDATION_FIELD_NAME,
+            $contentChange,
+            $this->determineChanger(false),
+            ClassUtils::getClass($statementOrSegment),
+            new DateTime('now', new DateTimeZone(self::TIMEZONE)),
+        );
+        // Runs in the background purge job, where the current user is the anonymous
+        // user ("Privatperson"). Attribute the entry to the system instead, as the
+        // automatic phase switch does.
+        $entry->setUserId(null);
+        $entry->setUserName($this->translator->trans('user.system.name'));
+        $this->entityContentChangeRepository->persistEntities([$entry]);
+    }
+
+    /**
+     * Versionsverlauf entry for a statement/segment whose rendered recommendation changed
+     * because a boilerplate it uses was edited. Stored as an ordinary `recommendation` diff
+     * (rendered old vs. rendered new), attributed to the user who edited the boilerplate.
+     *
+     * Needed explicitly: the stored recommendation holds only the reference tag, so the
+     * generic change tracking never sees a change. Persists without flushing.
+     */
+    public function createBoilerplateTextChangeEntry(
+        Statement $statementOrSegment,
+        string $oldRenderedRecommendation,
+        string $newRenderedRecommendation,
+    ): void {
+        $entityType = ClassUtils::getClass($statementOrSegment);
+        $diffJson = $this->generateActualDiff(
+            $oldRenderedRecommendation,
+            $newRenderedRecommendation,
+            SegmentInterface::RECOMMENDATION_FIELD_NAME,
+            $entityType,
+            [],
+        );
+        if (null === $diffJson) {
+            return;
+        }
+
+        $this->entityContentChangeRepository->persistEntities([
+            $this->createEntityContentChangeEntity(
+                $statementOrSegment,
+                SegmentInterface::RECOMMENDATION_FIELD_NAME,
+                $diffJson,
+                $this->determineChanger(false),
+                $entityType,
+                new DateTime('now', new DateTimeZone(self::TIMEZONE)),
+            ),
+        ]);
+    }
+
+    /**
+     * Deadline feature — Versionsverlauf entry for a segment whose workflow
+     * place changed and thereby triggered the automatic deadline reset.
+     *
+     * The reset itself is performed later during flush by
+     * {@see \demosplan\DemosPlanCoreBundle\EventListener\DoctrineSegmentListener}.
+     * Because that runs after the generic change tracker
+     * ({@see StatementSegmentEventSubscriber::saveChangeHistory}), the reset
+     * would otherwise never appear in the version history, so it is recorded
+     * explicitly here — mirroring {@see self::createSegmentLockedChangeEntryOnPlaceChange}.
+     *
+     * No-op unless the place actually changed, a deadline existed, and the same
+     * request did not change the deadline explicitly (an explicit change is
+     * already covered by the standard change history). The entry is persisted
+     * without flushing; the surrounding flush commits it alongside the update.
+     */
+    public function createDeadlineResetChangeEntryOnPlaceChange(Segment $segment): void
+    {
+        // Values as loaded from the database, before the pending update — independent
+        // of whether the Doctrine change set has been computed yet.
+        $originalData = $this->repositoryHelper->getRepository(Segment::class)->getOriginalEntityData($segment);
+        $originalPlace = $originalData['place'] ?? null;
+        $originalDeadline = $originalData['deadline'] ?? null;
+
+        // Only act when the workflow place actually changed.
+        if ($originalPlace?->getId() === $segment->getPlace()?->getId()) {
+            return;
+        }
+
+        // Only when a deadline existed and the same request did NOT change it explicitly.
+        if (!$originalDeadline instanceof DateTime || $originalDeadline != $segment->getDeadline()) {
+            return;
+        }
+
+        // Reset diff: old date -> empty (rendered as "nicht angegeben" in the Versionsverlauf).
+        $contentChange = $this->generateActualDiff(
+            $originalDeadline->format('Y-m-d'),
+            '',
+            'deadline',
+            Segment::class,
+            ['differOptions' => ['context' => 0], 'rendererOptions' => ['detailLevel' => 'none']],
+        );
+        if (null === $contentChange) {
+            return;
+        }
+
+        $entry = $this->createEntityContentChangeEntity(
+            $segment,
+            'deadline',
+            $contentChange,
+            $this->determineChanger(false),
+            $this->doctrine->getManager()->getClassMetadata(Segment::class)->getName(),
+            new DateTime(),
+        );
+        $this->entityContentChangeRepository->persistEntities([$entry]);
+    }
+
+    public function createSegmentSentByMailChangeEntry(Segment $segment, string $recipientMail, string $message, DateTime $whenSent): void
+    {
+        $contentChange = $this->generateActualDiff(
+            '',
+            $this->translator->trans('segment.sent.via.mail.value', ['recipient' => $recipientMail, 'message' => $message]),
+            'sentViaMail',
+            Segment::class,
+            $this->lockedDiffOptions(),
+        );
+        if (null === $contentChange) {
+            return;
+        }
+        $entry = $this->createEntityContentChangeEntity(
+            $segment,
+            'sentViaMail',
+            $contentChange,
+            $this->determineChanger(false),
+            Segment::class,
+            $whenSent,
+        );
+        $this->entityContentChangeRepository->persistAndDelete([$entry], []);
+    }
+
+    /**
+     * Segment lock feature — Versionsverlauf entries for every segment
+     * currently on $place when its `locked` flag toggled.
+     *
+     * Loads all affected segments through the ORM and creates one
+     * EntityContentChange per segment via
+     * {{ @see EntityContentChangeService::createEntityContentChangeEntity }}.
+     *
+     * Persists the new entries without flushing. The current caller is the
+     * {{ @see PlaceResourceType }} update callback for `locked`, which has
+     * the place's `locked` field change pending in the UoW — flushing
+     * here would commit that change mid-callback before EDT's end-of-
+     * pipeline flush, breaking rollback atomicity if anything downstream
+     * throws. Same shape applies to any future caller that emits inside
+     * a wrapping transaction. The surrounding flush commits these entries
+     * alongside the place update.
+     *
+     * No-op when old and new are identical (no real toggle).
+     *
+     * @throws ORMException
+     * @throws OptimisticLockException
+     */
+    public function createSegmentLockedChangeEntriesForPlaceToggle(
+        Place $place,
+        bool $oldLocked,
+        bool $newLocked,
+    ): void {
+        if (!$this->segmentLockEnforcementService->isFeatureEnabled()
+            || $oldLocked === $newLocked) {
+            return;
+        }
+
+        $segments = $this->repositoryHelper->getRepository(Segment::class)
+            ->findBy(['place' => $place]);
+        if ([] === $segments) {
+            return;
+        }
+
+        $changer = $this->determineChanger(false);
+        $creationDate = new DateTime();
+        $entityType = $this->doctrine->getManager()->getClassMetadata(Segment::class)->getName();
+
+        $diffJson = $this->generateActualDiff(
+            $this->translateLockedState($oldLocked),
+            $this->translateLockedState($newLocked),
+            'locked',
+            Segment::class,
+            $this->lockedDiffOptions(),
+        );
+        if (null === $diffJson) {
+            return;
+        }
+
+        $entries = [];
+        foreach ($segments as $segment) {
+            $entries[] = $this->createEntityContentChangeEntity(
+                $segment,
+                'locked',
+                $diffJson,
+                $changer,
+                $entityType,
+                $creationDate,
+            );
+        }
+
+        $this->entityContentChangeRepository->persistEntities($entries);
+    }
+
+    /**
+     * Diff options for the segment-lock feature. Disable within-line detail
+     * highlighting so the stored diff shows full-word replacement
+     * ("Gesperrt" → "Entsperrt") instead of the default character-level
+     * minimal-edit view ("<del>Ge</del>sperrt" → "<ins>Ent</ins>sperrt"),
+     * which is visually noisy for a binary state transition.
+     *
+     * @return array{differOptions: array<string, mixed>, rendererOptions: array<string, mixed>}
+     */
+    private function lockedDiffOptions(): array
+    {
+        return [
+            'differOptions'   => ['context' => 0],
+            'rendererOptions' => ['detailLevel' => 'none'],
+        ];
+    }
+
+    private function translateLockedState(bool $locked): string
+    {
+        return $this->translator->trans(
+            $locked ? 'segment.lock.state.locked' : 'segment.lock.state.unlocked',
+        );
     }
 
     /**
@@ -400,21 +800,34 @@ class EntityContentChangeService extends CoreService
      * @param string|CoreEntity|int|null $contentChange diff of values
      * @param Department|User            $changer       (juristic) person who is executing the change. Can be a department or a user.
      */
-    public function maybeCreateEntityContentChangeEntry(CoreEntity $updatedObject, string $changedEntityField, $contentChange, ?object $changer, DateTime $creationDate): ?EntityContentChange
-    {
+    public function maybeCreateEntityContentChangeEntry(
+        CoreEntity $updatedObject,
+        string $changedEntityField,
+        $contentChange,
+        Department|User $changer,
+        DateTime $creationDate,
+        bool $isCustomFieldChange = false,
+    ): ?EntityContentChange {
         // This is basically a form of validation. For technical reasons, it's not possible (worth it) sanitizing
         // this specific case earlier, so it's done here. Null means: there has not been any change, please ignore.
         if (null === $contentChange) {
             return null;
         }
 
-        if (null === $changer) {
-            $this->getLogger()->error('On creating a entity content change entry, a changer (user or department) is required.');
-
-            return null;
+        // If changed value is a relation, use getEntityContentChangeIdentifier() to ensure getting string|int|bool.
+        if ($contentChange instanceof CoreEntity || $contentChange instanceof User) {
+            $contentChange = $contentChange->getEntityContentChangeIdentifier();
         }
 
-        return $this->createEntityContentChangeEntry($updatedObject, $changedEntityField, $contentChange, $changer, $creationDate);
+        return $this->createEntityContentChangeEntity(
+            $updatedObject,
+            $changedEntityField,
+            $contentChange,
+            $changer,
+            $this->doctrine->getManager()->getClassMetadata(ClassUtils::getClass($updatedObject))->getName(),
+            $creationDate,
+            $isCustomFieldChange
+        );
     }
 
     /**
@@ -425,8 +838,12 @@ class EntityContentChangeService extends CoreService
      *               the blank field is diffed in whole. Otherwise, the span-element can be partly diffed
      *               and is displayed in the output.
      */
-    public function prepareInputForDiffing($content, string $fieldName, string $entityType, bool $isDiffCreatedForDisplay = false): array
-    {
+    public function prepareInputForDiffing(
+        $content,
+        string $fieldName,
+        string $entityType,
+        bool $isDiffCreatedForDisplay = false,
+    ): array {
         // empty values
         if ('' === $content || '0' === $content || null === $content) {
             return [
@@ -458,26 +875,15 @@ class EntityContentChangeService extends CoreService
             $prefix = $this->getMappingValue($fieldName, $entityType, 'translationPrefix') ?: '';
 
             // merge with prefix
-            if ('' !== $prefix && !str_contains($content, $prefix)) {
-                // add prefix, but only once
-                $completeContent = $prefix.$content;
-            } else {
-                // do not add prefix
-                $completeContent = $content;
-            }
+            $completeContent = '' !== $prefix && !str_contains($content, $prefix) ? $prefix.$content : $content;
 
             return [
                 'content' => $this->translator->trans($completeContent),
             ];
         }
-        if ('date' === $this->getMappingValue($fieldName, $entityType, 'fieldType')) {
-            // transform date values, irrespective if new values or old ones (legacy in database)
-            $stringNewInteger = (int) $content;
-            if (1 < $stringNewInteger) {
-                return [
-                    'content' => date('Y-m-d', $stringNewInteger),
-                ];
-            }
+        $dateContent = $this->prepareDateContentForDiffing($content, $fieldName, $entityType);
+        if (null !== $dateContent) {
+            return $dateContent;
         }
 
         return [
@@ -486,13 +892,40 @@ class EntityContentChangeService extends CoreService
     }
 
     /**
+     * Normalizes a "date" field value to "Y-m-d" for diffing. Values may be stored as a
+     * date/datetime string (e.g. "2026-06-27 00:00:00") or, for legacy fields, as a Unix
+     * timestamp. Returns null when the field is not a date type or the value is unparseable,
+     * so the caller falls back to the raw content.
+     *
+     * @param string|null $content
+     *
+     * @return array{content: string}|null
+     */
+    private function prepareDateContentForDiffing($content, string $fieldName, string $entityType): ?array
+    {
+        if ('date' !== $this->getMappingValue($fieldName, $entityType, 'fieldType')) {
+            return null;
+        }
+
+        $timestamp = is_numeric($content) ? (int) $content : strtotime((string) $content);
+        if (false === $timestamp || $timestamp <= 0) {
+            return null;
+        }
+
+        return ['content' => date('Y-m-d', $timestamp)];
+    }
+
+    /**
      * Sets "empty values", depending on the field type. E.g., if the assignee is removed, it's better to show
      * something like "No assignment" to the user than "0" or "false".
      *
      * @param string $entityType is it a statement, fragment, etc? Needs to match the mapping file
      */
-    public function getBlankValuesForField(string $fieldName, string $entityType, bool $addPlaceholdersInBlankLines = false): string
-    {
+    public function getBlankValuesForField(
+        string $fieldName,
+        string $entityType,
+        bool $addPlaceholdersInBlankLines = false,
+    ): string {
         // deactivate function and only return empty string, depending on this check
         if (false === $addPlaceholdersInBlankLines) {
             return '';
@@ -512,20 +945,33 @@ class EntityContentChangeService extends CoreService
     /**
      * Applies the library Jfcherng\Diff to two strings.
      *
-     * @param string|null $stringOld
-     * @param string|null $stringNew
-     * @param string      $entityType is it a statement, fragment, etc? Needs to match the mapping file
+     * @param string $entityType is it a statement, fragment, etc? Needs to match the mapping file
      *
-     * @return string|null Theoretical format can be configured with inputs, but it's always in string format. E.g.,
-     *                     a JSON-string. If there is nothing to diff (only spaces at beginning or end of line), it's null.
-     *
-     * @throws Exception
+     * @return string|null Theoretical format can be configured with inputs, but it's always in string format.
+     *                     E.g., a JSON-string. If there is nothing to diff (only spaces at beginning or end of
+     *                     line), it's null.
      */
-    public function generateActualDiff($stringOld, $stringNew, string $fieldName, string $entityType, array $options, bool $isDiffCreatedForDisplay = false)
-    {
+    public function generateActualDiff(
+        ?string $stringOld,
+        ?string $stringNew,
+        string $fieldName,
+        string $entityType,
+        array $options,
+        bool $isDiffCreatedForDisplay = false,
+    ): ?string {
         $optionsDefault = [];
-        $stringNewArray = $this->prepareInputForDiffing($stringNew, $fieldName, $entityType, $isDiffCreatedForDisplay);
-        $stringOldArray = $this->prepareInputForDiffing($stringOld, $fieldName, $entityType, $isDiffCreatedForDisplay);
+        $stringNewArray = $this->prepareInputForDiffing(
+            $stringNew,
+            $fieldName,
+            $entityType,
+            $isDiffCreatedForDisplay
+        );
+        $stringOldArray = $this->prepareInputForDiffing(
+            $stringOld,
+            $fieldName,
+            $entityType,
+            $isDiffCreatedForDisplay
+        );
         $stringNew = $stringNewArray['content'];
         $stringOld = $stringOldArray['content'];
 
@@ -684,8 +1130,11 @@ class EntityContentChangeService extends CoreService
      *
      * @throws Exception
      */
-    public function convertArraysAndAddVersion(CoreEntity $updatedObject, array $preUpdateAssociatedEntities, string $fieldName)
-    {
+    public function convertArraysAndAddVersion(
+        CoreEntity $updatedObject,
+        array $preUpdateAssociatedEntities,
+        string $fieldName,
+    ) {
         $changes = [];
         $methodName = $this->getGetterMethodName($updatedObject, $fieldName);
         $postUpdateAssociatedEntities = $updatedObject->$methodName()->toArray();
@@ -756,26 +1205,27 @@ class EntityContentChangeService extends CoreService
     }
 
     /**
-     * @param array|CoreEntity $entity
-     * @param class-string     $entityClass
+     * Calculate and store the changes of an entity.
      */
-    public function saveEntityChanges($entity, string $entityClass): void
+    public function trackChanges(CoreEntity $entity, string $entityClass): void
     {
         $contentChangeDiffs = $this->calculateChanges($entity, $entityClass);
         $this->addEntityContentChangeEntries($entity, $contentChangeDiffs);
     }
 
     /**
-     * @param string|CoreEntity|int|null $contentChange diff of values
-     * @param Department|User            $changer       (juristic) person who is executing the change. Can be a department or a user.
+     * @param string          $contentChange diff of values
+     * @param Department|User $changer       (juristic) person who is executing the change. Can be a
+     *                                       department or a user.
      */
     public function createEntityContentChangeEntity(
         CoreEntity $updatedObject,
         string $changedEntityField,
-        $contentChange,
+        string $contentChange,
         object $changer,
         string $entityType,
-        DateTime $creationDate
+        DateTime $creationDate,
+        bool $isCustomFieldChange = false,
     ): EntityContentChange {
         $change = new EntityContentChange();
         $change->setEntityId($updatedObject->getId());
@@ -786,71 +1236,34 @@ class EntityContentChangeService extends CoreService
         $change->setModified($creationDate);
         $change->setCreated($creationDate);
         $change->setContentChange($contentChange);
+        $change->setCustomFieldChange($isCustomFieldChange);
 
         return $change;
     }
 
-    /**
-     * @param string|CoreEntity|int|null $contentChange diff of values
-     * @param Department|User            $changer       (juristic) person who is executing the change. Can be a department or a user.
-     */
-    protected function createEntityContentChangeEntry(CoreEntity $updatedObject, string $changedEntityField, $contentChange, object $changer, DateTime $creationDate): EntityContentChange
+    private function determineChanger(bool $setDepartmentAsChanger): Department|User
     {
-        // if changed value is a relation, use getEntityContentChangeIdentifier() to ensure getting string|int|bool.
-        if ($contentChange instanceof CoreEntity || $contentChange instanceof User) {
-            $contentChange = $contentChange->getEntityContentChangeIdentifier();
-        }
+        $user = $this->currentUserService->getUser();
 
-        $em = $this->getDoctrine()->getManager();
-        $change = $this->createEntityContentChangeEntity(
-            $updatedObject,
-            $changedEntityField,
-            $contentChange,
-            $changer,
-            $em->getClassMetadata(ClassUtils::getClass($updatedObject))->getName(),
-            $creationDate
-        );
-
-        return $change;
-    }
-
-    /**
-     * @return Department|User|null
-     */
-    protected function determineChanger(bool $isReviewer): ?object
-    {
-        $token = $this->getTokenStorage()->getToken();
-        if ($token instanceof TokenInterface && $token->getUser() instanceof User) {
-            $user = $token->getUser();
-
-            return $isReviewer ? $user->getDepartment() : $user;
-        }
-
-        return null;
+        return $setDepartmentAsChanger ? $user->getDepartment() : $user;
     }
 
     public function sendAssignedTaskNotificationMails(string $entity): int
     {
         $timeString = Carbon::now()->sub('day', 1)->toDateTimeString();
-        $segmentsWithUpdatedAssignee = $this->entityContentChangeRepository->getEntityAssigneeChangesByEntityAndStartTime($entity, $timeString);
+        $segmentsWithUpdatedAssignee = $this->entityContentChangeRepository->getEntityAssigneeChangesByEntityAndStartTime(
+            $entity,
+            $timeString
+        );
 
-        $currentMailData = [
-            'totalTasks' => 0,
-            'entries'    => [],
-        ];
-        /** @var ?User $currentAssignee */
-        $currentAssignee = null;
-        $generatedMails = 0;
-        foreach ($segmentsWithUpdatedAssignee as $key => $changedSegment) {
+        // One mail per assignee and customer, as all links of a mail have to lead to the same customer.
+        /** @var array<string, array{assignee: User, mailData: array}> $mailsByRecipient */
+        $mailsByRecipient = [];
+        foreach ($segmentsWithUpdatedAssignee as $changedSegment) {
             $assignee = $changedSegment->getAssignee();
 
             if (null === $assignee) {
                 throw new \demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException('Expected all segments to have an assignee set');
-            }
-
-            // Initial setup of customer and user
-            if (0 === $key) {
-                $currentAssignee = $assignee;
             }
 
             // Does the assignee even want to get this mail?
@@ -858,24 +1271,27 @@ class EntityContentChangeService extends CoreService
                 continue;
             }
 
-            // Send mail and reset data grouping on assignee and/or customer change
-            if ($assignee->getId() !== $currentAssignee->getId()) {
-                // Send mail
-                $generatedMails = $this->sendUserAssignedTasksNotificationMail($currentMailData, $currentAssignee, $generatedMails);
-                // update for next assignee in processing
-                $currentAssignee = $assignee;
-                $currentMailData = [
-                    'totalTasks' => 0,
-                    'entries'    => [],
+            $customer = $changedSegment->getProcedure()->getCustomer();
+            $recipientKey = $assignee->getId().'|'.($customer?->getId() ?? '');
+            if (!array_key_exists($recipientKey, $mailsByRecipient)) {
+                $mailsByRecipient[$recipientKey] = [
+                    'assignee' => $assignee,
+                    'mailData' => [
+                        'totalTasks' => 0,
+                        'entries'    => [],
+                        'portalLink' => $this->customerUrlGenerator->generate($customer, 'DemosPlan_user_portal'),
+                    ],
                 ];
             }
 
             // Add generated link
-            $link = $this->router->generate(
+            $link = $this->customerUrlGenerator->generate(
+                $customer,
                 'dplan_statement_segments_list',
-                ['procedureId'    => $changedSegment->getProcedure()->getId(),
-                    'statementId' => $changedSegment->getParentStatementOfSegment()->getId(), ],
-                Router::ABSOLUTE_URL
+                [
+                    'procedureId' => $changedSegment->getProcedure()->getId(),
+                    'statementId' => $changedSegment->getParentStatementOfSegment()->getId(),
+                ]
             );
             $link .= '?segment='.$changedSegment->getId();
 
@@ -883,12 +1299,20 @@ class EntityContentChangeService extends CoreService
             $procedureName = $changedSegment->getProcedure()->getName();
             $workflowPlace = $changedSegment->getPlace()->getName();
             $externId = $changedSegment->getExternId();
-            $currentMailData['entries'][$procedureName][$workflowPlace][$externId] = $link;
-            ++$currentMailData['totalTasks'];
+            $mailsByRecipient[$recipientKey]['mailData']['entries'][$procedureName][$workflowPlace][$externId] = [
+                'link'     => $link,
+                'deadline' => $changedSegment->getDeadline(),
+            ];
+            ++$mailsByRecipient[$recipientKey]['mailData']['totalTasks'];
         }
-        // send mail for last user
-        if (null !== $currentAssignee) {
-            $generatedMails = $this->sendUserAssignedTasksNotificationMail($currentMailData, $currentAssignee, $generatedMails);
+
+        $generatedMails = 0;
+        foreach ($mailsByRecipient as $recipientMail) {
+            $generatedMails = $this->sendUserAssignedTasksNotificationMail(
+                $recipientMail['mailData'],
+                $recipientMail['assignee'],
+                $generatedMails
+            );
         }
 
         return $generatedMails;
@@ -999,5 +1423,239 @@ class EntityContentChangeService extends CoreService
         }
 
         return $methodNames;
+    }
+
+    /**
+     * Values to compare are actually a list of values here.
+     * For each of them it is necessary to check for changes and calculate the changes.
+     *
+     * @return array<string, array<string, string>>
+     *
+     * @throws InvalidDataException|Exception
+     */
+    private function diffCustomFields(
+        ?CustomFieldValuesList $preUpdateCustomFieldValueList,
+        ?CustomFieldValuesList $postUpdateCustomFieldValueList,
+    ): array {
+        $emptyPre = !$preUpdateCustomFieldValueList instanceof CustomFieldValuesList || $preUpdateCustomFieldValueList->isEmpty();
+        $emptyPost = !$postUpdateCustomFieldValueList instanceof CustomFieldValuesList || $postUpdateCustomFieldValueList->isEmpty();
+
+        if ($emptyPre && $emptyPost) {
+            return [];
+        }
+
+        // Convert all custom field values of the segment into an array with can be compared by Collection::diff()
+        $preUpdateValues = $this->mapCustomFieldsToNames($emptyPre, $preUpdateCustomFieldValueList);
+        $postUpdateValues = $this->mapCustomFieldsToNames($emptyPost, $postUpdateCustomFieldValueList);
+
+        $changes = [];
+        // detect new and updated values HERE CHECK
+        foreach ($postUpdateValues as $fieldName => $postUpdateValue) {
+            $changes[$fieldName] = $this->createContentChangeData(
+                $preUpdateValues[$fieldName] ?? null,
+                $postUpdateValue,
+                $fieldName,
+                ClassUtils::getClass($postUpdateCustomFieldValueList) // will not find, but its fine
+            );
+        }
+
+        // detect deleted values
+        $removedFields = $preUpdateValues->diffKeys($postUpdateValues);
+        foreach ($removedFields as $fieldName => $removedValue) {
+            $changes[$fieldName] = $this->createContentChangeData(
+                $removedValue,
+                null,
+                $fieldName,
+                ClassUtils::getClass($postUpdateCustomFieldValueList) // will not find, but its fine
+            );
+        }
+
+        return $changes;
+    }
+
+    private function mapCustomFieldsToNames(bool $isEmpty, ?CustomFieldValuesList $customFieldValueList): SupportCollection
+    {
+        $customFieldSelectedValues = collect([]);
+        if (!$isEmpty) {
+            $customFieldSelectedValues = $customFieldValueList->toJson();
+            $customFieldSelectedValues = collect($customFieldSelectedValues)->mapWithKeys(
+                fn (array $updatedValue) => [
+                    $this->getCustomFieldName($updatedValue['id']) => $this->getCustomFieldValueName($updatedValue['id'], $updatedValue['value']),
+                ]
+            );
+        }
+
+        return $customFieldSelectedValues;
+    }
+
+    public function getCustomFieldName(string $customFieldId): string
+    {
+        return $this->customFieldValueCreator
+            ->getCustomFieldConfigurationByUUID($customFieldId)
+            ->getConfiguration()->getName();
+    }
+
+    public function getCustomFieldValueName(string $customFieldId, mixed $customFieldValueId): string
+    {
+        return $this->customFieldValueCreator
+            ->getCustomFieldConfigurationById($customFieldId)
+            ->formatValueForDisplay($customFieldValueId);
+    }
+
+    /**
+     * @return array<string, string|array<string,string>>
+     *
+     * @throws InvalidDataException
+     * @throws Exception
+     */
+    private function calculateChangesOfStandardFieldsOfPreUpdateArrayAndPostUpdateObject(
+        array $preUpdateArray,
+        CoreEntity $incomingUpdatedObject,
+        array $fieldsToTrack,
+    ): array {
+        $changes = [];
+
+        foreach ($fieldsToTrack as $propertyName => $fieldMetaData) {
+            /*
+             * Display-only field derived from {{ @link Segment::isLocked }};
+             * entries are emitted explicitly by
+             * {{ @link EntityContentChangeService::createSegmentLockedChangeEntryOnPlaceChange }}
+             * and {{ @link EntityContentChangeService::createSegmentLockedChangeEntriesForPlaceToggle }}.
+             * The auto-diff pipeline would otherwise compare a blank
+             * preUpdate to the bool getter result and produce noise.
+             */
+            if ('locked' === $propertyName) {
+                continue;
+            }
+            if ('sentViaMail' === $propertyName) {
+                continue;
+            }
+            if ('customFields' === $propertyName) {
+                $changes['customFields'] = $this->diffCustomFields(
+                    $preUpdateArray['customFields'] ?? null,
+                    $incomingUpdatedObject->getCustomFields()
+                );
+            } else {
+                $methodName = $this->getGetterMethodName($incomingUpdatedObject, $propertyName); // If the entity is not managed by doctrine (e.g. because it was just created)
+                // we use `null` as pre update value.
+                $preUpdateValue = $preUpdateArray[$propertyName] ?? null;
+                $postUpdateValue = $incomingUpdatedObject->$methodName();
+                $preUpdateValue = $this->resolvePreUpdateValueForStandardField($propertyName, $preUpdateValue);
+
+                $contentChangeString = $this->createContentChangeData(
+                    $preUpdateValue,
+                    $postUpdateValue,
+                    $propertyName,
+                    ClassUtils::getClass($incomingUpdatedObject)
+                );
+
+                if (null !== $contentChangeString) {
+                    $changes[$propertyName] = $contentChangeString;
+                }
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Resolves the raw pre-update value of a standard (non-customField, non-locked) field
+     * into the form {@see EntityContentChangeService::createContentChangeData} expects to
+     * compare against the post-update getter result.
+     */
+    private function resolvePreUpdateValueForStandardField(string $propertyName, mixed $preUpdateValue): mixed
+    {
+        if (SegmentInterface::RECOMMENDATION_FIELD_NAME === $propertyName && is_string($preUpdateValue)) {
+            // DPLAN-18271: $preUpdateValue is Doctrine's raw, pre-flush snapshot and may
+            // still contain a <dp-boilerplate boilerplate-id="…"> reference tag. The
+            // post-update value came from the real getter, which already substitutes any
+            // such tag with the boilerplate's current text. Comparing raw against
+            // substituted would fabricate a "change" on every unrelated save to an entity
+            // with a linked boilerplate (the tag and its own resolved text are never equal
+            // as strings, even though nothing changed) and would also corrupt the
+            // Versionsverlauf rollback walk. Substituting here puts both sides in the same,
+            // substituted form.
+            $preUpdateValue = $this->boilerplateTagSubstitutionService->substitute($preUpdateValue);
+        }
+
+        if ($preUpdateValue instanceof Collection) {
+            // getOriginalEntityData() seems to be ignore n:m association.
+            // use getSnapshot() to get "pre update" data
+            $preUpdateValue->initialize();
+            $preUpdateValue = $preUpdateValue->getSnapshot();
+        }
+
+        return $preUpdateValue;
+    }
+
+    /**
+     * Resolves the raw incoming form value of a standard field into the form
+     * {@see EntityContentChangeService::createContentChangeData} expects to compare against
+     * the pre-update getter result.
+     */
+    private function resolvePostUpdateValueForStandardField(string $propertyName, mixed $postUpdateValue): mixed
+    {
+        if (SegmentInterface::RECOMMENDATION_FIELD_NAME === $propertyName && is_string($postUpdateValue)) {
+            // DPLAN-18271: The pre-update value already went through the real getter, so it is
+            // substituted. $postUpdateValue is the raw incoming form value — today this admin
+            // form never writes a <dp-boilerplate> tag, so this is a no-op in practice, but it
+            // keeps the comparison correct by construction if that path ever changes. See the
+            // sibling reasoning in
+            // {{ @link EntityContentChangeService::calculateChangesOfStandardFieldsOfPreUpdateArrayAndPostUpdateObject }}.
+            return $this->boilerplateTagSubstitutionService->substitute($postUpdateValue);
+        }
+
+        return $postUpdateValue;
+    }
+
+    /**
+     * @return array<string, string|array<string, string>>
+     *
+     * @throws InvalidDataException
+     */
+    private function calculateChangesOfStandardFieldsOfPreUpdateObjectAndPostUpdateArray(
+        CoreEntity $preUpdateObject,
+        array $incomingDataArray,
+        array $fieldsToTrack,
+    ): array {
+        $changes = [];
+        $class = ClassUtils::getClass($preUpdateObject);
+
+        foreach (array_keys($fieldsToTrack) as $propertyName) {
+            /*
+            * See skip reasoning in
+            * {{ @link EntityContentChangeService::calculateChangesOfStandardFieldsOfPreUpdateArrayAndPostUpdateObject }}.
+            */
+            if ('locked' === $propertyName) {
+                continue;
+            }
+            if ('sentViaMail' === $propertyName) {
+                continue;
+            }
+            if ('customFields' === $propertyName && array_key_exists($propertyName, $incomingDataArray)) {
+                $changes['customFields'] = $this->diffCustomFields(
+                    $preUpdateObject->getCustomFields(),
+                    $incomingDataArray['customFields'] ?? null
+                );
+            } elseif (array_key_exists($propertyName, $incomingDataArray)) {
+                $methodName = $this->getGetterMethodName($preUpdateObject, $propertyName);
+                $postUpdateValue = $this->resolvePostUpdateValueForStandardField(
+                    $propertyName,
+                    $incomingDataArray[$propertyName]
+                );
+                $preUpdateValue = $preUpdateObject->$methodName();
+                $contentChangeString = $this->createContentChangeData(
+                    $preUpdateValue,
+                    $postUpdateValue,
+                    $propertyName,
+                    $class
+                );
+                if (null !== $contentChangeString) {
+                    $changes[$propertyName] = $contentChangeString;
+                }
+            }
+        }
+
+        return $changes;
     }
 }

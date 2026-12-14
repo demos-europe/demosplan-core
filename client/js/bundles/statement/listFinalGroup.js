@@ -11,8 +11,8 @@
  * This is the entrypoint for list_final_group.html.twig
  */
 
-import DpMapModal from '@DpJs/components/statement/assessmentTable/DpMapModal'
-import DpPublicStatementList from '@DpJs/components/statement/publicStatementLists/DpPublicStatementList'
+import DpMapModal from '@DpJs/components/statement/assessmentTable/DpMapModal.vue'
+import DpPublicStatementList from '@DpJs/components/statement/publicStatementLists/DpPublicStatementList.vue'
 import { initialize } from '@DpJs/InitVue'
 import { prefixClass } from '@demos-europe/demosplan-ui'
 import publicStatement from '@DpJs/store/statement/PublicStatement'
@@ -20,11 +20,11 @@ import Tabs from '@DpJs/lib/statement/Tabs'
 
 const components = {
   DpMapModal,
-  DpPublicStatementList
+  DpPublicStatementList,
 }
 
 const stores = {
-  publicStatement
+  publicStatement,
 }
 
 const setTabFromHash = () => {
@@ -42,6 +42,7 @@ const setTabFromHash = () => {
     titles[1].classList.remove(prefixClass('is-active-tab'))
   }
 }
+
 initialize(components, stores).then(() => {
   Tabs()
 

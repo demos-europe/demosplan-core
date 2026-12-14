@@ -23,7 +23,11 @@ parameters:
 #        - %rootDir%/../../../vendor/twig/twig/src/Extension/CoreExtension.php
 
     excludePaths:
-        - %rootDir%/../../../demosplan/vendor
         - %rootDir%/../../../vendor
-        - %rootDir%/../../../demosplan/plugins
     level: 1
+
+    ignoreErrors:
+        -
+            identifier: generics.interfaceConflict
+            path: %rootDir%/../../../demosplan/DemosPlanCoreBundle/ResourceTypes/*.php
+            # EDT is deprecated and being phased out; not worth reconciling generic bounds

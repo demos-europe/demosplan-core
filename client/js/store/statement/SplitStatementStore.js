@@ -7,14 +7,15 @@
  * All rights reserved
  */
 
-import { checkResponse, dpApi, dpRpc, hasOwnProp } from '@demos-europe/demosplan-ui'
-import { del, set } from 'vue'
+import { dpApi, dpRpc, hasOwnProp } from '@demos-europe/demosplan-ui'
 import { transformJsonApiToPi, transformPiToJsonApi } from './storeHelpers/SplitStatementStore/PiTagsToJSONApi'
-import { transformHTMLPositionsToProsemirrorPositions } from './storeHelpers/SplitStatementStore/HTMLIdxToProsemirrorIdx'
+import { apiUrl } from '@DpJs/store/core/VuexApiRoutes'
 
 const SplitStatementStore = {
   namespaced: true,
-  name: 'splitstatement',
+
+  name: 'SplitStatement',
+
   state: {
     assignableUsers: [],
     availablePlaces: [],
@@ -25,10 +26,11 @@ const SplitStatementStore = {
     // Segment currently being edited
     editingSegment: null,
     initialData: null,
-    initialSegments: null,
+    initialSegments: [],
     initText: '',
     // Loading state for save+finish button
     isBusy: false,
+    needsEditorRefresh: false,
     procedureId: '',
     /**
      *If the new selection in editor intersects with existing segments we set recalculatedSegments to
@@ -37,29 +39,30 @@ const SplitStatementStore = {
      */
     recalculatedSegments: null,
     segments: [],
-    segmentsWithText: null,
     statement: null,
     statementText: null,
     statementId: '',
     tagTopics: [],
-    uncategorizedTags: []
+    uncategorizedTags: [],
   },
 
   mutations: {
     deleteSegment (state, id) {
       const index = state.segments.findIndex((el) => el.id === id)
+
       if (index >= 0) {
-        del(state.segments, index)
+        state.segments.splice(index, 1)
       }
     },
 
     locallyDeleteSegments (state, deletedSegmentIds) {
       const updatedSegments = state.segments.filter(segment => !deletedSegmentIds.includes(segment.id))
+
       state.segments = updatedSegments
     },
 
     locallyUpdateSegments (state, updatedSegments) {
-      const segments = JSON.parse(JSON.stringify(state.segments))
+      const segments = structuredClone(state.segments)
 
       // We want to update all segments at once to avoid triggering multiple view updates.
       const segmentsAfterUpdate = segments.map(segment => {
@@ -81,28 +84,24 @@ const SplitStatementStore = {
       state.segments = segmentsAfterUpdate.concat(segmentsToCreate)
     },
 
-    recalculatePositionsInText (state) {
-      // Calculate tiptap positions based on data from PI.
-      state.segments = transformHTMLPositionsToProsemirrorPositions(state.segments, state.initText)
-    },
-
     replaceSegment (state, { id, newSegment }) {
       const oldSegmentIndex = state.segments.findIndex((el) => el.id === id)
+
       if (oldSegmentIndex >= 0) {
-        set(state.segments, oldSegmentIndex, newSegment)
+        state.segments[oldSegmentIndex] = newSegment
       }
     },
 
     resetSegments (state) {
-      state.segments = state.initialSegments
+      state.segments = structuredClone(state.initialSegments)
     },
 
-    setProperty (state, data) {
-      set(state, data.prop, data.val)
+    setProperty (state, { prop, val }) {
+      state[prop] = val
     },
 
     setStatementSegmentDraftList (state, segmentDraftList) {
-      set(state.statement.attributes, 'segmentDraftList', segmentDraftList || null)
+      state.statement.attributes.segmentDraftList = segmentDraftList || null
     },
 
     /**
@@ -110,30 +109,32 @@ const SplitStatementStore = {
      * Add, replace or delete a property
      * @param data  {Object}  needs this format: { prop: 'propToUpdate', obj: { resourceObject } }
      */
-    updateProperty (state, data) {
-      const titleIdx = state[data.prop].findIndex(el => el.attributes.title === data.obj.attributes.title)
-      const idIdx = state[data.prop].findIndex(el => el.id === data.obj.id)
+    updateProperty (state, { prop, obj }) {
+      const titleIdx = state[prop].findIndex(el => el.attributes.title === obj.attributes.title)
+      const idIdx = state[prop].findIndex(el => el.id === obj.id)
 
       // If neither id nor title exist, add element
       if (idIdx < 0 && titleIdx < 0) {
-        set(state[data.prop], state[data.prop].length, data.obj)
+        state[prop][state[prop].length] = obj
       } else if (idIdx < 0 && titleIdx >= 0) {
         // If title exists, but id doesn't, replace element
-        set(state[data.prop], titleIdx, data.obj)
+        state[prop][titleIdx] = obj
       } else if (idIdx >= 0 && titleIdx >= 0) {
         // If id and title exist, delete element
-        del(state[data.prop], idIdx)
+        state[prop].splice(idIdx, 1)
       }
-    }
+    },
   },
 
   actions: {
     acceptSegmentProposal ({ state, commit, dispatch }) {
       const id = state.currentlyHighlightedSegmentId
+
       if (id) {
         const segment = state.segments.find((el) => el.id === id)
+
         if (typeof segment !== 'undefined') {
-          const segmentCopy = JSON.parse(JSON.stringify(segment))
+          const segmentCopy = structuredClone(segment)
 
           // Set segment status to confirmed
           segmentCopy.status = 'confirmed'
@@ -146,6 +147,40 @@ const SplitStatementStore = {
       }
     },
 
+    /**
+     * Preselects a segment's assignee from the default assignee of its first tag that has one.
+     * This mirrors the manual behaviour in SideBar.vue (the tag-add watcher) for tags that arrive
+     * pre-attached to segments (e.g. proposed by demospipes), which never trigger that watcher.
+     * Only users assignable in the procedure are applied, and an existing assignee is never overwritten.
+     */
+    applyTagDefaultAssignees ({ state, commit }) {
+      if (!hasPermission('feature_tag_default_assignee')) {
+        return
+      }
+
+      const segmentsWithDefaultAssignee = structuredClone(state.segments).map(segment => {
+        if (segment.assigneeId) {
+          return segment
+        }
+
+        for (const segmentTag of segment.tags) {
+          const availableTag = state.availableTags.find(tag => tag.id === segmentTag.id)
+          const defaultAssigneeId = availableTag?.relationships?.defaultAssignee?.data?.id
+          const isAssignableUser = Boolean(defaultAssigneeId) && state.assignableUsers.some(user => user.id === defaultAssigneeId)
+
+          if (isAssignableUser) {
+            segment.assigneeId = defaultAssigneeId
+
+            return segment
+          }
+        }
+
+        return segment
+      })
+
+      commit('setProperty', { prop: 'segments', val: segmentsWithDefaultAssignee })
+    },
+
     closeEditMode ({ commit }) {
       commit('setProperty', { prop: 'editModeActive', val: false })
       commit('setProperty', { prop: 'editingSegment', val: null })
@@ -153,25 +188,37 @@ const SplitStatementStore = {
 
     /**
      */
-    createTagAction ({ state, commit }, { tag, topicId }) {
+    async createTagAction ({ state, commit }, { tag, topicId }) {
       const payload = JSON.parse(JSON.stringify({
         data: {
           type: 'Tag',
           attributes: {
-            title: tag.title
+            title: tag.title,
           },
           relationships: {
             topic: {
               data: {
                 id: topicId,
-                type: 'TagTopic'
-              }
-            }
-          }
-        }
+                type: 'TagTopic',
+              },
+            },
+          },
+        },
       }))
 
-      return dpApi.post(Routing.generate('api_resource_create', { resourceType: 'Tag' }), {}, { data: payload.data })
+      const response = await dpApi.post(Routing.generate('api_resource_create', { resourceType: 'Tag' }), {}, { data: payload.data })
+
+      return {
+        ...response,
+        relationship: {
+          topic: {
+            data: {
+              id: topicId,
+              type: 'TagTopic',
+            },
+          },
+        },
+      }
     },
 
     createTopicAction ({ state, dispatch }, topic) {
@@ -179,17 +226,17 @@ const SplitStatementStore = {
         data: {
           type: 'TagTopic',
           attributes: {
-            title: topic.title
+            title: topic.title,
           },
           relationships: {
             procedure: {
               data: {
                 id: state.procedureId,
-                type: 'Procedure'
-              }
-            }
-          }
-        }
+                type: 'Procedure',
+              },
+            },
+          },
+        },
       }
 
       return dpApi.post(Routing.generate('api_resource_create', { resourceType: 'TagTopic' }), {}, { data: payload.data })
@@ -209,39 +256,17 @@ const SplitStatementStore = {
         resourceId: state.statementId,
         fields: {
           Statement: [
-            'segmentDraftList'
-          ].join()
-        }
+            'segmentDraftList',
+          ].join(),
+        },
       }))
         .then(({ data }) => {
           if (!hasOwnProp(data.data.attributes.segmentDraftList, 'data')) {
             return []
           }
-          const initialData = data.data.attributes.segmentDraftList.data
-          let segments = initialData.attributes.segments
-            /*
-             * Filter out segments with less than 10 characters as those may lead the frontend to crash
-             * (because often that are closing or opening tags)
-             * and should probably not be needed in a real world scenario.
-             */
-            .filter(segment => (segment.charEnd - segment.charStart) > 10)
 
-          // Check if we are getting overlapping segments from pipeline that would cause errors
-          if (doUpdate) {
-            for (let i = 0; i < segments.length; i++) {
-              for (let j = i + 1; j < segments.length; j++) {
-                // Check for overlap
-                if (
-                  (segments[i].charStart > segments[j].charStart && segments[i].charStart < segments[j].charEnd) ||
-                  (segments[j].charStart > segments[i].charStart && segments[j].charStart < segments[i].charEnd)
-                ) {
-                  // Overlapping segments found
-                  segments = []
-                  dplan.notify.notify('error', Translator.trans('error.split_statement.segments'))
-                }
-              }
-            }
-          }
+          const initialData = data.data.attributes.segmentDraftList.data
+          const segments = initialData.attributes.segments
 
           commit('setProperty', { prop: 'initialData', val: initialData })
           commit('setProperty', { prop: 'initialSegments', val: segments })
@@ -259,19 +284,9 @@ const SplitStatementStore = {
           commit('setProperty', { prop: 'segments', val: segments })
           commit('setProperty', { prop: 'initText', val: initialData.attributes.textualReference })
 
-          /**
-           * Recalculating the indexing of segments should only be done once. As soon as their boundary positions
-           * have been adjusted to the Prosemirror indexing scheme, we don't want to reindex them because this would
-           * cause misalignment of segments.
-           */
-          const haveProsemirrorIndexing = typeof segments.find(segment => segment.hasProsemirrorIndex === true) !== 'undefined'
-          if (haveProsemirrorIndexing === false && doUpdate === true) {
-            commit('recalculatePositionsInText')
-            dispatch('persistProsemirrorIndexing')
-          }
-
           const segmentTags = state.segments.reduce((acc, seg) => {
             const tagNames = seg.tags || []
+
             return [...acc, ...tagNames]
           }, [])
 
@@ -293,25 +308,28 @@ const SplitStatementStore = {
 
       return Promise.all([segments, tags]).then(([segmentTags, tags]) => {
         let pendingPiTags = []
+
         segmentTags.forEach(tag => {
           if (tags.indexOf(tag.tagName) === -1) {
             pendingPiTags.push(tag)
           }
         })
 
-        const segments = JSON.parse(JSON.stringify(state.segments)).map(segment => {
+        const segments = structuredClone(state.segments).map(segment => {
           // We need to replace PI generated tag ids with dplan tag ids
           segment.tags = segment.tags.map(tag => {
             const dplanTag = state.categorizedTags.find(t => t.attributes.title === tag.tagName)
+
             if (dplanTag) {
               return {
                 ...tag,
-                id: dplanTag.id
+                id: dplanTag.id,
               }
             } else {
               return tag
             }
           })
+
           return segment
         })
 
@@ -319,9 +337,13 @@ const SplitStatementStore = {
         pendingPiTags = transformPiToJsonApi(pendingPiTags)
 
         const mergedTags = [...state.uncategorizedTags, ...pendingPiTags]
+          .sort((a, b) => a.attributes.title.localeCompare(b.attributes.title, undefined, { numeric: true, sensitivity: 'base' }))
         const availableTags = [...state.availableTags, ...pendingPiTags]
+
         commit('setProperty', { prop: 'uncategorizedTags', val: mergedTags })
         commit('setProperty', { prop: 'availableTags', val: availableTags })
+
+        dispatch('applyTagDefaultAssignees')
       })
     },
 
@@ -347,11 +369,11 @@ const SplitStatementStore = {
             'segmentDraftList',
             'submitDate',
             'submitName',
-            'submitType'
-          ].join()
-        }
+            'submitType',
+          ].join(),
+        },
       }))
-        .then((response) => {
+        .then(response => {
           commit('setProperty', { prop: 'statement', val: response.data.data })
         })
     },
@@ -362,20 +384,28 @@ const SplitStatementStore = {
         resourceId: statementId || state.statementId,
         fields: {
           Statement: [
-            'segmentDraftList'
-          ].join()
-        }
+            'segmentDraftList',
+          ].join(),
+        },
       }))
     },
 
     fetchTags ({ commit }) {
-      const url = Routing.generate('api_resource_list', { resourceType: 'Tag' })
-      return dpApi.get(url, { include: 'topic' })
+      const url = apiUrl('Tag')
+      const include = hasPermission('feature_tag_default_assignee') ? 'topic,defaultAssignee' : 'topic'
+
+      return dpApi.get(url, { include, sort: 'sortIndex' })
         .then(response => {
           const tags = response.data
+
           commit('setProperty', { prop: 'availableTags', val: tags.data })
 
-          const tagTopics = tags.included.filter((el) => el.type === 'TagTopic')
+          const sortByTitle = (a, b) => a.attributes.title.localeCompare(b.attributes.title, undefined, { numeric: true, sensitivity: 'base' })
+
+          const tagTopics = (tags.included ?? []).filter((el) => el.type === 'TagTopic')
+
+          tagTopics.sort(sortByTitle)
+
           commit('setProperty', { prop: 'tagTopics', val: tagTopics })
 
           const { uncategorizedTags, categorizedTags } = tags.data.reduce((acc, tag) => {
@@ -384,8 +414,12 @@ const SplitStatementStore = {
             } else if (tag.relationships) {
               return { ...acc, uncategorizedTags: [...acc.uncategorizedTags, tag] }
             }
+
             return acc
           }, { uncategorizedTags: [], categorizedTags: [] })
+
+          // Categorized tags keep the backend sortIndex order; only uncategorized tags fall back to alphabetical
+          uncategorizedTags.sort(sortByTitle)
 
           commit('setProperty', { prop: 'uncategorizedTags', val: uncategorizedTags })
           commit('setProperty', { prop: 'categorizedTags', val: categorizedTags })
@@ -394,70 +428,76 @@ const SplitStatementStore = {
         })
     },
 
-    persistProsemirrorIndexing ({ commit, dispatch, state }) {
-      const segments = JSON.parse(JSON.stringify(state.segments))
-      const indexedSegments = segments.map(segment => {
-        segment.hasProsemirrorIndex = true
-        return segment
-      })
+    saveSegmentsDrafts ({ state, commit, dispatch }, triggerNotifications = false) {
+      const dataToSend = structuredClone(state.initialData)
 
-      indexedSegments.forEach(segment => {
-        commit('replaceSegment', { id: segment.id, newSegment: segment })
-      })
+      dataToSend.attributes.textualReference = state.initText
+      dataToSend.attributes.segments = structuredClone(state.segments)
 
-      dispatch('saveSegmentsDrafts')
-    },
-
-    saveSegmentsDrafts ({ state, dispatch }, triggerNotifications = false) {
-      const dataToSend = JSON.parse(JSON.stringify(state.initialData))
-      dataToSend.attributes.segments = state.segments
       const payload = {
         id: state.statementId,
         type: 'Statement',
-        attributes: {}
+        attributes: {
+          segmentDraftList: {
+            data: dataToSend,
+          },
+        },
       }
-      payload.attributes.segmentDraftList = {
-        data: dataToSend
-      }
+
       return dpApi.patch(Routing.generate('api_resource_update', {
         resourceType: 'Statement',
-        resourceId: state.statementId
+        resourceId: state.statementId,
       }), {}, { data: payload })
-        .then((response) => {
-          dispatch('fetchInitialData', false)
+        .then(() => {
+          commit('setProperty', { prop: 'initialData', val: dataToSend })
+          commit('setProperty', { prop: 'initialSegments', val: dataToSend.attributes.segments })
+
           if (triggerNotifications) {
-            if (response.status === 204) {
-              dplan.notify.notify('confirm', Translator.trans('confirm.saved'))
-            } else {
-              dplan.notify.notify('error', Translator.trans('error.api.generic'))
-            }
+            dplan.notify.notify('confirm', Translator.trans('confirm.saved'))
           }
+        })
+        .catch(() => {
+          dplan.notify.notify('error', Translator.trans('error.api.generic'))
+
+          commit('setProperty', { prop: 'segments', val: structuredClone(state.initialSegments) })
+          commit('setProperty', { prop: 'initText', val: state.initialData.attributes.textualReference })
+          commit('setProperty', { prop: 'needsEditorRefresh', val: true })
         })
     },
 
     saveSegmentsFinal ({ dispatch, state, commit }) {
-      const dataToSend = JSON.parse(JSON.stringify(state.initialData))
-      dataToSend.attributes.segments = state.segmentsWithText
+      const dataToSend = structuredClone(state.initialData)
+
+      dataToSend.attributes.segments = structuredClone(state.segments)
       dataToSend.attributes.statementText = state.statementText
 
-      return dpApi.post(Routing.generate('dplan_drafts_list_confirm', { statementId: state.statementId, procedureId: state.procedureId }), {}, { data: dataToSend })
-        .then(checkResponse)
-        .then((response) => {
-          if (response.data.nextStatementId !== '') {
+      return dpApi.post(Routing.generate('dplan_drafts_list_confirm', {
+        statementId: state.statementId,
+        procedureId: state.procedureId,
+      }), {}, { data: dataToSend })
+        .then(response => {
+          if (response.data.data.nextStatementId !== '') {
             const form = document.createElement('form')
-            const path = Routing.generate('dplan_drafts_list_claim', { statementId: response.data.nextStatementId, procedureId: state.procedureId })
+            const path = Routing.generate('dplan_drafts_list_claim', {
+              statementId: response.data.data.nextStatementId,
+              procedureId: state.procedureId,
+            })
+
             form.setAttribute('action', path)
             form.setAttribute('method', 'post')
             document.body.appendChild(form)
+
             form.submit()
           } else {
             window.location.href = Routing.generate('DemosPlan_procedure_dashboard', { procedure: state.procedureId })
           }
+
           return Promise.resolve(true)
         })
         .catch((err) => {
           // Reset view to last saved data - set segments from last initial data
-          commit('setProperty', { prop: 'segments', val: state.initialSegments })
+          commit('setProperty', { prop: 'segments', val: structuredClone(state.initialSegments) })
+
           return Promise.reject(err)
         })
     },
@@ -475,8 +515,8 @@ const SplitStatementStore = {
           procedureId: state.procedureId,
           segments: [],
           statementId: state.statementId,
-          textualReference: state.statement.attributes.fullText
-        }
+          textualReference: state.statement.attributes.fullText,
+        },
       }
 
       commit('setProperty', { prop: 'initialData', val: initialData })
@@ -503,9 +543,11 @@ const SplitStatementStore = {
       } else if (idIdx >= 0 && titleIdx >= 0) {
         // If id and tagName exist, delete tag
         const tags = [...newEditingSegment.tags]
+
         tags.splice(idIdx, 1)
         newEditingSegment.tags = tags
       }
+
       commit('setProperty', { prop: 'editingSegment', val: newEditingSegment })
       commit('locallyUpdateSegments', [newEditingSegment])
     },
@@ -517,7 +559,7 @@ const SplitStatementStore = {
     splitStatementAction ({ state }, id) {
       dpRpc('segment.statement', { statementId: id })
         .catch(err => console.error(err))
-    }
+    },
   },
 
   getters: {
@@ -530,11 +572,12 @@ const SplitStatementStore = {
     editingSegment: (state) => state.editingSegment,
     editingSegmentId: (state) => state.editingSegment ? state.editingSegment.id : null,
     initialData: (state) => state.initialData,
+    initialSegments: (state) => state.initialSegments,
     initText: (state) => state.initText,
     isBusy: (state) => state.isBusy,
+    needsEditorRefresh: (state) => state.needsEditorRefresh,
     procedureId: (state) => state.procedureId,
     segments: (state) => state.segments,
-    sortedSegments: (state) => state.segments.concat().sort((a, b) => a.charStart - b.charStart),
     statement: (state) => state.statement,
     statementSegmentDraftList: (state) => state.statement?.attributes.segmentDraftList || '',
     segmentById: (state) => (id) => state.segments.find((el) => el.id === id),
@@ -542,8 +585,8 @@ const SplitStatementStore = {
     tagTopics: (state) => state.tagTopics,
     tagsByCategoryId: (state) => (categoryId) => state.categorizedTags.filter(tag => tag.relationships.topic.data.id === categoryId),
     uncategorizedTagById: (state) => (id) => state.uncategorizedTags.find((el) => el.id === id),
-    uncategorizedTags: (state) => state.uncategorizedTags
-  }
+    uncategorizedTags: (state) => state.uncategorizedTags,
+  },
 }
 
 export default SplitStatementStore

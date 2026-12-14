@@ -11,6 +11,7 @@
 namespace demosplan\DemosPlanCoreBundle\Repository;
 
 use Cocur\Slugify\Slugify;
+use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Slug;
 use demosplan\DemosPlanCoreBundle\Entity\User\Address;
@@ -23,16 +24,22 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\OrgaNotFoundException;
+use demosplan\DemosPlanCoreBundle\Logic\User\OrgaTypePermissionsCleanupService;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\DataProtectionOrganisation;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\ImprintOrganisation;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\ConnectionException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\QueryBuilder;
+use Doctrine\Persistence\ManagerRegistry;
+use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
+use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
+use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
+use EDT\Querying\Utilities\Reindexer;
 use Exception;
 use Faker\Provider\Uuid;
 
@@ -41,6 +48,17 @@ use Faker\Provider\Uuid;
  */
 class OrgaRepository extends SluggedRepository implements ArrayInterface
 {
+    public function __construct(
+        DqlConditionFactory $conditionFactory,
+        ManagerRegistry $registry,
+        Reindexer $reindexer,
+        SortMethodFactory $sortMethodFactory,
+        string $entityClass,
+        private readonly OrgaTypePermissionsCleanupService $orgaTypePermissionsCleanupService,
+    ) {
+        parent::__construct($conditionFactory, $registry, $reindexer, $sortMethodFactory, $entityClass);
+    }
+
     /**
      * Get Entity by Id.
      *
@@ -96,11 +114,11 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
     }
 
     /**
-     * Get all Datainput Orgas.
+     * Get all Datainput Orgas for a specific customer.
      *
      * @return array Orga[]|null
      */
-    public function getDataInputOrgaList()
+    public function getDataInputOrgaList(Customer $customer)
     {
         try {
             $em = $this->getEntityManager();
@@ -111,7 +129,9 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
                 ->join('ou.roleInCustomers', 'userRoleInCustomer')
                 ->join('userRoleInCustomer.role', 'ur')
                 ->where('ur.code = :code')
-                ->setParameter('code', Role::PROCEDURE_DATA_INPUT);
+                ->andWhere('userRoleInCustomer.customer = :customer')
+                ->setParameter('code', Role::PROCEDURE_DATA_INPUT)
+                ->setParameter('customer', $customer);
             $query = $query->getQuery();
 
             return $query->getResult();
@@ -187,6 +207,34 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
             $this->logger->warning('Update Orga failed Reason: ', [$e]);
             throw $e;
         }
+    }
+
+    /**
+     * Updates the per-customer {@link OrgaStatusInCustomer::$showlist} value for the given orga.
+     *
+     * Writes every status row the orga holds in that customer, not just the PUBLIC_AGENCY one:
+     * `showlist` is a single per-customer decision, while {@link OrgaService::getParticipants()}
+     * matches *any* orgaType row of the customer. Writing one row only would leave an orga that
+     * holds several orgaTypes listed after being hidden.
+     *
+     * Mirrors the orga-level write performed in {@link generateObjectValues()} under the
+     * `updateShowlist` guard, so the per-customer rows stay in sync during the transition until
+     * the orga-level column is dropped. No-op when no status row exists for the given customer.
+     * Flushes at the write site so the change survives even if the later report path is skipped.
+     */
+    public function updateShowlistForCustomer(Orga $orga, CustomerInterface $customer, bool $showlist): void
+    {
+        $statusesInCustomer = $orga->getStatusesInCustomer($customer);
+        if ([] === $statusesInCustomer) {
+            return;
+        }
+
+        $em = $this->getEntityManager();
+        foreach ($statusesInCustomer as $statusInCustomer) {
+            $statusInCustomer->setShowlist($showlist);
+            $em->persist($statusInCustomer);
+        }
+        $em->flush();
     }
 
     /**
@@ -364,7 +412,10 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
         // Therefore we need to take extra care and measures to ensure that
         // this flag is not accidentally set to false.
         // Due to this updateShowlist needs to be explicitly set directly or
-        // via UserHandler->setCanUpdateShowList() in backend
+        // via UserHandler->setCanUpdateShowList() in backend.
+        // This writes the legacy orga-level column; the per-customer mirror is written by
+        // OrgaRepository::updateShowlistForCustomer(), called from UserService::updateOrga()
+        // under the same `updateShowlist` guard. Dual-write, intentional during transition.
         if (array_key_exists('updateShowlist', $data)) {
             $entity->setShowlist((bool) $data['showlist']);
         }
@@ -376,6 +427,10 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
         $entity->setShowname(false);
         if (array_key_exists('showname', $data) && (bool) $data['showname']) {
             $entity->setShowname(true);
+        }
+
+        if (array_key_exists(Orga::TWO_FACTOR_REQUIRED, $data)) {
+            $entity->setTwoFactorRequired((bool) $data[Orga::TWO_FACTOR_REQUIRED]);
         }
 
         if (array_key_exists('copy', $data)) {
@@ -498,7 +553,7 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
         Customer $customer,
         bool $deleted,
         string $orgaTypeName,
-        string $statusInCustomer
+        string $statusInCustomer,
     ): QueryBuilder {
         return $this->getEntityManager()->createQueryBuilder()
             ->from(Orga::class, 'orga')
@@ -519,13 +574,16 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
      * The Info in $data comes already filtered according to the user permissions to handle domains different from
      * current.
      *
+     * When a type loses 'accepted' status, automatically cleans up associated permissions.
+     *
      * @throws NonUniqueResultException
      */
     private function manageOrgaRegistrationStatus(Orga $orga, array $data): void
     {
+        // new status in customer
         $activationChanges = $this->getActivationChanges($data);
         foreach ($activationChanges as $activationChange) {
-            $status = $activationChange['status'];
+            $newStatus = $activationChange['status'];
             $orgaTypeName = $activationChange['type'];
             $orgaType = $this->getOrgaTypeByName($orgaTypeName);
             $customer = $activationChange['customer'];
@@ -534,19 +592,33 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
                 $this->getLogger()->warning('Could not find OrgaType by name', [$orgaTypeName]);
                 continue;
             }
+
+            // old status in customer
             $orgaStatusInCustomers = $orga->getStatusInCustomers();
             /** @var OrgaStatusInCustomer $orgaStatusInCustomer */
             foreach ($orgaStatusInCustomers as $orgaStatusInCustomer) {
                 $orgaSubdomain = $orgaStatusInCustomer->getCustomer()->getSubdomain();
                 $currentOrgaTypeName = $orgaStatusInCustomer->getOrgaType()->getName();
                 if ($orgaSubdomain === $subdomain && $currentOrgaTypeName === $orgaTypeName) {
-                    $orgaStatusInCustomer->setStatus($status);
+                    $oldStatus = $orgaStatusInCustomer->getStatus();
+
+                    // Cleanup permissions when type loses 'accepted' status
+                    if (OrgaStatusInCustomer::STATUS_ACCEPTED === $oldStatus
+                        && OrgaStatusInCustomer::STATUS_ACCEPTED !== $newStatus) {
+                        $this->orgaTypePermissionsCleanupService->cleanupPermissionsForRemovedType(
+                            $orgaTypeName,
+                            $orga,
+                            $customer
+                        );
+                    }
+
+                    $orgaStatusInCustomer->setStatus($newStatus);
                     continue 2;
                 }
             }
             // when no relation to update could be found create a new one
             $orgaStatusInCustomer = new OrgaStatusInCustomer();
-            $orgaStatusInCustomer->setStatus($status);
+            $orgaStatusInCustomer->setStatus($newStatus);
             $orgaStatusInCustomer->setOrgaType($orgaType);
             $orgaStatusInCustomer->setCustomer($customer);
             $orgaStatusInCustomer->setOrga($orga);
@@ -578,6 +650,7 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
             $organisation = $this->find($organisationId);
 
             $organisation->setName(null);
+            $organisation->setTechnicalName(null);
             $organisation->setGatewayName(null);
             $organisation->setCode(null);
             $organisation->setEmail2(null);
@@ -591,6 +664,11 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
             $organisation->setDeleted(true);
             $organisation->setShowname(false);
             $organisation->setShowlist(false);
+            // Hide the orga in every customer's status row (GDPR wipe).
+            foreach ($organisation->getStatusInCustomers() as $statusInCustomer) {
+                $statusInCustomer->setShowlist(false);
+                $em->persist($statusInCustomer);
+            }
 
             $em->persist($organisation);
             $em->flush();
@@ -698,7 +776,7 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
         string $email,
         Customer $customer,
         Role $masterUserRole,
-        array $orgaTypeNames
+        array $orgaTypeNames,
     ): Orga {
         $em = $this->getEntityManager();
         $em->getConnection()->beginTransaction();
@@ -770,5 +848,36 @@ class OrgaRepository extends SluggedRepository implements ArrayInterface
         $this->getEntityManager()->flush();
 
         return $organisation;
+    }
+
+    /**
+     * Find all orgas that have a custom field with the given ID.
+     *
+     * @return array<Orga>
+     */
+    public function findOrgasWithCustomField(string $customFieldId): array
+    {
+        $searchPattern = '%"id":"'.$customFieldId.'"%';
+
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('orga')
+            ->from(Orga::class, 'orga')
+            ->where('orga.customFields IS NOT NULL')
+            ->andWhere('orga.customFields LIKE :customFieldSearch')
+            ->setParameter('customFieldSearch', $searchPattern)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Builds a QueryBuilder matching the given EDT conditions without executing it, so
+     * callers can embed it as a subquery (e.g. `id IN (...)`) instead of running it as
+     * its own round-trip.
+     *
+     * @param list<ClauseFunctionInterface<bool>> $conditions
+     */
+    public function generateAccessConditionQueryBuilder(array $conditions): QueryBuilder
+    {
+        return $this->objectProvider->generateQueryBuilder($conditions, []);
     }
 }

@@ -10,14 +10,30 @@
 /**
  * This is the entrypoint for institution_tag_management.html.twig
  */
-import InstitutionTagManagement from '@DpJs/components/procedure/admin/InstitutionTagManagement'
+import FilterFlyoutStore from '@DpJs/store/procedure/FilterFlyout'
 import { initialize } from '@DpJs/InitVue'
+import InstitutionTagManagement from '@DpJs/components/procedure/admin/InstitutionTagManagement/InstitutionTagManagement.vue'
 
 const components = { InstitutionTagManagement }
 
+const stores = {
+  FilterFlyout: FilterFlyoutStore,
+}
+
 const apiStores = [
-  'institutionTag',
-  'invitableInstitution'
+  'InstitutionTag',
+  'InstitutionTagCategory',
+  'InvitableInstitution',
 ]
 
-initialize(components, {}, apiStores)
+/**
+ * Use API Platform 3.0 for reading InvitableInstitution on this page, updates stay on 2.0
+ */
+const pageSpecificApi3Modules = {
+  InvitableInstitution: [
+    'list',
+    'get',
+  ],
+}
+
+initialize(components, stores, apiStores, {}, () => {}, pageSpecificApi3Modules)

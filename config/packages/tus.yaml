@@ -1,6 +1,14 @@
 tus:
-    # Directory for cached files
-    cache_dir: '%kernel.cache_dir%/%kernel.environment%'
+    cache_type:
+        file:
+            enabled: true
+            dir: '%kernel.cache_dir%/%kernel.environment%'
+    # Cache TTL - how long incomplete uploads are remembered
+    cache_ttl: '%tus_cache_ttl%'
 
-    # Directory for finished uploads
-    upload_dir: '%demosplan.project_dir%/web/uploads'
+    # Directory for uploads in progress
+    upload_dir: '%tus_upload_dir%'
+
+when@test:
+    parameters:
+        tus_upload_dir: '%kernel.cache_dir%/tus-uploads'

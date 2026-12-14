@@ -11,34 +11,58 @@
  * This is the entrypoint for assessment_statement.html.twig and cluster_detail.html.twig
  */
 
-import { DpEditor, DpLabel, DpUploadFiles, dpValidate, hasPermission } from '@demos-europe/demosplan-ui'
+import {
+  DpAccordion,
+  DpButton,
+  DpContextualHelp,
+  DpDatepicker,
+  DpEditor,
+  DpMultiselect,
+  DpUploadFiles,
+  dpValidate,
+  hasPermission,
+} from '@demos-europe/demosplan-ui'
+
 import AssessmentStatement from '@DpJs/lib/statement/AssessmentStatement'
 import AssessmentTableStore from '@DpJs/store/statement/AssessmentTable'
 import BoilerplatesStore from '@DpJs/store/procedure/Boilerplates'
-import DetailView from '@DpJs/components/statement/assessmentTable/DetailView/DetailView'
-import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal'
+import { defineAsyncComponent } from 'vue'
+import DetailView from '@DpJs/components/statement/assessmentTable/DetailView/DetailView.vue'
+import DetailViewFinalEmailBody from '@DpJs/components/statement/assessmentTable/DetailView/DetailViewFinalEmailBody.vue'
+import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
 import { initialize } from '@DpJs/InitVue'
+import StatementPublish from '@DpJs/components/statement/statement/StatementPublish.vue'
 import StatementStore from '@DpJs/store/statement/Statement'
 import VoterStore from '@DpJs/store/statement/Voter'
 
+const DpSelectStatementCluster = defineAsyncComponent(() => import('@DpJs/components/statement/statement/SelectStatementCluster.vue'))
+const StatementVoter = defineAsyncComponent(() => import('@DpJs/components/statement/voter/StatementVoter.vue'))
+
 const stores = {
-  assessmentTable: AssessmentTableStore,
-  statement: StatementStore,
-  voter: VoterStore
+  AssessmentTable: AssessmentTableStore,
+  Statement: StatementStore,
+  Voter: VoterStore,
 }
 
 const components = {
   DetailView,
+  DetailViewFinalEmailBody,
+  DpAccordion,
+  DpButton,
+  DpContextualHelp,
+  DpDatepicker,
   DpEditor,
-  DpLabel,
-  DpUploadFiles
+  DpMultiselect,
+  DpSelectStatementCluster,
+  DpUploadFiles,
+  StatementPublish,
+  StatementVoter,
 }
 
 if (hasPermission('area_admin_boilerplates')) {
   stores.boilerplates = BoilerplatesStore
   components.DpBoilerPlateModal = DpBoilerPlateModal
 }
-
 
 initialize(components, stores).then(() => {
   dpValidate()

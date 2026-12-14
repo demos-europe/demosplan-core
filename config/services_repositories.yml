@@ -21,8 +21,11 @@ services:
     demosplan\DemosPlanCoreBundle\Repository\ReportRepository:
         $entityClass: 'demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry'
 
-    DemosEurope\DemosplanAddon\Contracts\Repositories\GisLayerCategoryRepositoryInterface: '@demosplan\DemosPlanCoreBundle\Repository\GisLayerCategoryRepository'
+    demosplan\DemosPlanCoreBundle\Repository\AccessControlRepository:
+        $entityClass: 'demosplan\DemosPlanCoreBundle\Entity\Permission\AccessControl'
 
-    DemosEurope\DemosplanAddon\Contracts\Repositories\MapRepositoryInterface: '@demosplan\DemosPlanCoreBundle\Repository\MapRepository'
+    demosplan\DemosPlanCoreBundle\Repository\PersonalDataLogEntryRepository:
+        $entityClass: 'demosplan\DemosPlanCoreBundle\Entity\PersonalDataLogEntry'
 
-    DemosEurope\DemosplanAddon\Contracts\Repositories\EmailAddressRepositoryInterface: '@demosplan\DemosPlanCoreBundle\Repository\EmailAddressRepository'
+    demosplan\DemosPlanCoreBundle\Repository\ScheduledExportRepository:
+        $entityClass: 'demosplan\DemosPlanCoreBundle\Entity\Statement\ExportSchedule'

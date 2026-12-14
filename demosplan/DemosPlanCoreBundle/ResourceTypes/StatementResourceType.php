@@ -13,30 +13,47 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\ResourceTypes;
 
 use DateTime;
+use DemosEurope\DemosplanAddon\Contracts\Entities\SingleDocumentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use DemosEurope\DemosplanAddon\Contracts\ResourceType\StatementResourceTypeInterface;
 use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
+use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocumentVersion;
-use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicateInternIdException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\JsonApiEsService;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\ReadableEsResourceTypeInterface;
-use demosplan\DemosPlanCoreBundle\Logic\FileService;
+use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
+use demosplan\DemosPlanCoreBundle\Logic\Map\CoordinateJsonConverter;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedurePhaseDefinitionService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftsListJsonMigrator;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftsListJsonPositionMigrator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementDeleter;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
+use demosplan\DemosPlanCoreBundle\Repository\FileContainerRepository;
+use demosplan\DemosPlanCoreBundle\Repository\ParagraphRepository;
+use demosplan\DemosPlanCoreBundle\Repository\ParagraphVersionRepository;
+use demosplan\DemosPlanCoreBundle\Repository\SingleDocumentVersionRepository;
 use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\StatementResourceConfigBuilder;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\AbstractQuery;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\QueryStatement;
 use demosplan\DemosPlanCoreBundle\Services\HTMLSanitizer;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldValueCreator;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Enum\CustomFieldSupportedEntity;
+use demosplan\DemosPlanCoreBundle\ValueObject\ValueObject;
 use Doctrine\Common\Collections\ArrayCollection;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
 use EDT\JsonApi\ResourceConfig\Builder\ResourceConfigBuilderInterface;
 use EDT\PathBuilding\End;
+use EDT\Querying\Contracts\PathException;
 use Elastica\Index;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Webmozart\Assert\Assert;
 
 /**
@@ -53,20 +70,35 @@ use Webmozart\Assert\Assert;
  * @property-read End $paragraphParentId @deprecated Use {@link StatementResourceType::$paragraph} instead
  * @property-read End $paragraphTitle @deprecated Use {@link StatementResourceType::$paragraph} instead
  * @property-read End $segmentDraftList
+ * @property-read End $status
+ * @property-read ValueObject $phaseStatement
  * @property-read SimilarStatementSubmitterResourceType $similarStatementSubmitters
+ * @property-read GenericStatementAttachmentResourceType $genericAttachments
+ * @property-read StatementResourceType $parentStatementOfSegment Do not expose! Alias usage only.
+ * @property-read End $customFields
  */
 final class StatementResourceType extends AbstractStatementResourceType implements ReadableEsResourceTypeInterface, StatementResourceTypeInterface
 {
     public function __construct(
-        FileService $fileService,
         HTMLSanitizer $htmlSanitizer,
+        private readonly DraftsListJsonMigrator $draftsListJsonMigrator,
+        private readonly DraftsListJsonPositionMigrator $draftsListJsonPositionMigrator,
         private readonly JsonApiEsService $jsonApiEsService,
         private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
         private readonly QueryStatement $esQuery,
         private readonly StatementService $statementService,
-        private readonly StatementDeleter $statementDeleter
+        private readonly StatementDeleter $statementDeleter,
+        protected readonly CoordinateJsonConverter $coordinateJsonConverter,
+        private readonly ParagraphVersionRepository $paragraphVersionRepository,
+        private readonly ParagraphRepository $paragraphRepository,
+        private readonly ElementsService $elementsService,
+        private readonly ProcedurePhaseDefinitionService $procedurePhaseDefinitionService,
+        private readonly SingleDocumentVersionRepository $singleDocumentVersionRepository,
+        private readonly FileContainerRepository $fileContainerRepository,
+        private readonly CustomFieldValueCreator $customFieldValueCreator,
+        private readonly RequestStack $requestStack,
     ) {
-        parent::__construct($fileService, $htmlSanitizer);
+        parent::__construct($htmlSanitizer, $statementService);
     }
 
     public function getEntityClass(): string
@@ -100,11 +132,13 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
      * {@link StatementAttachmentResourceType} to the {@link StatementResourceType}.
      *
      * @return list<ClauseFunctionInterface<bool>>
+     *
+     * @throws PathException
      */
     public function buildAccessConditions(StatementResourceType $pathStartResourceType, bool $allowOriginals = false): array
     {
         $procedure = $this->currentProcedureService->getProcedure();
-        if (null === $procedure) {
+        if (!$procedure instanceof Procedure) {
             return [$this->conditionFactory->false()];
         }
 
@@ -124,13 +158,17 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
             // Statement resources can never be deleted
             $this->conditionFactory->propertyHasValue(false, $pathStartResourceType->deleted),
             $this->conditionFactory->propertyIsNull($pathStartResourceType->headStatement->id),
-            // statement placeholders are not considered actual statement resources
-            $this->conditionFactory->propertyIsNull($pathStartResourceType->movedStatement),
-            $this->conditionFactory->propertyHasAnyOfValues(
-                $allowedProcedureIds,
-                $pathStartResourceType->procedure->id
-            ),
+            [] === $allowedProcedureIds
+                ? $this->conditionFactory->false()
+                : $this->conditionFactory->propertyHasAnyOfValues($allowedProcedureIds, $pathStartResourceType->procedure->id),
+            // filter out segments
+            $this->conditionFactory->propertyIsNull($pathStartResourceType->parentStatementOfSegment),
         ];
+        if (!$this->isPlaceholderInclusionRequested()) {
+            // statement placeholders are not considered actual statement resources, unless the
+            // read-only Stellungnahmeliste explicitly asked to include them
+            $conditions[] = $this->conditionFactory->propertyIsNull($pathStartResourceType->movedStatement);
+        }
         if (!$allowOriginals) {
             // Normally the path to the relationship would suffice for a NULL check, but the ES
             // provides the 'original.id' path only hence we need the path to the ID to support
@@ -139,6 +177,16 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
         }
 
         return $conditions;
+    }
+
+    /**
+     * The read-only Stellungnahmeliste (`dplan_procedure_statement_list`) is the only consumer
+     * allowed to see placeholder rows left behind by a moved statement; it opts in via a query
+     * parameter on its otherwise-generic `Statement` listing request.
+     */
+    private function isPlaceholderInclusionRequested(): bool
+    {
+        return $this->requestStack->getCurrentRequest()?->query->getBoolean('includePlaceholders') ?? false;
     }
 
     /**
@@ -156,17 +204,17 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
             return false;
         }
 
+        if ($this->currentUser->hasPermission('field_statements_custom_fields')) {
+            return true;
+        }
+
         // has admin list assign permission
         if ($this->currentUser->hasAllPermissions('feature_statement_assignment', 'area_admin_statement_list')) {
             return true;
         }
 
         // has admin consultation token list permission
-        if ($this->currentUser->hasPermission('area_admin_consultations')) {
-            return true;
-        }
-
-        return false;
+        return $this->currentUser->hasPermission('area_admin_consultations');
     }
 
     public function getQuery(): AbstractQuery
@@ -215,15 +263,20 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
     {
         // some updates are allowed for manual statements only
         $manualStatementCondition = $this->conditionFactory->propertyHasValue(true, $this->manual);
+
         // currently updates are only needed for "normal" statements
         $simpleStatementCondition = $this->conditionFactory->allConditionsApply(
             $this->conditionFactory->propertyHasValue(false, Paths::statement()->deleted),
-            $this->conditionFactory->propertyHasValue(false, Paths::statement()->clusterStatement),
             $this->conditionFactory->propertyIsNull(Paths::statement()->headStatement->id),
             $this->conditionFactory->propertyIsNotNull(Paths::statement()->original->id),
             // all segments must have a segment set, hence the following check is used to ensure this resource type does not return segments
-            $this->conditionFactory->isTargetEntityNotInstanceOf(Segment::class)
+            $this->conditionFactory->propertyIsNull($this->parentStatementOfSegment),
         );
+
+        $statementConditions = $this->currentUser
+            ->hasPermission('feature_allow_update_on_non_manual_statements')
+            ? [$simpleStatementCondition]
+            : [$simpleStatementCondition, $manualStatementCondition];
 
         /** @var StatementResourceConfigBuilder $configBuilder */
         $configBuilder = parent::getProperties();
@@ -246,20 +299,108 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
             $configBuilder->documentParentId
                 ->readable(true, static fn (Statement $statement): ?string => $statement->getDocumentParentId());
             $configBuilder->documentTitle
-                ->readable(true, static fn (Statement $statement): ?string => $statement->getDocumentTitle());
+                ->readable(true, static fn (Statement $statement): ?string => $statement->getDocumentTitle())
+                ->sortable()->aliasedPath(Paths::statement()->document->title);
             $configBuilder->elementId
                 ->readable(true)->aliasedPath(Paths::statement()->element->id);
             $configBuilder->elementTitle
-                ->readable(true)->aliasedPath(Paths::statement()->element->title);
+                ->readable(true)->sortable()->aliasedPath(Paths::statement()->element->title);
             $configBuilder->originalId
                 ->readable(true)->aliasedPath(Paths::statement()->original->id);
             $configBuilder->paragraphParentId
-                ->readable(true)->aliasedPath(Paths::statement()->paragraph->paragraph->id);
+                ->readable(true)->aliasedPath(Paths::statement()->paragraph->paragraph->id)
+                ->updatable([$simpleStatementCondition], function (Statement $statement, ?string $paragraphParentId): array {
+                    if (null === $paragraphParentId || '' === $paragraphParentId) {
+                        $statement->setParagraph(null);
+                    } else {
+                        $paragraphEntity = $this->paragraphRepository->get($paragraphParentId);
+                        Assert::notNull($paragraphEntity);
+                        $paragraphVersion = $this->paragraphVersionRepository->createVersion($paragraphEntity);
+                        $statement->setParagraph($paragraphVersion);
+                    }
+
+                    return [];
+                });
+            $configBuilder->document
+                ->updatable([$simpleStatementCondition], [], function (Statement $statement, ?SingleDocumentInterface $singleDocument): array {
+                    if (null === $singleDocument) {
+                        $statement->setDocument(null);
+                    } else {
+                        $singleDocumentVersion = $this->singleDocumentVersionRepository->createVersion($singleDocument);
+                        Assert::notNull($singleDocumentVersion);
+                        $statement->setDocument($singleDocumentVersion);
+                    }
+
+                    return [];
+                });
+
             $configBuilder->paragraphTitle
-                ->readable(true)->aliasedPath(Paths::statement()->paragraph->title);
+                ->readable(true)->sortable()->aliasedPath(Paths::statement()->paragraph->title);
             $configBuilder->assignee->readable()->filterable();
             $configBuilder->authorName->readable(true)->filterable();
             $configBuilder->submitName->readable(true)->filterable()->sortable();
+            $configBuilder->location
+                ->readable(true, fn (Statement $statement): ?array => $this->coordinateJsonConverter->convertJsonToCoordinates($statement->getPolygon()))
+                ->aliasedPath(Paths::statement()->polygon);
+            $configBuilder->location
+                ->readable(true, fn (Statement $statement): ?array => $this->coordinateJsonConverter->convertJsonToCoordinates($statement->getPolygon()))
+                ->aliasedPath(Paths::statement()->polygon);
+
+            $configBuilder->elements
+                ->setRelationshipType($this->resourceTypeStore->getPlanningDocumentCategoryDetailsResourceType())
+                ->updatable([$simpleStatementCondition], [], function (Statement $statement, ?Elements $planningDocumentCategory): array {
+                    if (!$planningDocumentCategory instanceof Elements) {
+                        // If the planningDocumentCategory is not sent in the request, we set the default planningDocumentCategory
+                        $planningDocumentCategory = $this->elementsService->getPlanningDocumentCategoryByTitle($statement->getProcedureId(), $this->globalConfig->getElementsStatementCategoryTitle());
+                    }
+                    Assert::notNull($planningDocumentCategory);
+
+                    $statement->setElement($planningDocumentCategory);
+
+                    return [];
+                })
+                ->readable()
+                ->aliasedPath(Paths::statement()->element);
+            $configBuilder->paragraphVersion
+                ->setRelationshipType($this->resourceTypeStore->getParagraphVersionResourceType())
+                ->readable()
+                ->aliasedPath(Paths::statement()->paragraph);
+            $configBuilder->genericAttachments
+                ->setRelationshipType($this->resourceTypeStore->getGenericStatementAttachmentResourceType())
+                ->readable(false, function (Statement $statement): ?array {
+                    $fileContainers = $this->fileContainerRepository->getStatementFileContainers($statement->getId());
+
+                    return $fileContainers;
+                });
+
+            $configBuilder->feedback->setReadableByPath();
+            $configBuilder->sentAssessmentDate->setReadableByPath();
+            $configBuilder->sentAssessment->setReadableByPath();
+            $configBuilder->publicStatement->setReadableByPath();
+            $configBuilder->authorFeedback->setReadableByPath()->setAliasedPath(Paths::statement()->meta->authorFeedback);
+            $configBuilder->user
+                ->setRelationshipType($this->resourceTypeStore->getUserResourceType())
+                ->setReadableByPath();
+
+            if ($this->currentUser->hasPermission('field_statements_custom_fields')) {
+                $configBuilder->customFields
+                    ->setReadableByCallable(static fn (Statement $statement): ?array => $statement->getCustomFields()?->toJson())
+                    ->updatable([],
+                        function (Statement $statement, array $customFields): array {
+                            $customFieldList = $statement->getCustomFields() ?? new CustomFieldValuesList();
+                            $customFieldList = $this->customFieldValueCreator->updateOrAddCustomFieldValues(
+                                $customFieldList,
+                                $customFields,
+                                $statement->getProcedure()->getId(),
+                                CustomFieldSupportedEntity::procedure->value,
+                                CustomFieldSupportedEntity::statement->value,
+                            );
+                            $statement->setCustomFields($customFieldList);
+
+                            return [];
+                        }
+                    );
+            }
         }
 
         if ($this->currentUser->hasPermission('area_statement_segmentation')) {
@@ -271,11 +412,25 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
                     return [];
                 })
                 ->aliasedPath(Paths::statement()->draftsListJson)
-                ->readable(false, static function (Statement $statement): ?array {
+                ->readable(false, function (Statement $statement): ?array {
                     $draftsListJson = $statement->getDraftsListJson();
+                    if ('' === $draftsListJson) {
+                        return null;
+                    }
+                    $data = Json::decodeToArray($draftsListJson);
+                    if ($this->draftsListJsonMigrator->needsMigration($data)) {
+                        $data = $this->draftsListJsonMigrator->migrate($data);
+                    } elseif ($this->draftsListJsonPositionMigrator->needsMigration($data)) {
+                        $data = $this->draftsListJsonPositionMigrator->migrate($data);
+                    }
 
-                    return '' === $draftsListJson ? null : Json::decodeToArray($draftsListJson);
+                    return $data;
                 });
+            $configBuilder->status->readable(true, fn (Statement $statement) => $this->statementService->getProcessingStatus($statement))->filterable();
+        }
+
+        if ($this->currentUser->hasPermission('field_statement_priority')) {
+            $configBuilder->priority->setReadableByPath();
         }
 
         if ($this->currentUser->hasPermission('feature_similar_statement_submitter')) {
@@ -295,30 +450,33 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
         // updatable with special permission and on manual statements only
         if ($this->currentUser->hasPermission('area_admin_statement_list')) {
             $configBuilder->fullText
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->text);
             $configBuilder->initialOrganisationName
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaName);
+            $configBuilder->initialOrganisationEmail
+                ->setReadableByPath()
+                ->aliasedPath(Paths::statement()->meta->orgaEmail);
             $configBuilder->initialOrganisationDepartmentName
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaDepartmentName);
             $configBuilder->initialOrganisationPostalCode
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaPostalCode);
             $configBuilder->initialOrganisationCity
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaCity);
             $configBuilder->initialOrganisationHouseNumber
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->houseNumber);
             $configBuilder->initialOrganisationStreet
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaStreet);
-            $configBuilder->authorName->updatable([$simpleStatementCondition, $manualStatementCondition]);
-            $configBuilder->submitName->updatable([$simpleStatementCondition, $manualStatementCondition]);
+            $configBuilder->authorName->updatable($statementConditions);
+            $configBuilder->submitName->updatable($statementConditions);
             $configBuilder->internId->updatable(
-                [$simpleStatementCondition, $manualStatementCondition],
+                $statementConditions,
                 function (Statement $statement, string $internIdToSet): array {
                     // check for unique
                     $isUnique = $this->statementService->isInternIdUniqueForProcedure($internIdToSet, $statement->getProcedureId());
@@ -332,7 +490,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
                 }
             );
             $configBuilder->authoredDate->updatable(
-                [$simpleStatementCondition, $manualStatementCondition],
+                $statementConditions,
                 function (Statement $statement, mixed $newValue): array {
                     $unrequestedChange = false;
                     // authoredDate should be less or equal to the submitDate
@@ -347,7 +505,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
                 }
             );
             $configBuilder->submitDate->updatable(
-                [$simpleStatementCondition, $manualStatementCondition],
+                $statementConditions,
                 static function (Statement $statement, string $value): array {
                     $statement->setSubmit(new DateTime($value));
 
@@ -355,7 +513,7 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
                 }
             );
             $configBuilder->submitType->updatable(
-                [$simpleStatementCondition, $manualStatementCondition],
+                $statementConditions,
                 static function (Statement $statement, string $submitType): array {
                     $statement->setSubmitType($submitType);
 
@@ -363,40 +521,55 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
                 }
             );
             $configBuilder->submitterEmailAddress->updatable(
-                [$simpleStatementCondition, $manualStatementCondition],
+                $statementConditions,
                 function (Statement $statement, mixed $value): array {
                     $statement->setSubmitterEmailAddress($value);
 
                     return [];
                 }
             );
+
+            $configBuilder->numberOfAnonymVotes->readable()->updatable();
         }
 
-        // always updatable if access to type and instances was granted
-        $configBuilder->assignee
-            ->setRelationshipType($this->resourceTypeStore->getClaimResourceType())
-            ->updatable([$simpleStatementCondition]);
+        $configBuilder->assignee->setRelationshipType($this->resourceTypeStore->getClaimResourceType());
+        if ($this->currentUser->hasPermission('feature_statement_claim')) {
+            $configBuilder->assignee->updatable([$simpleStatementCondition]);
+        }
 
         if ($this->currentUser->hasPermission('field_statement_memo')) {
             $configBuilder->memo->updatable([$simpleStatementCondition]);
         }
 
+        if ($this->currentUser->hasPermission('field_statement_public_allowed')) {
+            $configBuilder->publicVerified
+                ->readable(true, fn (Statement $statement) => $statement->getPublicVerified())
+                ->updatable(
+                    [$simpleStatementCondition],
+                    static function (Statement $statement, string $publicVerified): array {
+                        $statement->setPublicVerified($publicVerified);
+
+                        return [];
+                    }
+                );
+        }
+
         if ($this->currentUser->hasPermission('area_admin_consultations')) {
-            $configBuilder->submitterEmailAddress->updatable([$simpleStatementCondition, $manualStatementCondition]);
+            $configBuilder->submitterEmailAddress->updatable($statementConditions);
             $configBuilder->submitterName
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->submitName);
             $configBuilder->submitterPostalCode
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaPostalCode);
             $configBuilder->submitterCity
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaCity);
             $configBuilder->submitterHouseNumber
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->houseNumber);
             $configBuilder->submitterStreet
-                ->updatable([$simpleStatementCondition, $manualStatementCondition])
+                ->updatable($statementConditions)
                 ->aliasedPath(Paths::statement()->meta->orgaStreet);
         }
 
@@ -410,6 +583,37 @@ final class StatementResourceType extends AbstractStatementResourceType implemen
                     return [];
                 }
             );
+        }
+
+        $configBuilder->procedurePhase
+            ->setRelationshipType($this->resourceTypeStore->getProcedurePhaseDefinitionResourceType())
+            ->setReadableByCallable(static fn (Statement $statement): ProcedurePhaseDefinition => $statement->getPhaseDefinition())
+            ->updatable($statementConditions, [], static function (Statement $statement, ?ProcedurePhaseDefinition $phaseDefinition): array {
+                if ($phaseDefinition instanceof ProcedurePhaseDefinition) {
+                    $statement->setPhaseDefinition($phaseDefinition);
+                }
+
+                return [];
+            });
+
+        if ($this->currentUser->hasPermission('field_statement_phase')) {
+            $configBuilder->availableProcedurePhases
+                ->readable(false, fn (Statement $statement): array => array_map(
+                    static fn (ProcedurePhaseDefinition $d): array => ['id' => $d->getId(), 'name' => $d->getName()],
+                    $this->procedurePhaseDefinitionService->getAvailablePhasesForStatement($statement)
+                ));
+        }
+
+        if ($this->getTypes()->getStatementVoteResourceType()->isAvailable()) {
+            $configBuilder->votes
+                ->setRelationshipType($this->getTypes()->getStatementVoteResourceType())
+                ->readable(true);
+        }
+
+        if ($this->currentUser->hasPermission('feature_enable_recommendation_versions')) {
+            $configBuilder->recommendationVersions
+                ->setRelationshipType($this->resourceTypeStore->getRecommendationVersionResourceType())
+                ->readable(true, static fn (Statement $statement): array => $statement->getRecommendationVersions()->toArray(), true);
         }
 
         return $configBuilder;

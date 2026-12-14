@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of the package demosplan.
  *
@@ -12,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\Twig\Extension;
 
 use Psr\Container\ContainerInterface;
 use Twig\Environment;
+use Twig\Extension\CoreExtension;
 use Twig\TwigFilter;
 
 class DatasheetNumberFormatExtension extends ExtensionBase
@@ -32,12 +35,8 @@ class DatasheetNumberFormatExtension extends ExtensionBase
     {
         if (!is_numeric($number)) {
             return $number;
-        } else {
-            if (function_exists('twig_number_format_filter')) {
-                return twig_number_format_filter($this->twig, $number, $decimal, ',', '.');
-            }
-
-            return 0;
         }
+
+        return $this->twig->getExtension(CoreExtension::class)->formatNumber($number, $decimal, ',', '.');
     }
 }

@@ -10,30 +10,35 @@
 
 namespace demosplan\DemosPlanCoreBundle\Logic\Orga;
 
+use DateTime;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureDeleter;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use demosplan\DemosPlanCoreBundle\Services\Queries\SqlQueriesService;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Schema\SchemaException;
+use Doctrine\DBAL\Types\Types;
 use Exception;
 
-class OrgaDeleter extends CoreService
+class OrgaDeleter
 {
     public function __construct(
         private readonly SqlQueriesService $queriesService,
         private readonly ProcedureRepository $procedureRepository,
-        private readonly ProcedureDeleter $procedureDeleter
+        private readonly ProcedureDeleter $procedureDeleter,
     ) {
     }
 
     /**
      * @throws Exception
      */
-    public function deleteOrganisations(array $orgaIds, bool $isDryRun): void
+    public function deleteOrganisations(array $orgaIds, bool $isDryRun, bool $hardDeleteProcedures = false): void
     {
+        $slugsIds = array_column($this->queriesService->fetchFromTableByParameter(['s_id'], 'orga_slug', 'o_id', $orgaIds), 's_id');
         // delete orga slugs
         $this->deleteOrgaSlug($orgaIds, $isDryRun);
+
+        $this->procedureDeleter->deleteSlugs($slugsIds, $isDryRun);
 
         // delete organisations address book entry
         $this->deleteAddressBookEntry($orgaIds, $isDryRun);
@@ -54,7 +59,7 @@ class OrgaDeleter extends CoreService
         // delete organisation user doctrine
         $this->deleteOrgaUserDoctrine($orgaIds, $isDryRun);
 
-        // delete institution tag and orga institution tag
+        // delete orga institution tag
         $this->deleteOrgaInstitutionTag($orgaIds, $isDryRun);
 
         // delete progression userstory votes
@@ -71,17 +76,41 @@ class OrgaDeleter extends CoreService
 
         $this->deleteAccesssControl($orgaIds, $isDryRun);
 
-        $orgasProcedureIds = Collect($this->procedureRepository->findBy(['orga' => $orgaIds]))->map(
-            static fn (Procedure $procedure): string => $procedure->getId()
-        );
-        // delete procedures
-        // handles tables with orga_ids as well as procedureIds like:
-        // procedure_planningoffices, procedure_orga_datainput, institution_mail, _draft_statement_versions
-        $this->procedureDeleter->deleteProcedures($orgasProcedureIds->toArray(), $isDryRun);
+        if ($hardDeleteProcedures) {
+            $orgasProcedureIds = Collect($this->procedureRepository->findBy(['orga' => $orgaIds]))->map(
+                static fn (Procedure $procedure): string => $procedure->getId()
+            );
+            // handles tables with orga_ids as well as procedureIds like:
+            // procedure_planningoffices, procedure_orga_datainput, institution_mail, _draft_statement_versions
+            $this->procedureDeleter->deleteProcedures($orgasProcedureIds->toArray(), $isDryRun);
+        } else {
+            // procedures are only flagged as deleted and detached from the organisation
+            $this->softDeleteProcedures($orgaIds, $isDryRun);
+        }
 
         $this->deleteProcedurePlannungOffices($orgaIds, $isDryRun);
         // delete organisations
         $this->deleteOrgas($orgaIds, $isDryRun);
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function softDeleteProcedures(array $orgaIds, bool $isDryRun): void
+    {
+        if ($isDryRun) {
+            return;
+        }
+
+        $this->queriesService->getConnection()->createQueryBuilder()
+            ->update('_procedure')
+            ->set('_p_deleted', '1')
+            ->set('_p_deleted_date', ':now')
+            ->set('_o_id', 'NULL')
+            ->where('_o_id IN (:orgaIds)')
+            ->setParameter('now', new DateTime(), Types::DATETIME_MUTABLE)
+            ->setParameter('orgaIds', $orgaIds, ArrayParameterType::STRING)
+            ->executeStatement();
     }
 
     /**
@@ -221,7 +250,6 @@ class OrgaDeleter extends CoreService
      */
     private function deleteOrgaInstitutionTag(array $orgaIds, bool $isDryRun): void
     {
-        $this->queriesService->deleteFromTableByIdentifierArray('institution_tag', 'owning_organisation_id', $orgaIds, $isDryRun);
         $this->queriesService->deleteFromTableByIdentifierArray('orga_institution_tag', 'orga__o_id', $orgaIds, $isDryRun);
     }
 

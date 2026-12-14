@@ -12,14 +12,14 @@ namespace demosplan\DemosPlanCoreBundle\Repository;
 
 use DateTime;
 use DemosEurope\DemosplanAddon\Logic\ApiRequest\FluentRepository;
-use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Exception\NotYetImplementedException;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ObjectInterface;
+use Doctrine\DBAL\Exception as DBALException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Exception;
 
 /**
@@ -30,7 +30,7 @@ class FileRepository extends FluentRepository implements ArrayInterface, ObjectI
     /**
      * Hole Infos zum File.
      */
-    public function getFileInfo(string $hash, string $procedureId = null): ?File
+    public function getFile(string $hash, ?string $procedureId = null): ?File
     {
         // Der übergebene Hash ist der Ident der Datenbank
         // Die Spalte Hash bezeichnet den Namen, unter dem die Datei auf dem
@@ -62,6 +62,32 @@ class FileRepository extends FluentRepository implements ArrayInterface, ObjectI
         }
 
         return reset($fileInfos);
+    }
+
+    /**
+     * Streams the columns the storage consistency audit needs, for every row including soft deleted ones.
+     *
+     * Entities are deliberately not hydrated: the audit walks the complete table, and four scalar
+     * columns per row keep that affordable.
+     *
+     * @return iterable<array{ident: string, hash: string|null, path: string|null, deleted: bool}>
+     *
+     * @throws DBALException
+     */
+    public function getFileLocationRows(): iterable
+    {
+        $result = $this->getEntityManager()->getConnection()->executeQuery(
+            'SELECT _f_ident AS ident, _f_hash AS hash, _f_path AS path, _f_deleted AS deleted FROM _files'
+        );
+
+        while (false !== ($row = $result->fetchAssociative())) {
+            yield [
+                'ident'   => (string) $row['ident'],
+                'hash'    => null === $row['hash'] ? null : (string) $row['hash'],
+                'path'    => null === $row['path'] ? null : (string) $row['path'],
+                'deleted' => (bool) $row['deleted'],
+            ];
+        }
     }
 
     /**
@@ -111,7 +137,7 @@ class FileRepository extends FluentRepository implements ArrayInterface, ObjectI
      *
      * @param string $entityId
      *
-     * @return CoreEntity|null
+     * @return File|null
      */
     public function get($entityId)
     {
@@ -209,11 +235,7 @@ class FileRepository extends FluentRepository implements ArrayInterface, ObjectI
             $outputIdent = $this->delete($hashOrIdent);
 
             // pass on output from sub methods
-            if (in_array(false, [$outputHash, $outputIdent], true)) {
-                return false;
-            }
-
-            return true;
+            return !in_array(false, [$outputHash, $outputIdent], true);
         } catch (Exception) {
             // logging is already done in sub methods
 

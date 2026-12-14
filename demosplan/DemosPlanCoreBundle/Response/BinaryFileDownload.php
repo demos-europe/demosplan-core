@@ -10,25 +10,19 @@
 
 namespace demosplan\DemosPlanCoreBundle\Response;
 
-use Patchwork\Utf8;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\String\UnicodeString;
 
 class BinaryFileDownload extends BinaryFileResponse
 {
-    protected $deleteFileAfterSend = false;
-
-    public function __construct($filePath, $fileName)
+    public function __construct($filePath, $fileName, $deleteFileAfterSend = false)
     {
         parent::__construct($filePath, 200);
         self::trustXSendfileTypeHeader();
-        $this->deleteFileAfterSend(true);
+        $this->deleteFileAfterSend($deleteFileAfterSend);
 
-        if (class_exists(Utf8::class)) {
-            $fileNameFallback = Utf8::toAscii($fileName);
-        } else {
-            $fileNameFallback = iconv('UTF-8', 'ASCII//TRANSLIT', (string) $fileName);
-        }
+        $fileNameFallback = (new UnicodeString($fileName))->ascii()->toString();
 
         $this->setContentDisposition(
             ResponseHeaderBag::DISPOSITION_INLINE,

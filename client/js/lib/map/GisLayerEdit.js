@@ -12,6 +12,7 @@ export default () => {
     if (checked) {
       // Disable all radio-options
       const allRadioOptionsElements = Array.from(document.querySelectorAll('[name=r_type]'))
+
       allRadioOptionsElements.forEach((el) => {
         el.disabled = true
       })
@@ -20,11 +21,13 @@ export default () => {
       document.querySelector(requiredElements).disabled = false
       // Uncheck correlating options
       const allCheckedBoxElements = Array.from(document.querySelectorAll(toDisable))
+
       allCheckedBoxElements.forEach((el) => {
         el.checked = false
       })
     } else {
       const allDisabledElements = Array.from(document.querySelectorAll('[name=r_type]'))
+
       allDisabledElements.forEach((el) => {
         el.disabled = false
       })
@@ -32,6 +35,7 @@ export default () => {
   }
 
   const allDataRequiresElements = Array.from(document.querySelectorAll('[data-requires]'))
+
   allDataRequiresElements.forEach((el) => {
     // Register eventListener for scope and bPlan
     el.addEventListener('change', () => {
@@ -67,12 +71,13 @@ export default () => {
   const elementsHiddenForBaseMap = [
     {
       node: document.querySelector('input[name="r_user_toggle_visibility"]'),
-      defaultValue: true
+      defaultValue: true,
+      hideParent: true,
     },
     {
       node: document.querySelector('input[name="r_opacity"]'),
-      defaultValue: '100'
-    }
+      defaultValue: '100',
+    },
   ]
 
   // Get references to default visibility elements
@@ -87,7 +92,7 @@ export default () => {
 
   if (isBaseLayerSelected) {
     elementsHiddenForBaseMap.forEach((element) => {
-      disableNode(element.node, element.defaultValue)
+      disableNode(element.node, element.defaultValue, element.hideParent)
     })
     if (isEditMode) {
       // Show hint, don't change checkbox status
@@ -110,29 +115,58 @@ export default () => {
   // Add event listener to handle checkbox change
   Array.from(document.querySelectorAll('input[name="r_type"]')).forEach(el => el.addEventListener('change', handleUserToggle))
 
-  function createHiddenNode (node) {
-    const hiddenElement = node.cloneNode()
-    hiddenElement.setAttribute('hidden', true)
+  function createHiddenNode (node, defaultValue) {
+    const hiddenElement = document.createElement('input')
+
+    hiddenElement.setAttribute('type', 'hidden')
+    hiddenElement.setAttribute('name', node.getAttribute('name'))
     hiddenElement.setAttribute('id', `hidden_${node.getAttribute('id')}`)
+
+    // For checkboxes, only set value if checked (defaultValue is true)
+    if (node.type === 'checkbox') {
+      if (defaultValue) {
+        hiddenElement.setAttribute('value', '1')
+      }
+    } else {
+      hiddenElement.setAttribute('value', defaultValue)
+    }
 
     return hiddenElement
   }
 
-  function disableNode (node, defaultValue) {
+  function disableNode (node, defaultValue, hideParent = false) {
     if (node.type === 'checkbox') {
       node.checked = defaultValue
     } else {
       node.value = defaultValue
     }
-    document.getElementById('form').appendChild(createHiddenNode(node))
+
+    document.getElementById('form').appendChild(createHiddenNode(node, defaultValue))
     node.setAttribute('disabled', 'true')
+
+    if (hideParent) {
+      const parentLabel = node.closest('label')
+
+      if (parentLabel) {
+        parentLabel.style.display = 'none'
+      }
+    }
   }
 
-  function enableNode (node) {
+  function enableNode (node, hideParent = false) {
     node.removeAttribute('disabled')
     const hidden = document.getElementById(`hidden_${node.getAttribute('id')}`)
+
     if (hidden) {
-      document.getElementById('form').removeChild(hidden)
+      hidden.remove()
+    }
+
+    if (hideParent) {
+      const parentLabel = node.closest('label')
+
+      if (parentLabel) {
+        parentLabel.style.display = ''
+      }
     }
   }
 
@@ -141,6 +175,7 @@ export default () => {
       // Don't show hint or change checkbox if it's disabled (e.g., in visibility group)
       if (defaultVisibilityCheckbox.disabled) {
         defaultVisibilityHint.classList.add('hidden')
+
         return
       }
 
@@ -161,11 +196,11 @@ export default () => {
 
     if (isBaseLayer) {
       elementsHiddenForBaseMap.forEach((element) => {
-        disableNode(element.node, element.defaultValue)
+        disableNode(element.node, element.defaultValue, element.hideParent)
       })
     } else {
       elementsHiddenForBaseMap.forEach((element) => {
-        enableNode(element.node)
+        enableNode(element.node, element.hideParent)
       })
     }
 
@@ -185,6 +220,7 @@ export default () => {
     // Toggle defaultLayer checkbox
     const xPlanDefaultLayersVisibility = function (show) {
       const inputXplanDefaultLayers = document.querySelector('input[name="r_xplanDefaultlayers"]')
+
       if (show === false) {
         inputXplanDefaultLayers.parentNode.setAttribute('style', 'display: none')
         inputXplanDefaultLayers.checked = false

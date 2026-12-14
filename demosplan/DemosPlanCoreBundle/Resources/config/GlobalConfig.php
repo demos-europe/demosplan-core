@@ -18,24 +18,23 @@ use Exception;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Constraints\Optional;
 use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Constraints\Url;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-use function array_key_exists;
 use function explode;
 use function filter_var;
-use function in_array;
 use function ini_get;
 use function is_array;
 use function is_dir;
 use function min;
 use function realpath;
 use function strncasecmp;
-use function strpos;
 use function substr;
 use function trim;
 
@@ -43,7 +42,7 @@ use const FILTER_VALIDATE_BOOLEAN;
 
 class GlobalConfig implements GlobalConfigInterface
 {
-    private const PHASE_TRANSLATION_KEY_FIELD = 'translationKey';
+    private const CUSTOMER_PLACEHOLFER = '{customer}';
 
     /**
      * @var string
@@ -113,6 +112,8 @@ class GlobalConfig implements GlobalConfigInterface
 
     /** @var string */
     protected $emailFromDomainValidRegex;
+
+    protected string $procedureMetricsReceiver = '';
     /**
      * @var string
      */
@@ -293,33 +294,23 @@ class GlobalConfig implements GlobalConfigInterface
      */
     protected $projectShortUrlRedirectRouteLoggedin;
     /**
+     * @var string
+     */
+    protected $projectShortUrlRedirectParam;
+    /**
+     * @var string
+     */
+    protected $projectShortUrlRedirectParamLoggedin;
+    /**
      * @var bool
      */
     protected $honeypotDisabled;
     protected int $honeypotTimeout;
     /**
-     * @var array
-     */
-    protected $internalPhases;
-    /**
-     * @var array
-     */
-    protected $internalPhasesAssoc;
-
-    /**
      * @var string
      */
     protected $entrypointRouteRtedit;
 
-    // aus ServiceLayer/Resources/config
-    /**
-     * @var array
-     */
-    protected $externalPhases;
-    /**
-     * @var array
-     */
-    protected $externalPhasesAssoc;
     /**
      * @var bool
      */
@@ -541,8 +532,6 @@ class GlobalConfig implements GlobalConfigInterface
 
     /** @var array */
     protected $publicIndexRouteParameters;
-    /** @var string[] */
-    protected $proxyTrusted;
 
     /**
      * @var bool
@@ -572,7 +561,7 @@ class GlobalConfig implements GlobalConfigInterface
     public function __construct(
         ParameterBagInterface $params,
         TranslatorInterface $translator,
-        private readonly ValidatorInterface $validator
+        private readonly ValidatorInterface $validator,
     ) {
         $this->setParams($params, $translator);
     }
@@ -612,6 +601,7 @@ class GlobalConfig implements GlobalConfigInterface
         $this->emailSubjectPrefix = $parameterBag->get('email_subject_prefix');
         $this->emailUseSystemMailAsSender = $parameterBag->get('email_use_system_mail_as_sender');
         $this->emailFromDomainValidRegex = $parameterBag->get('email_from_domain_valid_regex');
+        $this->procedureMetricsReceiver = $parameterBag->get('procedure_metrics_receiver');
         $this->emailUseDataportBounceSystem = $parameterBag->get('email_use_bounce_dataport_system');
 
         // @todo this might be wrong (and is also deprecated)
@@ -675,7 +665,6 @@ class GlobalConfig implements GlobalConfigInterface
         $this->piwikSiteID = $parameterBag->get('piwik_site_id');
         // external proxy
         $this->proxyDsn = $parameterBag->get('proxy_dsn');
-        $this->proxyTrusted = $parameterBag->get('proxy_trusted');
 
         // request variable
         $this->urlScheme = trim($parameterBag->get('url_scheme'));
@@ -699,6 +688,8 @@ class GlobalConfig implements GlobalConfigInterface
         $this->contactEMail = $parameterBag->get('contact_recipient');
 
         $this->projectShortUrlRedirectRoute = $parameterBag->get('project_short_url_redirect_route');
+        $this->projectShortUrlRedirectParam = $parameterBag->get('project_short_url_redirect_param');
+        $this->projectShortUrlRedirectParamLoggedin = $parameterBag->get('project_short_url_redirect_param_loggedin');
         $this->projectShortUrlRedirectRouteLoggedin = $parameterBag->get(
             'project_short_url_redirect_route_loggedin'
         );
@@ -716,28 +707,10 @@ class GlobalConfig implements GlobalConfigInterface
         // Art des Stellungnahmeabgabeprozesses
         $this->projectSubmissionType = $parameterBag->get('project_submission_type');
 
-        // Verfahrensschritte
-        $this->internalPhases = $parameterBag->get('internalPhases');
-        $this->externalPhases = $parameterBag->get('externalPhases');
-
         // Links to other projects
         $this->projects = $parameterBag->get('projects');
         if (!is_array($this->projects)) {
             $this->projects = [];
-        }
-
-        foreach ($this->internalPhases as $index => $internalPhase) {
-            $internalPhase[self::PHASE_TRANSLATION_KEY_FIELD] = $internalPhase['name'];
-            $internalPhase['name'] = $translator->trans($internalPhase['name']);
-            $this->internalPhases[$index] = $internalPhase;
-            $this->internalPhasesAssoc[$internalPhase['key']] = $internalPhase;
-        }
-
-        foreach ($this->externalPhases as $index => $externalPhase) {
-            $externalPhase[self::PHASE_TRANSLATION_KEY_FIELD] = $externalPhase['name'];
-            $externalPhase['name'] = $translator->trans($externalPhase['name']);
-            $this->externalPhases[$index] = $externalPhase;
-            $this->externalPhasesAssoc[$externalPhase['key']] = $externalPhase;
         }
 
         // Key für MaintenanceTasks (CronJob)
@@ -818,7 +791,7 @@ class GlobalConfig implements GlobalConfigInterface
 
         $this->advancedSupport = $parameterBag->get('advanced_support');
 
-        $this->externalLinks = $this->getValidatedExternalLinks($parameterBag);
+        $this->externalLinks = $parameterBag->get('external_links');
     }
 
     /**
@@ -1027,6 +1000,11 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->emailFromDomainValidRegex;
     }
 
+    public function getProcedureMetricsReceiver(): string
+    {
+        return $this->procedureMetricsReceiver;
+    }
+
     /**
      * Get maximum Boundingbox.
      */
@@ -1208,7 +1186,7 @@ class GlobalConfig implements GlobalConfigInterface
      */
     public function getProxyHost(): string
     {
-        $parts = explode(':', $this->proxyDsn);
+        $parts = explode(':', $this->proxyDsn ?? '');
 
         return $parts[0] ?? '';
     }
@@ -1220,17 +1198,9 @@ class GlobalConfig implements GlobalConfigInterface
      */
     public function getProxyPort(): string
     {
-        $parts = explode(':', $this->proxyDsn);
+        $parts = explode(':', $this->proxyDsn ?? '');
 
         return $parts[1] ?? '';
-    }
-
-    /**
-     * @return string[]
-     */
-    public function getProxyTrusted(): array
-    {
-        return $this->proxyTrusted;
     }
 
     public function getProjectCoreVersion(): string
@@ -1253,6 +1223,16 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->projectShortUrlRedirectRouteLoggedin;
     }
 
+    public function getProjectShortUrlRedirectParam(): string
+    {
+        return $this->projectShortUrlRedirectParam;
+    }
+
+    public function getProjectShortUrlRedirectParamLoggedin(): string
+    {
+        return $this->projectShortUrlRedirectParamLoggedin;
+    }
+
     public function getGatewayRedirectURL(): string
     {
         return $this->gatewayRedirectURL;
@@ -1273,10 +1253,7 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->mapPublicExtent;
     }
 
-    /**
-     * @return mixed
-     */
-    public function getMapPublicAvailableScales()
+    public function getMapPublicAvailableScales(): string
     {
         return $this->mapPublicAvailableScales;
     }
@@ -1284,138 +1261,6 @@ class GlobalConfig implements GlobalConfigInterface
     public function getMapPublicSearchAutozoom(): string
     {
         return $this->mapPublicSearchAutozoom;
-    }
-
-    /**
-     * @param string $permissionset    "all" || "read||write"
-     * @param bool   $includePreviewed if set to true this function will include internal phases with the 'previewed' property set to 'true' regardless of the permissionset of these
-     */
-    public function getInternalPhases($permissionset = 'all', bool $includePreviewed = false): array
-    {
-        return $this->filterPhases($this->internalPhases, $permissionset, $includePreviewed);
-    }
-
-    /**
-     * Filtere nur bestimmte Permissionsets aus den Phasen.
-     *
-     * @param array  $phases
-     * @param string $permissionset    "all" || "read||write"
-     * @param bool   $includePreviewed if set to true this function will include phases with the 'previewed' property set to 'true' regardless of the permissionset of these
-     */
-    protected function filterPhases($phases, $permissionset, bool $includePreviewed = false): array
-    {
-        if ('all' === $permissionset) {
-            return $phases;
-        }
-
-        $permissionsets = explode('||', $permissionset);
-
-        return array_filter($phases, static function ($phase) use ($permissionsets, $includePreviewed) {
-            $ignorePermissionset =
-                $includePreviewed &&
-                array_key_exists('previewed', $phase) &&
-                true === $phase['previewed'];
-
-            return $ignorePermissionset || in_array($phase['permissionset'], $permissionsets, true);
-        });
-    }
-
-    /**
-     * @param string $permissionset    "all" || "read||write"
-     * @param bool   $includePreviewed if set to true this function will include external phases with the 'previewed' property set to 'true' regardless of the permissionset of these
-     */
-    public function getExternalPhases($permissionset = 'all', bool $includePreviewed = false): array
-    {
-        return $this->filterPhases($this->externalPhases, $permissionset, $includePreviewed);
-    }
-
-    /**
-     * Keys der Phasen als array.
-     *
-     * @param string $permissionset "all" || "read||write"
-     */
-    public function getInternalPhaseKeys($permissionset = 'all'): array
-    {
-        $phases = $this->filterPhases($this->internalPhases, $permissionset);
-        $keys = [];
-        foreach ($phases as $phase) {
-            $keys[] = $phase['key'];
-        }
-
-        return $keys;
-    }
-
-    /**
-     * Keys der Phasen als array.
-     *
-     * @param string $permissionset "all" || "read||write"
-     */
-    public function getExternalPhaseKeys($permissionset = 'all'): array
-    {
-        $phases = $this->filterPhases($this->externalPhases, $permissionset);
-        $keys = [];
-        foreach ($phases as $phase) {
-            $keys[] = $phase['key'];
-        }
-
-        return $keys;
-    }
-
-    /**
-     * @param string $permissionset "all" || "read||write"
-     */
-    public function getInternalPhasesAssoc($permissionset = 'all'): array
-    {
-        return $this->filterPhases($this->internalPhasesAssoc, $permissionset);
-    }
-
-    /**
-     * @param string $permissionset "all" || "read||write"
-     */
-    public function getExternalPhasesAssoc($permissionset = 'all'): array
-    {
-        return $this->filterPhases($this->externalPhasesAssoc, $permissionset);
-    }
-
-    /**
-     * Returns phase name based on key with internal phases being checked first for a match.
-     */
-    public function getPhaseNameWithPriorityInternal(string $phaseKey): string
-    {
-        return $this->getPhaseNameWithPriority($phaseKey, $this->internalPhasesAssoc, $this->externalPhasesAssoc);
-    }
-
-    /**
-     * This method returns the corresponding phase name to a given phase key. The two given arrays must be
-     * {@see $internalPhasesAssoc} and {@see $internalPhasesAssoc} with the order telling where to look for the name first.
-     * If there is no name found, the key will be returned.
-     *
-     * @param array<string, array> $higherPriorityPhasesArray
-     * @param array<string, array> $lowerPriorityPhasesArray
-     */
-    protected function getPhaseNameWithPriority(string $phaseKey, array $higherPriorityPhasesArray, array $lowerPriorityPhasesArray): string
-    {
-        $phaseName = $phaseKey;
-        // Check for name in higher priority array
-        if (array_key_exists($phaseKey, $higherPriorityPhasesArray)) {
-            $phaseName = $higherPriorityPhasesArray[$phaseKey]['name'];
-        }
-
-        // Check for name in lower priority array if no name has been found in higher priority array
-        $hasNotFoundPhaseKey = $phaseKey === $phaseName;
-        if ($hasNotFoundPhaseKey && array_key_exists($phaseKey, $lowerPriorityPhasesArray)) {
-            $phaseName = $lowerPriorityPhasesArray[$phaseKey]['name'];
-        }
-
-        return $phaseName;
-    }
-
-    /**
-     * Returns phase name based on key with external phases being checked first for a match.
-     */
-    public function getPhaseNameWithPriorityExternal(string $phaseKey): string
-    {
-        return $this->getPhaseNameWithPriority($phaseKey, $this->externalPhasesAssoc, $this->internalPhasesAssoc);
     }
 
     public function getMapPublicBaselayer(): string
@@ -1517,10 +1362,7 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->allowedMimeTypes;
     }
 
-    /**
-     * @return mixed
-     */
-    public function getProcedureEntrypointRoute()
+    public function getProcedureEntrypointRoute(): string
     {
         return $this->procedureEntrypointRoute;
     }
@@ -1734,16 +1576,6 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->mapDefaultProjection;
     }
 
-    public function getInternalPhaseTranslationKey(string $phaseKey): ?string
-    {
-        return $this->internalPhasesAssoc[$phaseKey][self::PHASE_TRANSLATION_KEY_FIELD] ?? null;
-    }
-
-    public function getExternalPhaseTranslationKey(string $phaseKey): ?string
-    {
-        return $this->externalPhasesAssoc[$phaseKey][self::PHASE_TRANSLATION_KEY_FIELD] ?? null;
-    }
-
     public function isAdvancedSupport(): bool
     {
         return $this->advancedSupport;
@@ -1754,23 +1586,57 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->externalLinks;
     }
 
+    public function addCurrentCustomerToUrl(): void
+    {
+        $externalLinks = array_map($this->addCustomerToUrl(...), $this->externalLinks);
+        $this->externalLinks = $this->getValidatedExternalLinks($externalLinks);
+    }
+
     /**
      * @return array<non-empty-string, non-empty-string>
      */
-    private function getValidatedExternalLinks(ParameterBagInterface $parameterBag): array
+    private function getValidatedExternalLinks(array $externalLinks): array
     {
-        $externalLinks = $parameterBag->get('external_links');
-        $violations = $this->validator->validate($externalLinks, [
-            new Type('array'),
-            new NotNull(),
-            new All([
-                new Type('string'),
-                new NotBlank(null, null, false),
-                new Url(),
-            ]),
-        ]);
-        if (0 !== $violations->count()) {
-            throw ViolationsException::fromConstraintViolationList($violations);
+        if ([] === $externalLinks) {
+            // Validation not needed
+            return $externalLinks;
+        }
+
+        // Validation for extended externalLinks
+        if (is_array(array_values($externalLinks)[0])) {
+            $violations = $this->validator->validate($externalLinks, [
+                new Type('array'),
+                new NotNull(),
+                new All([
+                    new Type('array'),
+                    new NotNull(),
+                    new AtLeastOneOf([
+                        new Type('string'),
+                        new NotBlank(null, null, false),
+                        new Url(),
+                    ]),
+                    new Optional([
+                        new Type('bool'),
+                        new NotBlank(null, null, false),
+                    ]),
+                ]),
+            ]);
+            if (0 !== $violations->count()) {
+                throw ViolationsException::fromConstraintViolationList($violations);
+            }
+        } else {
+            $violations = $this->validator->validate($externalLinks, [
+                new Type('array'),
+                new NotNull(),
+                new All([
+                    new Type('string'),
+                    new NotBlank(null, null, false),
+                    new Url(),
+                ]),
+            ]);
+            if (0 !== $violations->count()) {
+                throw ViolationsException::fromConstraintViolationList($violations);
+            }
         }
 
         $violations->addAll($this->validator->validate(array_keys($externalLinks), [
@@ -1784,5 +1650,16 @@ class GlobalConfig implements GlobalConfigInterface
         }
 
         return $externalLinks;
+    }
+
+    private function addCustomerToUrl(array|string $projectURLData): array|string
+    {
+        if (is_string($projectURLData)) {
+            return str_replace(self::CUSTOMER_PLACEHOLFER, $this->subdomain, $projectURLData);
+        }
+
+        $projectURLData['url'] = str_replace(self::CUSTOMER_PLACEHOLFER, $this->subdomain, $projectURLData['url']);
+
+        return $projectURLData;
     }
 }

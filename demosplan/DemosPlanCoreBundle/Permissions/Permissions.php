@@ -20,6 +20,7 @@ use DemosEurope\DemosplanAddon\Permission\PermissionInitializerInterface;
 use demosplan\DemosPlanCoreBundle\Addon\AddonRegistry;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureBehaviorDefinition;
+use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
@@ -27,6 +28,7 @@ use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedException;
 use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedGuestException;
 use demosplan\DemosPlanCoreBundle\Exception\PermissionException;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
@@ -36,8 +38,7 @@ use Exception;
 use InvalidArgumentException;
 use Monolog\Logger;
 use Psr\Log\LoggerInterface;
-use RecursiveArrayIterator;
-use RecursiveIteratorIterator;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\Security\Core\Exception\SessionUnavailableException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -48,6 +49,8 @@ use function is_array;
 /**
  * Zentrale Berechtigungssteuerung fuer Funktionen.
  */
+#[AsAlias(PermissionsInterface::class)]
+#[AsAlias(PermissionEvaluatorInterface::class)]
 class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 {
     final public const PERMISSIONS_YML = 'permissions.yml';
@@ -59,6 +62,23 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
     final public const PROCEDURE_PERMISSION_SCOPE_NONE = 'none';
     final public const PROCEDURE_PERMISSION_SCOPE_INTERNAL = 'internal';
     final public const PROCEDURE_PERMISSION_SCOPE_EXTERNAL = 'external';
+
+    /**
+     * Read permissions granted to the owner of a read-only procedure instead of the normal
+     * procedure permissions, see {@link self::readOnlyProcedurePermissions()}.
+     *
+     * Limited to what core's own procedure-owner branch grants, so every project gets the same
+     * baseline. Project-specific reference views belong in
+     * {@link self::projectReadOnlyProcedurePermissions()}. Permissions granted outside a
+     * procedure (platform/global/access_control) are deliberately absent: those stay enabled
+     * anyway, this set only replaces the procedure-scoped grants.
+     */
+    final public const READ_ONLY_PROCEDURE_PERMISSIONS = [
+        'area_admin',  // layout/nav parent of the reference views
+        'area_admin_protocol',
+        'feature_procedure_get_base_data',
+        'field_statement_memo',
+    ];
 
     /**
      * @var Procedure|null
@@ -124,7 +144,8 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         ProcedureAccessEvaluator $procedureAccessEvaluator,
         private ProcedureRepository $procedureRepository,
         private readonly ValidatorInterface $validator,
-        private readonly AccessControlService $accessControlPermission
+        private readonly AccessControlService $accessControlPermission,
+        private readonly UserAccessControlService $userAccessControlService,
     ) {
         $this->addonPermissionInitializers = $addonRegistry->getPermissionInitializers();
         $this->globalConfig = $globalConfig;
@@ -155,12 +176,30 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 
     public function loadDynamicPermissions(): void
     {
-        // In this case, permission is not core permission, then check if permission is DB in table access_control_permissions
-
+        // Load role-based permissions from access_control table
         $permissions = $this->accessControlPermission->getPermissions($this->user->getOrga(), $this->user->getCurrentCustomer(), $this->user->getRoles());
 
-        if (!empty($permissions)) {
+        if ([] !== $permissions) {
             $this->enablePermissions($permissions);
+        }
+
+        // Load user-specific permissions from user_access_control table
+        if (null !== $this->user && !$this->user->hasRole(Role::GUEST)) {
+            try {
+                $userPermissions = $this->userAccessControlService->getUserPermissions($this->user);
+
+                // User permissions take precedence - enable them directly
+                foreach ($userPermissions as $userAccessControl) {
+                    $permissionName = $userAccessControl->getPermission();
+                    if (isset($this->permissions[$permissionName])) {
+                        $this->permissions[$permissionName]->enable();
+                        $this->logger->debug("Enabled user-specific permission: {$permissionName}");
+                    }
+                }
+            } catch (Exception $e) {
+                // Log error but don't break permission loading
+                $this->logger->warning('Error loading user-specific permissions: '.$e->getMessage());
+            }
         }
     }
 
@@ -187,16 +226,12 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             'area_main_file',
             'area_main_procedures',
             'area_mydata',
-            'area_mydata_password',
             'area_participants_internal',
             'area_portal_user',
             'feature_assessmenttable_export',
-            'feature_assessmenttable_single_statement_pdf',
-            'feature_assessmenttable_use_pager',
             'feature_data_protection_text_customized_view',
             'feature_documents_category_use_file',
             'feature_documents_category_use_paragraph',
-            'feature_email_invitable_institution_additional_invitation_text',
             'feature_imprint_text_customized_view',
             'feature_institution_participation',
             'feature_json_api_get',
@@ -206,7 +241,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             'feature_map_use_drawing_tools',
             'feature_map_use_location_relation',
             'feature_original_statements_export',
-            'feature_original_statements_use_pager',
             'feature_participation_area_procedure_detail_map_use_baselayerbox',
             'feature_procedure_filter_any',
             'feature_procedure_filter_external_orga_name',
@@ -243,7 +277,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             'field_statement_meta_orga_name',
             'field_statement_meta_postal_code',
             'field_statement_meta_submit_name',
-            'field_statement_phase',
             'field_statement_priority',
             'field_statement_status',
             'field_statement_submit_type',
@@ -257,6 +290,12 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
      */
     protected function setGlobalPermissions(): void
     {
+        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::PLANNING_AGENCY_WORKER, Role::PRIVATE_PLANNING_AGENCY])) {
+            $this->enablePermissions([
+                'feature_list_restricted_external_links',
+            ]);
+        }
+
         if ($this->user->hasAnyOfRoles(
             [
                 Role::PUBLIC_AGENCY_COORDINATION,
@@ -275,7 +314,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             $this->enablePermissions([
                 'area_manage_departments',  // Abteilungen
                 'area_manage_orgadata',  // Daten der eignen Organisation verwalten
-                'area_manage_users',  // User verwalten
                 'area_mydata_organisation',  // Daten der Organisation
                 'area_organisations_view_of_customer',
                 'area_preferences',  // Einstellungen
@@ -283,14 +321,13 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'feature_json_api_delete',
                 'feature_json_api_list',
                 'feature_json_api_update',
-                'feature_orga_edit',
                 'feature_orga_edit_all_fields',
                 'feature_orga_get',
-                'feature_user_add',
-                'feature_user_delete',
-                'feature_user_edit',
-                'feature_user_get',
-                'feature_user_list',
+                'feature_orga_registration_status_edit',
+                // In contrast to the permission "area_organisations", the permission "feature_organisation_user_list"
+                // allows the display of the organisation list, but does not grant access to the "Organisation" item in the menu
+                'feature_organisation_user_list',
+                'field_organisation_customer',
                 'field_statement_recommendation',
             ]);
         }
@@ -309,7 +346,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'area_preferences',  // Einstellungen
                 'feature_admin_delete_procedure',  // Verfahren loeschen
                 'feature_admin_export_procedure',  // Verfahren exportieren
-                'feature_procedure_export_include_public_interest_bodies_member_list',
                 'feature_json_api_get', // allow get requests to generic api
             ]);
         }
@@ -321,14 +357,9 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'area_mydata_organisation',  // Daten der Organisation
                 'area_preferences',  // Einstellungen
                 'feature_admin_export_procedure',  // Verfahren exportieren
-                'feature_procedure_export_include_public_interest_bodies_member_list',
 
                 // kann empfehlungen abgeben aber nicht die Bearbeitung abschliessen
                 'field_statement_recommendation',
-            ]);
-
-            $this->disablePermissions([
-                'field_procedure_adjustments_planning_agency',  // Planungsbüro einem Verfahren zuordnen
             ]);
         }
 
@@ -353,7 +384,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'area_preferences',  // Einstellungen
                 'feature_admin_export_procedure',  // Verfahren exportieren
                 'feature_json_api_get', // allow get requests to generic api
-                'feature_procedure_export_include_public_interest_bodies_member_list',
             ]);
         }
 
@@ -371,7 +401,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'area_manage_orgadata',  // Daten der Organisation
                 'area_mydata_organisation',  // Daten der Organisation
                 'feature_admin_export_procedure',  // Verfahren exportieren
-                'feature_statements_vote_may_vote',
             ]);
         }
 
@@ -421,6 +450,9 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'area_preferences',  // Einstellungen
                 'feature_orga_edit',
                 'feature_orga_edit_all_fields',
+                // In contrast to the permission "area_organisations", the permission "feature_organisation_user_list"
+                // allows the display of the organisation list, but does not grant access to the "Organisation" item in the menu
+                'feature_organisation_user_list',
                 'feature_procedure_report_public_phase',
                 'field_data_protection_text_customized_edit_customer',
                 'field_imprint_text_customized_edit_customer',
@@ -440,14 +472,13 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
                 'area_preferences',  // Einstellungen
                 'area_statistics',  // Statistiken
                 'feature_orga_get',
+                // In contrast to the permission "area_organisations", the permission "feature_organisation_user_list"
+                // allows the display of the organisation list, but does not grant access to the "Organisation" item in the menu
+                'feature_organisation_user_list',
                 'feature_procedure_report_public_phase',
-                'feature_user_add',
-                'feature_user_delete',
-                'feature_user_edit',
-                'feature_user_get',
-                'feature_user_list',
                 'field_data_protection_text_customized_edit_customer',
                 'field_imprint_text_customized_edit_customer',
+                'field_organisation_customer',
                 'field_statement_recommendation',
             ]);
         }
@@ -536,8 +567,67 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 
     /**
      * Setze die Rechte, die ein Verfahren betreffen.
+     *
+     * Dispatches to the full or the read-only procedure permission set. Final so a read-only
+     * procedure cannot be granted write permissions by a project override; extend
+     * {@link self::setFullProcedurePermissions()} instead.
      */
-    public function setProcedurePermissions(): void
+    final public function setProcedurePermissions(): void
+    {
+        if (!$this->isReadOnlyProcedure()) {
+            $this->setFullProcedurePermissions();
+
+            return;
+        }
+
+        $this->logger->debug('Procedure is read-only');
+
+        if ($this->ownsProcedure()) {
+            $this->enablePermissions($this->readOnlyProcedurePermissions());
+
+            return;
+        }
+
+        // members keep their phase-based read set and never reach the write variant
+        $this->setProcedurePermissionsetRead();
+    }
+
+    protected function isReadOnlyProcedure(): bool
+    {
+        return $this->procedure instanceof Procedure && $this->procedure->isReadOnly();
+    }
+
+    protected function isProcedureTemplate(): bool
+    {
+        return $this->procedure instanceof Procedure && $this->procedure->getMaster();
+    }
+
+    /**
+     * Read permissions granted inside a read-only procedure, core set plus whatever a project
+     * adds in {@link self::projectReadOnlyProcedurePermissions()}.
+     *
+     * @return list<non-empty-string>
+     */
+    protected function readOnlyProcedurePermissions(): array
+    {
+        return array_values(array_unique(array_merge(
+            self::READ_ONLY_PROCEDURE_PERMISSIONS,
+            $this->projectReadOnlyProcedurePermissions()
+        )));
+    }
+
+    /**
+     * Projects may add read permissions their reference views need. Additive on purpose: a
+     * project cannot drop a core entry and thereby widen what stays writable.
+     *
+     * @return list<non-empty-string>
+     */
+    protected function projectReadOnlyProcedurePermissions(): array
+    {
+        return [];
+    }
+
+    protected function setFullProcedurePermissions(): void
     {
         // Ist Inhaberin des Verfahrens. Nur FP*-Rollen
         if ($this->ownsProcedure()) {
@@ -545,7 +635,6 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 
             $this->enablePermissions([
                 'area_admin',  // Verwalten
-                'area_admin_assessmenttable',  // Verwalten Abwaegungstabelle
                 'area_admin_dashboard',  // Übersichtsseite
                 'area_admin_map',  // Verwalten Planzeichnung
                 'area_admin_map_description',  // Verwalten Planzeichenerklärung
@@ -643,6 +732,10 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             return false;
         }
 
+        if (null === $this->procedure) {
+            return false;
+        }
+
         return $this->procedureAccessEvaluator->isOwningProcedure(
             $this->user,
             $this->procedure
@@ -722,25 +815,41 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             }
         }
 
+        // Uninvited institutions are allowed to participate in this procedure too.
+        if ($this->procedure->getSettings()->isAllowUninvitedInstitutions()) {
+            $this->logger->debug('Uninvited institutions are allowed to participate in this procedure');
+
+            return true;
+        }
+
         $invitedOrgaIds = $this->procedureRepository->getInvitedOrgaIds($this->procedure->getId());
-        // Keine Institution eingeladen
-        if (0 === count($invitedOrgaIds)) {
-            $this->logger->debug('Procedure doesn\'t have Orgas');
+        $dataInputOrganisations = $this->procedure->getDataInputOrganisations();
+        /** @var Orga $orga */
+        $dataInputOrgaIds = $dataInputOrganisations?->map(fn ($orga) => $orga->getId())->toArray() ?? [];
+
+        // Keine Institution eingeladen und keine Datenerfasser-Organisationen
+        if ([] === $invitedOrgaIds && 0 === count($dataInputOrgaIds)) {
+            $this->logger->debug('Procedure doesn\'t have Orgas or DataInput Orgas');
 
             return false;
         }
 
-        // Ist eine eingeladene Institution
-        if (!isset($this->user) || !$this->user instanceof User) {
+        // Ist eine eingeladene Institution oder Datenerfasser-Organisation
+        if (null === $this->user || !$this->user instanceof User) {
             $this->logger->debug('No User defined');
 
             return false;
         }
 
         $isInvitedInstitution = \in_array($this->user->getOrganisationId(), $invitedOrgaIds, true);
+        $isDataInputInstitution = \in_array($this->user->getOrganisationId(), $dataInputOrgaIds, true);
 
-        if ($isInvitedInstitution) {
-            $this->logger->debug('Orga is member');
+        if ($isInvitedInstitution || $isDataInputInstitution) {
+            if ($isDataInputInstitution) {
+                $this->logger->debug('Orga is data input member');
+            } else {
+                $this->logger->debug('Orga is member');
+            }
 
             return true;
         }
@@ -763,43 +872,29 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         // hole dir die Phasendefinitionen der Rolle
         switch ($scope) {
             case self::PROCEDURE_PERMISSION_SCOPE_INTERNAL:
-                $phase = $this->procedure->getPhase() ?? '';
-                $phaseConfig = $this->globalConfig->getInternalPhases();
+                $phaseDefinition = $this->procedure->getPhaseObject()->getPhaseDefinition();
                 break;
             case self::PROCEDURE_PERMISSION_SCOPE_EXTERNAL:
-                $phase = $this->procedure->getPublicParticipationPhase() ?? '';
-                $phaseConfig = $this->globalConfig->getExternalPhases();
+                $phaseDefinition = $this->procedure->getPublicParticipationPhaseObject()->getPhaseDefinition();
                 break;
             default:
                 $this->logger->debug('Permissionset: Hidden');
 
                 return self::PROCEDURE_PERMISSIONSET_HIDDEN;
         }
-        $this->logger->debug('Phase: '.$phase.' Config: '.DemosPlanTools::varExport($phaseConfig, true));
 
-        // welche Phase ist derzeit aktiv?
-        $arrIt = new RecursiveIteratorIterator(new RecursiveArrayIterator($phaseConfig));
-        foreach ($arrIt as $sub) {
-            $subArray = $arrIt->getSubIterator();
-            if ($subArray['key'] === $phase) {
-                $outputArray = \iterator_to_array($subArray);
-                $permissionset = $outputArray['permissionset'];
-                $this->logger->debug('Initial Permissionset: ', [$permissionset]);
-                // during Procedure::PARTICIPATIONSTATE_PARTICIPATE_WITH_TOKEN user may participate
-                // in read permissionset phase, when ConsultationToken is correctly provided
-                if ($this->userInvitedInProcedure && (Procedure::PARTICIPATIONSTATE_PARTICIPATE_WITH_TOKEN === ($outputArray[Procedure::PARTICIPATIONSTATE_KEY] ?? ''))) {
-                    $permissionset = self::PROCEDURE_PERMISSIONSET_WRITE;
-                }
-                // gib das Permissionset der aktiven Phase aus
-                $this->logger->debug('Active Permissionset: ', [$permissionset]);
+        $permissionset = $phaseDefinition->getPermissionSet();
+        $this->logger->debug('Initial Permissionset: ', [$permissionset]);
 
-                return $permissionset;
-            }
+        // during Procedure::PARTICIPATIONSTATE_PARTICIPATE_WITH_TOKEN user may participate
+        // in read permissionset phase, when ConsultationToken is correctly provided
+        if ($this->userInvitedInProcedure && Procedure::PARTICIPATIONSTATE_PARTICIPATE_WITH_TOKEN === $phaseDefinition->getParticipationState()) {
+            $permissionset = self::PROCEDURE_PERMISSIONSET_WRITE;
         }
 
-        $this->logger->debug('Permissionset: '.self::PROCEDURE_PERMISSIONSET_HIDDEN);
+        $this->logger->debug('Active Permissionset: ', [$permissionset]);
 
-        return self::PROCEDURE_PERMISSIONSET_HIDDEN;
+        return $permissionset;
     }
 
     /**
@@ -864,7 +959,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 
         $this->logger->debug('Permissionset scope: '.$scope);
         $hasPermissionSet = $this->getPermissionset($scope) === $permissionset;
-        $this->logger->debug('Has Permissionset: '.DemosPlanTools::varExport($hasPermissionSet, true));
+        $this->logger->debug('Has Permissionset: {hasPermissionSet}', ['hasPermissionSet' => $hasPermissionSet]);
 
         return $hasPermissionSet;
     }
@@ -952,14 +1047,14 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
      */
     public function checkPermissions($permissions): void
     {
-        if (is_array($permissions) && 0 < count($permissions)) {
+        if (is_array($permissions) && [] !== $permissions) {
             foreach ($permissions as $permissionToTest) {
                 $this->checkPermission($permissionToTest);
             }
         } else {
             // Give devs a hint that the permissions here need to be reworked
-            $this->logger->info('This area has no explicit permission specified! '
-                        .'Please provide a permission to be checked using the attribute #[DplanPermissions] or annotation @DplanPermissions.', \debug_backtrace(0, 4));
+            $this->logger->debug('This area has no explicit permission specified! '
+                        .'Please provide a permission to be checked using the attribute #[DplanPermissions].', \debug_backtrace(0, 4));
         }
     }
 
@@ -974,7 +1069,8 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             $readPermission = $this->hasPermissionsetRead();
             $owns = $this->ownsProcedure();
             $apiUserMayAccess = $this->hasPermission('feature_procedure_api_access');
-            $hasPermissionToEnter = $readPermission || $owns || $apiUserMayAccess;
+            $dataInputOrgaAccess = $this->procedureAccessEvaluator->isAllowedAsDataInputOrga($this->user, $this->procedure);
+            $hasPermissionToEnter = $readPermission || $owns || $apiUserMayAccess || $dataInputOrgaAccess;
             if (!$hasPermissionToEnter) {
                 // handle guest Exceptions differently as redirects
                 // may be different
@@ -1015,7 +1111,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 
         // addon permission, evaluating via resolver
         $resolvablePermission = $this->getAddonPermission($permissionName, $addonIdentifier);
-        if (null === $resolvablePermission) {
+        if (!$resolvablePermission instanceof ResolvablePermission) {
             throw AccessDeniedException::unknownAddonPermission($permissionName, $addonIdentifier, $this->user);
         }
         if (!$this->isResolvablePermissionEnabled($resolvablePermission)) {
@@ -1047,7 +1143,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         // addon permission, evaluating via resolver
         $resolvablePermission = $this->getAddonPermission($permissionName, $addonIdentifier);
 
-        return null !== $resolvablePermission && $this->isResolvablePermissionEnabled($resolvablePermission);
+        return $resolvablePermission instanceof ResolvablePermission && $this->isResolvablePermissionEnabled($resolvablePermission);
     }
 
     public function isPermissionKnown($permissionIdentifier): bool
@@ -1060,7 +1156,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         }
 
         // addon permission, check if it exists in the correct collection
-        return null !== $this->getAddonPermission($permissionName, $addonIdentifier);
+        return $this->getAddonPermission($permissionName, $addonIdentifier) instanceof ResolvablePermission;
     }
 
     /**
@@ -1096,7 +1192,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
     protected function evaluatePermission($permission): void
     {
         // deny permission when permissions are not defined at all
-        if (!is_array($this->permissions) || 0 === count($this->permissions)) {
+        if (!is_array($this->permissions) || [] === $this->permissions) {
             throw AccessDeniedException::missingPermissions($this->user);
         }
 
@@ -1111,10 +1207,8 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         }
 
         if ($this->permissions[$permission]->isEnabled()) {
-            if ($this->permissions[$permission]->isLoginRequired()) {
-                if (null === $this->user || !$this->user->isLoggedIn()) {
-                    throw new SessionUnavailableException('Für diese Aktion müssen Sie angemeldet sein.', 1001);
-                }
+            if ($this->permissions[$permission]->isLoginRequired() && (null === $this->user || !$this->user->isLoggedIn())) {
+                throw new SessionUnavailableException('Für diese Aktion müssen Sie angemeldet sein.', 1001);
             }
         } else {
             // handle guest Exceptions differently as redirects
@@ -1234,6 +1328,12 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
 
     protected function isResolvablePermissionEnabled(ResolvablePermission $resolvablePermission): bool
     {
+        // addon permissions are not part of the read-only procedure permission set; an opt-in
+        // would need a flag on the addon permission meta in the demosplan-addon SDK
+        if ($this->isReadOnlyProcedure()) {
+            return false;
+        }
+
         return $this->permissionResolver->isPermissionEnabled(
             $resolvablePermission,
             $this->user,

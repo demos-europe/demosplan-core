@@ -13,28 +13,26 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter;
 
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
-use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Exception\AssessmentTableZipExportException;
+use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableServiceOutput;
-use demosplan\DemosPlanCoreBundle\Logic\EditorService;
+use demosplan\DemosPlanCoreBundle\Logic\Export\DocumentWriterSelector;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
-use demosplan\DemosPlanCoreBundle\Logic\FormOptionsResolver;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
-use demosplan\DemosPlanCoreBundle\Logic\SimpleSpreadsheetService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportType;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
-use demosplan\DemosPlanCoreBundle\Tools\ServiceImporter;
 use Exception;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use Twig\Environment;
 
-class AssessmentTableZipExporter extends AssessmentTableXlsExporter
+class AssessmentTableZipExporter extends AssessmentTableFileExporterAbstract
 {
     private const ATTACHMENTS_NOT_ADDABLE = 'error.statements.zip.export.attachments.not.addable';
     private const SHEET_MISSING_IN_XLSX = 'error.statements.zip.export.incomplete.xlsx';
@@ -43,41 +41,37 @@ class AssessmentTableZipExporter extends AssessmentTableXlsExporter
         'An error occurred during the getting of Statement Attachments for Zip export. Zip export was canceled.';
     private const SHEET_MISSING_IN_XLSX_LOG = 'No worksheet in xlsx for zip export!';
     private const SHEET_MISSING_COLUMN_LOG = 'No column for references to attachment in worksheet for zip export!';
-    protected array $supportedTypes = ['zip'];
+    private array $supportedTypes = ['zip'];
 
     public function __construct(
         AssessmentHandler $assessmentHandler,
         AssessmentTableServiceOutput $assessmentTableServiceOutput,
         CurrentProcedureService $currentProcedureService,
-        EditorService $editorService,
-        Environment $twig,
-        FormOptionsResolver $formOptionsResolver,
+        DocumentWriterSelector $writerSelector,
         LoggerInterface $logger,
-        PermissionsInterface $permissions,
         RequestStack $requestStack,
-        ServiceImporter $serviceImport,
-        SimpleSpreadsheetService $simpleSpreadsheetService,
         StatementHandler $statementHandler,
         TranslatorInterface $translator,
         private readonly AssessmentTablePdfExporter $pdfExporter,
+        private readonly AssessmentTableXlsExporter $xlsExporter,
         private readonly StatementService $statementService,
-        private readonly FileService $fileService
+        private readonly FileService $fileService,
     ) {
         parent::__construct(
-            $assessmentHandler,
             $assessmentTableServiceOutput,
             $currentProcedureService,
-            $editorService,
-            $twig,
-            $formOptionsResolver,
+            $assessmentHandler,
+            $translator,
             $logger,
-            $permissions,
             $requestStack,
-            $serviceImport,
-            $simpleSpreadsheetService,
             $statementHandler,
-            $translator
+            $writerSelector
         );
+    }
+
+    public function supports(string $format): bool
+    {
+        return in_array($format, $this->supportedTypes, true);
     }
 
     /**
@@ -85,7 +79,28 @@ class AssessmentTableZipExporter extends AssessmentTableXlsExporter
      */
     public function __invoke(array $parameters): array
     {
-        $xlsxArray = parent::__invoke($parameters);
+        if (!array_key_exists('exportType', $parameters)) {
+            $this->logger->error('Export type not set in parameters for zip export.');
+            throw new AssessmentTableZipExportException('error', 'Export type not set in parameters for zip export.');
+        }
+
+        $exportType = $parameters['exportType'];
+        if ('statementsWithAttachments' === $exportType) {
+            return $this->exportStatementsAsZipWithAttachments($parameters, $exportType);
+        }
+        if ('originalStatements' === $exportType) {
+            return $this->exportOriginalStatementsAsPdfsInZip($parameters, $exportType);
+        }
+        if ('originalStatementsWithAttachments' === $exportType) {
+            return $this->exportOriginalStatementsWithAttachmentsInZip($parameters, $exportType);
+        }
+
+        throw new AssessmentTableZipExportException('error', 'Export type not set in parameters for zip export.');
+    }
+
+    private function exportStatementsAsZipWithAttachments(array $parameters, string $exportType): array
+    {
+        $xlsxArray = $this->xlsExporter->__invoke($parameters);
 
         try {
             $statementAttachments = $this->getAttachmentsOfStatements($xlsxArray['statementIds']);
@@ -102,7 +117,126 @@ class AssessmentTableZipExporter extends AssessmentTableXlsExporter
             'zipFileName' => $this->translator->trans('evaluation.assessment.table.export'),
             'xlsx'        => $xlsxArray,
             'attachments' => $statementAttachments,
+            'exportType'  => $exportType,
         ];
+    }
+
+    /**
+     * @throws MessageBagException
+     * @throws Exception
+     */
+    private function exportOriginalStatementsAsPdfsInZip(array $parameters, string $exportType): array
+    {
+        $statementIds = $this->getStatementIdsFromParameters($parameters);
+
+        $pdfs = [];
+        foreach ($statementIds as $statementId) {
+            $parameters['items'] = $statementId;
+            $parameters['statementId'] = $statementId;
+            $pdf = $this->pdfExporter->__invoke($parameters);
+            $pdf['externId'] = $this->statementService->getStatement($statementId)?->getExternId();
+            $pdfs[] = $pdf;
+        }
+
+        return [
+            'zipFileName'              => $this->translator->trans('evaluation.assessment.table.export'),
+            'originalStatementsAsPdfs' => $pdfs,
+            'exportType'               => $exportType,
+        ];
+    }
+
+    /**
+     * Export original statements with their attachments in ZIP format.
+     *
+     * Creates a folder for each original statement containing:
+     * - The original statement PDF
+     * - All attachments for that statement
+     *
+     * Folder name is based on the PDF filename that the original statement would have.
+     *
+     * @throws MessageBagException
+     * @throws Exception
+     */
+    private function exportOriginalStatementsWithAttachmentsInZip(array $parameters, string $exportType): array
+    {
+        $statementIds = $this->getStatementIdsFromParameters($parameters);
+
+        $statementsWithAttachments = [];
+
+        foreach ($statementIds as $statementId) {
+            $statement = $this->statementService->getStatement($statementId);
+
+            // Generate PDF for this original statement
+            $parameters['items'] = $statementId;
+            $parameters['statementId'] = $statementId;
+            $pdf = $this->pdfExporter->__invoke($parameters);
+
+            // Get statement details from already-fetched statement
+            $externId = $statement->getExternId() ?? '';
+
+            // Clean up PDF name (same logic as originalStatements export)
+            $pdfName = str_replace('Originalstellungnahmen', 'Originalstellungnahme', $pdf['name']);
+
+            // Folder name = externId + PDF name without extension
+            // Example: "2024-001-STN_Originalstellungnahme"
+            $folderName = $externId.pathinfo($pdfName, PATHINFO_FILENAME);
+
+            // Get ALL attachments for this original statement
+            $attachments = [];
+
+            // Get original statemnt attachement
+            $statementAttachments = $statement->getAttachments();
+            foreach ($statementAttachments as $statementAttachment) {
+                $attachments[] = $statementAttachment->getFile();
+            }
+
+            // Get additional attachements
+            $fileContainers = $this->statementService->getFileContainersForStatement($statementId);
+            foreach ($fileContainers as $fileContainer) {
+                $attachments[] = $fileContainer->getFile();
+            }
+
+            $statementsWithAttachments[] = [
+                'folderName'  => $folderName,
+                'pdf'         => [
+                    'name'    => $pdfName,  // With extension (.pdf)
+                    'content' => $pdf['content'],
+                ],
+                'attachments' => $attachments,  // Array of File objects
+            ];
+        }
+
+        return [
+            'zipFileName'               => $this->translator->trans('evaluation.assessment.table.export'),
+            'statementsWithAttachments' => $statementsWithAttachments,
+            'exportType'                => $exportType,
+        ];
+    }
+
+    /**
+     * Get statement IDs from parameters, either from direct items or by preparing output result.
+     *
+     * @return array<int, string> Array of statement IDs
+     *
+     * @throws MessageBagException
+     */
+    private function getStatementIdsFromParameters(array $parameters): array
+    {
+        if ([] === $parameters['items']) {
+            $outputResult = $this->assessmentHandler->prepareOutputResult(
+                $parameters['procedureId'],
+                $parameters['original'],
+                $parameters
+            );
+            $statementIds = [];
+            foreach ($outputResult->getStatements() as $statement) {
+                $statementIds[] = $statement['id'];
+            }
+
+            return $statementIds;
+        }
+
+        return $parameters['items'];
     }
 
     /**
@@ -118,8 +252,8 @@ class AssessmentTableZipExporter extends AssessmentTableXlsExporter
         $parameters = [
             'procedureId' => $this->currentProcedureService->getProcedure()->getId(),
             'anonymous'   => false,
-            'exportType'  => 'statementsOnly',
-            'template'    => 'portrait',
+            'exportType'  => ExportType::STATEMENTS_ONLY->value,
+            'template'    => ExportTemplate::PORTRAIT->value,
             'original'    => true,
             'viewMode'    => 'view_mode_default',
         ];
@@ -133,12 +267,11 @@ class AssessmentTableZipExporter extends AssessmentTableXlsExporter
             // set the stn attachment:
             // if present just take the given one.
             $files[$index]['originalAttachment'] = $this->getOriginalAttachment($statementId);
-            if (null === $files[$index]['originalAttachment']) {
+            if (!$files[$index]['originalAttachment'] instanceof File) {
                 // if not present yet, invoke the pdfCreator and create an original-stn-pdf to use instead
                 $parameters['statementId'] =
-                    $this->statementService->getStatement($statementId)?->getOriginal()->getId();
-                $pdfExporter = $this->pdfExporter;
-                $files[$index]['originalAttachment'] = $pdfExporter(
+                    $this->statementService->getStatement($statementId)?->getOriginalId() ?? $statementId;
+                $files[$index]['originalAttachment'] = $this->pdfExporter->__invoke(
                     $parameters
                 );
                 $files[$index]['originalAttachment']['fileHash'] = $this->fileService->createHash();
@@ -174,7 +307,7 @@ class AssessmentTableZipExporter extends AssessmentTableXlsExporter
         $spreadsheet = $xlsxWriter->getSpreadsheet();
         $sheet = $spreadsheet->getSheetByName($this->translator->trans('considerationtable'));
 
-        if (null === $sheet) {
+        if (!$sheet instanceof Worksheet) {
             $this->logger->error(self::SHEET_MISSING_IN_XLSX_LOG, [$sheet]);
             throw new AssessmentTableZipExportException('error', self::SHEET_MISSING_IN_XLSX);
         }

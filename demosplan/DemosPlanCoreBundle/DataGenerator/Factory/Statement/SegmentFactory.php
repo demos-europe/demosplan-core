@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of the package demosplan.
  *
@@ -10,55 +12,45 @@
 
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement;
 
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Workflow\PlaceFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
 use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
-use Zenstruck\Foundry\ModelFactory;
-use Zenstruck\Foundry\Proxy;
-use Zenstruck\Foundry\RepositoryProxy;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends ModelFactory<Segment>
+ * @extends PersistentObjectFactory<Segment>
  *
- * @method        Segment|Proxy                     create(array|callable $attributes = [])
- * @method static Segment|Proxy                     createOne(array $attributes = [])
- * @method static Segment|Proxy                     find(object|array|mixed $criteria)
- * @method static Segment|Proxy                     findOrCreate(array $attributes)
- * @method static Segment|Proxy                     first(string $sortedField = 'id')
- * @method static Segment|Proxy                     last(string $sortedField = 'id')
- * @method static Segment|Proxy                     random(array $attributes = [])
- * @method static Segment|Proxy                     randomOrCreate(array $attributes = [])
- * @method static SegmentRepository|RepositoryProxy repository()
- * @method static Segment[]|Proxy[]                 all()
- * @method static Segment[]|Proxy[]                 createMany(int $number, array|callable $attributes = [])
- * @method static Segment[]|Proxy[]                 createSequence(iterable|callable $sequence)
- * @method static Segment[]|Proxy[]                 findBy(array $attributes)
- * @method static Segment[]|Proxy[]                 randomRange(int $min, int $max, array $attributes = [])
- * @method static Segment[]|Proxy[]                 randomSet(int $number, array $attributes = [])
+ * @method        Segment                                                   create(array|callable $attributes = [])
+ * @method static Segment                                                   createOne(array $attributes = [])
+ * @method static Segment                                                   find(object|array|mixed $criteria)
+ * @method static Segment                                                   findOrCreate(array $attributes)
+ * @method static Segment                                                   first(string $sortedField = 'id')
+ * @method static Segment                                                   last(string $sortedField = 'id')
+ * @method static Segment                                                   random(array $attributes = [])
+ * @method static Segment                                                   randomOrCreate(array $attributes = [])
+ * @method static SegmentRepository                                         repository()
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] all()
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] createMany(int $number, array|callable $attributes = [])
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] createSequence(iterable|callable $sequence)
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] findBy(array $attributes)
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] randomRange(int $min, int $max, array $attributes = [])
+ * @method static \demosplan\DemosPlanCoreBundle\Entity\Statement\Segment[] randomSet(int $number, array $attributes = [])
  */
 final class SegmentFactory extends StatementFactory
 {
-    public function __construct()
-    {
-        parent::__construct();
-    }
-
-    protected function getDefaults(): array
-    {
-        return parent::getDefaults();
-    }
-
-    /**
-     * @see https://symfony.com/bundles/ZenstruckFoundryBundle/current/index.html#initialization
-     */
-    protected function initialize(): self
-    {
-        return $this
-            // ->afterInstantiate(function(Segment $segment): void {})
-        ;
-    }
-
-    protected static function getClass(): string
+    public static function class(): string
     {
         return Segment::class;
+    }
+
+    protected function defaults(): array|callable
+    {
+        $defaults = parent::defaults();
+
+        $defaults['orderInProcedure'] = 1;
+        $defaults['parentStatementOfSegment'] = StatementFactory::new(['procedure' => $defaults['procedure']]);
+        $defaults['place'] = PlaceFactory::new(['procedure' => $defaults['procedure']]);
+
+        return $defaults;
     }
 }

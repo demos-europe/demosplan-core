@@ -12,7 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Utilities\Json;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
@@ -36,7 +36,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class DemosPlanMasterToebController extends BaseController
@@ -46,39 +46,11 @@ class DemosPlanMasterToebController extends BaseController
     }
 
     /**
-     * Anzeige der MasterTöBliste.
-     *
-     * @DplanPermissions("area_manage_mastertoeblist")
-     *
-     * @return RedirectResponse|Response
-     *
-     * @throws \Exception
-     */
-    #[Route(name: 'DemosPlan_user_mastertoeblist', path: '/mastertoeblist')]
-    public function masterToebListAction()
-    {
-        $templateVars = [];
-
-        $results = $this->masterToebService->getMasterToebs(true);
-        $templateVars['orgas'] = $results;
-
-        $template = '@DemosPlanCore/DemosPlanUser/mastertoeblist.html.twig';
-
-        return $this->renderTemplate($template, [
-            'templateVars' => $templateVars,
-            'title'        => 'user.invitable_institution.master',
-        ]);
-    }
-
-    /**
      * Update einer Orga via ajax.
-     *
-     * @DplanPermissions("area_manage_mastertoeblist")
-     *
-     * @return Response
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_update_ajax', path: '/mastertoeblist/organisation/update', options: ['expose' => true])]
-    public function updateMasterToebListAjaxAction(Request $request)
+    #[DplanPermissions('area_manage_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/organisation/update', name: 'DemosPlan_user_mastertoeblist_update_ajax', options: ['expose' => true])]
+    public function updateMasterToebListAjax(Request $request): Response
     {
         $requestPost = $request->request;
         $updateData = [$requestPost->get('field') => $requestPost->get('value')];
@@ -96,16 +68,13 @@ class DemosPlanMasterToebController extends BaseController
     /**
      * Gibt es neue Protokolleinträge seit dem letzen Aufruf des Protokolls.
      *
-     * @DplanPermissions("area_report_mastertoeblist")
-     *
      * @param string $userId
-     *
-     * @return Response
      *
      * @throws \Exception
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_has_new_reportentry_ajax', path: '/mastertoeblist/report/hasNewReportentry/{userId}', options: ['expose' => true])]
-    public function reportMasterToebListHasNewEntryAjaxAction(ContentService $contentService, $userId)
+    #[DplanPermissions('area_report_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/report/hasNewReportentry/{userId}', name: 'DemosPlan_user_mastertoeblist_has_new_reportentry_ajax', options: ['expose' => true])]
+    public function reportMasterToebListHasNewEntryAjax(ContentService $contentService, $userId): JsonResponse
     {
         $hasNewReportEntry = false;
 
@@ -159,14 +128,13 @@ class DemosPlanMasterToebController extends BaseController
     /**
      * Anlegen einer Orga via ajax.
      *
-     * @DplanPermissions("area_manage_mastertoeblist")
-     *
      * @return Response
      *
      * @throws CustomerNotFoundException
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_add_ajax', path: '/mastertoeblist/organisation/add', options: ['expose' => true])]
-    public function addMasterToebAjaxAction(
+    #[DplanPermissions('area_manage_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/organisation/add', name: 'DemosPlan_user_mastertoeblist_add_ajax', options: ['expose' => true])]
+    public function addMasterToebAjax(
         CustomerHandler $customerHandler,
         OrgaService $orgaService,
         Request $request,
@@ -203,7 +171,7 @@ class DemosPlanMasterToebController extends BaseController
             }
 
             // return result as JSON
-            return new Response(Json::encode($response));
+            return new JsonResponse($response);
         } catch (HttpException $e) {
             // fange unterschiedliche Fehler ab
             switch ($e->getStatusCode()) {
@@ -218,19 +186,16 @@ class DemosPlanMasterToebController extends BaseController
             }
 
             // return result as JSON
-            return new Response(Json::encode($response));
+            return new JsonResponse($response);
         }
     }
 
     /**
      * Löschen einer Orga via ajax.
-     *
-     * @DplanPermissions("area_manage_mastertoeblist")
-     *
-     * @return Response
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_delete_ajax', path: '/mastertoeblist/organisation/delete', options: ['expose' => true])]
-    public function deleteMasterToebAjaxAction(Request $request)
+    #[DplanPermissions('area_manage_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/organisation/delete', name: 'DemosPlan_user_mastertoeblist_delete_ajax', options: ['expose' => true])]
+    public function deleteMasterToebAjax(Request $request): Response
     {
         $requestPost = $request->request;
         $this->masterToebService->deleteMasterToeb($requestPost->get('oId'));
@@ -247,19 +212,18 @@ class DemosPlanMasterToebController extends BaseController
     /**
      * Gebe eine Liste von geänderten Einträgen der Master-Toeb-Liste aus.
      *
-     * @DplanPermissions("area_report_mastertoeblist")
-     *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException|\Exception
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_report', path: '/mastertoeblist/report', options: ['expose' => true])]
-    public function masterToebListReportAction(
+    #[DplanPermissions('area_report_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/report', name: 'DemosPlan_user_mastertoeblist_report', options: ['expose' => true])]
+    public function masterToebListReport(
         CurrentProcedureService $currentProcedureService,
         CurrentUserService $currentUser,
         ContentService $contentService,
         PermissionsInterface $permissions,
-        TranslatorInterface $translator
+        TranslatorInterface $translator,
     ) {
         $templateVars = [];
         $templateVars['displayChangesSinceLastVisit'] = false;
@@ -301,10 +265,10 @@ class DemosPlanMasterToebController extends BaseController
             }
 
             $categoryLabels = [
-              'update' => $translator->trans('update', [], 'master-toeb-list'),
-              'delete' => $translator->trans('delete', [], 'master-toeb-list'),
-              'add'    => $translator->trans('add', [], 'master-toeb-list'),
-              'merge'  => $translator->trans('merge', [], 'master-toeb-list'),
+                'update' => $translator->trans('update', [], 'master-toeb-list'),
+                'delete' => $translator->trans('delete', [], 'master-toeb-list'),
+                'add'    => $translator->trans('add', [], 'master-toeb-list'),
+                'merge'  => $translator->trans('merge', [], 'master-toeb-list'),
             ];
 
             $reportEntries = $results;
@@ -391,7 +355,7 @@ class DemosPlanMasterToebController extends BaseController
             $procedure = $currentProcedure instanceof Procedure ? $currentProcedure->getId() : '';
         }
 
-        return $this->renderTemplate('@DemosPlanCore/DemosPlanUser/mastertoeblist_report.html.twig', [
+        return $this->render('@DemosPlanCore/DemosPlanUser/mastertoeblist_report.html.twig', [
             'procedure'    => $procedure,
             'templateVars' => $templateVars,
             'title'        => 'user.invitable_institution.master.report',
@@ -401,19 +365,17 @@ class DemosPlanMasterToebController extends BaseController
     /**
      * Exportiere die MasterTöbListe.
      *
-     * Basiert auf PHPOffice/PhpSpreadsheet, Symfonybridge von yectep/phpspreadsheet-bundle
+     * Basiert auf PHPOffice/PhpSpreadsheet
      * https://github.com/PHPOffice/PhpSpreadsheet, MIT
-     * https://github.com/yectep/phpspreadsheet-bundle, MIT
-     *
-     * @DplanPermissions("area_use_mastertoeblist")
      *
      * @return RedirectResponse|StreamedResponse
      *
      * @throws \PhpOffice\PhpSpreadsheet\Exception
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_export', path: '/mastertoeblist/export', options: ['expose' => true])]
-    public function masterToebListExportAction(
+    #[DplanPermissions('area_use_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/export', name: 'DemosPlan_user_mastertoeblist_export', options: ['expose' => true])]
+    public function masterToebListExport(
         FileResponseGeneratorStrategy $responseGenerator,
         PermissionsInterface $permissions,
         Request $request,
@@ -436,14 +398,13 @@ class DemosPlanMasterToebController extends BaseController
     /**
      * Zusammenführen von angemeldeten Organisationen mit Organisationen aus der Master-TöB-Liste.
      *
-     * @DplanPermissions("area_merge_mastertoeblist")
-     *
      * @return RedirectResponse|Response
      *
      * @throws \Exception
      */
-    #[Route(name: 'DemosPlan_user_mastertoeblist_merge', path: '/mastertoeblist/merge')]
-    public function masterToebListMergeAction(Request $request)
+    #[DplanPermissions('area_merge_mastertoeblist')]
+    #[Route(path: '/mastertoeblist/merge', name: 'DemosPlan_user_mastertoeblist_merge')]
+    public function masterToebListMerge(Request $request)
     {
         $masterToebListService = $this->masterToebService;
         $requestPost = $request->request;
@@ -452,7 +413,7 @@ class DemosPlanMasterToebController extends BaseController
             $organisationId = $requestPost->get('r_orga');
             $masterToebId = $requestPost->get('r_orga_mastertoeb');
 
-            if ((0 < strlen((string) $organisationId)) && (0 < strlen((string) $masterToebId))) {
+            if (('' !== (string) $organisationId) && ('' !== (string) $masterToebId)) {
                 try {
                     $mergeResult = $masterToebListService->mergeOrganisations($organisationId, $masterToebId);
 
@@ -479,7 +440,7 @@ class DemosPlanMasterToebController extends BaseController
         $orgasMasterToeb = $masterToebListService->getOrganisationsOfMasterToeb();
         $templateVars['orgasMasterToeb'] = $orgasMasterToeb;
 
-        return $this->renderTemplate('@DemosPlanCore/DemosPlanUser/mastertoeblist_merge.html.twig', [
+        return $this->render('@DemosPlanCore/DemosPlanUser/mastertoeblist_merge.html.twig', [
             'templateVars' => $templateVars,
             'title'        => 'user.invitable_institution.master.merge',
         ]);

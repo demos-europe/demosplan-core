@@ -8,352 +8,665 @@
 </license>
 
 <template>
-  <div :class="{ 'top-0 left-0 flex flex-col w-full h-full fixed z-fixed bg-white': isFullscreen }">
+  <div :class="{ 'top-0 left-0 flex flex-col w-full h-full fixed z-fixed bg-surface': isFullscreen }">
+    <dp-inline-notification
+      v-if="isReadOnly && !isFullscreen"
+      :message="Translator.trans('procedure.archived.hint.statements')"
+      :title="Translator.trans('procedure.archived.hint.title')"
+      class="mt-4 mb-2"
+      data-cy="listStatements:readOnlyHint"
+      type="info"
+    />
     <dp-sticky-element
-      border
+      :class="{ 'fixed top-0 left-0 w-full px-2': isFullscreen }"
       class="pt-2 pb-3"
-      :class="{ 'fixed top-0 left-0 w-full px-2': isFullscreen }">
+      border
+    >
       <div class="flex items-center justify-between mb-2">
         <div class="flex">
-          <search-modal
+          <custom-search-statements
+            ref="customSearchStatements"
             :search-in-fields="searchFields"
-            @search="(term, selectedFields) => applySearch(term, selectedFields)"
-            ref="searchModal" />
-          <dp-button
-            class="ml-2"
-            variant="outline"
-            data-cy="listStatements:searchReset"
-            :href="Routing.generate('dplan_procedure_statement_list', { procedureId: procedureId })"
-            :disabled="searchValue === ''"
-            :text="Translator.trans('search.reset')" />
+            @change-fields="updateSearchFields"
+            @reset="resetSearch"
+            @search="(term) => applySearch(term)"
+          />
         </div>
         <dp-button
-          data-cy="editorFullscreen"
           :icon="isFullscreen ? 'compress' : 'expand'"
-          icon-size="medium"
-          hide-text
-          variant="outline"
           :text="isFullscreen ? Translator.trans('editor.fullscreen.close') : Translator.trans('editor.fullscreen')"
-          @click="handleFullscreenMode()" />
+          data-cy="editorFullscreen"
+          icon-size="medium"
+          variant="outline"
+          hide-text
+          @click="handleFullscreenMode()"
+        />
       </div>
       <dp-bulk-edit-header
-        class="layout__item u-12-of-12 u-mt-0_5"
         v-if="selectedItemsCount > 0 && hasPermission('feature_statements_sync_to_procedure')"
         :selected-items-text="Translator.trans('items.selected.multi.page', { count: selectedItemsCount })"
-        @reset-selection="resetSelection">
+        class="layout__item u-12-of-12 u-mt-0_5"
+        @reset-selection="resetSelection"
+      >
         <dp-button
-          variant="outline"
+          :text="Translator.trans('procedure.share_statements.bulk.share')"
+          data-cy="statementsBulkShare"
+          variant="solid"
           @click.prevent="handleBulkShare"
-          :text="Translator.trans('procedure.share_statements.bulk.share')" />
+        />
       </dp-bulk-edit-header>
-      <dp-flyout
-        ref="flyout"
+
+      <dp-bulk-edit-header
+        v-if="selectedItemsCount > 0 && hasPermission('feature_statement_cluster')"
+        :selected-items-text="Translator.trans('statements.selected', { count: selectedItemsCount })"
+        class="w-full mt-2"
+        @reset-selection="resetSelection"
+      >
+        <dp-button
+          :text="Translator.trans('selection.group')"
+          data-cy="statementsBulkGroup"
+          @click.prevent="handleBulkGroup"
+        />
+      </dp-bulk-edit-header>
+      <statement-export-modal
+        v-if="hasPermission('feature_segments_of_statement_list_export') || hasPermission('feature_admin_assessmenttable_export_statement_generic_xlsx') || hasPermission('feature_statement_segments_export_csv')"
+        :has-permission-adjust-preamble="hasPermission('feature_adjust_preamble_export_file')"
+        :is-export-disabled="!hasStatements"
+        :procedure-id="procedureId"
+        :procedure-name="procedureName"
+        :search-fields-selected="searchFieldsSelected"
+        :search-value="searchValue"
+        :selected-sort="selectedSort"
         data-cy="listStatements:export"
-        :align="'left'">
-        <template v-slot:trigger>
-          {{ Translator.trans('export.verb') }}
-          <i
-            class="fa fa-angle-down"
-            aria-hidden="true" />
-        </template>
-        <a
-          data-cy="statementsExport:export.docx"
-          href="#"
-          @click="showHintAndDoExport('dplan_statement_segments_export')">
-          {{ Translator.trans('export.statements.docx') }}
-        </a>
-        <a
-          data-cy="statementsExport:export.zip"
-          href="#"
-          @click="showHintAndDoExport('dplan_statement_segments_export_packaged')">
-          {{ Translator.trans('export.statements.zip') }}
-        </a>
-        <a
-          v-if="hasPermission('feature_admin_assessmenttable_export_statement_generic_xlsx')"
-          :href="exportRoute('dplan_statement_xls_export')"
-          data-cy="statementsExport:export.xlsx"
-          rel="noopener">
-          {{ Translator.trans('export.statements.xlsx') }}
-        </a>
-      </dp-flyout>
+        @export="showHintAndDoExport"
+      />
+      <assign-entity-modal
+        v-if="hasPermission('feature_statement_assignment') && assignEntityModal.show"
+        :assign-action="assignStatement"
+        :authorised-users="assignableUsers"
+        :current-user-id="currentUserId"
+        :procedure-id="procedureId"
+        @assigned="handleEntityAssigned"
+      />
+      <copy-statement-modal
+        v-if="hasPermission('feature_statement_copy_to_procedure') && copyStatementModal.show"
+        :accessible-procedures="accessibleProcedures"
+        :current-user-id="currentUserId"
+        :inaccessible-procedures="inaccessibleProcedures"
+        :procedure-id="procedureId"
+      />
+      <dp-move-statement-modal
+        v-if="hasPermission('feature_statement_move_to_procedure') && moveStatementModal.show"
+        :accessible-procedures="accessibleProcedures"
+        :current-user-id="currentUserId"
+        :inaccessible-procedures="inaccessibleProcedures"
+        :procedure-id="procedureId"
+        @statement:move-to-procedure="handleMoveToProcedure"
+      />
       <div
         v-if="items.length > 0"
-        class="flex mt-2">
+        class="flex mt-2"
+      >
         <dp-pager
           v-if="pagination.currentPage"
+          :key="`pager1_${pagination.currentPage}_${pagination.count}`"
           :class="{ 'invisible': isLoading }"
           :current-page="pagination.currentPage"
-          :total-pages="pagination.totalPages"
-          :total-items="pagination.total"
-          :per-page="pagination.perPage"
           :limits="pagination.limits"
+          :per-page="pagination.perPage"
+          :total-items="pagination.total"
+          :total-pages="pagination.totalPages"
           @page-change="getItemsByPage"
           @size-change="handleSizeChange"
-          :key="`pager1_${pagination.currentPage}_${pagination.count}`" />
+        />
         <div class="ml-auto flex items-center space-inline-xs">
-          <label class="u-mb-0">
+          <label
+            class="u-mb-0"
+            for="applySortSelection"
+          >
             {{ Translator.trans('sorting') }}
           </label>
           <dp-select
+            id="applySortSelection"
             :options="sortOptions"
             :selected="selectedSort"
-            @select="applySort" />
+            @select="applySort"
+          />
         </div>
+        <dp-column-selector
+          v-if="customFieldsReady || customFieldsFailed"
+          :key="columnSelectorKey"
+          :initial-selection="currentSelection"
+          :local-storage-key="storageKeyColumns"
+          :selectable-columns="selectableColumns"
+          :use-local-storage="customFieldsReady"
+          appearance="subtle"
+          class="ml-2"
+          data-cy="statementList:selectableColumns"
+          has-reset-option
+          has-select-all-option
+          @reset="resetColumnSelection"
+          @selection-changed="setCurrentSelection"
+        />
       </div>
     </dp-sticky-element>
 
+    <!-- Version History Slidebar -->
+    <dp-slidebar
+      :open="isSlidebarOpen"
+      @close="setIsOpen(false)"
+    >
+      <version-history
+        :entity-id="versionHistoryEntity?.id"
+        :entity-type="versionHistoryEntity?.type"
+        :extern-id="versionHistoryEntity?.externId"
+        :procedure-id="procedureId"
+        :reload-key="versionHistoryReloadKey"
+      />
+    </dp-slidebar>
+
     <dp-loading
+      v-if="isLoading"
       class="u-mt"
-      v-if="isLoading" />
+    />
 
     <template v-else>
-      <dp-data-table
-        v-if="items.length > 0"
-        data-cy="listStatements"
-        :class="{ 'px-2 overflow-y-scroll grow': isFullscreen }"
-        has-flyout
-        :is-selectable="isSourceAndCoupledProcedure"
-        :header-fields="headerFields"
-        is-expandable
-        :items="items"
-        lock-checkbox-by="synchronized"
-        :multi-page-all-selected="allSelectedVisually"
-        :multi-page-selection-items-total="allItemsCount"
-        :multi-page-selection-items-toggled="toggledItems.length"
-        :should-be-selected-items="currentlySelectedItems"
-        track-by="id"
-        :translations="{ lockedForSelection: Translator.trans('item.lockedForSelection.sharedStatement') }"
-        @select-all="handleSelectAll"
-        @items-toggled="handleToggleItem">
-        <template v-slot:externId="{ assignee, externId, id: statementId, synchronized }">
-          <span
-            class="weight--bold"
-            v-text="externId" />
-          <dp-claim
-            v-if="!synchronized"
-            entity-type="statement"
-            :assigned-id="assignee.id || ''"
-            :assigned-name="assignee.name || ''"
-            :assigned-organisation="assignee.orgaName || ''"
-            :current-user-id="currentUserId"
-            :is-loading="claimLoadingIds.indexOf(statementId) >= 0"
-            @click="toggleClaimStatement(assignee.id, statementId)" />
-        </template>
-        <template
-          v-slot:meta="{
-            authorName,
-            isSubmittedByCitizen,
-            initialOrganisationName,
-            submitDate,
-            submitName
-          }">
-          <ul class="o-list max-w-12">
-            <li
-              v-if="authorName !== '' || submitName !== ''"
-              class="o-list__item o-hellip--nowrap">
-              {{ authorName ? authorName : (submitName ? submitName : Translator.trans('citizen')) }}
-            </li>
-            <li
-              v-if="initialOrganisationName !== '' && !isSubmittedByCitizen"
-              class="o-list__item o-hellip--nowrap">
-              {{ initialOrganisationName }}
-            </li>
-            <li class="o-list__item o-hellip--nowrap">
-              {{ date(submitDate) }}
-            </li>
-          </ul>
-        </template>
-        <template v-slot:internId="{ internId }">
-          <div class="o-hellip__wrapper">
-            <div
-              v-tooltip="internId"
-              class="o-hellip--nowrap text-right"
-              v-text="internId" />
-          </div>
-        </template>
-        <template v-slot:text="{ text }">
-          <div
-            class="line-clamp-3 c-styled-html"
-            v-cleanhtml="text" />
-        </template>
-        <template v-slot:flyout="{ assignee, id, originalPdf, segmentsCount, synchronized }">
-          <dp-flyout data-cy="listStatements:statementActionsMenu">
-            <button
-              v-if="hasPermission('area_statement_segmentation')"
-              data-cy="listStatements:statementSplit"
-              :class="`${(segmentsCount > 0 && segmentsCount !== '-') ? 'is-disabled' : '' } btn--blank o-link--default`"
-              :disabled="segmentsCount > 0 && segmentsCount !== '-'"
-              @click.prevent="handleStatementSegmentation(id, assignee, segmentsCount)"
-              rel="noopener">
-              {{ Translator.trans('split') }}
-            </button>
-            <a
-              data-cy="listStatements:statementDetailsAndRecommendation"
-              :href="Routing.generate('dplan_statement_segments_list', { statementId: id, procedureId: procedureId })"
-              rel="noopener">
-              {{ Translator.trans('statement.details_and_recommendation') }}
-            </a>
-            <a
-              v-if="hasPermission('feature_read_source_statement_via_api')"
-              data-cy="listStatements:originalPDF"
-              :class="{'is-disabled': originalPdf === null}"
-              :href="Routing.generate('core_file_procedure', { hash: originalPdf, procedureId: procedureId })"
-              rel="noreferrer noopener"
-              target="_blank">
-              {{ Translator.trans('original.pdf') }}
-            </a>
-            <button
-              data-cy="listStatements:statementDelete"
-              :class="`${ !synchronized || assignee.id === currentUserId ? 'hover:underline--hover' : 'is-disabled' } btn--blank o-link--default`"
-              :disabled="synchronized || assignee.id !== currentUserId"
-              type="button"
-              @click="triggerStatementDeletion(id)">
-              {{ Translator.trans('delete') }}
-            </button>
-          </dp-flyout>
-        </template>
-        <template v-slot:expandedContent="{ text, fullText, id }">
-          <!-- Statement meta data -->
-          <statement-meta-data
-            class="u-pt-0_5"
-            :statement="statementsObject[id]"
-            :submit-type-options="submitTypeOptions">
+      <template v-if="items.length > 0">
+        <div
+          id="statementsListScrollContainer"
+          ref="scrollContainer"
+          class="overflow-x-auto scrollbar-none isolate"
+        >
+          <dp-data-table
+            ref="dataTable"
+            :key="columnSelectorKey"
+            :class="{ 'px-2': isFullscreen, 'scrollbar-none': !isFullscreen }"
+            :column-storage-key="storageKeyColumns"
+            :header-fields="headerFields"
+            :is-selectable="(isSourceAndCoupledProcedure && hasPermission('feature_statements_sync_to_procedure')) || hasPermission('feature_statement_cluster')"
+            :items="items"
+            :multi-page-all-selected="allSelectedVisually"
+            :multi-page-selection-items-toggled="toggledItems.length"
+            :multi-page-selection-items-total="allItemsCount"
+            :should-be-selected-items="currentlySelectedItems"
+            :translations="{ lockedForSelection: Translator.trans('item.lockedForSelection') }"
+            class="min-h-12"
+            column-width-storage-key="statementsListColumnWidths"
+            data-cy="listStatements"
+            density="spacious"
+            lock-checkbox-by="lockedForSelection"
+            lock-message-by="lockedForSelectionMessage"
+            track-by="id"
+            has-borders
+            has-flyout
+            has-sticky-columns-when-expanded
+            has-sticky-header
+            is-columns-draggable
+            is-expandable
+            is-resizable
+            @items-toggled="handleToggleItem"
+            @select-all="handleSelectAll"
+          >
+            <template v-slot:externId="{ assignee = {}, externId, id: statementId, isCluster, isPlaceholder, synchronized }">
+              <dp-icon
+                v-if="isCluster"
+                class="mr-1 text-interactive"
+                icon="folders"
+                weight="fill"
+              />
+              <span
+                class="weight--bold"
+                v-text="externId"
+              />
+              <dp-claim
+                v-if="!synchronized && !isPlaceholder && hasPermission('feature_statement_claim')"
+                :assigned-id="assignee.id || ''"
+                :assigned-name="assignee.name || ''"
+                :assigned-organisation="assignee.orgaName || ''"
+                :current-user-id="currentUserId"
+                :is-loading="claimLoadingIds.indexOf(statementId) >= 0"
+                entity-type="statement"
+                @click="toggleClaimStatement(assignee.id, statementId)"
+              />
+            </template>
             <template
-              v-slot:default="{
+              v-slot:meta="{
                 authorName,
-                formattedAuthoredDate,
-                formattedSubmitDate,
                 isSubmittedByCitizen,
-                initialOrganisationDepartmentName,
                 initialOrganisationName,
-                internId,
-                memo,
-                submitName,
-                submitType,
-                location
-              }">
-              <div class="layout">
-                <dl class="description-list-inline layout__item u-1-of-2">
-                  <dt>{{ Translator.trans('submitter') }}:</dt>
-                  <dd>{{ authorName ? authorName : submitName }}</dd>
-                  <template
-                    v-if="!isSubmittedByCitizen">
-                    <dt>{{ Translator.trans('organisation') }}:</dt>
-                    <dd>{{ initialOrganisationName }}</dd>
-                    <dt>{{ Translator.trans('department') }}:</dt>
-                    <dd>{{ initialOrganisationDepartmentName }}</dd>
-                  </template>
-                  <dt>{{ Translator.trans('address') }}:</dt>
-                  <dd>{{ location }}</dd>
-                  <template v-if="hasPermission('field_statement_memo')">
-                    <dt>{{ Translator.trans('memo') }}:</dt>
-                    <dd>{{ memo }}</dd>
-                  </template>
-                </dl><!--
-
-             --><dl class="description-list-inline layout__item u-1-of-2">
-                  <dt>{{ Translator.trans('internId') }}:</dt>
-                  <dd>{{ internId }}</dd>
-                  <dt>{{ Translator.trans('statement.date.authored') }}:</dt>
-                  <dd>{{ formattedAuthoredDate }}</dd>
-                  <dt>{{ Translator.trans('statement.date.submitted') }}:</dt>
-                  <dd>{{ formattedSubmitDate }}</dd>
-                  <dt class="whitespace-nowrap">
-                    {{ Translator.trans('submit.type') }}:
-                  </dt>
-                  <dd>{{ submitType }}</dd>
-                </dl>
+                isPlaceholder,
+                submitDate,
+                submitName
+              }"
+            >
+              <ul
+                v-if="!isPlaceholder"
+                class="o-list max-w-12"
+              >
+                <li
+                  v-if="authorName !== '' || submitName !== ''"
+                  class="o-list__item o-hellip--nowrap"
+                >
+                  {{ authorName ? authorName : (submitName ? submitName : Translator.trans('citizen')) }}
+                </li>
+                <li
+                  v-if="initialOrganisationName !== '' && !isSubmittedByCitizen"
+                  class="o-list__item o-hellip--nowrap"
+                >
+                  {{ initialOrganisationName }}
+                </li>
+                <li class="o-list__item o-hellip--nowrap">
+                  {{ date(submitDate) }}
+                </li>
+              </ul>
+            </template>
+            <template v-slot:status="{ isPlaceholder, status }">
+              <status-badge
+                v-if="!isPlaceholder"
+                :status="status"
+                class="mt-0.5"
+              />
+            </template>
+            <template v-slot:internId="{ internId }">
+              <div class="o-hellip__wrapper">
+                <div
+                  v-tooltip="internId"
+                  class="o-hellip--nowrap text-right"
+                  v-text="internId"
+                />
               </div>
             </template>
-          </statement-meta-data>
+            <template v-slot:text="{ isPlaceholder, movedStatementId, movedToProcedureId, movedToProcedureName, text }">
+              <p v-if="isPlaceholder">
+                {{ Translator.trans('movedTo') }}:
+                <a
+                  v-if="isMovedToAccessibleProcedure(movedToProcedureId)"
+                  :href="Routing.generate('dplan_statement_segments_list', { statementId: movedStatementId, procedureId: movedToProcedureId })"
+                >
+                  {{ movedToProcedureName }}
+                </a>
+                <template v-else>
+                  {{ movedToProcedureName }} ({{ Translator.trans('inaccessible') }})
+                </template>
+              </p>
+              <div
+                v-else
+                v-cleanhtml="renderStatementText(text)"
+                class="line-clamp-3 c-styled-html"
+              />
+            </template>
+            <template v-slot:flyout="{ assignee, externId, id, isCluster, isPlaceholder, movedStatementId, movedToProcedureId, originalId, originalPdf, segmentsCount, synchronized }">
+              <dp-flyout
+                v-if="isPlaceholder && isMovedToAccessibleProcedure(movedToProcedureId)"
+                data-cy="listStatements:placeholderActionsMenu"
+              >
+                <a
+                  :href="Routing.generate('dplan_statement_segments_list', { statementId: movedStatementId, procedureId: movedToProcedureId })"
+                  class="block leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:movedStatementLink"
+                  rel="noopener"
+                >
+                  {{ Translator.trans('statement.moved.link') }}
+                </a>
+              </dp-flyout>
+              <dp-flyout
+                v-else-if="!isPlaceholder"
+                data-cy="listStatements:statementActionsMenu"
+              >
+                <button
+                  v-if="hasPermission('feature_segmentation_start')"
+                  :class="{
+                    'is-disabled': segmentsCount > 0 && segmentsCount !== '-',
+                    'hover:underline active:underline': segmentsCount <= 0 || segmentsCount === '-' }"
+                  :disabled="segmentsCount > 0 && segmentsCount !== '-'"
+                  class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:statementSplit"
+                  rel="noopener"
+                  @click.prevent="handleStatementSegmentation(id, assignee, segmentsCount)"
+                >
+                  {{ Translator.trans('split') }}
+                </button>
+                <a
+                  :href="Routing.generate('dplan_statement_segments_list', { statementId: id, procedureId: procedureId })"
+                  class="block leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:statementDetailsAndRecommendation"
+                  rel="noopener"
+                  @click="storeNavigationContextInLocalStorage"
+                >
+                  {{ Translator.trans('statement.details_and_recommendation') }}
+                </a>
+                <button
+                  v-if="hasPermission('feature_statement_content_changes_view')"
+                  class="block btn--blank o-link--default leading-[2] whitespace-nowrap hover:underline active:underline"
+                  data-cy="listStatements:statementVersionHistory"
+                  type="button"
+                  @click="showHistory({ externId, id, type: 'statement' })"
+                >
+                  {{ Translator.trans('history') }}
+                </button>
+                <button
+                  v-if="hasPermission('feature_statement_assignment')"
+                  :class="{
+                    'is-disabled': synchronized,
+                    'hover:underline active:underline': !synchronized }"
+                  :disabled="synchronized"
+                  class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:statementAssign"
+                  type="button"
+                  @click="toggleAssignEntityModal(id, assignee.id)"
+                >
+                  {{ Translator.trans('assignment.generic.assign.to.other') }}
+                </button>
+                <a
+                  v-if="hasPermission('feature_read_source_statement_via_api') && hasPermission('area_admin_import')"
+                  :class="{'is-disabled': !originalPdf}"
+                  :href="Routing.generate('core_file_procedure', { hash: originalPdf, procedureId: procedureId })"
+                  class="block leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:originalPDF"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                >
+                  {{ Translator.trans('original.pdf') }}
+                </a>
+                <a
+                  v-if="hasPermission('area_admin_original_statement_list')"
+                  :class="{'is-disabled': !originalId}"
+                  :href="Routing.generate('dplan_procedure_original_statement_list', { procedureId: procedureId })"
+                  class="block leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:originalStatement"
+                  rel="noreferrer noopener"
+                >
+                  {{ Translator.trans('statement.original') }}
+                </a>
+                <span
+                  v-if="hasPermission('feature_statement_copy_to_procedure')"
+                  v-tooltip="isCluster || (segmentsCount > 0 && segmentsCount !== '-') ? Translator.trans('statement.copy.disabled.segmented') : ''"
+                  class="block"
+                >
+                  <button
+                    :class="{
+                      'is-disabled': isCluster || (segmentsCount > 0 && segmentsCount !== '-'),
+                      'hover:underline active:underline': !isCluster && (segmentsCount <= 0 || segmentsCount === '-') }"
+                    :disabled="isCluster || (segmentsCount > 0 && segmentsCount !== '-')"
+                    class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
+                    data-cy="listStatements:statementCopy"
+                    type="button"
+                    @click="openCopyStatementModal(id)"
+                  >
+                    {{ Translator.trans('copy.to.procedure') }}
+                  </button>
+                </span>
+                <span
+                  v-if="hasPermission('feature_statement_move_to_procedure')"
+                  v-tooltip="isCluster || (segmentsCount > 0 && segmentsCount !== '-') ? Translator.trans('statement.move.disabled.segmented') : ''"
+                  class="block"
+                >
+                  <button
+                    :class="{
+                      'is-disabled': isCluster || (segmentsCount > 0 && segmentsCount !== '-'),
+                      'hover:underline active:underline': !isCluster && (segmentsCount <= 0 || segmentsCount === '-') }"
+                    :disabled="isCluster || (segmentsCount > 0 && segmentsCount !== '-')"
+                    class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
+                    data-cy="listStatements:statementMove"
+                    type="button"
+                    @click="openMoveStatementModal(id)"
+                  >
+                    {{ Translator.trans('move.to.procedure') }}
+                  </button>
+                </span>
+                <button
+                  v-if="hasPermission('feature_statement_delete')"
+                  :class="{
+                    'is-disabled': synchronized || assignee.id !== currentUserId,
+                    'hover:underline active:underline': !(synchronized || assignee.id !== currentUserId) }"
+                  :disabled="synchronized || assignee.id !== currentUserId"
+                  class="btn--blank o-link--default block leading-[2] whitespace-nowrap"
+                  data-cy="listStatements:statementDelete"
+                  type="button"
+                  @click="triggerStatementDeletion(id)"
+                >
+                  {{ Translator.trans('delete') }}
+                </button>
+              </dp-flyout>
+            </template>
+            <template v-slot:customFieldsCollection="{ customFields, externId }">
+              <statement-custom-field-chips
+                :custom-fields="customFields"
+                :definitions="customFieldDefinitions"
+                :extern-id="externId"
+              />
+            </template>
+            <template
+              v-for="customField in selectedSeparateCustomFields"
+              :key="customField.field"
+              v-slot:[customField.field]="{ customFields }"
+            >
+              <div class="flex flex-wrap gap-1">
+                <dp-badge
+                  v-for="label in getCustomFieldLabels(customFields, customField.definition)"
+                  :key="label"
+                  :text="label"
+                  color="default"
+                  size="small"
+                />
+              </div>
+            </template>
+            <template v-slot:expandedContent="{ id }">
+              <!-- Statement meta data -->
+              <statement-meta-data
+                :statement="statementsObject[id]"
+                :submit-type-options="submitTypeOptions"
+                class="u-pt-0_5"
+              >
+                <template
+                  v-slot:default="{
+                    authorName,
+                    formattedAuthoredDate,
+                    formattedSubmitDate,
+                    isSubmittedByCitizen,
+                    initialOrganisationDepartmentName,
+                    initialOrganisationName,
+                    internId,
+                    memo,
+                    submitName,
+                    submitType,
+                    location
+                  }"
+                >
+                  <div class="layout">
+                    <dl class="description-list-inline layout__item u-1-of-2">
+                      <dt>{{ Translator.trans('submitter') }}:</dt>
+                      <dd>{{ authorName ? authorName : submitName }}</dd>
+                      <template
+                        v-if="!isSubmittedByCitizen"
+                      >
+                        <dt>{{ Translator.trans('organisation') }}:</dt>
+                        <dd>{{ initialOrganisationName }}</dd>
+                        <dt>{{ Translator.trans('department') }}:</dt>
+                        <dd>{{ initialOrganisationDepartmentName }}</dd>
+                      </template>
+                      <dt>{{ Translator.trans('address') }}:</dt>
+                      <dd>{{ location }}</dd>
+                      <template v-if="hasPermission('field_statement_memo')">
+                        <dt>{{ Translator.trans('memo') }}:</dt>
+                        <dd>{{ memo }}</dd>
+                      </template>
+                    </dl><!--
 
-          <!-- Statement text -->
-          <div class="u-pt-0_5 c-styled-html">
-            <strong>{{ Translator.trans('statement.text.short') }}:</strong>
-            <template v-if="typeof fullText === 'undefined'">
-              <div v-cleanhtml="text" />
-              <a
-                v-if="statementsObject[id].attributes.textIsTruncated"
-                class="show-more cursor-pointer"
-                @click.prevent.stop="() => getStatementsFullText(id)"
-                rel="noopener">
-                {{ Translator.trans('show.more') }}
-              </a>
+                 --><dl class="description-list-inline layout__item u-1-of-2">
+                      <dt>{{ Translator.trans('internId') }}:</dt>
+                      <dd>{{ internId }}</dd>
+                      <dt>{{ Translator.trans('statement.date.authored') }}:</dt>
+                      <dd>{{ formattedAuthoredDate }}</dd>
+                      <dt>{{ Translator.trans('statement.date.submitted') }}:</dt>
+                      <dd>{{ formattedSubmitDate }}</dd>
+                      <dt class="whitespace-nowrap">
+                        {{ Translator.trans('submit.type') }}:
+                      </dt>
+                      <dd>{{ submitType }}</dd>
+                      <dt>{{ Translator.trans('statement.associated.group') }}:</dt>
+                      <dd v-if="statementsObject[id].attributes.isCluster">
+                        {{ statementsObject[id].attributes.name }}
+                        <span
+                          v-if="groupMemberCounts[id] != null"
+                          class="block color--grey"
+                        >
+                          {{ Translator.trans('statements.count.parenthesized', { count: groupMemberCounts[id] }) }}
+                        </span>
+                      </dd>
+                      <dd v-else>
+                        -
+                      </dd>
+                      <template v-if="hasPermission('field_procedure_elements')">
+                        <dt>{{ Translator.trans('plandocument') }}:</dt>
+                        <dd>{{ planningDocumentLabel(statementsObject[id]) }}</dd>
+                      </template>
+                    </dl>
+                  </div>
+                </template>
+              </statement-meta-data>
+
+              <!-- Statement text -->
+              <div class="u-pt-0_5 c-styled-html">
+                <strong>{{ Translator.trans('statement.text.short') }}:</strong>
+                <p v-cleanhtml="displayedText(id)" />
+                <a
+                  v-if="statementsObject[id].attributes.textIsTruncated"
+                  :class="{ 'show-more': !statementsObject[id].attributes.isFulltextDisplayed }"
+                  class="cursor-pointer"
+                  rel="noopener"
+                  @click.prevent="handleFullTextAction(id)"
+                >
+                  {{ toggleFullTextLabel(id) }}
+                </a>
+              </div>
             </template>
-            <template v-else>
-              <div v-cleanhtml="statementsObject[id].attributes.isFulltextDisplayed ? fullText : text" />
-              <a
-                class="cursor-pointer"
-                @click="() => toggleFulltext(id)"
-                rel="noopener">
-                {{ Translator.trans(statementsObject[id].attributes.isFulltextDisplayed ? 'show.less' : 'show.more') }}
-              </a>
-            </template>
-          </div>
-        </template>
-      </dp-data-table>
+          </dp-data-table>
+        </div>
+        <dp-table-scrollbar
+          v-show="scrollbarVisible"
+          ref="scrollBar"
+          :is-fullscreen="isFullscreen"
+          :scroll-percent="scrollPercent"
+          :thumb-style="thumbStyle"
+          controls="statementsListScrollContainer"
+          @thumb-mousedown="onThumbMousedown"
+        />
+      </template>
 
       <dp-inline-notification
         v-else
         :class="{ 'mx-2': isFullscreen }"
-        :message="Translator.trans((this.searchValue === '' ? 'statements.none' : 'search.no.results'), {searchterm: this.searchValue})"
-        type="info" />
+        :message="Translator.trans((searchValue === '' ? 'statements.none' : 'search.no.results'), {searchterm: searchValue})"
+        type="info"
+      />
     </template>
   </div>
 </template>
 
 <script>
 import {
-  checkResponse,
   CleanHtml,
   dpApi,
+  DpBadge,
   DpBulkEditHeader,
   DpButton,
+  DpColumnSelector,
   DpDataTable,
   DpFlyout,
+  DpIcon,
   DpInlineNotification,
   DpLoading,
   DpPager,
   dpRpc,
   DpSelect,
+  DpSlidebar,
   DpStickyElement,
+  DpTableScrollbar,
   formatDate,
-  tableSelectAllItems
+  hasOwnProp,
+  sessionStorageMixin,
+  tableSelectAllItems,
 } from '@demos-europe/demosplan-ui'
-import { mapActions, mapMutations, mapState } from 'vuex'
-import DpClaim from '@DpJs/components/statement/DpClaim'
+import { inlineImageAnchors, stripInlineImageAnchors } from '@DpJs/lib/shared/inlineImageAnchors'
+import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
+import AssignEntityModal from '@DpJs/components/statement/assessmentTable/AssignEntityModal.vue'
+import CustomSearchStatements from './CustomSearchStatements.vue'
+import { defineAsyncComponent } from 'vue'
+import DpClaim from '@DpJs/components/statement/DpClaim.vue'
+import lscache from 'lscache'
 import paginationMixin from '@DpJs/components/shared/mixins/paginationMixin'
-import SearchModal from '@DpJs/components/statement/assessmentTable/SearchModal/SearchModal'
-import StatementMetaData from '@DpJs/components/statement/StatementMetaData'
+import { pollExportJob } from '@DpJs/lib/shared/persistentExportPoll'
+import { resolveCustomFieldLabels } from '@DpJs/lib/shared/resolveCustomFieldLabels'
+import StatementCustomFieldChips from './StatementCustomFieldChips.vue'
+import StatementExportModal from '@DpJs/components/statement/statementExportModal/StatementExportModal.vue'
+import StatementMetaData from '@DpJs/components/statement/StatementMetaData.vue'
+import StatusBadge from '@DpJs/components/procedure/Shared/StatusBadge.vue'
+import tableScrollbarMixin from '@DpJs/components/shared/mixins/tableScrollbarMixin'
+import { useCustomFields } from '@DpJs/composables/useCustomFields'
+import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.vue'
+
+// The initial width of a column is also its minimum width
+const createHeaderField = (field, label, width, options = {}) => ({
+  field,
+  label,
+  colWidth: `${width}px`,
+  initialMinWidth: width,
+  ...options,
+})
 
 export default {
   name: 'ListStatements',
 
   components: {
+    AssignEntityModal,
+    CopyStatementModal: defineAsyncComponent(() => import(/* webpackChunkName: "copy-statement-modal" */ '@DpJs/components/statement/assessmentTable/CopyStatementModal.vue')),
+    CustomSearchStatements,
+    DpBadge,
     DpBulkEditHeader,
     DpButton,
     DpClaim,
+    DpColumnSelector,
     DpDataTable,
     DpFlyout,
+    DpIcon,
     DpInlineNotification,
     DpLoading,
     DpPager,
     DpSelect,
+    DpSlidebar,
     DpStickyElement,
-    SearchModal,
-    StatementMetaData
+    DpTableScrollbar,
+    DpMoveStatementModal: defineAsyncComponent(() => import(/* webpackChunkName: "dp-move-statement-modal" */ '@DpJs/components/statement/assessmentTable/DpMoveStatementModal.vue')),
+    StatementCustomFieldChips,
+    StatementExportModal,
+    StatementMetaData,
+    StatusBadge,
+    VersionHistory,
   },
 
   directives: {
-    cleanhtml: CleanHtml
+    cleanhtml: CleanHtml,
   },
 
-  mixins: [paginationMixin, tableSelectAllItems],
+  mixins: [paginationMixin, sessionStorageMixin, tableScrollbarMixin, tableSelectAllItems],
 
   props: {
+    accessibleProcedures: {
+      type: Object,
+      required: false,
+      default: () => ({}),
+    },
+
     currentUserId: {
       type: String,
-      required: true
+      required: true,
+    },
+
+    inaccessibleProcedures: {
+      type: Object,
+      required: false,
+      default: () => ({}),
     },
 
     /**
@@ -363,37 +676,71 @@ export default {
     isSourceAndCoupledProcedure: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
+    },
+
+    isReadOnly: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
 
     procedureId: {
       required: true,
-      type: String
+      type: String,
+    },
+
+    procedureName: {
+      required: false,
+      type: String,
+      default: '',
     },
 
     submitTypeOptions: {
       type: Array,
       required: false,
-      default: () => []
-    }
+      default: () => [],
+    },
   },
 
   data () {
+    const defaultColumnSelection = [
+      'status',
+      'meta',
+      'segmentsCount',
+    ]
+
     return {
       claimLoadingIds: [],
+      columnSelectorKey: 0,
+      // Prefilled so the column selector starts with the defaults when localStorage is empty
+      currentSelection: [...defaultColumnSelection],
+      customFieldDefinitions: [],
+      // The column selector is rendered once the definitions are known, so a stored selection of custom field columns is kept
+      customFieldsReady: !hasPermission('field_statements_custom_fields'),
+      customFieldsFailed: false,
+      defaultColumnSelection,
       defaultPagination: {
         currentPage: 1,
         limits: [10, 25, 50, 100],
-        perPage: 10
+        perPage: 10,
       },
-      isFullscreen: false,
-      headerFields: [
-        { field: 'externId', label: Translator.trans('id') },
-        { field: 'internId', label: Translator.trans('internId.shortened'), colClass: 'w-8' },
-        { field: 'meta', label: Translator.trans('submitter.invitable_institution') },
-        { field: 'text', label: Translator.trans('text') },
-        { field: 'segmentsCount', label: Translator.trans('segments') }
+      // Member counts per group head (keyed by head statement id), fetched from the 3.0 StatementGroup endpoint.
+      groupMemberCounts: {},
+      headerFieldsAvailable: [
+        createHeaderField('externId', Translator.trans('id'), 120, { fixed: true }),
+        createHeaderField('status', Translator.trans('status'), 180),
+        createHeaderField('internId', Translator.trans('internId.shortened'), 120),
+        createHeaderField('meta', Translator.trans('submitter.invitable_institution'), 180),
+        createHeaderField('text', Translator.trans('text'), 270),
+        createHeaderField('segmentsCount', Translator.trans('segments'), 150),
+        createHeaderField('customFieldsCollection', Translator.trans('custom.fields.collection'), 220),
       ],
+      isFullscreen: false,
+      lsKey: {
+        // LocalStorage keys
+        toggledStatements: `${this.procedureId}:toggledStatements`,
+      },
       pagination: {},
       searchFields: [
         'authorName',
@@ -404,14 +751,57 @@ export default {
         'orgaCity',
         'organisationName',
         'orgaPostalCode',
+        'planDocument',
         'statementId',
         'statementText',
-        'typeOfSubmission'
+        'typeOfSubmission',
       ],
       searchFieldsSelected: null,
       searchValue: '',
       selectedSort: '-submitDate',
-      sortOptions: [
+    }
+  },
+
+  computed: {
+    ...mapGetters('AssessmentTable', [
+      'assignEntityModal',
+      'copyStatementModal',
+      'moveStatementModal',
+    ]),
+
+    ...mapState('AssignableUser', {
+      assignableUsersObject: 'items',
+    }),
+
+    ...mapState('Orga', {
+      orgaObject: 'items',
+    }),
+
+    ...mapState('Statement', {
+      statementsObject: 'items',
+      currentPage: 'currentPage',
+      totalFiles: 'totalFiles',
+      isLoading: 'loading',
+    }),
+
+    ...mapState('VersionHistorySlidebar', {
+      isSlidebarOpen: 'isOpen',
+      versionHistoryEntity: 'entity',
+      versionHistoryReloadKey: 'reloadKey',
+    }),
+
+    assignableUsers () {
+      return Object.keys(this.assignableUsersObject).length ?
+        Object.values(this.assignableUsersObject)
+          .map(user => ({
+            name: user.attributes.firstname + ' ' + user.attributes.lastname,
+            id: user.id,
+          })) :
+        []
+    },
+
+    sortOptions () {
+      return [
         { value: '-submitDate', label: Translator.trans('sort.date.descending') },
         { value: 'submitDate', label: Translator.trans('sort.date.ascending') },
         { value: '-submitName', label: Translator.trans('sort.author.descending') },
@@ -419,90 +809,154 @@ export default {
         { value: '-internId', label: Translator.trans('sort.internId.descending') },
         { value: 'internId', label: Translator.trans('sort.internId.ascending') },
         { value: '-initialOrganisationName', label: Translator.trans('sort.organisation.descending') },
-        { value: 'initialOrganisationName', label: Translator.trans('sort.organisation.ascending') }
+        { value: 'initialOrganisationName', label: Translator.trans('sort.organisation.ascending') },
+        ...(hasPermission('field_procedure_elements') ? [
+          { value: '-elementTitle,-documentTitle,-paragraphTitle', label: Translator.trans('sort.plandocument.descending') },
+          { value: 'elementTitle,documentTitle,paragraphTitle', label: Translator.trans('sort.plandocument.ascending') },
+        ] : []),
       ]
-    }
-  },
-
-  computed: {
-    ...mapState('assignableUser', {
-      assignableUsersObject: 'items'
-    }),
-
-    ...mapState('orga', {
-      orgaObject: 'items'
-    }),
-
-    ...mapState('statement', {
-      statementsObject: 'items',
-      currentPage: 'currentPage',
-      totalFiles: 'totalFiles',
-      isLoading: 'loading'
-    }),
-
-    assignableUsers () {
-      return Object.keys(this.assignableUsersObject).length
-        ? Object.values(this.assignableUsersObject)
-          .map(user => ({
-            name: user.attributes.firstname + ' ' + user.attributes.lastname,
-            id: user.id
-          }))
-        : []
     },
 
     exportRoute: function () {
-      return (exportRoute) => Routing.generate(exportRoute, {
-        filter: {
-          procedureId: {
-            condition: {
-              path: 'procedure.id',
-              value: this.procedureId
-            }
+      return (exportRoute, docxHeaders, fileNameTemplate, isObscured, isInstitutionDataCensored, isCitizenDataCensored, tagFilterIds, customHeaderText) => {
+        const parameters = {
+          filter: {
+            procedureId: {
+              condition: {
+                path: 'procedure.id',
+                value: this.procedureId,
+              },
+            },
+          },
+          procedureId: this.procedureId,
+          search: {
+            value: this.searchValue,
+            ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {},
+          },
+          sort: this.selectedSort,
+          tagsFilter: {
+            tagIds: tagFilterIds,
+          },
+          isObscured,
+          isInstitutionDataCensored,
+          isCitizenDataCensored,
+        }
+
+        if (docxHeaders) {
+          parameters.tableHeaders = {
+            col1: docxHeaders.col1,
+            col2: docxHeaders.col2,
+            col3: docxHeaders.col3,
           }
-        },
-        procedureId: this.procedureId,
-        search: {
-          value: this.searchValue,
-          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {}
-        },
-        sort: this.selectedSort
-      })
+        }
+
+        if (fileNameTemplate) {
+          parameters.fileNameTemplate = fileNameTemplate
+        }
+
+        if (customHeaderText) {
+          parameters.customHeaderText = customHeaderText
+        }
+
+        return Routing.generate(exportRoute, parameters)
+      }
+    },
+
+    hasStatements () {
+      return !this.isLoading && this.items.length > 0
+    },
+
+    // All columns the user can choose from: the static ones plus one per custom field shown in its own column
+    allHeaderFieldsAvailable () {
+      const hasCustomFields = hasPermission('field_statements_custom_fields')
+      const staticHeaderFields = this.headerFieldsAvailable
+        .filter(headerField => hasCustomFields || headerField.field !== 'customFieldsCollection')
+      const customFieldHeaderFields = this.separateCustomFields
+        .map(({ field, definition }) => createHeaderField(field, definition.attributes.name, 180))
+
+      return [...staticHeaderFields, ...customFieldHeaderFields]
+    },
+
+    headerFields () {
+      const externIdField = this.allHeaderFieldsAvailable.find(headerField => headerField.field === 'externId')
+      const userHeaderFields = this.allHeaderFieldsAvailable.filter(headerField =>
+        headerField.field !== 'externId' && this.currentSelection.includes(headerField.field),
+      )
+
+      // Always include externId as the first column
+      return [externIdField, ...userHeaderFields]
     },
 
     items () {
       return Object.values(this.statementsObject)
         .map(statement => {
-          const segmentsCount = statement.relationships.segments.data.length
+          const { segmentsCount = 0 } = statement.attributes
           const originalPdf = this.getOriginalPdfAttachmentHash(statement)
+
           return {
             ...statement.attributes,
             assignee: this.getAssignee(statement),
             id: statement.id,
             segmentsCount: segmentsCount || '-',
-            originalPdf: originalPdf
+            // Lock selection for synchronized statements, statements already split into segments, groups, and moved-away placeholders.
+            lockedForSelection: Boolean(statement.attributes.synchronized) || segmentsCount > 0 || Boolean(statement.attributes.isCluster) || Boolean(statement.attributes.isPlaceholder),
+            // Per-row tooltip for the locked checkbox, specific to the reason the statement is locked.
+            lockedForSelectionMessage: this.getLockMessage(statement),
+            originalPdf,
           }
         })
     },
 
+    selectableColumns () {
+      // ExternId is always displayed, so it is not selectable
+      return this.allHeaderFieldsAvailable
+        .filter(headerField => headerField.field !== 'externId')
+        .map(headerField => [headerField.field, headerField.label])
+    },
+
+    selectedSeparateCustomFields () {
+      return this.separateCustomFields.filter(({ field }) => this.currentSelection.includes(field))
+    },
+
+    separateCustomFields () {
+      return this.customFieldDefinitions
+        .filter(definition => definition.attributes.isSeparateColumn)
+        .map(definition => ({ field: `customField_${definition.id}`, definition }))
+    },
+
+    // Custom field columns exist only in their procedure, so the selection and order of columns are stored per procedure
+    storageKeyColumns () {
+      return `statementsList:${this.procedureId}`
+    },
+
     storageKeyPagination () {
       return `${this.currentUserId}:${this.procedureId}:paginationStatementList`
-    }
+    },
   },
 
   methods: {
-    ...mapActions('assignableUser', {
-      fetchAssignableUsers: 'list'
+    ...mapActions('AssignableUser', {
+      fetchAssignableUsers: 'list',
     }),
 
-    ...mapActions('statement', {
+    ...mapActions('Statement', {
       deleteStatement: 'delete',
       fetchStatements: 'list',
-      restoreStatementAction: 'restoreFromInitial'
+      restoreStatementAction: 'restoreFromInitial',
     }),
 
-    ...mapMutations('statement', {
-      setStatement: 'setItem'
+    ...mapMutations('AssessmentTable', [
+      'setModalProperty',
+    ]),
+
+    ...mapMutations('Statement', {
+      setStatement: 'setItem',
     }),
+
+    ...mapMutations('VersionHistorySlidebar', [
+      'setIsOpen',
+      'showHistory',
+    ]),
 
     assigneeId (statement) {
       if (statement.hasRelationship('assignee') && statement.relationships.assignee.data.id !== '') {
@@ -512,23 +966,40 @@ export default {
       }
     },
 
+    displayedText (statementId) {
+      const { attributes } = this.statementsObject[statementId]
+
+      if (!attributes) {
+        return ''
+      }
+
+      return inlineImageAnchors(attributes.isFulltextDisplayed ? attributes.fullText : attributes.text)
+    },
+
+    planningDocumentLabel (statement) {
+      const { documentTitle, elementTitle, paragraphTitle } = statement.attributes || {}
+      const parts = [elementTitle, documentTitle, paragraphTitle].filter(Boolean)
+
+      return parts.length > 0 ? parts.join(' / ') : '–'
+    },
+
     getAssignee (statement) {
       if (this.assigneeId(statement)) {
         const assignee = this.assignableUsersObject[this.assigneeId(statement)]
-        const assigneeOrga = assignee ? assignee.rel('orga') : null
+        const assigneeOrga = assignee?.rel ? assignee.rel('orga') : null
 
-        if (typeof assignee === 'undefined') {
+        if (assignee === undefined) {
           return {
             id: statement.relationships.assignee.data.id,
             name: 'Benutzer',
-            orgaName: 'unbekannt'
+            orgaName: 'unbekannt',
           }
         }
 
         return {
           id: statement.relationships.assignee.data.id,
           name: `${assignee.attributes.firstname} ${assignee.attributes.lastname}`,
-          orgaName: assigneeOrga ? assigneeOrga.attributes.name : ''
+          orgaName: assigneeOrga ? assigneeOrga.attributes.name : '',
 
         }
       }
@@ -536,12 +1007,84 @@ export default {
       return {
         id: '',
         name: '',
-        orgaName: ''
+        orgaName: '',
       }
+    },
+
+    handleBulkGroup () {
+      /*
+       * Statements must be assigned to the current user. Only statements loaded on the current page
+       * are present in statementsObject, so items selected on other pages (or via "select all") are
+       * validated server-side on the group-creation page (handleConfirmStep1).
+       */
+      if (hasPermission('feature_statement_assignment') && !this.allSelectedVisually) {
+        const allAssigned = this.toggledItems.every(item => {
+          const statement = this.statementsObject[item.id]
+
+          return !statement || this.assigneeId(statement) === this.currentUserId
+        })
+
+        if (!allAssigned) {
+          dplan.notify.notify('error', Translator.trans('confirm.consolidation.not.assigned'))
+
+          return
+        }
+      }
+
+      this.storeToggledStatements()
+      /*
+       * Store the selection first, then navigate to the dedicated group-creation page,
+       * whose form reads the selection from localStorage on mount.
+       */
+      globalThis.location.href = Routing.generate('dplan_procedure_statement_group_create', { procedureId: this.procedureId })
+    },
+
+    // Show the "group resolved" toast once when arriving here after the last group member was detached
+    notifyClusterResolved () {
+      const detachedToastData = lscache.get(`${this.procedureId}:clusterElementDetached`)
+
+      if (detachedToastData) {
+        // One-shot flag: remove it so a reload does not re-trigger the toast
+        lscache.remove(`${this.procedureId}:clusterElementDetached`)
+
+        const { statementId, clusterId: detachedClusterId } = JSON.parse(detachedToastData)
+
+        dplan.notify.notify('confirm', Translator.trans('confirm.statement.detach.cluster.element', {
+          statementId,
+          clusterId: detachedClusterId,
+        }))
+      }
+
+      const clusterId = lscache.get(`${this.procedureId}:clusterResolved`)
+
+      if (!clusterId) {
+        return
+      }
+
+      // One-shot flag: remove it so a reload does not re-trigger the toast
+      lscache.remove(`${this.procedureId}:clusterResolved`)
+      dplan.notify.notify('confirm', Translator.trans('confirm.statement.cluster.resolved', { clusterId }))
+    },
+
+    handleFullTextAction (statementId) {
+      const attributes = this.statementsObject[statementId].attributes
+
+      if (!attributes) {
+        return
+      }
+
+      if (!attributes.isFulltextDisplayed) {
+        this.getStatementsFullText(statementId)
+
+        return
+      }
+
+      this.toggleFulltext(statementId)
     },
 
     handleSizeChange (newSize) {
       const page = Math.floor((this.pagination.perPage * (this.pagination.currentPage - 1) / newSize) + 1)
+
       this.pagination.perPage = newSize
       this.getItemsByPage(page)
     },
@@ -567,13 +1110,13 @@ export default {
       }
 
       if (isStatementClaimedByCurrentUser) {
-        window.location.href = Routing.generate('dplan_drafts_list_edit', { statementId: statementId, procedureId: this.procedureId })
+        window.location.href = Routing.generate('dplan_drafts_list_edit', { statementId, procedureId: this.procedureId })
       }
 
       if (!isStatementClaimed || (isStatementClaimedByOtherUser && dpconfirm(Translator.trans('warning.statement.needLock.generic')))) {
         this.claimStatement(statementId)
           .then(() => {
-            window.location.href = Routing.generate('dplan_drafts_list_edit', { statementId: statementId, procedureId: this.procedureId })
+            window.location.href = Routing.generate('dplan_drafts_list_edit', { statementId, procedureId: this.procedureId })
           })
           .catch(err => {
             console.error(err)
@@ -581,14 +1124,83 @@ export default {
       }
     },
 
-    applySearch (term, selectedFields) {
+    renderStatementText (text) {
+      /*
+       * Truncated list preview: strip image references to plain text. The full
+       * image + link renders in the expanded detail panel (see displayedText).
+       */
+      return stripInlineImageAnchors(text)
+    },
+
+    resetColumnSelection () {
+      localStorage.removeItem(this.storageKeyColumns)
+      localStorage.removeItem(`dpDataTable:columnOrder:${this.storageKeyColumns}`)
+      this.setCurrentSelection([...this.defaultColumnSelection])
+
+      // Clear persisted column widths
+      Object.keys(localStorage)
+        .filter((key) =>
+          key.startsWith('dpDataTable:colWidth:statementsListColumnWidths:'),
+        )
+        .forEach((key) => localStorage.removeItem(key))
+
+      this.columnSelectorKey++
+    },
+
+    setCurrentSelection (selection) {
+      this.currentSelection = selection
+    },
+
+    getCustomFieldLabels (customFields, definition) {
+      const storedValue = customFields?.find(customField => customField.id === definition.id)?.value
+
+      return resolveCustomFieldLabels(definition, storedValue)
+    },
+
+    /*
+     * Without the definitions, the custom field columns are unknown. The selector is shown with the stored selection
+     * but does not save, which would drop the stored custom field columns.
+     */
+    showColumnSelectorWithoutCustomFields () {
+      const storedSelection = localStorage.getItem(this.storageKeyColumns)
+
+      if (storedSelection) {
+        this.currentSelection = JSON.parse(storedSelection)
+      }
+
+      this.customFieldsFailed = true
+    },
+
+    loadStatementCustomFields () {
+      if (!hasPermission('field_statements_custom_fields')) {
+        return
+      }
+
+      const { fetchCustomFields } = useCustomFields()
+
+      fetchCustomFields(this.procedureId, {
+        sourceEntity: 'PROCEDURE',
+        targetEntity: 'STATEMENT',
+      })
+        .then(definitions => {
+          this.customFieldDefinitions = definitions
+          // The column selector filters the saved selection by the available columns, so it must not mount before they are known
+          this.customFieldsReady = true
+        })
+        .catch(() => {
+          // The notification is already shown by useCustomFieldDefinitions
+          this.showColumnSelectorWithoutCustomFields()
+        })
+    },
+
+    applySearch (term) {
       this.searchValue = term
-      this.searchFieldsSelected = selectedFields
       this.getItemsByPage(1)
     },
 
     applySort (sortValue) {
       this.selectedSort = sortValue
+      this.updateSessionStorage('selectedSort', sortValue)
       this.getItemsByPage(1)
     },
 
@@ -598,8 +1210,10 @@ export default {
      */
     claimStatement (statementId) {
       const statement = this.statementsObject[statementId]
+
       if (typeof statement !== 'undefined') {
         const dataToUpdate = { ...statement, ...{ relationships: { ...statement.relationships, ...{ assignee: { data: { type: 'Claim', id: this.currentUserId } } } } } }
+
         this.setStatement({ ...dataToUpdate, id: statementId })
 
         const payload = {
@@ -610,27 +1224,22 @@ export default {
               assignee: {
                 data: {
                   type: 'Claim',
-                  id: this.currentUserId
-                }
-              }
-            }
-          }
+                  id: this.currentUserId,
+                },
+              },
+            },
+          },
         }
 
         return dpApi.patch(Routing.generate('api_resource_update', { resourceType: 'Statement', resourceId: statementId }), {}, payload)
-          .then(response => {
-            checkResponse(response)
-            return response
-          })
-          .then(response => {
+          .then(() => {
             dplan.notify.notify('confirm', Translator.trans('confirm.statement.assignment.assigned'))
-
-            return response
           })
           .catch((err) => {
             console.error(err)
             // Restore statement in store in case request failed
             this.restoreStatementAction(statementId)
+
             return err
           })
           .finally(() => {
@@ -645,14 +1254,75 @@ export default {
       if (assigneeId !== this.currentUserId) {
         this.claimStatement(statementId)
       } else {
-        console.log('unclaim')
         this.unclaimStatement(statementId)
       }
+    },
+
+    // The statement list doesn't register the assessment table's `Statement/setAssigneeAction`.
+    assignStatement ({ statementId, assigneeId }) {
+      return dpApi({
+        method: 'PATCH',
+        url: Routing.generate('dplan_claim_statements_api', { statementId }),
+        data: {
+          data: {
+            type: 'user',
+            id: assigneeId,
+          },
+        },
+        headers: {
+          'Content-type': 'application/vnd.api+json',
+          Accept: 'application/vnd.api+json',
+        },
+      }).then(response => {
+        const assignee = assigneeId ?
+          {
+            id: response.data.data.id,
+            uId: response.data.data.id,
+            name: response.data.data.attributes.name,
+            orgaName: response.data.data.attributes.orgaName,
+          } :
+          { id: '', name: '', orgaName: '', uId: '' }
+
+        return { id: statementId, assignee }
+      })
+    },
+
+    // The modal already dispatched the assignment; update the row here so it reflects it without a reload.
+    handleEntityAssigned ({ entityId, assignee }) {
+      const statement = this.statementsObject[entityId]
+
+      if (!statement) {
+        return
+      }
+
+      const dataToUpdate = { ...statement, relationships: { ...statement.relationships, assignee: { data: assignee.id ? { type: 'AssignableUser', id: assignee.id } : null } } }
+
+      this.setStatement({ ...dataToUpdate, id: entityId })
+    },
+
+    toggleAssignEntityModal (statementId, assigneeId) {
+      this.setModalProperty({
+        prop: 'assignEntityModal',
+        val: {
+          entityId: statementId,
+          entityType: 'statement',
+          initialAssigneeId: assigneeId,
+          show: true,
+        },
+      })
+    },
+
+    storeToggledStatements () {
+      // Store selection as criteria so "select all" resolves across pages on load.
+      const { search, filter } = this.getParamsForBulkShare()
+
+      lscache.set(this.lsKey.toggledStatements, { search, filter })
     },
 
     unclaimStatement (statementId) {
       const statement = this.statementsObject[statementId]
       const dataToUpdate = { ...statement, ...{ relationships: { ...statement.relationships, ...{ assignee: { data: { type: 'Claim', id: null } } } } } }
+
       this.setStatement({ ...dataToUpdate, id: statementId })
 
       const payload = {
@@ -661,13 +1331,13 @@ export default {
           id: statementId,
           relationships: {
             assignee: {
-              data: null
-            }
-          }
-        }
+              data: null,
+            },
+          },
+        },
       }
+
       return dpApi.patch(Routing.generate('api_resource_update', { resourceType: 'Statement', resourceId: statementId }), {}, payload)
-        .then(checkResponse)
         .catch((err) => {
           this.restoreStatementAction(statementId)
           console.error(err)
@@ -681,11 +1351,35 @@ export default {
       return formatDate(d)
     },
 
+    /**
+     * Fetch the member count for each group head on the current page from the 3.0 StatementGroup
+     * endpoint. The 2.0 statement list does not carry the count, so it is loaded per head.
+     */
+    fetchGroupMemberCounts () {
+      if (!hasPermission('feature_statement_cluster')) {
+        return
+      }
+
+      Object.values(this.statementsObject)
+        .filter(statement => statement.attributes.isCluster && this.groupMemberCounts[statement.id] == null)
+        .forEach(head => {
+          dpApi.get(`${Routing.getBaseUrl()}/api/3.0/StatementGroup/${head.id}`, { properties: ['statementsCount'] })
+            .then(response => {
+              this.groupMemberCounts[head.id] = response.data.data.attributes.statementsCount
+            })
+            .catch(error => {
+              console.error('Failed to fetch group member count for', head.id, error)
+            })
+        })
+    },
+
     getItemsByPage (page) {
       const statementFields = [
         // Attributes:
         'authoredDate',
         'authorName',
+        'documentTitle',
+        'elementTitle',
         'externId',
         'isSubmittedByCitizen',
         'initialOrganisationCity',
@@ -696,7 +1390,17 @@ export default {
         'initialOrganisationStreet',
         'internId',
         'isCitizen',
+        'isCluster',
+        'isPlaceholder',
         'memo',
+        'movedStatementId',
+        'movedToProcedureId',
+        'movedToProcedureName',
+        'name',
+        'originalId',
+        'paragraphTitle',
+        'status',
+        'segmentsCount',
         'submitDate',
         'submitName',
         'submitType',
@@ -705,45 +1409,54 @@ export default {
         'textIsTruncated',
         // Relationships:
         'assignee',
-        'attachments',
-        'segments'
+        'sourceAttachment',
       ]
+
       if (this.isSourceAndCoupledProcedure) {
         statementFields.push('synchronized')
       }
+
       if (hasPermission('area_statement_segmentation')) {
         statementFields.push('segmentDraftList')
       }
+
+      if (hasPermission('field_statements_custom_fields')) {
+        statementFields.push('customFields')
+      }
+
       this.fetchStatements({
+        includePlaceholders: 1,
         page: {
           number: page,
-          size: this.pagination.perPage
+          size: this.pagination.perPage,
         },
         search: {
           value: this.searchValue,
-          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {}
+          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {},
         },
         filter: {
           procedureId: {
             condition: {
               path: 'procedure.id',
-              value: this.procedureId
-            }
-          }
+              value: this.procedureId,
+            },
+          },
         },
         sort: this.selectedSort,
         include: [
-          'segments',
           'assignee',
-          'attachments',
-          'attachments.file'
+          'sourceAttachment',
+          'sourceAttachment.file',
         ].join(),
         fields: {
           Statement: statementFields.join(),
+          SourceStatementAttachment: [
+            'file',
+          ].join(),
           File: [
-            'hash'
-          ].join()
-        }
+            'hash',
+          ].join(),
+        },
       }).then((data) => {
         /**
          * We need to set the localStorage to be able to persist the last viewed page selected in the vue-sliding-pagination.
@@ -752,22 +1465,61 @@ export default {
 
         this.setNumSelectableItems(data)
         this.updatePagination(data.meta.pagination)
+        this.fetchGroupMemberCounts()
+      }).catch(() => {
+        /*
+         * DpApi rejects on HTTP >= 400. Don't let it bubble as an unhandled rejection: a stale
+         * stored page can be recovered by falling back to page 1; otherwise inform the user.
+         */
+        if (page === 1) {
+          dplan.notify.notify('error', Translator.trans('error.api.generic'))
+        } else {
+          this.getItemsByPage(1)
+        }
       })
+    },
+
+    /**
+     * Returns the tooltip message for a locked checkbox, specific to why the statement cannot be selected.
+     */
+    getLockMessage (statement) {
+      const { isCluster, isPlaceholder, segmentsCount, synchronized } = statement.attributes
+
+      if (synchronized) {
+        return Translator.trans('item.lockedForSelection.sharedStatement')
+      }
+
+      if (isCluster) {
+        return Translator.trans('item.lockedForSelection.cluster')
+      }
+
+      if (isPlaceholder) {
+        return Translator.trans('item.lockedForSelection.placeholder')
+      }
+
+      if (segmentsCount > 0) {
+        return Translator.trans('item.lockedForSelection.segmented')
+      }
+
+      return ''
     },
 
     /**
      * Returns the hash of the original statement attachment
      */
     getOriginalPdfAttachmentHash (el) {
-      if (el.hasRelationship('attachments')) {
-        const originalAttachment = Object.values(el.relationships.attachments.list())
-          .filter(attachment => attachment.attributes.attachmentType === 'source_statement')
-        if (originalAttachment.length === 1) {
-          return originalAttachment[0].relationships.file.get().attributes.hash
-        }
+      if (!el.hasRelationship('sourceAttachment')) {
+        return null
       }
 
-      return null
+      const attachments = el.relationships.sourceAttachment.list()
+      const firstAttachment = Object.values(attachments)[0]
+
+      if (!firstAttachment?.relationships?.file) {
+        return null
+      }
+
+      return firstAttachment.relationships.file.get()?.attributes?.hash || null
     },
 
     /**
@@ -779,7 +1531,7 @@ export default {
      * 3. Only selected items
      * We can group filters, so multiple conditions are applied.
      * You can find more on how to use filters in the documentation here
-     * {@link https://dplan-documentation.demos-europe.eu/development/application-architecture/web-api/jsonapi/filter.html#background}.
+     * {@link https://demoseurope.youtrack.cloud/articles/TECH-A-105}.
      *
      * @param {boolean} [isDry=false] If set to true, the call will be executed as dry run - no actions will be applied.
      *
@@ -790,8 +1542,8 @@ export default {
         dry: isDry,
         search: {
           value: this.searchValue,
-          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {}
-        }
+          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {},
+        },
       }
 
       /*
@@ -799,11 +1551,12 @@ export default {
        * That's why `AND` is used as conjunction, and `<>` (not equal) as operator, in that case.
        */
       const filterForToggledItems = {}
+
       if (this.toggledItems.length > 0) {
         filterForToggledItems.statementFilterGroup = {
           group: {
-            conjunction: this.trackDeselected ? 'AND' : 'OR'
-          }
+            conjunction: this.trackDeselected ? 'AND' : 'OR',
+          },
         }
         this.toggledItems.forEach((item, idx) => {
           filterForToggledItems['statement_' + idx] = {
@@ -811,8 +1564,8 @@ export default {
               path: 'id',
               value: item.id,
               memberOf: 'statementFilterGroup',
-              operator: this.trackDeselected ? '<>' : '='
-            }
+              operator: this.trackDeselected ? '<>' : '=',
+            },
           }
         })
       }
@@ -824,9 +1577,9 @@ export default {
           procedureId: {
             condition: {
               path: 'procedure.id',
-              value: this.procedureId
-            }
-          }
+              value: this.procedureId,
+            },
+          },
         }
       } else if (this.trackDeselected) {
         // All but deselected
@@ -834,10 +1587,10 @@ export default {
           procedureId: {
             condition: {
               path: 'procedure.id',
-              value: this.procedureId
-            }
+              value: this.procedureId,
+            },
           },
-          ...filterForToggledItems
+          ...filterForToggledItems,
         }
       } else {
         // Only selected
@@ -849,10 +1602,11 @@ export default {
 
     getStatementsFullText (statementId) {
       return dpApi.get(Routing.generate('api_resource_get', { resourceType: 'Statement', resourceId: statementId }), { fields: { Statement: ['fullText'].join() } })
-        .then((response) => {
+        .then(response => {
           const oldStatement = Object.values(this.statementsObject).find(el => el.id === statementId)
           const fullText = response.data.data.attributes.fullText
           const updatedStatement = { ...oldStatement, attributes: { ...oldStatement.attributes, fullText, isFulltextDisplayed: true } }
+
           this.setStatement({ ...updatedStatement, id: statementId })
         })
     },
@@ -863,13 +1617,12 @@ export default {
 
         dplan.notify.notify('warning', Translator.trans('procedure.share_statements.info.duration'))
         dpRpc('statement.procedure.sync', params)
-          .then(checkResponse)
-          .then((response) => {
+          .then(response => {
             /*
              * Error messages are displayed with "checkResponse", but we need to check for error here to, because
              * we also get 200 status with an error
              */
-            if (!response[0].error) {
+            if (!response.data[0].error) {
               this.getItemsByPage(this.currentPage)
               this.resetSelection()
             }
@@ -892,6 +1645,15 @@ export default {
     resetSearch () {
       this.searchValue = ''
       this.getItemsByPage(1)
+      this.$refs.customSearchStatements.toggleAllFields(false)
+    },
+
+    restoreSelectedSort () {
+      const storedSort = this.getItemFromSessionStorage('selectedSort')
+
+      if (storedSort) {
+        this.selectedSort = storedSort
+      }
     },
 
     /**
@@ -915,39 +1677,141 @@ export default {
       }
     },
 
-    showHintAndDoExport (route) {
-      if (window.dpconfirm(Translator.trans('export.statements.hint'))) {
-        window.location.href = this.exportRoute(route)
+    showHintAndDoExport ({ route, docxHeaders, fileNameTemplate, shouldConfirm, isObscured, isInstitutionDataCensored, isCitizenDataCensored, tagFilterIds, customHeaderText }) {
+      // The grouped DOCX/ODT and the ZIP export can time out, so they run as a background job
+      const asyncStartRoute = {
+        dplan_statement_segments_export: 'dplan_statement_segments_export_async_start',
+        dplan_statement_segments_export_packaged: 'dplan_statement_segments_export_packaged_async_start',
+      }[route]
+      const url = this.exportRoute(asyncStartRoute ?? route, docxHeaders, fileNameTemplate, isObscured, isInstitutionDataCensored, isCitizenDataCensored, tagFilterIds, customHeaderText)
+
+      if (shouldConfirm && !window.dpconfirm(Translator.trans('export.statements.hint'))) {
+        return
       }
-      this.$refs.flyout.toggle()
+
+      if (!asyncStartRoute) {
+        window.location.href = url
+
+        return
+      }
+
+      dplan.notify.notify('info', Translator.trans('export.processing'))
+      fetch(url, { method: 'POST', credentials: 'same-origin' })
+        .then(response => response.json())
+        .then(({ jobId }) => pollExportJob({
+          key: `segments.${this.procedureId}.${jobId}`,
+          statusUrl: Routing.generate('dplan_statement_segments_export_status', { procedureId: this.procedureId, jobId }),
+          downloadUrl: Routing.generate('dplan_statement_segments_export_download', { procedureId: this.procedureId, jobId }),
+        }))
+        .catch(() => dplan.notify.error(Translator.trans('error.export')))
+    },
+
+    handleMoveToProcedure () {
+      // Reload to show the placeholder row that replaces the moved statement
+      this.getItemsByPage(this.pagination.currentPage)
+    },
+
+    isMovedToAccessibleProcedure (procedureId) {
+      return hasOwnProp(this.accessibleProcedures, procedureId)
+    },
+
+    openCopyStatementModal (id) {
+      this.setModalProperty({ prop: 'copyStatementModal', val: { show: true, statementId: id } })
+    },
+
+    openMoveStatementModal (id) {
+      this.setModalProperty({ prop: 'moveStatementModal', val: { show: true, statementId: id } })
+    },
+
+    storeNavigationContextInLocalStorage () {
+      lscache.set(`${this.procedureId}:navigation:source`, 'StatementsList')
     },
 
     triggerStatementDeletion (id) {
       if (window.confirm(Translator.trans('check.statement.delete'))) {
+        // Override the default success callback to display a custom message
+        this.$store.api.successCallbacks[0] = async (success) => this.$store.api.handleResponse(success, {
+          200: { type: 'confirm', text: Translator.trans('confirm.statement.deleted') },
+          204: { type: 'confirm', text: Translator.trans('confirm.statement.deleted') },
+        })
+
         this.deleteStatement(id)
-          .then(response => checkResponse(response, {
-            200: { type: 'confirm', text: 'confirm.statement.deleted' },
-            204: { type: 'confirm', text: 'confirm.statement.deleted' }
-          }))
+          .then(() => {
+            /*
+             * If this was the only item on the current page, that page no longer exists after
+             * deletion — go back to the previous page directly
+             * instead of requesting an out-of-range page.
+             */
+            if (this.pagination.count <= 1 && this.pagination.currentPage > 1) {
+              this.pagination.currentPage -= 1
+            }
+
+            this.getItemsByPage(this.pagination.currentPage)
+            // Reset the custom success callback to the default one
+            this.$store.api.successCallbacks[0] = this.$store.api.handleResponse
+          })
       }
     },
 
     toggleFulltext (statementId) {
       const statement = this.statementsObject[statementId]
       const isFulltext = statement.attributes.isFulltextDisplayed
+
       this.setStatement({ ...{ ...statement, attributes: { ...statement.attributes, isFulltextDisplayed: !isFulltext }, id: statementId } })
-    }
+    },
+
+    toggleFullTextLabel (statementId) {
+      const { attributes } = this.statementsObject[statementId]
+
+      if (!attributes) {
+        return ''
+      }
+
+      return Translator.trans(attributes.isFulltextDisplayed ? 'show.less' : 'show.more')
+    },
+
+    updateSearchFields (selectedFields) {
+      const planDocumentFields = ['documentTitle', 'elementTitle', 'paragraphTitle']
+
+      this.searchFieldsSelected = selectedFields?.flatMap(field => field === 'planDocument' ? planDocumentFields : [field]) ?? null
+    },
   },
 
   mounted () {
+    /*
+     * Defer to after the whole tree (incl. the root app) is mounted, since dplan.notify is only
+     * set in the root's mounted hook, which runs after this child's mounted.
+     */
+    this.$nextTick(() => this.notifyClusterResolved())
+
+    if (lscache.get(`${this.procedureId}:navigation:source`)) {
+      lscache.remove(`${this.procedureId}:navigation:source`)
+    }
+
     this.fetchAssignableUsers({
       include: 'orga',
       fields: {
-        Orga: 'name'
-      }
+        AssignableUser: [
+          'firstname',
+          'lastname',
+          'orga',
+        ].join(),
+        orga: 'name',
+      },
     })
+    this.loadStatementCustomFields()
     this.initPagination()
+    /*
+     * After grouping, the statement count shrinks, so the persisted page may no longer exist.
+     * Start on page 1 to avoid an out-of-range request (and its slow double-fetch).
+     */
+    if (lscache.get(`${this.procedureId}:statementListResetPage`)) {
+      lscache.remove(`${this.procedureId}:statementListResetPage`)
+      this.pagination.currentPage = 1
+    }
+
+    this.restoreSelectedSort()
     this.getItemsByPage(this.pagination.currentPage)
-  }
+  },
 }
 </script>

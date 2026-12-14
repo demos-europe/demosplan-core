@@ -1,10 +1,11 @@
+{% import '@DemosPlanCore/DemosPlanAssessmentTable/DemosPlan/statement_macros.tex.twig' as statement_macros %}
 {# Hochformat und Querformat nicht anonym #}
 {% block content %}
     % {{ "considerationtable"|trans }}: 1. Zeile setzt die Spalten
     {% if pdfLandscape is defined and pdfLandscape == true %}
 	\begin{longtable}{|p{6cm}|p{5.5cm}p{14.0cm}|}
     {% else %}
-	\begin{longtable}{|p{3cm}|p{3.5cm}p{10.25cm}|}
+	\begin{longtable}{|p{2.7cm}|p{4.8cm}p{10.25cm}|}
     {% endif %}
 		\hline
 			% Caption-Zeile - der doppelte Backslah setzt das Ende der Tabellenzeile, das & trennt die Spalten auf, \textbf setzt den Text in den geschweiften Klammern Bold (=<b></b> oder <strong></strong>)
@@ -72,7 +73,7 @@
         \end{Parallel}
     \begin{Parallel}{\columnsep}{\columnsep}
     \ParallelLText{{ '{' }}{{ statement.text|default("notspecified"|trans)|latex(listwidth=templateVars.listwidth)|raw }}{{ '}' }}
-    \ParallelRText{{ '{' }}{{ statement.recommendation|default("notspecified"|trans)|latex|raw }}{{ '}' }}
+    \ParallelRText{{ '{' }}{{ statement_macros.render_vote_text(statement) }}{{ statement.recommendation|default("notspecified"|trans)|latex|raw }}{{ '}' }}
     \end{Parallel}
     {% if statement.mapFile is defined and statement.mapFile != "" %}
     {% if statement.mapFile != "---" %}

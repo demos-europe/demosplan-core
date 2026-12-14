@@ -13,16 +13,18 @@ namespace demosplan\DemosPlanCoreBundle\Form;
 use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\BoilerplateVO;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\DataMapperInterface;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\Test\FormInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Traversable;
 
 class BoilerplateType extends AbstractType implements DataMapperInterface
 {
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add(
@@ -67,7 +69,22 @@ class BoilerplateType extends AbstractType implements DataMapperInterface
                     'required' => false,
                     'label'    => 'group',
                 ]
-            )
+            );
+
+        if ($options['allow_verified_edit']) {
+            $builder->add(
+                'r_verified',
+                CheckboxType::class,
+                [
+                    'required'     => false,
+                    'label'        => 'verified',
+                    // the edit form submits this as a radio group ("1"/"0"), so "0" must map to false
+                    'false_values' => [null, '0'],
+                ]
+            );
+        }
+
+        $builder
             ->add(
                 'saveBoilerplate',
                 SubmitType::class,
@@ -77,15 +94,19 @@ class BoilerplateType extends AbstractType implements DataMapperInterface
             ->setDataLocked(true);
     }
 
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(['data_class' => BoilerplateVO::class]);
+        $resolver->setDefaults([
+            'data_class'          => BoilerplateVO::class,
+            'allow_verified_edit' => false,
+        ]);
+        $resolver->setAllowedTypes('allow_verified_edit', 'bool');
     }
 
     /**
      * @param BoilerplateVO $data
      */
-    public function mapDataToForms($data, iterable $forms)
+    public function mapDataToForms($data, Traversable $forms): void
     {
         $forms = \iterator_to_array($forms);
         /* @var FormInterface[] $forms */
@@ -94,12 +115,15 @@ class BoilerplateType extends AbstractType implements DataMapperInterface
         $forms['r_boilerplateCategory']->setData($data ? $data->getCategories() : '');
         $forms['r_boilerplateGroup']->setData($data ? $data->getGroup() : '');
         $forms['r_text']->setData($data ? $data->getText() : '');
+        if (isset($forms['r_verified'])) {
+            $forms['r_verified']->setData((bool) $data?->getVerified());
+        }
     }
 
     /**
      * @param BoilerplateVO $boilerplateVO
      */
-    public function mapFormsToData(iterable $forms, &$boilerplateVO)
+    public function mapFormsToData(Traversable $forms, &$boilerplateVO): void
     {
         $forms = \iterator_to_array($forms);
         /** @var FormInterface[] $forms */
@@ -111,6 +135,9 @@ class BoilerplateType extends AbstractType implements DataMapperInterface
         }
         $boilerplateVO->setGroup($forms['r_boilerplateGroup']->getData());
         $boilerplateVO->setText($forms['r_text']->getData());
+        if (isset($forms['r_verified'])) {
+            $boilerplateVO->setVerified((bool) $forms['r_verified']->getData());
+        }
         $boilerplateVO->lock();
     }
 }

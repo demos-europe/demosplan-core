@@ -13,24 +13,33 @@
  */
 
 import { DpUploadFiles, DpVideoPlayer, TableWrapper } from '@demos-europe/demosplan-ui'
-import DpPublicDetailNoMap from '@DpJs/components/statement/DpPublicDetailNoMap'
-import RegisterFlyout from '@DpJs/components/user/RegisterFlyout'
+import { defineAsyncComponent } from 'vue'
+import DpPublicDetailNoMap from '@DpJs/components/statement/DpPublicDetailNoMap.vue'
 import { initialize } from '@DpJs/InitVue'
 import publicStatement from '@DpJs/store/statement/PublicStatement'
+import RegisterFlyout from '@DpJs/components/user/RegisterFlyout.vue'
 import StatementForm from '@DpJs/lib/statement/StatementForm'
+import StatementModal from '@DpJs/components/statement/publicStatementModal/StatementModal.vue'
 
+/*
+ * DpPublicDetailNoMap renders the Twig markup as scoped slot content, which is compiled in the
+ * scope of this app - so everything the template uses has to be registered here, not on the component
+ */
 const components = {
   DpPublicDetailNoMap,
   DpUploadFiles,
   DpVideoPlayer,
-  RegisterFlyout
+  // Only rendered by the projects that override public_elements_list.html.twig
+  ElementsList: defineAsyncComponent(() => import('@DpJs/components/document/ElementsList.vue')),
+  RegisterFlyout,
+  StatementModal,
 }
 
 const stores = {
-  publicStatement
+  publicStatement,
 }
 
-const apiStores = ['elements']
+const apiStores = ['Elements']
 
 //  Code to be run after mount of vue instance
 initialize(components, stores, apiStores).then(() => {

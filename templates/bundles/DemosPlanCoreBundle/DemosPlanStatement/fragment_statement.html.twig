@@ -50,10 +50,20 @@
                 :init-counties="JSON.parse('{{ selectedCounties|default([])|json_encode|e('js', 'utf-8') }}')"
                 :init-municipalities="JSON.parse('{{ selectedMunicipalities|default([])|json_encode|e('js', 'utf-8') }}')"
                 :init-priority-areas="JSON.parse('{{ selectedPriorityAreas|default([])|json_encode|e('js', 'utf-8') }}')"
-                init-fragment-text="{{ fragment.text|default|wysiwyg }}"
+                init-fragment-text="{{ fragment.text|default|wysiwyg|e('html_attr') }}"
                 procedure-id="{{ procedure }}"
-                statement-text="{{ templateVars.statement.text|default|escape|wysiwyg(hasPermission('feature_obscure_text') ? 'dp-obscure' : []) }}"
-                inline-template>
+                statement-text="{{ templateVars.statement.text|default|wysiwyg(hasPermission('feature_obscure_text') ? 'dp-obscure' : [])|e('html_attr') }}">
+                <template #default="{
+                    counties,
+                    department,
+                    fragmentText,
+                    municipalities,
+                    priorityAreas,
+                    resetSelectMenu,
+                    setFragmentText,
+                    tags,
+                    updateField
+                }">
                 <div>
                     <p class="u-mt-0_5">{{ "text.statement.fragment"|trans|wysiwyg }}</p>
 
@@ -277,6 +287,7 @@
 
                 {% endif %}
             </div>
+            </template>
         </dp-create-statement-fragment>
     {%- endapply %}
 

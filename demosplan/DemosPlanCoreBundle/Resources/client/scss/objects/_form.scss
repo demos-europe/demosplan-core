@@ -337,6 +337,10 @@ input.disabled {
             max-width: 100%;
         }
 
+        &-input {
+            border: $form-border-width solid $form-border-color !important;
+        }
+
         &-input,
         &-search {
             height: $element-height;
@@ -353,7 +357,6 @@ input.disabled {
 
             background: $dp-color-white;
             color: $form-color;
-            border: $form-border-width solid $form-border-color !important;
             line-height: $form-lineheight;
             border-radius: $form-radius;
 
@@ -376,8 +379,11 @@ input.disabled {
             }
         }
 
-
         &-search {
+            border-top: $form-border-width solid $form-border-color !important;
+            border-bottom: $form-border-width solid $form-border-color !important;
+            border-left: $form-border-width solid $form-border-color !important;
+
             &-reset,
             &-reset--small {
                 position: absolute;
@@ -393,21 +399,29 @@ input.disabled {
                 $icon-height: 20px;
                 top: calc(50% - (#{$icon-height} / 2));
                 right: calc((#{$element-height} - #{$icon-height}) / 2);
+
+                &.grouped {
+                    right: $inuit-base-spacing-unit;
+                }
             }
 
             &-reset--small {
                 $icon-height: 12px;
                 top: calc((#{$element-height} - #{$icon-height}) / 2);
                 right: $inuit-base-spacing-unit--tiny;
+
+                &.grouped {
+                    right: 24px;
+                }
             }
         }
 
         // Styles for the textarea element.
         // [1] Set a minimum height to disable resizing the textarea to a height smaller than input field height
-        // [2] !important is used to override textarea default styling
+
         &-textarea {
             min-height: $element-height; // [1]
-            border: $form-border-width solid $form-border-color !important; // [2]
+            background:  $dp-color-white;
             border-radius: $form-radius !important;
 
             &[disabled],
@@ -441,7 +455,6 @@ input.disabled {
             height: $element-height;
 
             padding: 3px 24px 3px 6px; // The right padding prevents text from running into the arrow icon
-            border: $form-border-width solid $form-border-color !important;
             border-radius: $form-radius;
 
             cursor: pointer;
@@ -476,42 +489,60 @@ input.disabled {
     // Used to horizontally lay out checkboxes or radios and their corresponding labels.
     &__element {
         &--checkbox {
-            position: relative;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
 
             > input[type='checkbox'] {
-                position: absolute;
-                top: .3em;
-                left: 0;
-                margin: 0;
-
                 height: .9em;
                 width: .9em;
+                margin: .25em 0 0;
+                flex-shrink: 0;
+
+                &:disabled ~ label,
+                &:disabled ~ .o-form__label {
+                    color: $form-color-disabled;
+                    cursor: not-allowed;
+                    font-weight: normal;
+                }
             }
 
             > label,
             > .o-form__label {
-                padding-left: $inuit-base-spacing-unit;
-                word-break: break-word;
+                display: inline-block;
+                width: auto;
+                flex: 1;
+                overflow-wrap: anywhere;
+                word-break: normal;
             }
         }
 
         &--radio {
-            position: relative;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
 
             > input[type='radio'] {
-                position: absolute;
-                top: .3em;
-                left: 0;
-                margin: 0;
-
                 height: .9em;
                 width: .9em;
+                margin: .25em 0 0;
+                flex-shrink: 0;
+
+                &:disabled ~ label,
+                &:disabled ~ .o-form__label {
+                    color: $form-color-disabled;
+                    cursor: not-allowed;
+                    font-weight: normal;
+                }
             }
 
             > label,
             > .o-form__label {
-                padding-left: $inuit-base-spacing-unit;
-                word-break: break-word;
+                display: inline-block;
+                width: auto;
+                flex: 1;
+                overflow-wrap: anywhere;
+                word-break: normal;
             }
         }
     }

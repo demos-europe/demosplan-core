@@ -10,6 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\Repository;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
 use DemosEurope\DemosplanAddon\Logic\ApiRequest\FluentRepository;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
@@ -18,11 +19,12 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateGroup;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
 use demosplan\DemosPlanCoreBundle\Exception\NotYetImplementedException;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\BoilerplateDeletionService;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ObjectInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Exception;
 use InvalidArgumentException;
 
@@ -41,8 +43,10 @@ class BoilerplateRepository extends FluentRepository implements ArrayInterface, 
     public function getBoilerplates($procedureId)
     {
         // using a trick to get the "nulls last" order
+        // DPLAN-18271: boilerplates pending async deletion must not appear in listings —
+        // they are, conceptually, already gone (see BoilerplateDeletionService).
         $dql = 'SELECT boilerplate, -boilerplate.title as HIDDEN t1 FROM demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate as boilerplate
-        WHERE boilerplate.procedure =:ident  ORDER BY t1 DESC, boilerplate.title ASC';
+        WHERE boilerplate.procedure =:ident AND boilerplate.pendingDeletion = false ORDER BY t1 DESC, boilerplate.title ASC';
         $query = $this->getEntityManager()->createQuery($dql);
         $query->setParameter('ident', $procedureId);
 
@@ -60,7 +64,8 @@ class BoilerplateRepository extends FluentRepository implements ArrayInterface, 
      */
     public function getBoilerplatesWhithoutGroup(string $procedureId): array
     {
-        return $this->findBy(['procedure' => $procedureId, 'group' => null], ['title' => 'asc']);
+        // DPLAN-18271: boilerplates pending async deletion must not appear in listings.
+        return $this->findBy(['procedure' => $procedureId, 'group' => null, 'pendingDeletion' => false], ['title' => 'asc']);
     }
 
     /**
@@ -98,6 +103,7 @@ class BoilerplateRepository extends FluentRepository implements ArrayInterface, 
                 $newBoilerplate->setModifyDate(null);
                 $newBoilerplate->setCategories([]);
                 $newBoilerplate->detachGroup();
+                $newBoilerplate->setVerified(true);
 
                 $this->getEntityManager()->persist($newBoilerplate);
 
@@ -180,17 +186,19 @@ class BoilerplateRepository extends FluentRepository implements ArrayInterface, 
      * Add an entry to the DB if the related procedure are exsisting
      * and the given array has the keys 'title' and 'text'.
      *
-     * @param array $data - holds the content of the boilerplate, which is about to post
+     * @param array              $data       - holds the content of the boilerplate, which is about to post
+     * @param array<int, string> $categories - holds a list of BoilerplateCategory titles
      *
      * @return Boilerplate
      *
      * @throws Exception
      */
-    public function add(array $data)
+    public function add(array $data, array $categories = [])
     {
         if (!$data['procedure'] instanceof Procedure) {
             $data['procedure'] = $this->getEntityManager()->getReference(Procedure::class, $data['procedure']);
         }
+        $procedure = $data['procedure'];
 
         if (!array_key_exists('title', $data) || !array_key_exists('text', $data)) {
             throw new InvalidArgumentException('Title and Text needed for creating Boilerplate');
@@ -200,25 +208,46 @@ class BoilerplateRepository extends FluentRepository implements ArrayInterface, 
 
         $boilerplate->setText($data['text']);
         $boilerplate->setTitle($data['title']);
-        $boilerplate->setProcedure($data['procedure']);
+        $boilerplate->setProcedure($procedure);
 
-        $categories = [];
-        if (array_key_exists('categories', $data)) {
-            $em = $this->getEntityManager();
-            foreach ($data['categories'] as $category) {
-                $categories[] = $em->getReference(BoilerplateCategory::class, $category);
-            }
-            $boilerplate->setCategories($categories);
-        }
-
-        foreach ($categories as $category) {
-            $this->getEntityManager()->persist($category);
+        $boilerplateCategories = $this->getOrCreateRelevantCategories($categories, $procedure);
+        if ([] !== $boilerplateCategories) {
+            $boilerplate->setCategories($boilerplateCategories);
         }
 
         $this->getEntityManager()->persist($boilerplate);
         $this->getEntityManager()->flush();
 
         return $boilerplate;
+    }
+
+    /**
+     * fetches the boilerplateCategories for a specific procedure by given titles
+     * or otherwise creates new boilerplateCategory(ies) for that procedure with the given title(s).
+     *
+     * @param array<int, string> $categories - holds a list of BoilerplateCategory titles
+     *
+     * @throws Exception
+     */
+    private function getOrCreateRelevantCategories(array $categories, ProcedureInterface $procedure): array
+    {
+        $boilerplateCategoryRepository = $this->getEntityManager()->getRepository(BoilerplateCategory::class);
+        $resultingCategories = [];
+        foreach ($categories as $category) {
+            $boilerplateCategory = $boilerplateCategoryRepository->getByTitle($category, $procedure);
+            if (null !== $boilerplateCategory) {
+                $resultingCategories[] = $boilerplateCategory;
+            } else {
+                $boilerplateCategory = new BoilerplateCategory();
+                $boilerplateCategory->setProcedure($procedure);
+                $boilerplateCategory->setTitle($category);
+                $boilerplateCategory->setDescription('');
+                $boilerplateCategoryRepository->addObject($boilerplateCategory);
+                $resultingCategories[] = $boilerplateCategory;
+            }
+        }
+
+        return $resultingCategories;
     }
 
     /**
@@ -264,6 +293,60 @@ class BoilerplateRepository extends FluentRepository implements ArrayInterface, 
         }
 
         return false;
+    }
+
+    /**
+     * Batch of boilerplates flagged for deletion, oldest-flagged-first, for
+     * {@see BoilerplateDeletionService}'s
+     * recurring background job.
+     *
+     * @return Boilerplate[]
+     */
+    public function findPendingDeletion(int $limit): array
+    {
+        return $this->findBy(['pendingDeletion' => true], ['modifyDate' => 'ASC'], $limit);
+    }
+
+    /**
+     * Records a failed {@see BoilerplateDeletionService::materializeAndDelete}
+     * attempt. If this attempt is the $maxAttempts-th failure, gives up on this boilerplate:
+     * resets `pendingDeletion` to false (so it becomes visible again — a deliberate,
+     * user-facing signal that deletion failed, not a silent retry-forever), resets the
+     * counter so a future retry starts fresh, and logs at `error` level so it reaches
+     * Sentry. Otherwise, just increments the counter and logs at `info` — a routine,
+     * often-transient failure that is expected to self-heal on a later attempt shouldn't
+     * make noise on every occurrence.
+     *
+     * Uses DQL for the writes, not the entity's setters: a failed materializeAndDelete()
+     * attempt closes the caller's EntityManager for the rest of the request (Doctrine's own
+     * behavior on any failed flush), so persist()/flush() are not an option here. DQL
+     * UPDATE bypasses the UnitOfWork and compiles straight to SQL via the Connection, which
+     * `EntityManager::close()` never touches.
+     */
+    public function handleDeletionFailure(string $id, int $maxAttempts): void
+    {
+        $entityManager = $this->getEntityManager();
+
+        $currentFailureCount = $entityManager->createQuery(
+            'SELECT b.deletionFailureCount FROM '.Boilerplate::class.' b WHERE b.ident = :id'
+        )->setParameter('id', $id)->getSingleScalarResult();
+
+        if ($currentFailureCount >= $maxAttempts - 1) {
+            $entityManager->createQuery(
+                'UPDATE '.Boilerplate::class.' b SET b.pendingDeletion = false, b.deletionFailureCount = 0 WHERE b.ident = :id'
+            )->setParameter('id', $id)->execute();
+
+            $this->logger->error("Giving up on deleting boilerplate '{$id}' after {$maxAttempts} failed attempts; it is visible again.");
+
+            return;
+        }
+
+        $entityManager->createQuery(
+            'UPDATE '.Boilerplate::class.' b SET b.deletionFailureCount = b.deletionFailureCount + 1 WHERE b.ident = :id'
+        )->setParameter('id', $id)->execute();
+
+        $attempt = $currentFailureCount + 1;
+        $this->logger->info("Materialize and delete boilerplate '{$id}' failed (attempt {$attempt}/{$maxAttempts}).");
     }
 
     /**

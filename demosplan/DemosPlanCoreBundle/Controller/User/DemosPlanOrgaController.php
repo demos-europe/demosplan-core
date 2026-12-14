@@ -11,7 +11,7 @@
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
@@ -38,7 +38,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
@@ -51,18 +51,17 @@ class DemosPlanOrgaController extends BaseController
     }
 
     /**
-     * @DplanPermissions("area_demosplan")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_verify_orga_switch_or_update', path: '/organisation/verifychanges')]
-    public function verifyOrgaSwitchOrUpdateAction(AuthenticationUtils $authenticationUtils, Request $request)
+    #[DplanPermissions('area_demosplan')]
+    #[Route(path: '/organisation/verifychanges', name: 'DemosPlan_user_verify_orga_switch_or_update')]
+    public function verifyOrgaSwitchOrUpdate(AuthenticationUtils $authenticationUtils, Request $request)
     {
         $session = $request->getSession();
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/verify_orga_switch_or_update.html.twig',
             [
                 'templateVars' => [
@@ -81,13 +80,12 @@ class DemosPlanOrgaController extends BaseController
      * Administrate organisations.
      * In this case administrate means, save or delete organisations.
      *
-     * @DplanPermissions("area_manage_orgas")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    public function adminOrgasAction(Request $request)
+    #[DplanPermissions('area_manage_orgas')]
+    public function adminOrgas(Request $request)
     {
         // wenn der request gefüllt ist, bearbeite ihn
         if (0 < $request->request->count()) {
@@ -104,23 +102,22 @@ class DemosPlanOrgaController extends BaseController
     }
 
     /**
-     * @DplanPermissions("area_manage_orgadata")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_orga_edit_view', path: '/organisation/edit/{orgaId}', methods: ['GET'])]
-    public function editOrgaViewAction(CurrentUserService $currentUser, OrgaTypeRepository $orgaTypeRepository, string $orgaId)
+    #[DplanPermissions('area_manage_orgadata')]
+    #[Route(path: '/organisation/edit/{orgaId}', name: 'DemosPlan_orga_edit_view', methods: ['GET'])]
+    public function editOrgaView(CurrentUserService $currentUser, OrgaTypeRepository $orgaTypeRepository, string $orgaId)
     {
         $accessPreventionRedirect = $this->preventInvalidOrgaAccess($orgaId, $currentUser->getUser());
-        if (null !== $accessPreventionRedirect) {
+        if ($accessPreventionRedirect instanceof RedirectResponse) {
             return $accessPreventionRedirect;
         }
 
         $templateVars = $this->getEditOrgaTemplateVars($orgaTypeRepository, $orgaId);
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/edit_orga.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -132,24 +129,21 @@ class DemosPlanOrgaController extends BaseController
     /**
      * Edit Organisation.
      *
-     * @DplanPermissions("area_manage_orgadata")
-     *
-     * @return RedirectResponse|Response
-     *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_orga_edit_save', path: '/organisation/edit/{orgaId}', methods: ['POST'])]
-    public function editOrgaSaveAction(
+    #[DplanPermissions('area_manage_orgadata')]
+    #[Route(path: '/organisation/edit/{orgaId}', name: 'DemosPlan_orga_edit_save', options: ['expose' => true], methods: ['POST'])]
+    public function editOrgaSave(
         CurrentUserService $currentUser,
         EventDispatcherPostInterface $eventDispatcherPost,
         Request $request,
         UserHandler $userHandler,
         OrgaHandler $orgaHandler,
-        string $orgaId
-    ) {
+        string $orgaId,
+    ): RedirectResponse {
         $requestPost = $request->request;
         $accessPreventionRedirect = $this->preventInvalidOrgaAccess($orgaId, $currentUser->getUser());
-        if (null !== $accessPreventionRedirect) {
+        if ($accessPreventionRedirect instanceof RedirectResponse) {
             return $accessPreventionRedirect;
         }
 
@@ -180,6 +174,7 @@ class DemosPlanOrgaController extends BaseController
                 }
             }
         }
+
         // Lade die Seite neu, damit das Formular nicht erneut abgeschickt werden kann
         return $this->redirectToRoute('DemosPlan_orga_edit_view', ['orgaId' => $orgaId]);
     }
@@ -187,17 +182,21 @@ class DemosPlanOrgaController extends BaseController
     /**
      * Edit Organisation design (logo).
      *
-     *  @DplanPermissions({"area_manage_orgadata","feature_orga_logo_edit"})
-     *
      * @param string $orgaId
      *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_orga_branding_edit', path: '/organisation/branding/edit/{orgaId}', options: ['expose' => true])]
-    public function editOrgaBrandingAction(Request $request, FileUploadService $fileUploadService, OrgaTypeRepository $orgaTypeRepository, $orgaId)
+    #[DplanPermissions(['area_manage_orgadata', 'feature_orga_logo_edit'])]
+    #[Route(path: '/organisation/branding/edit/{orgaId}', name: 'DemosPlan_orga_branding_edit', options: ['expose' => true])]
+    public function editOrgaBranding(Request $request, CurrentUserService $currentUser, FileUploadService $fileUploadService, OrgaTypeRepository $orgaTypeRepository, $orgaId)
     {
+        $accessPreventionRedirect = $this->preventInvalidOrgaAccess((string) $orgaId, $currentUser->getUser());
+        if ($accessPreventionRedirect instanceof RedirectResponse) {
+            return $accessPreventionRedirect;
+        }
+
         $requestPost = $request->request;
 
         if (0 < (is_countable($requestPost) ? count($requestPost) : 0)) { // always true
@@ -205,18 +204,7 @@ class DemosPlanOrgaController extends BaseController
             $data = $this->handleRequestForSingleOrga($requestPost);
             $data['logo'] = $fileUploadService->prepareFilesUpload($request, 'r_orgaLogo');
 
-            if (isset($data['logo'])
-                && ('' !== $data['logo'] || ('' === $data['logo'] && $deleteLogo))
-            ) {
-                $updatedOrganisation = $this->userHandler->updateOrga($orgaId, $data);
-                if ($updatedOrganisation instanceof Orga) {
-                    if ('' === $data['logo']) {
-                        $this->getMessageBag()->add('confirm', 'confirm.file.deleted');
-                    } else {
-                        $this->getMessageBag()->add('confirm', 'confirm.file.uploaded');
-                    }
-                }
-            }
+            $this->updateOrgaLogo($orgaId, $data, $deleteLogo);
 
             // reload of page to prevent repeated form submission
             return $this->redirectToRoute('DemosPlan_orga_branding_edit', ['orgaId' => $orgaId]);
@@ -224,13 +212,31 @@ class DemosPlanOrgaController extends BaseController
 
         $templateVars = $this->getEditOrgaTemplateVars($orgaTypeRepository, $orgaId);
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/edit_orga_branding.html.twig',
             [
                 'templateVars' => $templateVars,
                 'title'        => 'user.edit.orga.branding',
             ]
         );
+    }
+
+    /**
+     * @throws MessageBagException
+     */
+    private function updateOrgaLogo(string $orgaId, array $data, bool $deleteLogo): void
+    {
+        if (!isset($data['logo']) || ('' === $data['logo'] && !$deleteLogo)) {
+            return;
+        }
+
+        $updatedOrganisation = $this->userHandler->updateOrga($orgaId, $data);
+        if (!$updatedOrganisation instanceof Orga) {
+            return;
+        }
+
+        $message = '' === $data['logo'] ? 'confirm.file.deleted' : 'confirm.file.uploaded';
+        $this->getMessageBag()->add('confirm', $message);
     }
 
     /**
@@ -301,12 +307,11 @@ class DemosPlanOrgaController extends BaseController
     /**
      * List of organisations to administrate.
      *
-     * @DplanPermissions("area_organisations")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_orga_list', path: '/organisation/list')]
-    public function listOrgasAction(): RedirectResponse|Response
+    #[DplanPermissions('area_organisations')]
+    #[Route(path: '/organisation/list', name: 'DemosPlan_orga_list')]
+    public function listOrgas(): RedirectResponse|Response
     {
         $templateVars = [];
         $templateVars['proceduresDirectlinkPrefix'] = $this->generateUrl(
@@ -317,7 +322,7 @@ class DemosPlanOrgaController extends BaseController
         $templateVars['writableOrgaFields'] = array_keys($this->orgaHandler->getWritableAttributes());
         $templateVars['availableOrgaTypes'] = $this->getFormParameter('orga_types');
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/list_orgas.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -329,16 +334,15 @@ class DemosPlanOrgaController extends BaseController
     /**
      * Wechsle die Organisation eines Users.
      *
-     * @DplanPermissions("feature_switchorga")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_switch_orga', path: '/organisation/switch')]
-    public function switchOrgaAction(
+    #[DplanPermissions('feature_switchorga')]
+    #[Route(path: '/organisation/switch', name: 'DemosPlan_user_switch_orga')]
+    public function switchOrga(
         CurrentUserInterface $currentUser,
         OsiHHAuthenticator $osiHHAuthenticator,
         Request $request,
-        UserAuthenticatorInterface $userAuthenticator
+        UserAuthenticatorInterface $userAuthenticator,
     ): Response {
         // Wenn es zwei Organisationen zu dem User gibt, tausche die aktive Session aus
         if ($currentUser->getUser()->hasTwinUser()) {
@@ -374,6 +378,8 @@ class DemosPlanOrgaController extends BaseController
         $templateVars = [];
         $orga = $this->orgaHandler->getOrga($orgaId);
         $templateVars['orga'] = $orga;
+        $templateVars['submissionTypeDefault'] = Orga::STATEMENT_SUBMISSION_TYPE_DEFAULT;
+        $templateVars['submissionTypeShort'] = Orga::STATEMENT_SUBMISSION_TYPE_SHORT;
 
         // Add OrgaTypes to frontend. Needed in create orga form.
         $templateVars['orgaTypes'] = [];
@@ -395,19 +401,18 @@ class DemosPlanOrgaController extends BaseController
     }
 
     /**
-     *  @DplanPermissions("feature_orga_registration")
-     *
      * @throws CustomerNotFoundException
      */
-    #[Route(name: 'DemosPlan_orga_register_form', path: '/organisation/register', methods: ['GET'], options: ['expose' => true])]
-    public function editOrgaRegisterAction(CustomerHandler $customerHandler): Response
+    #[DplanPermissions('feature_orga_registration')]
+    #[Route(path: '/organisation/register', name: 'DemosPlan_orga_register_form', options: ['expose' => true], methods: ['GET'])]
+    public function editOrgaRegister(CustomerHandler $customerHandler): Response
     {
         $customer = $customerHandler->getCurrentCustomer();
 
         $templateVars = [];
         $templateVars['customerName'] = $customer->getName();
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/orga_register_form.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -417,18 +422,17 @@ class DemosPlanOrgaController extends BaseController
     }
 
     /**
-     * @DplanPermissions("feature_orga_registration")
-     *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_orga_register', path: '/organisation/register', methods: ['POST'], options: ['expose' => true])]
-    public function createOrgaRegisterAction(
+    #[DplanPermissions('feature_orga_registration')]
+    #[Route(path: '/organisation/register', name: 'DemosPlan_orga_register', options: ['expose' => true], methods: ['POST'])]
+    public function createOrgaRegister(
         CsrfTokenManagerInterface $csrfTokenManager,
         EventDispatcherPostInterface $eventDispatcherPost,
         RateLimiterFactory $userRegisterLimiter,
         Request $request,
         OrgaService $orgaService,
-        CustomerHandler $customerHandler
+        CustomerHandler $customerHandler,
     ): RedirectResponse {
         try {
             // check Honeypotfields
@@ -473,7 +477,7 @@ class DemosPlanOrgaController extends BaseController
             $userLastName = $request->request->get('r_lastname');
             $userEmail = $request->request->get('r_useremail');
             $phone = $request->request->get('r_orgaphone');
-            $orgaTypeNames = $request->request->get('r_orgatype') ?? [OrgaType::PUBLIC_AGENCY];
+            $orgaTypeNames = [] === $request->request->all('r_orgatype') ? [OrgaType::PUBLIC_AGENCY] : $request->request->all('r_orgatype');
 
             $orgaService->createOrgaRegister($orgaName, $phone, $userFirstName, $userLastName, $userEmail, $customer, $orgaTypeNames);
 

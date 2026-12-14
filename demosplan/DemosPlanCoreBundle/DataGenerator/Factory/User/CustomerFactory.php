@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of the package demosplan.
  *
@@ -11,31 +13,12 @@
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
-use demosplan\DemosPlanCoreBundle\Repository\CustomerRepository;
-use Zenstruck\Foundry\ModelFactory;
-use Zenstruck\Foundry\Proxy;
-use Zenstruck\Foundry\RepositoryProxy;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends ModelFactory<Customer>
- *
- * @method        Customer|Proxy                     create(array|callable $attributes = [])
- * @method static Customer|Proxy                     createOne(array $attributes = [])
- * @method static Customer|Proxy                     find(object|array|mixed $criteria)
- * @method static Customer|Proxy                     findOrCreate(array $attributes)
- * @method static Customer|Proxy                     first(string $sortedField = 'id')
- * @method static Customer|Proxy                     last(string $sortedField = 'id')
- * @method static Customer|Proxy                     random(array $attributes = [])
- * @method static Customer|Proxy                     randomOrCreate(array $attributes = [])
- * @method static CustomerRepository|RepositoryProxy repository()
- * @method static Customer[]|Proxy[]                 all()
- * @method static Customer[]|Proxy[]                 createMany(int $number, array|callable $attributes = [])
- * @method static Customer[]|Proxy[]                 createSequence(iterable|callable $sequence)
- * @method static Customer[]|Proxy[]                 findBy(array $attributes)
- * @method static Customer[]|Proxy[]                 randomRange(int $min, int $max, array $attributes = [])
- * @method static Customer[]|Proxy[]                 randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Customer>
  */
-final class CustomerFactory extends ModelFactory
+final class CustomerFactory extends PersistentObjectFactory
 {
     public function __construct()
     {
@@ -45,7 +28,7 @@ final class CustomerFactory extends ModelFactory
     /**
      * @see https://symfony.com/bundles/ZenstruckFoundryBundle/current/index.html#model-factories
      */
-    protected function getDefaults(): array
+    protected function defaults(): array
     {
         return [
             'accessibilityExplanation'            => self::faker()->text(),
@@ -66,12 +49,12 @@ final class CustomerFactory extends ModelFactory
     /**
      * @see https://symfony.com/bundles/ZenstruckFoundryBundle/current/index.html#initialization
      */
-    protected function initialize(): self
+    protected function initialize(): static
     {
         return $this;
     }
 
-    protected static function getClass(): string
+    public static function class(): string
     {
         return Customer::class;
     }

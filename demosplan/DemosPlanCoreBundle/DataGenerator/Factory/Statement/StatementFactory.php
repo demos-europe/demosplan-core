@@ -11,41 +11,24 @@
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement;
 
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
-use DemosEurope\DemosplanAddon\Contracts\Entities\SurveyInterface;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedurePhaseDefinitionFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
-use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
-use Zenstruck\Foundry\ModelFactory;
-use Zenstruck\Foundry\Proxy;
-use Zenstruck\Foundry\RepositoryProxy;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
+
+use function Zenstruck\Foundry\Persistence\refresh;
 
 /**
- * @extends ModelFactory<Statement>
- *
- * @method        Statement|Proxy                     create(array|callable $attributes = [])
- * @method static Statement|Proxy                     createOne(array $attributes = [])
- * @method static Statement|Proxy                     find(object|array|mixed $criteria)
- * @method static Statement|Proxy                     findOrCreate(array $attributes)
- * @method static Statement|Proxy                     first(string $sortedField = 'id')
- * @method static Statement|Proxy                     last(string $sortedField = 'id')
- * @method static Statement|Proxy                     random(array $attributes = [])
- * @method static Statement|Proxy                     randomOrCreate(array $attributes = [])
- * @method static StatementRepository|RepositoryProxy repository()
- * @method static Statement[]|Proxy[]                 all()
- * @method static Statement[]|Proxy[]                 createMany(int $number, array|callable $attributes = [])
- * @method static Statement[]|Proxy[]                 createSequence(iterable|callable $sequence)
- * @method static Statement[]|Proxy[]                 findBy(array $attributes)
- * @method static Statement[]|Proxy[]                 randomRange(int $min, int $max, array $attributes = [])
- * @method static Statement[]|Proxy[]                 randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Statement>
  */
-class StatementFactory extends ModelFactory
+class StatementFactory extends PersistentObjectFactory
 {
-    public function __construct()
+    public static function class(): string
     {
-        parent::__construct();
+        return Statement::class;
     }
 
-    protected function getDefaults(): array
+    protected function defaults(): array|callable
     {
         return [
             'anonymous'           => false,
@@ -62,7 +45,11 @@ class StatementFactory extends ModelFactory
             'modified'            => self::faker()->dateTime(),
             'negativeStatement'   => false,
             'numberOfAnonymVotes' => self::faker()->randomNumber(),
-            'phase'               => SurveyInterface::STATUS_PARTICIPATION,
+            'phaseDefinition'     => ProcedurePhaseDefinitionFactory::new([
+                'audience'        => 'internal',
+                'permissionSet'   => 'write',
+                'orderInAudience' => 1,
+            ]),
             'planningDocument'    => self::faker()->text(4096),
             'polygon'             => self::faker()->text(65535),
             'priority'            => self::faker()->text(10),
@@ -73,7 +60,7 @@ class StatementFactory extends ModelFactory
             'reasonParagraph'     => self::faker()->text(65535),
             'recommendation'      => self::faker()->text(65535),
             'replied'             => false,
-//            'segmentationPiRetries' => self::faker()->numberBetween(1, 15),
+            //            'segmentationPiRetries' => self::faker()->numberBetween(1, 15),
             'send'               => self::faker()->dateTime(),
             'sentAssessment'     => false,
             'sentAssessmentDate' => self::faker()->dateTime(),
@@ -86,14 +73,16 @@ class StatementFactory extends ModelFactory
         ];
     }
 
-    protected function initialize(): self
+    protected function initialize(): static
     {
-        return $this
-        ;
+        return $this->afterPersist(static function (Statement $statement): void {
+            // reload once so the postLoad listeners inject their services, as for entities read from the database
+            refresh($statement);
+        });
     }
 
-    protected static function getClass(): string
+    public function withProcedure(ProcedureFactory $procedure): self
     {
-        return Statement::class;
+        return $this->with(['procedure' => $procedure]);
     }
 }

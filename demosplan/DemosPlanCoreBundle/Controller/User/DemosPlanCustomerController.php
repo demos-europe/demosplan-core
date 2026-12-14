@@ -10,12 +10,13 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\PrefilledResourceTypeProvider;
+use demosplan\DemosPlanCoreBundle\Logic\Customer\CustomerUrlGenerator;
 use demosplan\DemosPlanCoreBundle\Logic\EntityWrapperFactory;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\FileUploadService;
@@ -29,7 +30,7 @@ use EDT\Wrapping\Contracts\AccessException;
 use Exception;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Webmozart\Assert\Assert;
@@ -37,17 +38,17 @@ use Webmozart\Assert\Assert;
 class DemosPlanCustomerController extends BaseController
 {
     /**
-     * @DplanPermissions("area_customer_settings")
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/einstellungen/plattform', methods: ['GET'], name: 'dplan_user_customer_showSettingsPage', options: ['expose' => true])]
-    public function showSettingsPageAction(
+    #[DplanPermissions('area_customer_settings')]
+    #[Route(path: '/einstellungen/plattform', name: 'dplan_user_customer_showSettingsPage', options: ['expose' => true], methods: ['GET'])]
+    public function showSettingsPage(
         CustomerHandler $customerHandler,
         EntityWrapperFactory $wrapperFactory,
         PrefilledResourceTypeProvider $resourceTypeProvider,
         TranslatorInterface $translator,
-        RouterInterface $router
+        RouterInterface $router,
+        CustomerUrlGenerator $customerUrlGenerator,
     ): Response {
         try {
             // Using a resource instead of the unrestricted entity is done here to easily notice
@@ -63,11 +64,11 @@ class DemosPlanCustomerController extends BaseController
 
             $templateVars = [
                 'customer'      => $customerResource,
-                'projectDomain' => $this->getGlobalConfig()->getProjectDomain(),
+                'customerHost'  => parse_url($customerUrlGenerator->generate($currentCustomer, 'core_home'), PHP_URL_HOST),
                 'imprintUrl'    => $router->generate('DemosPlan_misccontent_static_imprint', [], RouterInterface::ABSOLUTE_URL),
             ];
 
-            return $this->renderTemplate(
+            return $this->render(
                 '@DemosPlanCore/DemosPlanUser/customer_settings.html.twig',
                 [
                     'templateVars' => $templateVars,
@@ -85,16 +86,15 @@ class DemosPlanCustomerController extends BaseController
     }
 
     /**
-     * @DplanPermissions("area_customer_settings")
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/einstellungen/plattform', methods: ['POST'], name: 'DemosPlan_user_setting_page_post', options: ['expose' => true])]
-    public function editSettingsAction(
+    #[DplanPermissions('area_customer_settings')]
+    #[Route(path: '/einstellungen/plattform', name: 'DemosPlan_user_setting_page_post', options: ['expose' => true], methods: ['POST'])]
+    public function editSettings(
         CustomerHandler $customerHandler,
         Request $request,
         FileUploadService $fileUploadService,
-        FileService $fileService
+        FileService $fileService,
     ): Response {
         try {
             $messageBag = $this->getMessageBag();
@@ -125,18 +125,17 @@ class DemosPlanCustomerController extends BaseController
     }
 
     /**
-     * @DplanPermissions("area_customer_send_mail_to_users")
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/einstellungen/plattform/send/mail', methods: ['GET', 'POST'], name: 'dplan_customer_mail_send_all_users')]
-    public function sendMailToAllCustomersAction(
+    #[DplanPermissions('area_customer_send_mail_to_users')]
+    #[Route(path: '/einstellungen/plattform/send/mail', name: 'dplan_customer_mail_send_all_users', options: ['expose' => true], methods: ['GET', 'POST'])]
+    public function sendMailToAllCustomers(
         CustomerHandler $customerHandler,
         HTMLSanitizer $HTMLSanitizer,
         MailService $mailService,
         Request $request,
         TranslatorInterface $translator,
-        UserService $userService
+        UserService $userService,
     ): Response {
         $templateVars = [];
         $vars = [];
@@ -145,7 +144,7 @@ class DemosPlanCustomerController extends BaseController
             $emailAddresses = $userService->getEmailsOfUsersOfOrgas($currentCustomer);
             $templateVars['usersCount'] = count($emailAddresses);
             if ($request->isMethod('GET')) {
-                return $this->renderTemplate(
+                return $this->render(
                     '@DemosPlanCore/DemosPlanUser/customer_settings_update_mail.html.twig',
                     [
                         'templateVars' => $templateVars,
@@ -169,7 +168,7 @@ class DemosPlanCustomerController extends BaseController
             );
             $this->getMessageBag()->add('confirm', 'confirm.email.sent');
 
-            return $this->renderTemplate(
+            return $this->render(
                 '@DemosPlanCore/DemosPlanUser/customer_settings_update_mail.html.twig',
                 [
                     'templateVars' => $templateVars,

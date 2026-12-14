@@ -12,9 +12,11 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter;
 
+use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UuidEntityInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementFragment;
 use demosplan\DemosPlanCoreBundle\Exception\AsynchronousStateException;
@@ -23,15 +25,25 @@ use demosplan\DemosPlanCoreBundle\Exception\ErroneousDoctrineResult;
 use demosplan\DemosPlanCoreBundle\Exception\ProcedureNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableServiceOutput;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableViewMode;
+use demosplan\DemosPlanCoreBundle\Logic\Export\DocumentWriterSelector;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\Map\MapService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\NameGenerator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplateName;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportType;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ListLineWidth;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\TextLineWidth;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
 use demosplan\DemosPlanCoreBundle\Tools\ServiceImporter;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
+use demosplan\DemosPlanCoreBundle\ValueObject\AssessmentTable\IdCollection;
 use demosplan\DemosPlanCoreBundle\ValueObject\ToBy;
 use Exception;
+use Illuminate\Support\Collection;
+use League\Flysystem\FilesystemOperator;
 use LogicException;
 use Psr\Log\InvalidArgumentException;
 use Psr\Log\LoggerInterface;
@@ -39,7 +51,6 @@ use ReflectionException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use Tightenco\Collect\Support\Collection;
 use Twig\Environment;
 
 class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
@@ -58,15 +69,19 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
         CurrentProcedureService $currentProcedureService,
         // : TODO: By Config ?
         private readonly CurrentUserInterface $currentUser,
+        DocumentWriterSelector $writerSelector,
         Environment $twig,
         private readonly FileService $fileService,
+        private readonly FilesystemOperator $defaultStorage,
+        private readonly GlobalConfigInterface $globalConfig,
         LoggerInterface $logger,
         private readonly MapService $mapService,
+        private readonly NameGenerator $nameGenerator,
         private readonly PermissionsInterface $permissions,
         RequestStack $requestStack,
         ServiceImporter $serviceImport,
         StatementHandler $statementHandler,
-        TranslatorInterface $translator
+        TranslatorInterface $translator,
     ) {
         parent::__construct(
             $assessmentTableServiceOutput,
@@ -75,7 +90,8 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
             $translator,
             $logger,
             $requestStack,
-            $statementHandler
+            $statementHandler,
+            $writerSelector
         );
         $this->twig = $twig;
         $this->serviceImport = $serviceImport;
@@ -128,26 +144,12 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
                 $parameters['items'] = [$parameters['statementId']];
             }
 
-            $fragmentIds = [];
-            if (array_key_exists('items', $parameters) && 0 < (is_countable($parameters['items']) ? count($parameters['items']) : 0)) {
-                $parameters['filters']['id'] = [];
-                foreach ($parameters['items'] as $statementOrFragmentId) {
-                    $idArray = $this->assessmentHandler
-                        ->getStatementIdFromStatementIdOrStatementFragmentId(
-                            $statementOrFragmentId
-                        );
-                    $parameters['filters']['id'][] = $idArray['statementId'];
-                    if (null !== $idArray['fragmentId']) {
-                        $fragmentIds[] = $idArray['fragmentId'];
-                    }
-                    unset($idArray);
-                }
-            }// get actual data for selected items
-            // (at this point, only the id's are available)
-            // Only the ids of statements are considered. To get around this issue, the ids were transformed to statement
-            // ids in the lines above. Hence, now there are only ids of statements left.
-            // However, to be able to export only selected fragments, the fragment ids are stored seperately and filtered
-            // out later along the way.
+            $idCollection = $this->extractStatementAndFragmentIds($parameters);
+            $fragmentIds = $idCollection->getFragmentIds();
+            if (null !== $idCollection->getStatementIds()) {
+                $parameters['filters']['id'] = $idCollection->getStatementIds();
+            }
+
             $parameters['filters']['original'] = 'IS NOT NULL';
             if ($original) {
                 $parameters['filters']['original'] = 'IS NULL';
@@ -159,94 +161,55 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
             $statements = $outputResult->getStatements();
 
             // add attachments to Elasticsearch statement arrays
-            $statements = $this->statementHandler->addSourceStatementAttachments($statements);
+            $statements = $this->statementHandler->addStatementAttachments($statements, true);
 
-            // here, handling view_mode could be implemented in the future.
-            // We can ignore this at them moment, because view_mode permission is currently just enabled in bobhh
-            // and they currently have no condensed exports
-            if ('condensed' === $template && 'statementsOnly' !== $exportType) {
-                $institutionStatements = collect($statements)
-                    ->filter(static fn (array $statement): bool => 'internal' === $statement['publicStatement'] && !$statement['isClusterStatement'])->values();
+            $statements = $this->filterStatementsForCondensedExport($statements, $template, $exportType);
 
-                $clusterStatements = collect($statements)
-                    ->filter(static fn (array $statement): bool => $statement['isClusterStatement'])->values();
-
-                $publicStatements = collect($statements)
-                    ->filter(static fn (array $statement): bool => 'external' === $statement['publicStatement'] && !$statement['isClusterStatement'])->values();
-
-                $statements = $institutionStatements->merge($clusterStatements)
-                    ->merge($publicStatements)
-                    ->toArray();
-            }
             $statements = array_map(
                 $this->assessmentTableOutput->replacePhase(...),
                 $statements
             );
-            if ('condensed' === $template) {
-                if (null === $procedure) {
-                    throw ProcedureNotFoundException::createFromId($procedureId);
-                }
-                if ($procedure->getMaster()) {
-                    $statements = [];
-                } else {
-                    $filterHash = $this->session->get(
-                        'hashList'
-                    )[$procedureId]['assessment']['hash'];
 
-                    $items = $this->collectStatementsOrFragments(
-                        $statements,
-                        'statementsAndFragments' !== $exportType,
-                        $filterHash,
-                        $procedureId,
-                        $original,
-                        $fragmentIds
-                    );
-
-                    $items = $items->map(
-                        function ($item, $key) use ($anonymous) {
-                            $formattedDate = $this->formatDate($item);
-                            if (false !== $formattedDate) {
-                                $item['authoredDateDisplay'] = $formattedDate;
-                            }
-
-                            if (isset($item['cluster']) && is_array($item['cluster'])
-                                && 0 < count($item['cluster'])) {
-                                if (false === $anonymous) {
-                                    $departments = $this
-                                        ->assessmentTableOutput
-                                        ->collectClusterOrgaOutputForExport($item);
-                                    $item['clusteredInstitutions'] = $departments;
-                                }
-                                $item['metaDataOfClusteredStatements'] = $this
-                                    ->assessmentTableOutput
-                                    ->collectClusteredStatementMetaDataForExport($item);
-                            }
-
-                            return $item;
-                        }
-                    );
-                    $statements = $items->toArray();
-                }
+            if (ExportTemplate::CONDENSED->value === $template) {
+                $statements = $this->prepareStatementsForCondensedTemplate(
+                    $statements,
+                    $exportType,
+                    $procedureId,
+                    $original,
+                    $fragmentIds,
+                    $anonymous,
+                    $procedure
+                );
             }
             $statements = $this->createExternIds($statements);
+
+            // Add translated votePla text to statements if permission is granted
+            if ($this->permissions->hasPermission('field_statement_vote_pla')) {
+                $statementAdviceValues = $this->globalConfig->getFormOptions()['statement_fragment_advice_values'] ?? [];
+                foreach ($statements as $key => $statement) {
+                    if (isset($statement['votePla']) && '' !== $statement['votePla']) {
+                        try {
+                            $translationKey = $statementAdviceValues[$statement['votePla']] ?? null;
+                            if (null !== $translationKey) {
+                                $statements[$key]['voteText'] = $this->translator->trans($translationKey);
+                            }
+                        } catch (Exception $e) {
+                            $this->logger->warning('statement with invalid \'votePla\' value given to PDF export', [$e]);
+                        }
+                    }
+                }
+            }
+
             $changedOutputResult['entries']['statements'] = $statements;
             $changedOutputResult['entries']['total'] = $outputResult->getTotal();
 
             $templateVars['table'] = $changedOutputResult;
-            // T14612 filter house numbers depending of permission
             if (!$this->permissions->hasPermission('feature_statement_meta_house_number_export')) {
-                foreach ($templateVars['table']['entries']['statements'] as $singleStatementData) {
+                foreach ($templateVars['table']['entries']['statements'] as $key => $singleStatementData) {
                     $singleStatementData['meta']['houseNumber'] = '';
+                    $templateVars['table']['entries']['statements'][$key] = $singleStatementData;
                 }
-            }// TODO: See whether we need this:
-            //        // explicitly set procedure array, as it could not be fetched from session e.g. in export
-            //        // if not set, passing only $procedureId is of no harm
-            //        $procedure = $procedureId;
-            //        try {
-            //            $procedure = $this->getProcedureHandler()->getProcedure($procedureId);
-            //        } catch (Exception $e) {
-            //            // :-(
-            //        }
+            }
 
             // Abwägungstabelle:
             // * Kompakte Ansicht Stellungnahmen: DemosPlanAssessmentTableBundle:DemosPlan:export_condensed.tex.twig
@@ -257,68 +220,31 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
             // * Kompakte Ansicht: DemosPlanAssessmentTableBundle:DemosPlan:export_condensed.tex.twig
             // * Querformat: DemosPlanAssessmentTableBundle:DemosPlan:export_original.tex.twig
             // * Hochformat: DemosPlanAssessmentTableBundle:DemosPlan:export_original.tex.twig
-            $fullTemplateName = '@DemosPlanCore/DemosPlanAssessmentTable/DemosPlan/'.$templateName.'.tex.twig';
+            $fullTemplateName = '@DemosPlanCore/DemosPlanAssessmentTable/DemosPlan/'.$templateName.'.tex.twig'; // $templateName is one of ExportTemplateName
 
-            // the line width of lists inside the generated pdf differs in following circumstances:
-            // vertical format (portrait) split view - Text | Response
-            $listLineWidth = 7;
-            if ('portrait' === $template && 'export_original' === $templateName) {
-                // vertical format (portrait) view not split - Text only
-                $listLineWidth = 17;
-            }
-            if (('landscape' === $template && 'export' === $templateName)
-                || ('condensed' === $template && 'export_condensed' === $templateName && !$original)
-                || ('condensed' === $template && 'export_condensed_anonymous' === $templateName && !$original)
-                || ('landscape' === $template && 'export_anonymous' === $templateName && !$original)
-                || ('landscapeWithFrags' === $template && 'export_fragments_anonymous' === $templateName && !$original)
-            ) {
-                // horizontal format (landscape) split view - Text | Response
-                $listLineWidth = 12;
-            }
-            if (('landscape' === $template && 'export_original' === $templateName)
-                || ('condensed' === $template && 'export_condensed' === $templateName && $original)) {
-                // horizontal format (landscape) view not split - Text only
-                $listLineWidth = 24;
-            }
-            $templateVars['listwidth'] = $listLineWidth;
+            $templateVars['listwidth'] = $this->determineListLineWidth($template, $templateName, $original);
+            $templateVars['textwidth'] = $this->determineTextLineWidth($template, $templateName, $original);
 
             $content = $this->twig->render(
                 $fullTemplateName,
                 [
-                    'templateVars' => $templateVars,
-                    'isOriginal'   => $original,
-                    'title'        => $title,
-                    'procedure'    => $procedure,
-                    'pdfLandscape' => 'landscape' === $template || 'landscapeWithFrags' === $template,
-                    'viewMode'     => AssessmentTableViewMode::DEFAULT_VIEW,
-                    'anonymous'    => $anonymous,
+                    'templateVars'  => $templateVars,
+                    'isOriginal'    => $original,
+                    'title'         => $title,
+                    'procedure'     => $procedure,
+                    'pdfLandscape'  => ExportTemplate::LANDSCAPE->value === $template || ExportTemplate::LANDSCAPE_WITH_FRAGMENTS->value === $template,
+                    'viewMode'      => AssessmentTableViewMode::DEFAULT_VIEW,
+                    'anonymous'     => $anonymous,
+                    'newPagePerStn' => array_key_exists('newPagePerStn', $parameters) ? $parameters['newPagePerStn'] : false,
                 ]
             );
-
-            $procedureName = $this
-                ->assessmentTableOutput
-                ->selectProcedureName(
-                    $procedure,
-                    $this->currentUser->getUser()->isPublicUser()
-                );
+            $isPublicUser = $this->currentUser->getUser()->isPublicUser();
+            $procedureName = $this->assessmentTableOutput->selectProcedureName($procedure, $isPublicUser);
             $pictures = $this->collectPictures(
                 $changedOutputResult['entries'],
                 $procedureId
             ); // Schicke das Tex-Dokument zum PDF-Consumer und bekomme das pdf
-            $response = $this->serviceImport->exportPdfWithRabbitMQ(
-                base64_encode($content),
-                $pictures
-            );
-            $pdf['content'] = base64_decode($response);
-            if ('' === $pdf['content']) {
-                $this->logger->error('Exporting the assessment table as pdf failed.');
-                throw new RuntimeException('No content for PDF');
-            }
-            $pdf['name'] = $filenamePrefix.'_'.$procedureName.'.pdf';
-            $this->logger->debug(
-                'Got Response: '.DemosPlanTools::varExport($pdf['content'], true)
-            );
-            $pdf['filename'] = $this->translator->trans('export').'.pdf';
+            $pdf = $this->createPdf($content, $pictures, $filenamePrefix, $procedureName);
         } catch (Exception $e) {
             throw new DemosException('warning.export.pdf.failed', $e->getMessage());
         }
@@ -368,7 +294,7 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
     {
         $filterSetReferenceSorting = [];
 
-        if (true !== $original) {
+        if (!$original) {
             $filterSetStatements = $this->statementHandler->getResultsByFilterSetHash(
                 $filterSetHash,
                 $procedureId
@@ -389,12 +315,12 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
 
         // collect Statements in unified data format
         foreach ($statements as $statement) {
-            // 'statementsAndFragments' or 'fragmentsOnly'
+            // ExportType::STATEMENTS_AND_FRAGMENTS or ExportType::FRAGMENTS_ONLY
             if (true === $statementsOnly) {
                 $item = $this->assessmentTableOutput->formatStatementArray($statement);
                 $items->push($item);
             } else {
-                if (true === $original) {
+                if ($original) {
                     $warning = 'Attempted to export statement fragments while exporting original statements.'.
                         ' This doesn\'t make sense from a business logic perspective.';
                     throw new LogicException($warning);
@@ -457,13 +383,13 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
                 }
 
                 $mapFile = $statement['mapFile'];
-                if (('' === $mapFile || null === $mapFile) && 0 < strlen((string) $statement['polygon'])) {
+                if (('' === $mapFile || null === $mapFile) && '' !== (string) $statement['polygon']) {
                     $mapFile = $this->mapService->createMapScreenshot($procedureId, $statement['ident']);
                 }
-                if (null !== $mapFile && 0 < strlen((string) $mapFile) && Statement::MAP_FILE_EMPTY_DASHED !== $mapFile) {
+                if (null !== $mapFile && '' !== (string) $mapFile && Statement::MAP_FILE_EMPTY_DASHED !== $mapFile) {
                     $fileInfo = $this->fileService->getFileInfoFromFileString($mapFile);
-                    if (is_file($fileInfo->getAbsolutePath())) {
-                        $fileContent = file_get_contents($fileInfo->getAbsolutePath());
+                    if ($this->defaultStorage->fileExists($fileInfo->getAbsolutePath())) {
+                        $fileContent = $this->defaultStorage->read($fileInfo->getAbsolutePath());
                         $pictures['picture'.$i] = $fileInfo->getHash().'###'.$fileInfo->getFileName().'###'.base64_encode($fileContent);
                         ++$i;
                     }
@@ -541,7 +467,7 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
      */
     protected function filterForSelectedStatementFragments(array $statementFragments, array $selectedFragmentIds = []): array
     {
-        if (0 < count($selectedFragmentIds)) {
+        if ([] !== $selectedFragmentIds) {
             // filter if there are selected ids
             $unorderedList = [];
             foreach ($statementFragments as $fragment) {
@@ -593,5 +519,200 @@ class AssessmentTablePdfExporter extends AssessmentTableFileExporterAbstract
         $item['elementTitle'] = $tmpElementTitle;
 
         return $item;
+    }
+
+    private function determineListLineWidth(string $template, string $templateName, bool $original): int
+    {
+        $listLineWidth = ListLineWidth::VERTICAL_SPLIT_VIEW->value;
+        if (ExportTemplate::PORTRAIT->value === $template && ExportTemplateName::EXPORT_ORIGINAL->value === $templateName) {
+            $listLineWidth = ListLineWidth::VERTICAL_NOT_SPLIT_VIEW->value;
+        }
+        if ($this->isHorizontalSplitView($template, $templateName, $original)) {
+            $listLineWidth = ListLineWidth::HORIZONTAL_SPLIT_VIEW->value;
+        }
+        if ($this->isHorizontalNotSplitView($template, $templateName, $original)) {
+            $listLineWidth = ListLineWidth::HORIZONTAL_NOT_SPLIT_VIEW->value;
+        }
+
+        return $listLineWidth;
+    }
+
+    private function determineTextLineWidth(string $template, string $templateName, bool $original): int
+    {
+        $textLineWidth = ListLineWidth::VERTICAL_SPLIT_VIEW->value;
+        if (ExportTemplate::PORTRAIT->value === $template && ExportTemplateName::EXPORT_ORIGINAL->value === $templateName) {
+            $textLineWidth = TextLineWidth::VERTICAL_NOT_SPLIT_VIEW->value;
+        }
+        if ($this->isHorizontalSplitView($template, $templateName, $original)) {
+            $textLineWidth = TextLineWidth::HORIZONTAL_SPLIT_VIEW->value;
+        }
+        if ($this->isHorizontalNotSplitView($template, $templateName, $original)) {
+            $textLineWidth = TextLineWidth::HORIZONTAL_NOT_SPLIT_VIEW->value;
+        }
+
+        return $textLineWidth;
+    }
+
+    private function isHorizontalSplitView(string $template, string $templateName, bool $original): bool
+    {
+        return (ExportTemplate::LANDSCAPE->value === $template && ExportTemplateName::EXPORT->value === $templateName)
+            || (ExportTemplate::CONDENSED->value === $template && ExportTemplateName::EXPORT_CONDENSED->value === $templateName && !$original)
+            || (ExportTemplate::CONDENSED->value === $template && ExportTemplateName::EXPORT_CONDENSED_ANONYMOUS->value === $templateName && !$original)
+            || (ExportTemplate::LANDSCAPE->value === $template && ExportTemplateName::EXPORT_ANONYMOUS->value === $templateName && !$original)
+            || (ExportTemplate::LANDSCAPE_WITH_FRAGMENTS->value === $template && ExportTemplateName::EXPORT_FRAGMENTS_ANONYMOUS->value === $templateName && !$original);
+    }
+
+    private function isHorizontalNotSplitView(string $template, string $templateName, bool $original): bool
+    {
+        return (ExportTemplate::LANDSCAPE->value === $template && ExportTemplateName::EXPORT_ORIGINAL->value === $templateName)
+            || (ExportTemplate::CONDENSED->value === $template && ExportTemplateName::EXPORT_CONDENSED->value === $templateName && $original);
+    }
+
+    /**
+     *  Note: Handling of `view_mode` could be implemented in the future.
+     *   Currently, this can be ignored because the `view_mode` permission is only enabled in a specific project.
+     *   And this project currently has no condensed exports.
+     *
+     *  Edit: It exists no `view_mode` permission. Instead, it exists 'feature_export_docx_elements_view_mode_only'
+     *   (only enaled in the specifc project) and 'feature_assessmenttable_structural_view_mode'
+     *   (commented out only in the specific project).
+     */
+    private function filterStatementsForCondensedExport(array $statements, string $template, string $exportType): array
+    {
+        if (ExportTemplate::CONDENSED->value === $template && ExportType::STATEMENTS_ONLY->value !== $exportType) {
+            $institutionStatements = collect($statements)
+                ->filter(static fn (array $statement): bool => 'internal' === $statement['publicStatement'] && !$statement['isClusterStatement'])->values();
+
+            $clusterStatements = collect($statements)
+                ->filter(static fn (array $statement): bool => $statement['isClusterStatement'])->values();
+
+            $publicStatements = collect($statements)
+                ->filter(static fn (array $statement): bool => 'external' === $statement['publicStatement'] && !$statement['isClusterStatement'])->values();
+
+            return $institutionStatements->merge($clusterStatements)
+                ->merge($publicStatements)
+                ->toArray();
+        }
+
+        return $statements;
+    }
+
+    /**
+     * @throws AsynchronousStateException
+     * @throws ReflectionException
+     * @throws ErroneousDoctrineResult
+     * @throws ProcedureNotFoundException
+     */
+    private function prepareStatementsForCondensedTemplate(
+        array $statements,
+        string $exportType,
+        string $procedureId,
+        bool $original,
+        array $fragmentIds,
+        bool $anonymous,
+        ?Procedure $procedure,
+    ): array {
+        if (null === $procedure) {
+            throw ProcedureNotFoundException::createFromId($procedureId);
+        }
+        if ($procedure->getMaster()) {
+            return [];
+        }
+
+        // Without a filter hash in the session the filter set is built from the default filters downstream.
+        $filterHash = null;
+        if ($this->getSession()->has('hashList')) {
+            $filterHash = $this->getSession()->get(
+                'hashList'
+            )[$procedureId]['assessment']['hash'] ?? null;
+        }
+
+        $items = $this->collectStatementsOrFragments(
+            $statements,
+            ExportType::STATEMENTS_AND_FRAGMENTS->value !== $exportType,
+            $filterHash,
+            $procedureId,
+            $original,
+            $fragmentIds
+        );
+
+        $items = $items->map(
+            function ($item) use ($anonymous) {
+                $formattedDate = $this->formatDate($item);
+                if (false !== $formattedDate) {
+                    $item['authoredDateDisplay'] = $formattedDate;
+                }
+
+                if (isset($item['cluster']) && is_array($item['cluster'])
+                    && [] !== $item['cluster']) {
+                    if (false === $anonymous) {
+                        $departments = $this
+                            ->assessmentTableOutput
+                            ->collectClusterOrgaOutputForExport($item);
+                        $item['clusteredInstitutions'] = $departments;
+                    }
+                    $item['metaDataOfClusteredStatements'] = $this
+                        ->assessmentTableOutput
+                        ->collectClusteredStatementMetaDataForExport($item);
+                }
+
+                return $item;
+            }
+        );
+
+        return $items->toArray();
+    }
+
+    /**
+     * Extracts statement and fragment IDs from the provided parameters.
+     *
+     * This function processes a provided array of items to extract only the IDs of statements. To ensure that only
+     * statement IDs are considered, any identifiers are transformed into statement IDs. Additionally, fragment IDs are
+     * stored separately to allow for further filtering and potential export of selected fragments.
+     */
+    private function extractStatementAndFragmentIds(array $parameters): IdCollection
+    {
+        $idCollection = new IdCollection();
+        $fragmentIds = [];
+        if (array_key_exists('items', $parameters) && 0 < (is_countable($parameters['items']) ? count($parameters['items']) : 0)) {
+            $idArrays = [];
+            foreach ($parameters['items'] as $statementOrFragmentId) {
+                $idArray = $this->assessmentHandler
+                    ->getStatementIdFromStatementIdOrStatementFragmentId(
+                        $statementOrFragmentId
+                    );
+                $idArrays[] = $idArray['statementId'];
+                if (null !== $idArray['fragmentId']) {
+                    $fragmentIds[] = $idArray['fragmentId'];
+                }
+            }
+            $idCollection->setStatementIds($idArrays);
+        }
+        $idCollection->setFragmentIds($fragmentIds);
+
+        return $idCollection->lock();
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function createPdf(string $content, array $pictures, string $filenamePrefix, string $procedureName): array
+    {
+        $response = $this->serviceImport->exportPdfWithRabbitMQ(
+            base64_encode($content),
+            $pictures
+        );
+        $pdf['content'] = base64_decode($response);
+        if ('' === $pdf['content']) {
+            $this->logger->error('Exporting the assessment table as pdf failed.');
+            throw new RuntimeException('No content for PDF');
+        }
+        $pdf['name'] = $filenamePrefix.'_'.$this->nameGenerator->shortenProcedureNameForExport($procedureName).'.pdf';
+        $this->logger->debug(
+            'Got Response: '.DemosPlanTools::varExport($pdf['content'], true)
+        );
+        $pdf['filename'] = $this->translator->trans('export').'.pdf';
+
+        return $pdf;
     }
 }

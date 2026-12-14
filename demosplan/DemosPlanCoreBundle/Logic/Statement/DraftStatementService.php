@@ -15,12 +15,14 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Statement;
 use DateTime;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Paragraph;
 use demosplan\DemosPlanCoreBundle\Entity\Document\ParagraphVersion;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocument;
 use demosplan\DemosPlanCoreBundle\Entity\Document\SingleDocumentVersion;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\NotificationReceiver;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatementVersion;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
@@ -29,7 +31,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\DateHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ParagraphService;
@@ -40,7 +41,9 @@ use demosplan\DemosPlanCoreBundle\Logic\Map\MapService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\StatementReportEntryFactory;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\LocationReferenceSplit\LocationReferenceSplitService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
+use demosplan\DemosPlanCoreBundle\Logic\Workflow\ProfilerService;
 use demosplan\DemosPlanCoreBundle\Repository\DraftStatementRepository;
 use demosplan\DemosPlanCoreBundle\Repository\DraftStatementVersionRepository;
 use demosplan\DemosPlanCoreBundle\Repository\NotificationReceiverRepository;
@@ -49,14 +52,19 @@ use demosplan\DemosPlanCoreBundle\Repository\SingleDocumentVersionRepository;
 use demosplan\DemosPlanCoreBundle\Repository\StatementAttributeRepository;
 use demosplan\DemosPlanCoreBundle\Tools\ServiceImporter;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldDisplayResolver;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldValueCreator;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Enum\CustomFieldPropertyName;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Enum\CustomFieldSupportedEntity;
 use demosplan\DemosPlanCoreBundle\Validator\StatementValidator;
 use demosplan\DemosPlanCoreBundle\ValueObject\FileInfo;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\DraftStatementResult;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\PdfFile;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
+use Doctrine\Persistence\ManagerRegistry;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
 use EDT\Querying\Contracts\SortMethodInterface;
@@ -66,12 +74,15 @@ use Elastica\Query\BoolQuery;
 use Elastica\Query\MatchQuery;
 use Elastica\Query\Terms;
 use Exception;
+use Illuminate\Support\Collection as IlluminateCollection;
+use League\Flysystem\FilesystemOperator;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 
-class DraftStatementService extends CoreService
+class DraftStatementService
 {
     /**
      * @var CurrentUserInterface
@@ -124,6 +135,7 @@ class DraftStatementService extends CoreService
         private readonly EntityHelper $entityHelper,
         Environment $twig,
         FileService $fileService,
+        private readonly FilesystemOperator $defaultStorage,
         private readonly ManualListSorter $manualListSorter,
         MapService $serviceMap,
         private readonly MessageBagInterface $messageBag,
@@ -140,7 +152,13 @@ class DraftStatementService extends CoreService
         private readonly StatementReportEntryFactory $statementReportEntryFactory,
         StatementService $statementService,
         StatementValidator $statementValidator,
-        private readonly TranslatorInterface $translator
+        private readonly TranslatorInterface $translator,
+        private readonly LoggerInterface $logger,
+        private readonly ManagerRegistry $doctrine,
+        private readonly ProfilerService $profilerService,
+        private readonly CustomFieldValueCreator $customFieldValueCreator,
+        private readonly CustomFieldDisplayResolver $customFieldDisplayResolver,
+        private readonly LocationReferenceSplitService $locationReferenceSplitService,
     ) {
         $this->currentUser = $currentUser;
         $this->elementsService = $elementsService;
@@ -173,7 +191,11 @@ class DraftStatementService extends CoreService
             throw new AccessDeniedException('No user given');
         }
         try {
-            // die eigenen Freigaben müssen abweichend vom Standardverfahren aus der Datenbank gezogen werden
+            /*
+             * Special fetching strategy for DraftStatements is needed:
+             * 'own' in combination with getReleased to indicate
+             * the DraftStatement belongs to the users organisation and has been created by the given user.
+             */
             if ('own' === $scope && true === $filters->getReleased()
                 && (null === $filters->getSubmitted() || false === $filters->getSubmitted())) {
                 return $this->getDraftStatementReleasedOwnList($procedureId, $filters, $search, $sort, $user, $manualSortScope);
@@ -193,11 +215,20 @@ class DraftStatementService extends CoreService
             } else {
                 $conditions[] = $this->conditionFactory->propertyHasValue($userOrganisationGatewayName, ['organisation', 'gatewayName']);
             }
-
-            if ('own' === $scope || 'ownCitizen' === $scope) {
+            if ('ownCitizen' === $scope) {
+                // In case of ownCitizen, previous ('own'-)logic can be executed:
                 $conditions[] = $this->conditionFactory->propertyHasValue($user->getId(), ['user']);
                 // add filter to be seen by elasticsearch
-                $filters->setSomeOnesUserId($user->getIdent());
+                $filters->setSomeOnesUserId($user->getId());
+            }
+            if ('own' === $scope) {
+                // own means own organisation in this context.
+                // filter out all private DraftStatements of own organisation if they are not authored by currentUser
+                $conditions[] = $this->conditionFactory->anyConditionApplies(
+                    $this->conditionFactory->propertyHasValue(false, ['authorOnly']),
+                    $this->conditionFactory->propertyHasValue($user->getId(), ['user']),
+                );
+                $filters->setSomeOnesUserId($user->getId());
             }
 
             if (null !== $filters->getReleased()) {
@@ -214,7 +245,7 @@ class DraftStatementService extends CoreService
             }
 
             // Suche
-            if (is_string($search) && 0 < strlen($search)) {
+            if (is_string($search) && '' !== $search) {
                 $conditions[] = $this->conditionFactory->propertyHasStringContainingCaseInsensitiveValue($search, ['text']);
             }
 
@@ -230,16 +261,12 @@ class DraftStatementService extends CoreService
                     if (is_array($result)) {
                         $result = $result[0];
                     }
-                    if ($toLegacy) {
-                        $list[] = $this->convertToLegacy($result);
-                    } else {
-                        $list[] = $result;
-                    }
+                    $list[] = $toLegacy ? $this->convertToLegacy($result) : $result;
                 }
             }
 
             // get Elasticsearch aggregations aka Userfilters
-            $aggregation = $this->getElasticsearchDraftStatementAggregation($filters, $procedureId, $user, $search);
+            $aggregation = $this->getElasticsearchDraftStatementAggregation($filters, $procedureId, $user, $search, $scope);
 
             return $this->toLegacyResult($list, $procedureId, $search, $filters->toArray(), $sort, $manualSortScope, $aggregation);
         } catch (Exception $e) {
@@ -272,7 +299,7 @@ class DraftStatementService extends CoreService
             ];
 
             // Suche
-            if (is_string($search) && 0 < strlen($search)) {
+            if (is_string($search) && '' !== $search) {
                 $conditions[] = $this->conditionFactory->propertyHasStringContainingCaseInsensitiveValue($search, ['text']);
             }
 
@@ -599,7 +626,7 @@ class DraftStatementService extends CoreService
         $user,
         ?NotificationReceiver $notificationReceiver = null,
         bool $gdprConsentReceived = false,
-        bool $convertToLegacy = true
+        bool $convertToLegacy = true,
     ): array {
         if (!is_array($draftStatementIds)) {
             $draftStatementIds = [$draftStatementIds];
@@ -628,7 +655,7 @@ class DraftStatementService extends CoreService
         $user,
         ?NotificationReceiver $notificationReceiver = null,
         bool $gdprConsentReceived = false,
-        bool $convertToLegacy = true
+        bool $convertToLegacy = true,
     ): array {
         $submittedStatements = [];
 
@@ -636,12 +663,12 @@ class DraftStatementService extends CoreService
             $draftStatement = $this->draftStatementRepository->get($draftStatementId);
 
             if (!$draftStatement) {
-                $this->getLogger()->warning('DraftStatement could not be fetched', [$draftStatementId]);
+                $this->logger->warning('DraftStatement could not be fetched', [$draftStatementId]);
                 continue;
             }
 
             if ($draftStatement->isSubmitted()) {
-                $this->getLogger()->warning("DraftStatement {$draftStatementId} already submitted");
+                $this->logger->warning("DraftStatement {$draftStatementId} already submitted");
 
                 $this->messageBag->add(
                     'warning',
@@ -664,7 +691,7 @@ class DraftStatementService extends CoreService
             $draftStatement = $this->updateDraftStatement($data, false);
 
             if (false === $draftStatement) {
-                $this->getLogger()->warning('DraftStatement could not be updated', [$data]);
+                $this->logger->warning('DraftStatement could not be updated', [$data]);
 
                 continue;
             }
@@ -677,7 +704,7 @@ class DraftStatementService extends CoreService
             );
 
             if (false === $submitResult) {
-                $this->getLogger()->warning('DraftStatement could not be submitted: '.DemosPlanTools::varExport($submitResult, true));
+                $this->logger->warning('DraftStatement could not be submitted', ['submitResult' => $submitResult]);
                 continue;
             }
 
@@ -729,10 +756,10 @@ class DraftStatementService extends CoreService
     public function addDraftStatement($data)
     {
         // validate visibility of related paragraph in case of related paragraph is set
-        if (array_key_exists('paragraphId', $data) && !is_null($data['paragraphId'])) {
+        if (array_key_exists('paragraphId', $data) && !is_null($data['paragraphId']) && '' !== $data['paragraphId']) {
             $paragraph = $this->paragraphService->getParaDocumentObject($data['paragraphId']);
             if (!is_null($paragraph) && 1 != $paragraph->getVisible()) {
-                $this->getLogger()->error('On addDraftStatement(): selected paragraph '.$paragraph->getId().' is not released!');
+                $this->logger->error('On addDraftStatement(): selected paragraph '.$paragraph->getId().' is not released!');
                 throw new Exception();
             }
         }
@@ -753,7 +780,7 @@ class DraftStatementService extends CoreService
         });
 
         // generate Screenshot if necessary
-        if (array_key_exists('polygon', $data) && 0 < strlen((string) $data['polygon'])) {
+        if (array_key_exists('polygon', $data) && '' !== (string) $data['polygon']) {
             $mapService = $this->getServiceMap();
             $mapService->createMapScreenshot($data['pId'], $draftStatement->getId());
         }
@@ -764,7 +791,7 @@ class DraftStatementService extends CoreService
             if (array_key_exists('noLocation', $data['statementAttributes'])
                 && true == $data['statementAttributes']['noLocation']) {
                 $attrRepo->setNoLocation($draftStatement);
-            } elseif (array_key_exists('county', $data['statementAttributes']) && 0 < strlen((string) $data['statementAttributes']['county'])) {
+            } elseif (array_key_exists('county', $data['statementAttributes']) && '' !== (string) $data['statementAttributes']['county']) {
                 try {
                     $attrRepo->addCounty($draftStatement, $data['statementAttributes']['county']);
                 } catch (Exception) {
@@ -848,9 +875,9 @@ class DraftStatementService extends CoreService
 
                 $filenameSuffix = $this->translator->trans('export.filenames.statement.single.suffix');
                 // Die Stellungnahme kann nicht übergeben werden, rufe sie ab
-                $templateVars['statement'] = $this->getSingleDraftStatement(
-                    $itemsToExport[0]
-                );
+                $statement = $this->getSingleDraftStatement($itemsToExport[0]);
+                $statement = $this->attachResolvedCustomFields($statement, $procedureId);
+                $templateVars['statement'] = $statement;
                 $itemsToExport = null;
                 break;
             case 'list_final_group_citizen':
@@ -878,16 +905,13 @@ class DraftStatementService extends CoreService
 
         $filenameSuffix .= '.pdf';
 
-        $selectedStatementsToExport = isset($itemsToExport)
-            ? explode(',', $itemsToExport)
-            : null;
-
-        $filteredStatementList = collect($draftStatementList)->filter(fn ($statement) => null === $selectedStatementsToExport || in_array($this->entityHelper->extractId($statement), $selectedStatementsToExport))->map(function (array $statement) use ($procedureId) {
-            $statement['documentlist'] = $this->paragraphService->getParaDocumentObjectList($procedureId, $statement['elementId']);
-            $statement = $this->checkMapScreenshotFile($statement, $procedureId);
-
-            return $statement;
-        })->all();
+        $selectedStatementsToExport = $this->parseItemsToExport($itemsToExport);
+        $filteredStatementList = $this->filterDraftStatementsBySelectedIds(
+            $draftStatementList,
+            $selectedStatementsToExport
+        );
+        $filteredStatementList = $this->addContentToStatementsArrayForPdfProcess($filteredStatementList, $procedureId);
+        $filteredStatementList = $filteredStatementList->all();
 
         $firstOrganisationId = $filteredStatementList[0]['oId'] ?? '';
 
@@ -919,18 +943,18 @@ class DraftStatementService extends CoreService
         $pictures = $this->getPicturesFromStatementList($outputResult['statementlist'], $pictures);
         $pictures = $this->extractPicturesFromContent($content, $pictures);
 
-        $this->getLogger()->debug('Send Content to tex2pdf consumer: '.DemosPlanTools::varExport($content, true));
+        $this->logger->debug('Send Content to tex2pdf consumer: '.DemosPlanTools::varExport($content, true));
 
         // Schicke das Tex-Dokument zum PDF-Consumer und bekomme das pdf
-        $this->profilerStart('Rabbit PDF');
+        $this->profilerService->profilerStart(ProfilerService::RABBITPDF_PROFILER);
         $response = $this->serviceImporter->exportPdfWithRabbitMQ(base64_encode($content), $pictures);
-        $this->profilerStop('Rabbit PDF');
+        $this->profilerService->profilerStop(ProfilerService::RABBITPDF_PROFILER);
         $file = new PdfFile(
             $filenameSuffix,
             base64_decode($response)
         );
 
-        $this->getLogger()->debug('Got Response: '.DemosPlanTools::varExport($file->getContent(), true));
+        $this->logger->debug('Got Response: '.DemosPlanTools::varExport($file->getContent(), true));
 
         return $file;
     }
@@ -964,13 +988,13 @@ class DraftStatementService extends CoreService
                 // ensure that current mapfile exists when polygon is drawn
                 $statementData = $this->checkMapScreenshotFile($statementData, $statementData['pId']);
                 // hat das Statement ein Screenshot?
-                if (0 < strlen($statementData['mapFile'] ?? '')) {
-                    $this->getLogger()->info('DraftStatement hat einen Screenshot.');
+                if ('' !== (string) ($statementData['mapFile'] ?? '')) {
+                    $this->logger->info('DraftStatement hat einen Screenshot.');
                     $file = $this->fileService->getFileInfoFromFileString($statementData['mapFile']);
                     $pictures = $this->addEntryOfFoundPicture($file, $pictures);
                 }
             } catch (Exception $e) {
-                $this->getLogger()->warning('Exception in Screenshotter: ', [$e]);
+                $this->logger->warning('Exception in Screenshotter: ', [$e]);
             }
         }
 
@@ -979,20 +1003,25 @@ class DraftStatementService extends CoreService
 
     protected function checkMapScreenshotFile(array $statementArray, string $procedureId): array
     {
-        // hat das Statement einen Screenshot aber kein Polygon?
-        if (0 < strlen((string) $statementArray['polygon']) && 0 === strlen($statementArray['mapFile'] ?? '')) {
-            $this->getLogger()->info('DraftStatement hat ein Polygon, aber keinen Screenshot. Erzeuge ihn');
+        // Does the statement have a polygon but no screenshot?
+        if ('' !== (string) $statementArray['polygon'] && '' === (string) ($statementArray['mapFile'] ?? '')) {
+            $this->logger->info('DraftStatement has a polygon but no screenshot. Creating one');
             $statementArray['mapFile'] = $this->getServiceMap()->createMapScreenshot($procedureId, $statementArray['ident']);
         }
-        // hat das Statement ein Screenshot?
-        if (0 < strlen($statementArray['mapFile'] ?? '')) {
-            $this->getLogger()->info('DraftStatement hat einen Screenshot.');
-            $fileInfo = $this->fileService->getFileInfoFromFileString($statementArray['mapFile']);
-            // Wenn der Screenshot da sein müsste, es aber nicht ist, versuche ihn neu zu generieren
-            if (!is_file($fileInfo->getAbsolutePath())) {
-                $this->getLogger()->info('Screenshot konnte nicht gefunden werden');
-                if (0 < strlen((string) $statementArray['polygon'])) {
-                    $this->getLogger()->info('Erzeuge Screenshot neu');
+        // Does the statement have a screenshot?
+        if ('' !== (string) ($statementArray['mapFile'] ?? '')) {
+            $this->logger->info('DraftStatement has a screenshot.');
+            $fileInfo = null;
+            try {
+                $fileInfo = $this->fileService->getFileInfoFromFileString($statementArray['mapFile']);
+            } catch (Exception $e) {
+                $this->logger->warning('Screenshot could not be found', [$e]);
+            }
+            // If the screenshot should be there but isn't, try to regenerate it
+            if (null === $fileInfo || !$this->defaultStorage->fileExists($fileInfo->getAbsolutePath())) {
+                $this->logger->info('Screenshot could not be found');
+                if ('' !== (string) $statementArray['polygon']) {
+                    $this->logger->info('Regenerating screenshot');
                     $statementArray['mapFile'] = $this->getServiceMap()->createMapScreenshot($procedureId, $statementArray['ident']);
                 }
             }
@@ -1019,7 +1048,7 @@ class DraftStatementService extends CoreService
 
         preg_match_all('/includegraphics\[.*]*\]\{(.*)\}/Usi', $content, $imagematches);
         if (isset($imagematches[1])) {
-            $this->getLogger()->info('Pdf: Gefundene Bilder: '.(is_countable($imagematches[1]) ? count($imagematches[1]) : 0));
+            $this->logger->info('Pdf: Gefundene Bilder: '.(is_countable($imagematches[1]) ? count($imagematches[1]) : 0));
             foreach ($imagematches[1] as $match) {
                 $file = $this->fileService->getFileInfo($match);
                 $pictures = $this->addEntryOfFoundPicture($file, $pictures);
@@ -1043,12 +1072,12 @@ class DraftStatementService extends CoreService
     {
         $index = count($pictures);
 
-        if (is_file($file->getAbsolutePath())) {
-            $this->getLogger()->info('Bild auf der Platte gefunden');
-            $fileContent = file_get_contents($file->getAbsolutePath());
+        if ($this->defaultStorage->fileExists($file->getAbsolutePath())) {
+            $this->logger->debug('Picture found: ', [$file->getAbsolutePath()]);
+            $fileContent = $this->defaultStorage->read($file->getAbsolutePath());
             $pictures['picture'.$index] = $file->getHash().'###'.$file->getFileName().'###'.base64_encode($fileContent);
         } else {
-            $this->getLogger()->error('Bild nicht gefunden');
+            $this->logger->error('Picture not found: ', [$file->getAbsolutePath()]);
         }
 
         return $pictures;
@@ -1076,7 +1105,7 @@ class DraftStatementService extends CoreService
             // before updating the draftstatement - check if a version allready exists
             // if versioning is requested and no version exists yet - create a version of the original state as well
             // before updating the entity. refs T32960:
-            if ($createVersion && 0 === count($this->getVersionList($data['ident']))) {
+            if ($createVersion && [] === $this->getVersionList($data['ident'])) {
                 $draftStatementBeforeUpdate = $this->draftStatementRepository->get($data['ident']);
                 if (null !== $draftStatementBeforeUpdate) {
                     $this->draftStatementVersionRepository->createVersion($draftStatementBeforeUpdate);
@@ -1089,7 +1118,7 @@ class DraftStatementService extends CoreService
             $attrRepo = $this->statementAttributeRepository;
 
             // generate Screenshot if necessary
-            if (array_key_exists('polygon', $data) && 0 < strlen((string) $data['polygon'])) {
+            if (array_key_exists('polygon', $data) && '' !== (string) $data['polygon']) {
                 $mapService = $this->getServiceMap();
                 $mapFile = $mapService->createMapScreenshot($draftStatement->getPId(), $data['ident']);
                 $draftStatement->setMapFile($mapFile);
@@ -1107,7 +1136,7 @@ class DraftStatementService extends CoreService
                     $attrRepo->setNoLocation($draftStatement);
                     $draftStatement->setMapFile('');
                     $draftStatement->setPolygon('');
-                } elseif (array_key_exists('county', $data['statementAttributes']) && 0 < strlen((string) $data['statementAttributes']['county'])) {
+                } elseif (array_key_exists('county', $data['statementAttributes']) && '' !== (string) $data['statementAttributes']['county']) {
                     try {
                         $attrRepo->addCounty($draftStatement, $data['statementAttributes']['county']);
                         $attrRepo->unsetNoLocation($draftStatement);
@@ -1158,7 +1187,16 @@ class DraftStatementService extends CoreService
             return null;
         }
         $statementAttributes = $draftStatement->getStatementAttributes();
+        $hasCustomFields = $draftStatement instanceof DraftStatement;
+        $customFields = $hasCustomFields ? $draftStatement->getCustomFields() : null;
         $draftStatement = $this->entityHelper->toArray($draftStatement);
+        if ($hasCustomFields) {
+            // toArray() reflects on the object's class, which skips private properties of a Doctrine proxy's parent class
+            $draftStatement['customFields'] = $customFields;
+        }
+        if ($draftStatement['phaseDefinition'] instanceof ProcedurePhaseDefinition) {
+            $draftStatement['phaseDefinition'] = $this->entityHelper->toArray($draftStatement['phaseDefinition']);
+        }
         if ($draftStatement['element'] instanceof Elements) {
             $draftStatement['element'] = $this->entityHelper->toArray($draftStatement['element']);
             if ($draftStatement['element']['documents'] instanceof Collection) {
@@ -1175,7 +1213,7 @@ class DraftStatementService extends CoreService
                 $draftStatement['paragraph'] = $this->entityHelper->toArray($parentParagraph);
             } catch (Exception) {
                 // Einige alte Einträge verweisen möcglicherweise noch nicht auf eine ParagraphVersion
-                $this->logger->error('No ParagraphVersion found for Id '.DemosPlanTools::varExport($draftStatement['paragraph']->getId(), true));
+                $this->logger->error('No ParagraphVersion found for Id {paragraphId}', ['paragraphId' => $draftStatement['paragraph']->getId()]);
                 unset($draftStatement['paragraph']);
                 $draftStatement['paragraphId'] = null;
             }
@@ -1221,7 +1259,7 @@ class DraftStatementService extends CoreService
      */
     protected function getEntityVersions($data)
     {
-        $em = $this->getDoctrine()->getManager();
+        $em = $this->doctrine->getManager();
         $entity = null;
 
         // get existing entity to avoid creation of versions on already existing versions
@@ -1229,44 +1267,36 @@ class DraftStatementService extends CoreService
             $entity = $this->getDraftStatementObject($data['ident']);
         }
 
-        if (array_key_exists('paragraph', $data) && $data['paragraph'] instanceof Paragraph) {
-            // check whether existing paragraph equals given paragraphId
-            if (is_null($entity) || $data['paragraph']->getId() != $entity->getParagraphId()) {
-                $data['paragraph'] = $this->createParagraphVersion(
-                    $data['paragraph']
-                );
-            }
+        // check whether existing paragraph equals given paragraphId
+        if (array_key_exists('paragraph', $data) && $data['paragraph'] instanceof Paragraph && (is_null($entity) || $data['paragraph']->getId() != $entity->getParagraphId())) {
+            $data['paragraph'] = $this->createParagraphVersion(
+                $data['paragraph']
+            );
         }
-        if (array_key_exists('paragraphId', $data) && 0 < strlen((string) $data['paragraphId'])) {
-            // check whether existing paragraph equals given paragraphId
-            if (is_null($entity) || $data['paragraphId'] != $entity->getParagraphId()) {
-                $data['paragraph'] = $this->createParagraphVersion(
-                    $em->find(
-                        Paragraph::class,
-                        $data['paragraphId']
-                    )
-                );
-            }
+        // check whether existing paragraph equals given paragraphId
+        if (array_key_exists('paragraphId', $data) && '' !== (string) $data['paragraphId'] && (is_null($entity) || $data['paragraphId'] != $entity->getParagraphId())) {
+            $data['paragraph'] = $this->createParagraphVersion(
+                $em->find(
+                    Paragraph::class,
+                    $data['paragraphId']
+                )
+            );
         }
 
-        if (array_key_exists('document', $data) && $data['document'] instanceof SingleDocument) {
-            // check whether existing document equals given documentId
-            if (is_null($entity) || $data['document']->getId() != $entity->getDocumentId()) {
-                $data['document'] = $this->createSingleDocumentVersion(
-                    $data['document']
-                );
-            }
+        // check whether existing document equals given documentId
+        if (array_key_exists('document', $data) && $data['document'] instanceof SingleDocument && (is_null($entity) || $data['document']->getId() != $entity->getDocumentId())) {
+            $data['document'] = $this->createSingleDocumentVersion(
+                $data['document']
+            );
         }
-        if (array_key_exists('documentId', $data) && 0 < strlen((string) $data['documentId'])) {
-            // check whether existing document equals given documentId
-            if (is_null($entity) || $data['documentId'] != $entity->getDocumentId()) {
-                $data['document'] = $this->createSingleDocumentVersion(
-                    $em->find(
-                        SingleDocument::class,
-                        $data['documentId']
-                    )
-                );
-            }
+        // check whether existing document equals given documentId
+        if (array_key_exists('documentId', $data) && '' !== (string) $data['documentId'] && (is_null($entity) || $data['documentId'] != $entity->getDocumentId())) {
+            $data['document'] = $this->createSingleDocumentVersion(
+                $em->find(
+                    SingleDocument::class,
+                    $data['documentId']
+                )
+            );
         }
 
         return $data;
@@ -1313,7 +1343,7 @@ class DraftStatementService extends CoreService
         $sorted = [];
         // Is the list manually sorted?
         $sorted['sorted'] = false;
-        if (isset($manualSortScope) && 0 < strlen($manualSortScope)) {
+        if (isset($manualSortScope) && '' !== (string) $manualSortScope) {
             $sorted = $this->manualListSorter->orderByManualListSort($manualSortScope, $procedureId, 'draftStatement', $list);
             $list = $sorted['list'];
         }
@@ -1355,13 +1385,10 @@ class DraftStatementService extends CoreService
      * Ruft die unveränderten freigegebenen Stellungnahmen eines Nutzers ab.
      *
      * @param string      $procedureId
-     * @param array       $filters
      * @param string      $search
      * @param array|null  $sort            deprecated
      * @param User        $user
      * @param string|null $manualSortScope
-     *
-     * @return array DraftStatementVersionList
      *
      * @throws Exception
      */
@@ -1371,7 +1398,7 @@ class DraftStatementService extends CoreService
         $search,
         $sort,
         $user,
-        $manualSortScope = null
+        $manualSortScope = null,
     ): DraftStatementResult {
         try {
             $results = $this->draftStatementVersionRepository->getOwnReleasedList(
@@ -1413,10 +1440,10 @@ class DraftStatementService extends CoreService
         $boolQuery = new BoolQuery();
 
         try {
-            $this->profilerStart('ES');
+            $this->profilerService->profilerStart(ProfilerService::ELASTICSEARCH_PROFILER);
 
             // Base Filters to apply always
-            $boolQuery->addMust(new Terms('_id', $ids));
+            $boolQuery->addMust(new Terms('_id', \array_values($ids)));
 
             // generate Query
             $query = new Query();
@@ -1459,7 +1486,7 @@ class DraftStatementService extends CoreService
                 );
             }
 
-            $this->profilerStop('ES');
+            $this->profilerService->profilerStop(ProfilerService::ELASTICSEARCH_PROFILER);
         } catch (Exception $e) {
             $this->logger->error('Elasticsearch getDraftStatementAggregation failed.', [$e]);
         }
@@ -1476,7 +1503,7 @@ class DraftStatementService extends CoreService
      *
      * @return array
      */
-    protected function getElasticsearchDraftStatementAggregation(StatementListUserFilter $userFilters, $procedureId, $user, $search = '')
+    protected function getElasticsearchDraftStatementAggregation(StatementListUserFilter $userFilters, $procedureId, $user, $search = '', string $scope = '')
     {
         $aggregation = [];
         $boolQuery = new BoolQuery();
@@ -1485,10 +1512,10 @@ class DraftStatementService extends CoreService
             return $aggregation;
         }
         try {
-            $this->profilerStart('ES');
+            $this->profilerService->profilerStart(ProfilerService::ELASTICSEARCH_PROFILER);
 
             // if a Searchterm is set use it
-            if (null !== $search && 0 < strlen($search)) {
+            if (null !== $search && '' !== (string) $search) {
                 $baseQuery = new MatchQuery();
                 $baseQuery->setFieldQuery('text', $search);
                 $boolQuery->addMust($baseQuery);
@@ -1509,6 +1536,18 @@ class DraftStatementService extends CoreService
                 }
             }
 
+            if ('own' === $scope) {
+                // 'own' means own organisation in this context
+                // filters private drafts from orga if not owned by user
+                $shouldBool = new BoolQuery();
+                $shouldBool->addShould(new Terms('authorOnly', [false]));
+                $shouldBool->addShould(new Terms('uId', [$userFilters->getSomeOnesUserId()]));
+                $boolMustFilter[] = $shouldBool;
+            } elseif (null !== $userFilters->getSomeOnesUserId()) {
+                $uId = [$userFilters->getSomeOnesUserId()];
+                $boolMustFilter[] = new Terms('uId', $uId);
+            }
+
             // Filters set by users.
             if (null !== $userFilters->getReleased()) {
                 $released = [$userFilters->getReleased()];
@@ -1517,10 +1556,6 @@ class DraftStatementService extends CoreService
             if (null !== $userFilters->getSubmitted()) {
                 $submitted = [$userFilters->getSubmitted()];
                 $boolMustFilter[] = new Terms('submitted', $submitted);
-            }
-            if (null !== $userFilters->getSomeOnesUserId()) {
-                $uId = [$userFilters->getSomeOnesUserId()];
-                $boolMustFilter[] = new Terms('uId', $uId);
             }
             if (null !== $userFilters->getElement()) {
                 $element = [$userFilters->getElement()];
@@ -1545,7 +1580,7 @@ class DraftStatementService extends CoreService
             }
 
             // do not include procedures in configuration
-            if (0 < count($boolMustNotFilter)) {
+            if ([] !== $boolMustNotFilter) {
                 array_map($boolQuery->addMustNot(...), $boolMustNotFilter);
             }
 
@@ -1590,7 +1625,7 @@ class DraftStatementService extends CoreService
                 );
             }
 
-            $this->profilerStop('ES');
+            $this->profilerService->profilerStop(ProfilerService::ELASTICSEARCH_PROFILER);
         } catch (Exception $e) {
             $this->logger->error('Elasticsearch getDraftStatementAggregation failed.', [$e]);
         }
@@ -1800,7 +1835,7 @@ class DraftStatementService extends CoreService
         if (array_key_exists(
             'priorityAreaKey',
             $data['statementAttributes']
-        ) && 0 < strlen((string) $data['statementAttributes']['priorityAreaKey'])
+        ) && '' !== (string) $data['statementAttributes']['priorityAreaKey']
         ) {
             try {
                 $dataKey = [
@@ -1817,7 +1852,7 @@ class DraftStatementService extends CoreService
                 ];
                 $attrRepo->add($dataType);
             } catch (Exception $e) {
-                $this->getLogger()->warning(
+                $this->logger->warning(
                     'add priorityAreaKey to DraftStatement failed: '.$e
                 );
             }
@@ -2008,18 +2043,19 @@ class DraftStatementService extends CoreService
         // in 3 Fällen wird r_location == point übergeben: Ortsbezug, Vorranggebietsauswahl und Ortseinzeichung
         if (array_key_exists('r_location', $data) && 'point' === $data['r_location']) {
             // Punkteinzeichnung
-            if (array_key_exists('r_location_geometry', $data) && 0 < strlen((string) $data['r_location_geometry'])) {
-                $statement['polygon'] = $data['r_location_geometry'];
+            $polygon = $this->locationReferenceSplitService->extractGeometry($data);
+            if ('' !== $polygon) {
+                $statement['polygon'] = $polygon;
             }
 
             // Vorranggebiet
-            if (array_key_exists('r_location_priority_area_key', $data) && 0 < strlen((string) $data['r_location_priority_area_key'])) {
+            if (array_key_exists('r_location_priority_area_key', $data) && '' !== (string) $data['r_location_priority_area_key']) {
                 $statement['statementAttributes']['priorityAreaKey'] = $data['r_location_priority_area_key'];
                 $statement['statementAttributes']['priorityAreaType'] = $data['r_location_priority_area_type'];
             }
 
             // Ortsbezug
-            if (array_key_exists('r_location_point', $data) && 0 < strlen((string) $data['r_location_point'])) {
+            if (array_key_exists('r_location_point', $data) && '' !== (string) $data['r_location_point']) {
                 try {
                     // wandle die Punktkoordinate in ein valides GeoJson um
                     $statement['polygon'] = '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":['.$data['r_location_point'].']},"properties":null}]}';
@@ -2032,10 +2068,41 @@ class DraftStatementService extends CoreService
         if (array_key_exists('r_county', $data)) {
             $statement['statementAttributes']['county'] = '';
 
-            if (0 < strlen((string) $data['r_county'])) {
+            if ('' !== (string) $data['r_county']) {
                 $statement['statementAttributes']['county'] = $data['r_county'];
             }
         }
+
+        return $statement;
+    }
+
+    public function extractCustomFields(array $data, array $statement, string $procedureId): array
+    {
+        if (!$this->currentUser->hasPermission('feature_statements_custom_fields')) {
+            return $statement;
+        }
+
+        // A negative report carries no custom field values, so required fields don't apply to it
+        if (array_key_exists('r_isNegativeReport', $data) && '1' === (string) $data['r_isNegativeReport']) {
+            $statement[CustomFieldPropertyName::columnName->value] = new CustomFieldValuesList();
+
+            return $statement;
+        }
+
+        if (!array_key_exists(CustomFieldPropertyName::twigRequestName->value, $data)) {
+            return $statement;
+        }
+
+        $customFieldValues = json_decode($data[CustomFieldPropertyName::twigRequestName->value], true);
+        $customFieldList = $this->customFieldValueCreator->updateOrAddCustomFieldValues(
+            new CustomFieldValuesList(),
+            $customFieldValues,
+            $procedureId,
+            CustomFieldSupportedEntity::procedure->value,
+            CustomFieldSupportedEntity::statement->value
+        );
+
+        $statement[CustomFieldPropertyName::columnName->value] = $customFieldList;
 
         return $statement;
     }
@@ -2061,5 +2128,76 @@ class DraftStatementService extends CoreService
                 'procedure' => $procedureId,
             ]
         );
+    }
+
+    /**
+     * Parses itemsToExport parameter into Collection of statement IDs.
+     * Returns null if no items specified (indicates all statements should be exported).
+     *
+     * @param string|array|null $itemsToExport Comma-separated string or array of statement IDs
+     */
+    public function parseItemsToExport($itemsToExport): ?IlluminateCollection
+    {
+        if (is_string($itemsToExport)) {
+            return collect(explode(',', $itemsToExport));
+        }
+        if (is_array($itemsToExport) && [] !== $itemsToExport) {
+            return collect($itemsToExport);
+        }
+
+        return null;
+    }
+
+    /**
+     * Filters statements by selected IDs. Returns all statements if no selection provided.
+     */
+    public function filterDraftStatementsBySelectedIds(
+        array $draftStatementList,
+        ?IlluminateCollection $selectedStatementsToExport,
+    ): IlluminateCollection {
+        if (!$selectedStatementsToExport instanceof IlluminateCollection) {
+            return collect($draftStatementList);
+        }
+
+        return collect($draftStatementList)->filter(
+            fn (array $statementArray) => $selectedStatementsToExport->contains(
+                $this->entityHelper->extractId($statementArray)
+            )
+        );
+    }
+
+    /**
+     * Enriches statement arrays with documentlist and map screenshots for PDF processing.
+     */
+    public function addContentToStatementsArrayForPdfProcess(IlluminateCollection $filteredStatementList, string $procedureId): IlluminateCollection
+    {
+        return $filteredStatementList->map(
+            function (array $statementArray) use ($procedureId) {
+                $statementArray['documentlist'] = $this->paragraphService
+                    ->getParaDocumentObjectList($procedureId, $statementArray['elementId']);
+
+                $statementArray = $this->attachResolvedCustomFields($statementArray, $procedureId);
+
+                return $this->checkMapScreenshotFile($statementArray, $procedureId);
+            }
+        );
+    }
+
+    private function attachResolvedCustomFields(array $statement, string $procedureId): array
+    {
+        $customFields = $statement['customFields'] ?? null;
+
+        if ($customFields instanceof CustomFieldValuesList
+            && $this->currentUser->hasPermission('feature_statements_custom_fields')
+        ) {
+            $statement['resolvedCustomFields'] = $this->customFieldDisplayResolver->resolveForDisplay(
+                $customFields,
+                CustomFieldSupportedEntity::procedure,
+                $procedureId,
+                CustomFieldSupportedEntity::statement
+            );
+        }
+
+        return $statement;
     }
 }

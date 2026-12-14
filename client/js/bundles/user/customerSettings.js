@@ -11,13 +11,19 @@
  * This is the entrypoint for customer_settings.html.twig
  */
 
-import CustomerSettings from '@DpJs/components/user/CustomerSettings/CustomerSettings'
+import CustomerSettings from '@DpJs/components/user/CustomerSettings/CustomerSettings.vue'
 import { initialize } from '@DpJs/InitVue'
 
 const components = {
-  CustomerSettings
+  CustomerSettings,
 }
 
-const apiStores = ['branding', 'customer', 'customerContact', 'customerLoginSupportContact', 'file']
+const apiStores = [
+  'Branding',
+  'Customer',
+  'CustomerContact',
+  'CustomerLoginSupportContact',
+  'File',
+]
 
 initialize(components, {}, apiStores)

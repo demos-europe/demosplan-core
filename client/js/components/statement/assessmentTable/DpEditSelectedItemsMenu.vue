@@ -13,7 +13,8 @@
     <div
       v-if="areElementsSelected"
       role="menu"
-      class="layout__item u-12-of-12 u-p-0_5 bg-color-selection line-height--1_6">
+      class="layout__item u-12-of-12 u-p-0_5 bg-color-selection line-height--1_6"
+    >
       <span class="u-mr">
         {{ selectedItemsText }}
       </span>
@@ -23,7 +24,8 @@
         :procedure-id="procedureId"
         :current-user-id="currentUserId"
         :current-user-name="currentUserName"
-        @consolidateStatements="$root.$emit('consolidateStatements')"
+        @export-modal:toggle="tab => $emit('exportModal:toggle', tab)"
+        @statements:copied="$emit('statements:copied')"
       />
 
       <dp-button
@@ -31,7 +33,8 @@
         data-cy="editSelectedItemsMenu:unselect"
         :text="Translator.trans('unselect')"
         variant="outline"
-        @click="resetSelection" />
+        @click="resetSelection"
+      />
     </div>
     <!--this slot is needed for the search field and filter modal etc.-->
     <div v-show="!areElementsSelected">
@@ -42,6 +45,7 @@
 
 <script>
 import { mapGetters, mapMutations, mapState } from 'vuex'
+import { defineAsyncComponent } from 'vue'
 import { DpButton } from '@demos-europe/demosplan-ui'
 
 export default {
@@ -49,46 +53,51 @@ export default {
 
   components: {
     DpButton,
-    DpSelectedItemsStatements: () => import(/* webpackChunkName: "dp-selected-items-statements" */ './DpSelectedItemsStatements'),
-    DpSelectedItemsFragments: () => import(/* webpackChunkName: "dp-selected-items-fragments" */ './DpSelectedItemsFragments')
+    DpSelectedItemsStatements: defineAsyncComponent(() => import(/* webpackChunkName: "dp-selected-items-statements" */ './DpSelectedItemsStatements.vue')),
+    DpSelectedItemsFragments: defineAsyncComponent(() => import(/* webpackChunkName: "dp-selected-items-fragments" */ './DpSelectedItemsFragments.vue')),
   },
 
   props: {
     procedureId: {
       required: true,
-      type: String
+      type: String,
     },
 
     currentUserId: {
       required: false,
       type: String,
-      default: ''
+      default: '',
     },
 
     currentUserName: {
       required: false,
       type: String,
-      default: ''
-    }
+      default: '',
+    },
   },
+
+  emits: [
+    'exportModal:toggle',
+    'statements:copied',
+  ],
 
   data () {
     return {
-      loading: false
+      loading: false,
     }
   },
 
   computed: {
-    ...mapGetters('statement', {
-      selectedStatementsLength: 'selectedElementsLength'
+    ...mapGetters('Statement', {
+      selectedStatementsLength: 'selectedElementsLength',
     }),
 
-    ...mapGetters('fragment', [
-      'selectedFragmentsLength'
+    ...mapGetters('Fragment', [
+      'selectedFragmentsLength',
     ]),
 
-    ...mapState('statement', [
-      'statements'
+    ...mapState('Statement', [
+      'statements',
     ]),
 
     areElementsSelected () {
@@ -113,6 +122,7 @@ export default {
       } else {
         // We have to use the length of selectedFragments from sessionStorage to indicate that also fragments that are not loaded at this point (so from other STN) may be checked
         const selectedFragmentsInSessionStorage = JSON.parse(sessionStorage.getItem('selectedFragments'))
+
         return Translator.trans('fragments.selected', { count: Object.keys(selectedFragmentsInSessionStorage[this.procedureId]).length })
       }
     },
@@ -125,14 +135,18 @@ export default {
       } else {
         return 'statement'
       }
-    }
+    },
   },
 
   methods: {
-    resetSelection () {
-      this.$store.dispatch(`${this.visibleEntityType}/resetSelection`)
+    capitalizeFirstLetter (str) {
+      return str.charAt(0).toUpperCase() + str.slice(1)
     },
-    ...mapMutations('statement', ['updateStatement'])
-  }
+
+    resetSelection () {
+      this.$store.dispatch(`${this.capitalizeFirstLetter(this.visibleEntityType)}/resetSelection`)
+    },
+    ...mapMutations('Statement', ['updateStatement']),
+  },
 }
 </script>

@@ -10,9 +10,10 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\Statement;
 
+use DateTime;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Utilities\Json;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\County;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Municipality;
@@ -22,13 +23,14 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Logic\FileUploadService;
-use demosplan\DemosPlanCoreBundle\Logic\LinkMessageSerializable;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedurePhaseDefinitionService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ServiceOutput;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\CountyService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\MunicipalityService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\PriorityAreaService;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementDateOrderValidator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
@@ -40,7 +42,7 @@ use Exception;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 use function array_key_exists;
@@ -62,22 +64,21 @@ class DemosPlanAssessmentController extends BaseController
      *
      * NOTE: Only used by Statement Detail View
      *
-     * @DplanPermissions("feature_statement_assignment")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_assessment_set_statement_assignment', path: '/assignment/statement/{entityId}/{assignOrUnassign}')]
-    public function setStatementAssigneeAction(
+    #[DplanPermissions('feature_statement_assignment')]
+    #[Route(path: '/assignment/statement/{entityId}/{assignOrUnassign}', name: 'DemosPlan_assessment_set_statement_assignment')]
+    public function setStatementAssignee(
         CurrentUserService $currentUser,
         Request $request,
         StatementHandler $statementHandler,
         UserService $userService,
         string $entityId,
-        string $assignOrUnassign = 'assign'
+        string $assignOrUnassign = 'assign',
     ): Response {
         $statementToUpdate = $statementHandler->getStatement($entityId);
 
-        if (null === $statementToUpdate) {
+        if (!$statementToUpdate instanceof Statement) {
             $this->getMessageBag()->add('error', 'error.statement.assignment.assigned');
             $this->getLogger()->warning('Could not find Statement Id '.$entityId);
 
@@ -112,12 +113,11 @@ class DemosPlanAssessmentController extends BaseController
     }
 
     /**
-     * @DplanPermissions("feature_statement_data_input_orga")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_statement_orga_list', path: '/statement/manual/list/{procedureId}')]
-    public function getOrgaStatementListAction(CurrentUserService $currentUser, StatementHandler $statementHandler, string $procedureId): Response
+    #[DplanPermissions('feature_statement_data_input_orga')]
+    #[Route(path: '/statement/manual/list/{procedureId}', name: 'DemosPlan_statement_orga_list')]
+    public function getOrgaStatementList(CurrentUserService $currentUser, StatementHandler $statementHandler, string $procedureId): Response
     {
         $organisationId = $currentUser->getUser()->getOrganisationId();
         $statements = $statementHandler->getStatementsOfProcedureAndOrganisation(
@@ -132,7 +132,7 @@ class DemosPlanAssessmentController extends BaseController
             'procedureId' => $procedureId,
         ];
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanStatement/list_orga_statements.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -145,25 +145,30 @@ class DemosPlanAssessmentController extends BaseController
     /**
      * Create new Statement.
      *
-     * @DplanPermissions("feature_statement_data_input_orga")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_statement_new_submitted', path: '/statement/new/manual/{procedureId}', options: ['expose' => true])]
-    public function newManualStatementAction(
+    #[DplanPermissions('feature_statement_data_input_orga')]
+    #[Route(path: '/statement/new/manual/{procedureId}', name: 'DemosPlan_statement_new_submitted', options: ['expose' => true])]
+    public function newManualStatement(
         CurrentUserService $currentUser,
         FileUploadService $fileUploadService,
         Request $request,
         ServiceOutput $serviceOutput,
+        StatementDateOrderValidator $statementDateOrderValidator,
         StatementHandler $statementHandler,
         StatementService $statementService,
         AssessmentHandler $assessmentHandler,
-        string $procedureId
+        string $procedureId,
     ): ?Response {
         $rParams = $request->request->all();
         $fParams = $fileUploadService->prepareFilesUpload($request, 'r_upload');
 
-        if (array_key_exists('r_action', $rParams) && 'new' === $rParams['r_action']) {
+        if (array_key_exists('r_action', $rParams) && 'new' === $rParams['r_action']
+            && $this->isAuthoredDateAfterSubmittedDate($rParams, $statementDateOrderValidator)) {
+            // authoredDate (Verfassungsdatum) must not be later than submittedDate (Einreichungsdatum);
+            // skip creation and re-render the form so the user can correct the dates.
+            $this->getMessageBag()->add('error', 'error.date.authored.after.submitted');
+        } elseif (array_key_exists('r_action', $rParams) && 'new' === $rParams['r_action']) {
             try {
                 if (null !== $fParams && '' !== $fParams) {
                     $rParams['fileupload'] = $fParams;
@@ -189,31 +194,10 @@ class DemosPlanAssessmentController extends BaseController
                 $isDataInput = $currentUser->getUser()->hasRole(Role::PROCEDURE_DATA_INPUT);
                 $newStatement = $statementHandler->newStatement($rParams, $isDataInput);
 
-                if (null !== $headStatement) {
+                if ($headStatement instanceof Statement) {
                     $statementHandler->addStatementToCluster($headStatement, $newStatement->getChildren()[0], true, true);
                 }
-                $filterSet = $assessmentHandler->handleFilterHash($request, $procedureId);
-                $routeName = $currentUser->getUser()->hasRole(Role::PROCEDURE_DATA_INPUT) ?
-                    'DemosPlan_statement_orga_list' : 'dplan_assessmenttable_view_table';
-                $routeParameters = 'DemosPlan_statement_orga_list' === $routeName ?
-                    [
-                        'procedureId' => $procedureId,
-                    ] :
-                    [
-                        'procedureId' => $procedureId,
-                        'filterHash'  => $filterSet->getHash(),
-                        '_fragment'   => $request->query->get('fragment', ''),
-                    ];
                 if ($newStatement instanceof Statement) {
-                    $this->getMessageBag()->addObject(LinkMessageSerializable::createLinkMessage(
-                        'confirm',
-                        'confirm.statement.new',
-                        ['externId' => $newStatement->getExternId()],
-                        $routeName,
-                        $routeParameters,
-                        $newStatement->getExternId()
-                    ));
-
                     return $this->redirectToRoute(
                         'DemosPlan_statement_new_submitted',
                         ['procedureId' => $procedureId]
@@ -228,7 +212,7 @@ class DemosPlanAssessmentController extends BaseController
 
         // atm use Template from DemosPlanAssessmentTableBundle as refactoring it to this Bundle
         // generates quite a hassle as it needs to be done in all projects
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanAssessmentTable/DemosPlan/dhtml/v1/assessment_table_new_statement.html.twig',
             [
                 'procedure'    => $procedureId,
@@ -239,18 +223,37 @@ class DemosPlanAssessmentController extends BaseController
     }
 
     /**
-     * @DplanPermissions("feature_statement_data_input_orga")
+     * Manual statement creation must reject an authoredDate (Verfassungsdatum) that is later than the
+     * submittedDate (Einreichungsdatum). The frontend datepicker already caps the selectable range, but
+     * a user can bypass that by typing directly into the input, so the order is enforced on the backend
+     * too. Both inputs are submitted in d.m.Y format. The actual comparison is delegated to the shared
+     * validator that the edit route uses as well, so the rule cannot drift between create and edit.
      *
+     * @param array<string, mixed> $rParams
+     */
+    private function isAuthoredDateAfterSubmittedDate(array $rParams, StatementDateOrderValidator $validator): bool
+    {
+        $authored = DateTime::createFromFormat('d.m.Y', (string) ($rParams['r_authored_date'] ?? ''));
+        $submitted = DateTime::createFromFormat('d.m.Y', (string) ($rParams['r_submitted_date'] ?? ''));
+
+        return $validator->isAuthoredAfterSubmitted(
+            $authored instanceof DateTime ? $authored : null,
+            $submitted instanceof DateTime ? $submitted : null,
+        );
+    }
+
+    /**
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_statement_single_view', path: 'procedure/{procedureId}/statement/{statementId}/dataInput')]
-    public function viewSingleStatementAction(
+    #[DplanPermissions('feature_statement_data_input_orga')]
+    #[Route(path: 'procedure/{procedureId}/statement/{statementId}/dataInput', name: 'DemosPlan_statement_single_view')]
+    public function viewSingleStatement(
         Breadcrumb $breadcrumb,
         ProcedureService $procedureService,
         StatementHandler $statementHandler,
         TranslatorInterface $translator,
         string $procedureId,
-        string $statementId
+        string $statementId,
     ): Response {
         $statement = $statementHandler->getStatementWithCertainty($statementId);
         $procedure = $procedureService->getProcedureWithCertainty($procedureId);
@@ -275,28 +278,27 @@ class DemosPlanAssessmentController extends BaseController
             ]
         );
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanStatement/DemosPlanAssessment/view_statement.html.twig',
-            compact('title', 'templateVars')
+            ['title' => $title, 'templateVars' => $templateVars]
         );
     }
 
     /**
      * Display single Statement cluster.
      *
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_cluster_single_statement_view', path: '/verfahren/{procedure}/cluster/statement/{statementId}')]
-    public function viewStatementClusterSingleStatementAction(StatementHandler $statementHandler, string $statementId): Response
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/verfahren/{procedure}/cluster/statement/{statementId}', name: 'DemosPlan_cluster_single_statement_view')]
+    public function viewStatementClusterSingleStatement(StatementHandler $statementHandler, string $statementId): Response
     {
         $statement = $statementHandler->getStatement($statementId);
         $templateVars = [];
         $templateVars['table']['statement'] = $statement;
         $templateVars['table']['procedure'] = $statement->getProcedure();
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanStatement/DemosPlanAssessment/view_statement.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -308,12 +310,11 @@ class DemosPlanAssessmentController extends BaseController
     /**
      * Detaches a single Statement from his cluster.
      *
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_cluster_detach_statement', path: '/verfahren/{procedure}/cluster/statement/{statementId}/detach')]
-    public function detachStatementFromClusterAction(StatementHandler $statementHandler, string $statementId): Response
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/verfahren/{procedure}/cluster/statement/{statementId}/detach', name: 'DemosPlan_cluster_detach_statement')]
+    public function detachStatementFromCluster(StatementHandler $statementHandler, string $statementId): Response
     {
         try {
             $statementToDetach = $statementHandler->getStatement($statementId);
@@ -323,7 +324,7 @@ class DemosPlanAssessmentController extends BaseController
 
             return $this->redirectToRoute(
                 'dplan_assessmenttable_view_table',
-                \compact('procedureId')
+                ['procedureId' => $procedureId]
             );
         } catch (Exception $e) {
             return $this->handleError($e);
@@ -334,12 +335,11 @@ class DemosPlanAssessmentController extends BaseController
      * Resolves a single statementCluster.
      * All statements in the cluster will be detached.
      *
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_cluster_resolve', path: '/verfahren/{procedure}/cluster/resolve/{headStatementId}')]
-    public function resolveClusterAction(StatementHandler $statementHandler, string $headStatementId): Response
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/verfahren/{procedure}/cluster/resolve/{headStatementId}', name: 'DemosPlan_cluster_resolve')]
+    public function resolveCluster(StatementHandler $statementHandler, string $headStatementId): Response
     {
         try {
             $clusterToResolve = $statementHandler->getStatement($headStatementId);
@@ -349,7 +349,7 @@ class DemosPlanAssessmentController extends BaseController
 
             return $this->redirectToRoute(
                 'dplan_assessmenttable_view_table',
-                \compact('procedureId')
+                ['procedureId' => $procedureId]
             );
         } catch (Exception $e) {
             return $this->handleError($e);
@@ -358,16 +358,16 @@ class DemosPlanAssessmentController extends BaseController
 
     /**
      * Returns the base data for Vue components on the assessment table.
-     *
-     * @DplanPermissions("feature_procedure_get_base_data")
      */
-    #[Route(name: 'DemosPlan_assessment_base_ajax', path: '/_ajax/assessment/{procedureId}', options: ['expose' => true])]
-    public function assessmentBaseAjaxAction(
+    #[DplanPermissions('feature_procedure_get_base_data')]
+    #[Route(path: '/_ajax/assessment/{procedureId}', name: 'DemosPlan_assessment_base_ajax', options: ['expose' => true])]
+    public function assessmentBaseAjax(
         CurrentUserService $currentUser,
         CountyService $countyService,
         MunicipalityService $municipalityService,
         PermissionsInterface $permissions,
         PriorityAreaService $priorityAreaService,
+        ProcedurePhaseDefinitionService $phaseDefinitionService,
         ProcedureService $procedureService,
         StatementHandler $statementHandler,
         string $procedureId): JsonResponse
@@ -405,8 +405,14 @@ class DemosPlanAssessmentController extends BaseController
         }
 
         // Verfahrensschritte
-        $data['internalPhases'] = $this->globalConfig->getInternalPhases();
-        $data['externalPhases'] = $this->globalConfig->getExternalPhases();
+        $data['internalPhases'] = array_map(
+            static fn ($def) => ['id' => $def->getId(), 'name' => $def->getName(), 'permissionSet' => $def->getPermissionSet()],
+            $phaseDefinitionService->getInternalPhaseDefinitionsForCurrentCustomer()
+        );
+        $data['externalPhases'] = array_map(
+            static fn ($def) => ['id' => $def->getId(), 'name' => $def->getName(), 'permissionSet' => $def->getPermissionSet()],
+            $phaseDefinitionService->getExternalPhaseDefinitionsForCurrentCustomer()
+        );
 
         $resElements = $statementHandler->getElementBlock($procedureId);
         $data['elements'] = $resElements['elements'] ?? [];
@@ -603,7 +609,7 @@ class DemosPlanAssessmentController extends BaseController
         string $procedureId,
         ServiceOutput $serviceOutput,
         StatementHandler $statementHandler,
-        StatementService $statementService
+        StatementService $statementService,
     ): array {
         $templateVars = $statementHandler->generateTemplateVarsForNewStatementForm($procedureId);
 

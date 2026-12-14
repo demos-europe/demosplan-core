@@ -13,26 +13,35 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Document;
 use DemosEurope\DemosplanAddon\Contracts\Services\ParagraphServiceInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Paragraph;
 use demosplan\DemosPlanCoreBundle\Entity\Document\ParagraphVersion;
+use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
+use demosplan\DemosPlanCoreBundle\Event\CreateReportEntryEvent;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\DateHelper;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
+use demosplan\DemosPlanCoreBundle\Logic\Report\ParagraphReportEntryFactory;
+use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Repository\ParagraphRepository;
 use demosplan\DemosPlanCoreBundle\Repository\ParagraphVersionRepository;
 use Doctrine\Common\Collections\Criteria;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Exception;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
-class ParagraphService extends CoreService implements ParagraphServiceInterface
+class ParagraphService implements ParagraphServiceInterface
 {
     public function __construct(
         private readonly DateHelper $dateHelper,
         private readonly EntityHelper $entityHelper,
         private readonly ParagraphRepository $paragraphRepository,
-        private readonly ParagraphVersionRepository $paragraphVersionRepository
+        private readonly ParagraphVersionRepository $paragraphVersionRepository,
+        private readonly ParagraphReportEntryFactory $reportEntryFactory,
+        private readonly ReportService $reportService,
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -196,12 +205,7 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
         return $this->convertDateTime($res);
     }
 
-    /**
-     * @param string $ident
-     *
-     * @return Paragraph|null
-     */
-    public function getParaDocumentObject($ident)
+    public function getParaDocumentObject(string $ident): ?Paragraph
     {
         return $this->paragraphRepository->find($ident);
     }
@@ -247,12 +251,11 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
         $paragraph = $this->paragraphRepository->get($paragraphId);
         if (0 === count($paragraph->getChildren())) {
             return $paragraph->getOrder();
-        } else {
-            $returnValue = 0;
-            foreach ($paragraph->getChildren() as $child) {
-                $childOrder = $this->calculateLastOrder($child->getId());
-                $returnValue = $childOrder > $returnValue ? $childOrder : $returnValue;
-            }
+        }
+        $returnValue = 0;
+        foreach ($paragraph->getChildren() as $child) {
+            $childOrder = $this->calculateLastOrder($child->getId());
+            $returnValue = max($childOrder, $returnValue);
         }
 
         return $returnValue;
@@ -394,6 +397,9 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
     {
         $paragraph = $this->paragraphRepository->add($data);
 
+        $reportEntryEvent = new CreateReportEntryEvent($paragraph, ReportEntry::CATEGORY_ADD);
+        $this->eventDispatcher->dispatch($reportEntryEvent);
+
         if (!$convertToLegacy) {
             return $paragraph;
         }
@@ -418,6 +424,11 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
 
             foreach ($idents as $paragraphId) {
                 try {
+                    $paragraphToDelete = $this->getParaDocumentObject($paragraphId);
+
+                    $reportEntryEvent = new CreateReportEntryEvent($paragraphToDelete, ReportEntry::CATEGORY_DELETE);
+                    $this->eventDispatcher->dispatch($reportEntryEvent);
+
                     $this->paragraphRepository->delete($paragraphId);
                 } catch (Exception $e) {
                     $this->logger->error('Fehler beim Löschen eines Paragrphs: ', [$e]);
@@ -443,14 +454,15 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
     public function updateParaDocument($data)
     {
         $paragraph = $this->paragraphRepository->update($data['ident'], $data);
-
+        $reportEntryEvent = new CreateReportEntryEvent($paragraph, ReportEntry::CATEGORY_UPDATE);
+        $this->eventDispatcher->dispatch($reportEntryEvent);
         $res = $this->entityHelper->toArray($paragraph);
 
         return $this->convertDateTime($res);
     }
 
     /**
-     * Update the given paragraph.
+     * Update the given paragraph without creating a report entry.
      *
      * @return Paragraph
      */
@@ -496,7 +508,7 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
 
         unset($result['result']['search']);
         unset($paragraphList['search']);
-        $result['total'] = sizeof($paragraphList);
+        $result['total'] = count($paragraphList);
 
         return $result;
     }
@@ -598,14 +610,14 @@ class ParagraphService extends CoreService implements ParagraphServiceInterface
             // Test, whether paragraph to change order with has same parent
             // Only ordering within one level is allowed atm
             if ($nextParagraph->getParent() != $paragraphToMove->getParent()) {
-                $this->getLogger()->warning('Ordering only levelwise allowed');
+                $this->logger->warning('Ordering only levelwise allowed');
                 throw new InvalidArgumentException('Ordering only levelwise allowed');
             }
             // We cannot switch a paragraph with itself. This check also covers
             // paragraphs that are at the beginning (in case of moveUp) or at the
             // end (in case of moveDown) and cannot be moved beyond the level borders.
             if ($nextParagraph->getId() == $paragraphToMove->getId()) {
-                $this->getLogger()->warning('Cannot switch a paragraph with itself or reached border of level');
+                $this->logger->warning('Cannot switch a paragraph with itself or reached border of level');
                 throw new InvalidArgumentException('Cannot switch a paragraph with itself or reached border of level');
             }
 

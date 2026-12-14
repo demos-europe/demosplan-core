@@ -110,7 +110,8 @@ class ServiceStorage implements MapServiceStorageInterface
             ];
         }
 
-        if ((!array_key_exists('r_layers', $data) || '' === trim((string) $data['r_layers']))
+        $isOaf = $this->isOaf($data);
+        if (!$isOaf && (!array_key_exists('r_layers', $data) || '' === trim((string) $data['r_layers']))
             && !array_key_exists('r_xplanDefaultlayers', $data)) {
             $mandatoryErrors[] = [
                 'type'    => 'error',
@@ -121,6 +122,25 @@ class ServiceStorage implements MapServiceStorageInterface
                     ]
                 ),
             ];
+        }
+
+        // Validate OAF URL format
+        if ($isOaf && array_key_exists('r_url', $data)) {
+            $oafUrlFormatError = $this->validateOafUrlFormat($data);
+
+            if ([] !== $oafUrlFormatError) {
+                $mandatoryErrors[] = $oafUrlFormatError;
+            }
+        }
+
+        // Validate WMS/WMTS URL contains SERVICE parameter
+        $isWmsOrWmts = array_key_exists('r_serviceType', $data)
+            && in_array(strtolower(trim((string) $data['r_serviceType'])), ['wms', 'wmts'], true);
+        if ($isWmsOrWmts && array_key_exists('r_url', $data)) {
+            $wmsWmtsUrFormatError = $this->validateWmsWmtsUrlFormat($data);
+            if ([] !== $wmsWmtsUrFormatError) {
+                $mandatoryErrors[] = $wmsWmtsUrFormatError;
+            }
         }
 
         if (array_key_exists('r_serviceType', $data) && 'wmts' === $data['r_serviceType']
@@ -136,7 +156,7 @@ class ServiceStorage implements MapServiceStorageInterface
             ];
         }
 
-        if (0 < count($mandatoryErrors)) {
+        if ([] !== $mandatoryErrors) {
             $this->legacyFlashMessageCreator->setFlashMessages($mandatoryErrors);
 
             return [
@@ -172,20 +192,16 @@ class ServiceStorage implements MapServiceStorageInterface
         }
         $gislayer['isMinimap'] = false;
         // Wenn die Defaultlayer genutzt werden sollen, speichere sie als Layer ab
-        if (array_key_exists('r_xplanDefaultlayers', $data)) {
-            if ('1' == $data['r_xplanDefaultlayers']) {
-                // Wenn eigene Layer angegeben wurden, trenne sie mit Komma von den Standardlayern
-                if (0 < strlen((string) $gislayer['layers'])) {
-                    $gislayer['layers'] .= ',';
-                }
-                $gislayer['layers'] .= $this->globalConfig->getMapXplanDefaultlayers();
+        if (array_key_exists('r_xplanDefaultlayers', $data) && '1' == $data['r_xplanDefaultlayers']) {
+            // Wenn eigene Layer angegeben wurden, trenne sie mit Komma von den Standardlayern
+            if ('' !== (string) $gislayer['layers']) {
+                $gislayer['layers'] .= ',';
             }
+            $gislayer['layers'] .= $this->globalConfig->getMapXplanDefaultlayers();
         }
         // Wenn es ein XPlanlayer ist, speichere die Info
-        if (array_key_exists('r_xplan', $data)) {
-            if ('on' === $data['r_xplan']) {
-                $gislayer['xplan'] = true;
-            }
+        if (array_key_exists('r_xplan', $data) && 'on' === $data['r_xplan']) {
+            $gislayer['xplan'] = true;
         }
         // Eliminiere alle Leerzeichen zwischen Komma und Layername
         if (isset($gislayer['layers'])) {
@@ -221,48 +237,34 @@ class ServiceStorage implements MapServiceStorageInterface
         }
 
         if (array_key_exists('r_print', $data)) {
-            if ('1' == $data['r_print']) {
-                $gislayer['print'] = true;
-            } else {
-                $gislayer['print'] = false;
-            }
+            $gislayer['print'] = '1' == $data['r_print'];
         }
 
-        if (array_key_exists('r_bplan', $data)) {
-            if ('1' == $data['r_bplan']) {
-                $gislayer['bplan'] = true;
-            } else {
-                $gislayer['bplan'] = false;
-            }
-        } else {
-            $gislayer['bplan'] = false;
-        }
+        $gislayer['bplan'] = array_key_exists('r_bplan', $data) ? '1' == $data['r_bplan'] : false;
 
-        if (array_key_exists('r_scope', $data)) {
-            if ('1' == $data['r_scope']) {
-                $gislayer['scope'] = true;
-            } else {
-                $gislayer['scope'] = false;
-            }
-        } else {
-            $gislayer['scope'] = false;
-        }
+        $gislayer['scope'] = array_key_exists('r_scope', $data) ? '1' == $data['r_scope'] : false;
 
         if (array_key_exists('r_contextualHelpText', $data)) {
             $gislayer['contextualHelpText'] = $data['r_contextualHelpText'];
         }
 
-        if (array_key_exists('r_layerProjection', $data)) {
-            $projectionValue = $this->getProjectionAsValue($data['r_layerProjection']);
-            $gislayer['projectionLabel'] = $data['r_layerProjection'];
-            $gislayer['projectionValue'] = $projectionValue;
+        // Legende
+        if (array_key_exists('r_legend', $data) && null != $data['r_legend']) {
+            $gislayer['legend'] = $data['r_legend'];
         }
 
-        // Legende
-        if (array_key_exists('r_legend', $data)) {
-            if (null != $data['r_legend']) {
-                $gislayer['legend'] = $data['r_legend'];
-            }
+        if (array_key_exists('r_layerProjection', $data)) {
+            $projectionLabel = $data['r_layerProjection'];
+            $gislayer['projectionLabel'] = $projectionLabel;
+
+            $gislayer['projectionValue'] = $this->getProjectionValueByServiceType($gislayer, $data, $projectionLabel);
+        }
+
+        if (array_key_exists('r_layerProjection', $data)) {
+            $projectionLabel = $data['r_layerProjection'];
+            $gislayer['projectionLabel'] = $projectionLabel;
+
+            $gislayer['projectionValue'] = $this->getProjectionValueByServiceType($gislayer, $data, $projectionLabel);
         }
 
         if (is_string($procedure)) {
@@ -350,7 +352,8 @@ class ServiceStorage implements MapServiceStorageInterface
             ];
         }
 
-        if (!$isGlobalLayer && (!array_key_exists('r_layers', $data) || '' === trim((string) $data['r_layers']))) {
+        $isOaf = $this->isOaf($data);
+        if (!$isGlobalLayer && !$isOaf && (!array_key_exists('r_layers', $data) || '' === trim((string) $data['r_layers']))) {
             $mandatoryErrors[] = [
                 'type'    => 'error',
                 'message' => $this->legacyFlashMessageCreator->createFlashMessage(
@@ -360,6 +363,25 @@ class ServiceStorage implements MapServiceStorageInterface
                     ]
                 ),
             ];
+        }
+
+        // Validate OAF URL format
+        if (!$isGlobalLayer && $isOaf && array_key_exists('r_url', $data)) {
+            $oafUrlFormatError = $this->validateOafUrlFormat($data);
+
+            if ([] !== $oafUrlFormatError) {
+                $mandatoryErrors[] = $oafUrlFormatError;
+            }
+        }
+
+        // Validate WMS/WMTS URL contains SERVICE parameter
+        $isWmsOrWmts = array_key_exists('r_serviceType', $data)
+            && in_array(strtolower(trim((string) $data['r_serviceType'])), ['wms', 'wmts'], true);
+        if (!$isGlobalLayer && $isWmsOrWmts && array_key_exists('r_url', $data)) {
+            $wmsWmtsUrFormatError = $this->validateWmsWmtsUrlFormat($data);
+            if ([] !== $wmsWmtsUrFormatError) {
+                $mandatoryErrors[] = $wmsWmtsUrFormatError;
+            }
         }
 
         if ((array_key_exists('r_serviceType', $data) && 'wmts' === $data['r_serviceType'])
@@ -375,7 +397,7 @@ class ServiceStorage implements MapServiceStorageInterface
             ];
         }
 
-        if (0 < count($mandatoryErrors)) {
+        if ([] !== $mandatoryErrors) {
             $this->legacyFlashMessageCreator->setFlashMessages($mandatoryErrors);
 
             return [
@@ -451,35 +473,15 @@ class ServiceStorage implements MapServiceStorageInterface
             $gislayer['print'] = false;
         }
 
-        if (array_key_exists('r_bplan', $data)) {
-            if ('1' == $data['r_bplan']) {
-                $gislayer['bplan'] = true;
-            } else {
-                $gislayer['bplan'] = false;
-            }
-        } else {
-            $gislayer['bplan'] = false;
-        }
+        $gislayer['bplan'] = array_key_exists('r_bplan', $data) ? '1' == $data['r_bplan'] : false;
 
         if (array_key_exists('r_contextualHelpText', $data)) {
             $gislayer['contextualHelpText'] = $data['r_contextualHelpText'];
         }
 
-        if (array_key_exists('r_scope', $data)) {
-            if ('1' == $data['r_scope']) {
-                $gislayer['scope'] = true;
-            } else {
-                $gislayer['scope'] = false;
-            }
-        } else {
-            $gislayer['scope'] = false;
-        }
+        $gislayer['scope'] = array_key_exists('r_scope', $data) ? '1' == $data['r_scope'] : false;
 
-        if (array_key_exists('r_xplan', $data)) {
-            $gislayer['xplan'] = true;
-        } else {
-            $gislayer['xplan'] = false;
-        }
+        $gislayer['xplan'] = array_key_exists('r_xplan', $data);
 
         // Legende
         if (array_key_exists('delete_legend', $data)) {
@@ -491,9 +493,10 @@ class ServiceStorage implements MapServiceStorageInterface
         }
 
         if (array_key_exists('r_layerProjection', $data)) {
-            $projectionValue = $this->getProjectionAsValue($data['r_layerProjection']);
-            $gislayer['projectionLabel'] = $data['r_layerProjection'];
-            $gislayer['projectionValue'] = $projectionValue;
+            $projectionLabel = $data['r_layerProjection'];
+            $gislayer['projectionLabel'] = $projectionLabel;
+
+            $gislayer['projectionValue'] = $this->getProjectionValueByServiceType($gislayer, $data, $projectionLabel);
         }
 
         $this->validateGisLayer($gislayer);
@@ -503,6 +506,66 @@ class ServiceStorage implements MapServiceStorageInterface
         $this->baseLayerVisibilityValidator->ensureOnlyOneBaseLayerIsVisible($procedure, $updatedGisLayer);
 
         return $updatedGisLayer;
+    }
+
+    private function isOaf(array $data): bool
+    {
+        return array_key_exists('r_serviceType', $data) && 'oaf' === strtolower(trim((string) $data['r_serviceType']));
+    }
+
+    private function validateOafUrlFormat(array $data): array
+    {
+        $url = trim((string) $data['r_url']);
+        $lowerUrl = strtolower($url);
+        $collectionsPattern = '/collections/';
+        $collectionsIndex = strpos($lowerUrl, $collectionsPattern);
+
+        // Check if URL contains /collections/ (case-insensitive)
+        if (false === $collectionsIndex) {
+            return [
+                'type'    => 'error',
+                'message' => $this->translator->trans('error.map.layer.oaf.missing.collections'),
+            ];
+        }
+
+        // Check if /collections/ is not at the end (there must be content after it)
+        $afterCollections = substr($url, $collectionsIndex + strlen($collectionsPattern));
+        $afterCollectionsTrimmed = trim($afterCollections, '/ ');
+        if ('' === $afterCollectionsTrimmed) {
+            return [
+                'type'    => 'error',
+                'message' => $this->translator->trans('error.map.layer.oaf.collections.end'),
+            ];
+        }
+
+        return [];
+    }
+
+    private function validateWmsWmtsUrlFormat(array $data): array
+    {
+        $url = trim((string) $data['r_url']);
+        $upperUrl = strtoupper($url);
+
+        // Check if URL contains SERVICE parameter (case-insensitive)
+        if (false === strpos($upperUrl, 'SERVICE=')) {
+            return [
+                'type'    => 'error',
+                'message' => $this->translator->trans('error.map.layer.missing.service'),
+            ];
+        }
+
+        return [];
+    }
+
+    private function getProjectionValueByServiceType(array $gislayer, array $data, string $projectionLabel): string
+    {
+        // Determine projection value based on service type
+        if (isset($gislayer['serviceType']) && 'oaf' === strtolower($gislayer['serviceType'])) {
+            return $data['r_layerProjectionOgcUri'];
+        }
+
+        // WMS/WMTS: convert label to proj4 string
+        return $this->getProjectionAsValue($projectionLabel);
     }
 
     /**

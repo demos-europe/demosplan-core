@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Tests\Core\Statement\Functional;
 
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\BoilerplateFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\County;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Municipality;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\PriorityArea;
@@ -19,6 +21,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementCopier;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
+use demosplan\DemosPlanCoreBundle\Repository\BoilerplateUsageRepository;
 use demosplan\DemosPlanCoreBundle\Traits\DI\RefreshElasticsearchIndexTrait;
 use Tests\Base\FunctionalTestCase;
 
@@ -36,13 +39,13 @@ class StatementCopierTest extends FunctionalTestCase
     {
         parent::setUp();
 
-        $this->sut = self::$container->get(StatementCopier::class);
-        $this->statementService = self::$container->get(StatementService::class);
+        $this->sut = self::getContainer()->get(StatementCopier::class);
+        $this->statementService = self::getContainer()->get(StatementService::class);
 
         $user = $this->getUserReference('testUser');
         $this->logIn($user);
 
-        $this->setElasticsearchIndexManager(self::$container->get('fos_elastica.index_manager'));
+        $this->setElasticsearchIndexManager(self::getContainer()->get('fos_elastica.index_manager'));
     }
 
     public function testCopyMunicipalities(): void
@@ -110,7 +113,7 @@ class StatementCopierTest extends FunctionalTestCase
         ];
         $newStatement = $this->sut->newStatement($data);
 
-        $statementCopier = self::$container->get(StatementCopier::class);
+        $statementCopier = self::getContainer()->get(StatementCopier::class);
         $newStatement = $statementCopier->copyPriorityAreas($testStatement, $newStatement);
         // trigger cascading persist of votes by persist of statement:
         $newStatement = $this->sut->getStatementPublicRepository()->updateObject($newStatement);
@@ -152,7 +155,7 @@ class StatementCopierTest extends FunctionalTestCase
         $newStatement = $this->sut->newStatement($data);
 
         static::assertEmpty($newStatement->getTags());
-        $statementCopier = self::$container->get(StatementCopier::class);
+        $statementCopier = self::getContainer()->get(StatementCopier::class);
         $newStatement = $statementCopier->copyTags($testStatement, $newStatement);
 
         // trigger cascading persist of votes by persist of statement:
@@ -193,7 +196,7 @@ class StatementCopierTest extends FunctionalTestCase
         ];
         $newStatement = $this->sut->newStatement($data);
 
-        $statementCopier = self::$container->get(StatementCopier::class);
+        $statementCopier = self::getContainer()->get(StatementCopier::class);
         $newStatement = $statementCopier->copyCounties($testStatement, $newStatement);
         // trigger cascading persist of votes by persist of statement:
         $newStatement = $this->sut->getStatementPublicRepository()->updateObject($newStatement);
@@ -220,6 +223,39 @@ class StatementCopierTest extends FunctionalTestCase
         static::assertInstanceOf(Statement::class, $createdCopy);
 
         static::assertEquals($testStatement->getFragments()->count(), $createdCopy->getFragments()->count());
+    }
+
+    /**
+     * DPLAN-18271: copyStatementObjectWithinProcedure() creates the copy via a raw PHP
+     * clone(), which carries the recommendation's raw tag form over verbatim but bypasses
+     * setRecommendation() — without the fix, the copy would have no reconciled
+     * BoilerplateUsage relation for a tag it visibly still contains.
+     *
+     * @throws \demosplan\DemosPlanCoreBundle\Exception\CopyException
+     */
+    public function testCopyStatementWithinProcedureReconcilesBoilerplateUsage(): void
+    {
+        $procedure = $this->getStatementReference('testStatement')->getProcedure();
+        $boilerplate = BoilerplateFactory::createOne([
+            'procedure' => $procedure,
+            'text'      => 'Aktueller Textbausteininhalt',
+        ]);
+        $freshStatement = StatementFactory::createOne(['procedure' => $procedure]);
+        $this->getEntityManager()->refresh($freshStatement);
+        $freshStatement->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
+        $this->getEntityManager()->flush();
+
+        $createdCopy = $this->sut->copyStatementObjectWithinProcedure($freshStatement);
+
+        static::assertInstanceOf(Statement::class, $createdCopy);
+        static::assertSame(
+            "<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>",
+            $createdCopy->getRecommendationEmbedded()
+        );
+        $usages = self::getContainer()->get(BoilerplateUsageRepository::class)
+            ->findUsagesForStatementOrSegment($createdCopy);
+        static::assertCount(1, $usages);
+        static::assertArrayHasKey($boilerplate->getId(), $usages);
     }
 
     public function testCopyCluster(): void

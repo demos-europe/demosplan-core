@@ -25,7 +25,7 @@ use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use Doctrine\Persistence\ManagerRegistry;
 use Exception;
-use Tightenco\Collect\Support\Collection;
+use Illuminate\Support\Collection;
 
 class StatementFactory extends FactoryBase
 {
@@ -67,7 +67,7 @@ class StatementFactory extends FactoryBase
         OrgaService $orgaService,
         PermissionsInterface $permissions,
         ProcedureService $procedureService,
-        private readonly UserService $userService
+        private readonly UserService $userService,
     ) {
         $this->orgaService = $orgaService;
         $this->procedureService = $procedureService;
@@ -98,8 +98,6 @@ class StatementFactory extends FactoryBase
     }
 
     /**
-     * @return mixed
-     *
      * @throws DataProviderException
      */
     protected function makeStatement(): Statement
@@ -146,8 +144,8 @@ class StatementFactory extends FactoryBase
         if ($this->procedure instanceof Procedure) {
             $procedure = $this->procedure;
         } else {
-            $procedures = collect($this->procedureService->getProcedureFullList('', false));
-            /* @var $procedure Procedure */
+            $procedures = collect($this->procedureService->getProcedureFullList(null, '', false));
+            /* @var Procedure $procedure */
             $procedure = $procedures->random();
         }
 
@@ -195,8 +193,6 @@ class StatementFactory extends FactoryBase
      *   d) Anonymous public users => "Bürger"
      *
      * @param array $baseData
-     *
-     * @return mixed
      *
      * @throws InvalidUserDataException on invalid user value
      */
@@ -286,8 +282,6 @@ class StatementFactory extends FactoryBase
     }
 
     /**
-     * @param string $userLogin
-     *
      * @throws DataProviderException
      */
     protected function fetchUser(?string $userLogin): void
@@ -295,7 +289,7 @@ class StatementFactory extends FactoryBase
         try {
             $user = $this->userService->getUserByFields(['login' => $userLogin]);
         } catch (Exception $e) {
-            throw new DataProviderException($e);
+            throw new DataProviderException($e, $e->getCode(), $e);
         }
 
         if (1 === count($user) && $user[0] instanceof User) {
@@ -306,8 +300,6 @@ class StatementFactory extends FactoryBase
     }
 
     /**
-     * @param string $orgaId
-     *
      * @throws DataProviderException
      */
     protected function fetchOrga(?string $orgaId): void
@@ -315,13 +307,11 @@ class StatementFactory extends FactoryBase
         try {
             $this->orga = $this->orgaService->getOrgaByFields(['name' => $orgaId]);
         } catch (Exception $e) {
-            throw new DataProviderException($e);
+            throw new DataProviderException($e, $e->getCode(), $e);
         }
     }
 
     /**
-     * @param string $procedureId
-     *
      * @throws DataProviderException
      */
     protected function fetchProcedure(?string $procedureId): void
@@ -329,7 +319,7 @@ class StatementFactory extends FactoryBase
         try {
             $this->procedure = $this->procedureService->getProcedure($procedureId);
         } catch (Exception $e) {
-            throw new DataProviderException($e);
+            throw new DataProviderException($e, $e->getCode(), $e);
         }
     }
 }

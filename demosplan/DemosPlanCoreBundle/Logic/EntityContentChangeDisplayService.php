@@ -11,6 +11,8 @@
 namespace demosplan\DemosPlanCoreBundle\Logic;
 
 use Carbon\Carbon;
+use DateTimeInterface;
+use DemosEurope\DemosplanAddon\Exception\JsonException;
 use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
 use demosplan\DemosPlanCoreBundle\Entity\EntityContentChange;
@@ -19,6 +21,7 @@ use demosplan\DemosPlanCoreBundle\Repository\EntityContentChangeRepository;
 use demosplan\DemosPlanCoreBundle\ValueObject\HistoryDay;
 use Doctrine\ORM\PersistentCollection;
 use Exception;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
 use Twig\Environment;
 use Twig\Error\LoaderError;
@@ -28,7 +31,7 @@ use Twig\Error\SyntaxError;
 /**
  * Class EntityContentChangeDisplayService.
  */
-class EntityContentChangeDisplayService extends CoreService
+class EntityContentChangeDisplayService
 {
     /** @var EntityContentChangeService */
     protected $entityContentChangeService;
@@ -46,7 +49,8 @@ class EntityContentChangeDisplayService extends CoreService
         EntityContentChangeService $entityContentChangeService,
         private readonly EntityContentChangeRepository $entityContentChangeRepository,
         Environment $twig,
-        private readonly RepositoryHelper $repositoryHelper
+        private readonly RepositoryHelper $repositoryHelper,
+        private readonly LoggerInterface $logger,
     ) {
         $this->entityContentChangeRollbackVersionService = $entityContentChangeRollbackVersionService;
         $this->entityContentChangeService = $entityContentChangeService;
@@ -103,6 +107,31 @@ class EntityContentChangeDisplayService extends CoreService
         $fieldName = $entityContentChange->getEntityField();
         $entityType = $entityContentChange->getEntityType();
 
+        if ($entityContentChange->isCustomFieldChange()) {
+            return $this->generateHtmlFormattedDiffComparisonOfTwoStrings(
+                $entityContentChange->getPreUpdate(),
+                $entityContentChange->getPostUpdate(),
+                $fieldName,
+                $entityType
+            );
+        }
+
+        if ('locked' === $fieldName || 'sentViaMail' === $fieldName) {
+            return $this->renderStoredDiffJson($entityContentChange->getContentChange());
+        }
+
+        /*
+         * DPLAN-18271: a boilerplate-materialization notice
+         * ({@see EntityContentChangeService::createBoilerplateMaterializationChangeEntry})
+         * has no before/after — the substituted recommendation text is identical before
+         * and after materialization by design — so there is nothing to diff. Render the
+         * stored notice directly instead of feeding it to the diff/rollback path below,
+         * which expects a diff-shaped payload.
+         */
+        if ($this->isBoilerplateMaterializationChange($entityContentChange->getContentChange())) {
+            return $this->renderBoilerplateMaterializedNotice($entityContentChange->getContentChange());
+        }
+
         // step 1: get the value stored in the parent entities. for example, assignee id or text
         /** @var CoreEntity $currentObject */
         $currentObject = $this->repositoryHelper->getRepository($entityContentChange->getEntityType())->find($entityContentChange->getEntityId());
@@ -118,34 +147,25 @@ class EntityContentChangeDisplayService extends CoreService
 
         // step 2: even though we have the value, we might not have the actual human-readable string. we still need to get or generate that.
         // this can be anything, a string, an object or an id
-        $currentThing = $currentObject->$currentObjectMethod();
-        if (null !== $currentThing && 'dateTime' === $service->getMappingValue($fieldName, $entityType, 'fieldType')) {
-            $currentText = date('Y-m-d H:i:s', $currentThing);
-        } elseif (null !== $currentThing && 'date' === $service->getMappingValue($fieldName, $entityType, 'fieldType')) {
-            $currentText = date('Y-m-d', $currentThing);
-        } elseif ($currentThing instanceof PersistentCollection) {
-            $objectArray = $currentThing->toArray();
-            $currentThingArray = [];
-            /** @var CoreEntity $coreEntity */
-            foreach ($objectArray as $coreEntity) {
-                $currentThingArray[] = $coreEntity->getEntityContentChangeIdentifier();
-            }
-            sort($currentThingArray);
-            $currentText = $service->convertToVersionString($currentThingArray);
-        } elseif (is_object($currentThing)) {
-            /** @var CoreEntity $currentThing */
-            $currentText = $currentThing->getEntityContentChangeIdentifier();
-        } elseif (null === $currentThing) {
-            $currentText = '';
-        } else { // is string
-            $currentText = $currentThing;
-        }
+        $currentText = $this->renderCurrentValueAsText(
+            $currentObject->$currentObjectMethod(),
+            $fieldName,
+            $entityType,
+        );
 
         // roll back versions
         $changingText = $currentText;
         $oneBeforeTheOldVersion = '';
         foreach ($listOfDiffs as $diff) {
             $oneBeforeTheOldVersion = $changingText;
+            if ($this->isBoilerplateMaterializationChange($diff['contentChange'])) {
+                // Identity step: a materialization notice's substituted text never
+                // differs from before to after (see the check above), and its stored
+                // payload isn't diff-shaped, so rollBackTextToPreviousVersion() would
+                // misinterpret it. Leaving $changingText untouched here produces exactly
+                // what rolling back a true no-op diff would have produced.
+                continue;
+            }
             $changingText = $this->getEntityContentChangeRollbackVersionService()
                 ->rollBackTextToPreviousVersion($changingText, $diff['contentChange'], $fieldName, $entityType);
         }
@@ -221,6 +241,148 @@ class EntityContentChangeDisplayService extends CoreService
         );
 
         return $renderedString;
+    }
+
+    /**
+     * Resolves an entity's current field value into the human-readable text
+     * vocabulary used by the rollback walk in
+     * {{ @see EntityContentChangeDisplayService::getContentChangeComparisonString }}.
+     *
+     * Branches on `fieldType` from the mapping yaml plus the runtime type of
+     * the value: dateTime/date are formatted; collections are flattened to a
+     * stable, sorted version string; objects fall back to their
+     * `getEntityContentChangeIdentifier`; null is the empty string; anything
+     * else is taken as-is.
+     */
+    private function renderCurrentValueAsText(
+        mixed $currentThing,
+        string $fieldName,
+        string $entityType,
+    ): string {
+        $service = $this->getEntityContentChangeService();
+        $stringRepresentation = '';
+        if (null !== $currentThing && 'date' === $service->getMappingValue($fieldName, $entityType, 'fieldType')) {
+            $stringRepresentation = $currentThing instanceof DateTimeInterface
+                ? $currentThing->format('Y-m-d')
+                : date('Y-m-d', $currentThing);
+        }
+
+        if (null !== $currentThing && 'dateTime' === $service->getMappingValue($fieldName, $entityType, 'fieldType')) {
+            $stringRepresentation = date('Y-m-d H:i:s', $currentThing);
+        }
+
+        if ($currentThing instanceof PersistentCollection) {
+            $currentThingArray = [];
+            /** @var CoreEntity $coreEntity */
+            foreach ($currentThing->toArray() as $coreEntity) {
+                $currentThingArray[] = $coreEntity->getEntityContentChangeIdentifier();
+            }
+            sort($currentThingArray);
+
+            $stringRepresentation = $service->convertToVersionString($currentThingArray);
+        } elseif (is_object($currentThing) && !$currentThing instanceof DateTimeInterface) {
+            /** @var CoreEntity $currentThing */
+            $stringRepresentation = $currentThing->getEntityContentChangeIdentifier();
+        }
+
+        if ('' === $stringRepresentation && is_scalar($currentThing)) {
+            $stringRepresentation = (string) $currentThing;
+        }
+
+        return $stringRepresentation;
+    }
+
+    /**
+     * Renders a stored `locked` diff JSON directly into the Versionsverlauf
+     * display HTML without going through the rollback path.
+     *
+     * The rollback path needs the current entity value in the same
+     * vocabulary as the stored diffs so it can walk backwards through them.
+     * {{ @see Segment::isLocked }} returns a bool, but the stored
+     * content_change uses the translated full-word vocabulary
+     * ("Gesperrt"/"Entsperrt") chosen by
+     * {@link EntityContentChangeService::lockedDiffOptions} to keep the
+     * diff readable on a binary toggle. The two don't compose: the rollback
+     * walk would start from "1"/"" and try to apply diffs recorded as
+     * "Gesperrt" → "Entsperrt", silently corrupting the trace.
+     *
+     * Since the stored content_change already embeds old and new strings,
+     * we skip the rollback entirely and only run the same post-processing
+     * the generic path applies at its tail: wrap <ins>/<del> with CSS
+     * classes, decode HTML entities, and render through the html_diff
+     * Twig template.
+     *
+     * Null input (when no diff was generated at emission time) is passed
+     * through unchanged.
+     *
+     * @throws JsonException
+     * @throws LoaderError
+     * @throws RuntimeError
+     * @throws SyntaxError
+     * @throws Exception
+     */
+    private function renderStoredDiffJson(?string $jsonString): ?string
+    {
+        if (null === $jsonString) {
+            return null;
+        }
+
+        try {
+            $diffArray = Json::decodeToArray($jsonString);
+        } catch (Exception $e) {
+            // The column is only written by code we control via
+            // {{ @see EntityContentChangeService::generateActualDiff }}, so a
+            // failure here points at out-of-band data corruption. Skip this
+            // row instead of breaking the whole Versionsverlauf.
+            $this->logger->warning(
+                'Malformed diff JSON in entity_content_change',
+                ['exception' => $e],
+            );
+
+            return null;
+        }
+
+        return $this->twig->render(
+            '@DemosPlanCore/DemosPlanCore/html_diff.html.twig',
+            ['diffArray' => $diffArray]
+        );
+    }
+
+    /**
+     * Detects whether a `recommendation` entry's stored `contentChange` is a
+     * {@see EntityContentChangeService::createBoilerplateMaterializationChangeEntry} notice
+     * rather than an ordinary diff. An ordinary diff always decodes to a JSON array, so a
+     * decoded JSON object carrying the
+     * {@see EntityContentChangeService::BOILERPLATE_MATERIALIZED_CONTENT_CHANGE_TYPE}
+     * marker under `type` is unambiguous.
+     */
+    private function isBoilerplateMaterializationChange(string $contentChange): bool
+    {
+        try {
+            $decoded = Json::decodeToArray($contentChange);
+        } catch (Exception) {
+            return false;
+        }
+
+        return EntityContentChangeService::BOILERPLATE_MATERIALIZED_CONTENT_CHANGE_TYPE === ($decoded['type'] ?? null);
+    }
+
+    /**
+     * Renders a boilerplate-materialization notice directly, without a before/after diff —
+     * see {@see EntityContentChangeService::createBoilerplateMaterializationChangeEntry} for
+     * why no diff exists to render.
+     */
+    private function renderBoilerplateMaterializedNotice(string $contentChange): string
+    {
+        $decoded = Json::decodeToArray($contentChange);
+
+        return $this->twig->render(
+            '@DemosPlanCore/DemosPlanCore/boilerplate_materialized_notice.html.twig',
+            [
+                'boilerplateTitle' => $decoded['boilerplateTitle'],
+                'boilerplateText'  => $decoded['boilerplateText'],
+            ]
+        );
     }
 
     /**

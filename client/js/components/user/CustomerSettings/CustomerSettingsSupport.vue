@@ -1,26 +1,67 @@
 <template>
-  <div class="layout u-pl">
+  <div class="layout u-pl c-support-contacts">
     <dp-editable-list
       ref="editableList"
       :entries="contacts"
       :translation-keys="translationKeys"
+      @delete="deleteEntry"
       @reset="resetForm"
-      @saveEntry="id => dpValidateAction('contactData', () => createOrUpdateContact(id), false)">
+      @save-entry="id => dpValidateAction('contactData', () => createOrUpdateContact(id), false)"
+      @show-update-form="showUpdateForm"
+    >
       <template v-slot:list="contact">
-        <h3 class="break-words" v-text="contact.attributes.title" />
-        <p class="break-words" v-text="contact.attributes.phoneNumber" />
-        <p class="break-words" v-text="contact.attributes.eMailAddress" />
-        <template v-html="contact.attributes.text" />
-        <dp-badge
-          class="color--white rounded-full whitespace--nowrap bg-color--grey u-mt-0_125"
-          size="smaller"
-          :text="Translator.trans(contact.attributes.visible ? 'visible' : 'visible.not')" />
+        <div
+          class="c-support-contacts__entry"
+          :class="contact.index === lastContactId ? 'pt-3' : 'border-b border-neutral py-3'"
+        >
+          <div class="flex items-center gap-2 mb-1">
+            <h3
+              class="m-0 break-words"
+              v-text="contact.attributes.title"
+            />
+            <dp-badge
+              :color="contact.attributes.visible ? 'confirm' : 'default'"
+              size="small"
+              :text="Translator.trans(contact.attributes.visible ? 'visible' : 'visible.not')"
+            />
+          </div>
+          <p
+            v-if="contact.attributes.phoneNumber"
+            class="break-words"
+          >
+            <a :href="`tel:${contact.attributes.phoneNumber}`">
+              <dp-icon
+                class="inline-block"
+                icon="phone"
+              />
+              {{ contact.attributes.phoneNumber }}
+            </a>
+          </p>
+          <p
+            v-if="contact.attributes.eMailAddress"
+            class="break-words"
+          >
+            <a :href="`mailto:${contact.attributes.eMailAddress}`">
+              <dp-icon
+                class="inline-block"
+                icon="mail"
+              />
+              {{ contact.attributes.eMailAddress }}
+            </a>
+          </p>
+          <div
+            v-if="contact.attributes.text"
+            v-cleanhtml="contact.attributes.text"
+            class="c-styled-html"
+          />
+        </div>
       </template>
       <template v-slot:form>
         <div
           id="contactForm"
           data-dp-validate="contactData"
-          class="space-stack-s space-inset-s border">
+          class="space-stack-s space-inset-s border"
+        >
           <p class="lbl">
             {{ Translator.trans(updating ? 'contact.change' : 'contact.new') }}:
           </p>
@@ -29,26 +70,28 @@
             v-model="customerContact.title"
             class="u-mb-0_75"
             data-cy="contactTitle"
-            :pattern="titlesInUsePattern"
-            :data-dp-validate-error="customerContact.title === '' ? 'error.name.required' : 'error.name.unique'"
+            :data-dp-validate-error="Translator.trans(customerContact.title === '' ? 'error.name.required' : 'error.name.unique')"
             :label="{
               text: Translator.trans('contact.name')
             }"
+            :pattern="titlesInUsePattern"
             required
-            type="text" />
+            type="text"
+          />
           <dp-input
             id="phoneNumber"
             v-model="customerContact.phoneNumber"
             autocomplete="tel"
             class="u-mb-0_75"
             data-cy="phoneNumber"
-            :data-dp-validate-error="!customerContact.phoneNumber ? 'error.phone.required' : 'error.phone.pattern'"
+            :data-dp-validate-error="Translator.trans(!customerContact.phoneNumber ? 'error.phone.required' : 'error.phone.pattern')"
             :label="{
               text: Translator.trans('contact.phone_number')
             }"
             pattern="^(\+?)(-| |[0-9]|\(|\))*$"
             required
-            type="tel" />
+            type="tel"
+          />
           <dp-input
             id="emailAddress"
             v-model="customerContact.eMailAddress"
@@ -58,24 +101,27 @@
             :label="{
               text: Translator.trans('email.address')
             }"
-            type="email" />
+            type="email"
+          />
           <dp-editor
             id="supportText"
-            class="u-mb-0_75"
             v-model="customerContact.text"
+            class="u-mb-0_75"
             hidden-input="supportText"
             :toolbar-items="{
               fullscreenButton: true,
               headings: [2,3,4],
               linkButton: true
-            }" />
+            }"
+          />
           <dp-checkbox
             id="contactVisible"
             v-model="customerContact.visible"
             data-cy="contactVisible"
             :label="{
               text: Translator.trans('contact.visible')
-            }" />
+            }"
+          />
         </div>
       </template>
     </dp-editable-list>
@@ -83,7 +129,7 @@
 </template>
 
 <script>
-import { DpBadge, DpCheckbox, DpEditableList, DpEditor, DpInput, dpValidateMixin } from '@demos-europe/demosplan-ui'
+import { CleanHtml, DpBadge, DpCheckbox, DpEditableList, DpEditor, DpIcon, DpInput, dpValidateMixin } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
 
 const emptyCustomer = {
@@ -91,8 +137,9 @@ const emptyCustomer = {
   phoneNumber: '',
   eMailAddress: '',
   text: '',
-  visible: false
+  visible: false,
 }
+
 export default {
   name: 'CustomerSettingsSupport',
 
@@ -101,7 +148,12 @@ export default {
     DpCheckbox,
     DpEditableList,
     DpEditor,
-    DpInput
+    DpIcon,
+    DpInput,
+  },
+
+  directives: {
+    cleanhtml: CleanHtml,
   },
 
   mixins: [dpValidateMixin],
@@ -116,15 +168,15 @@ export default {
         abort: Translator.trans('abort'),
         update: Translator.trans('contact.update'),
         noEntries: Translator.trans('contact.no_entries'),
-        delete: Translator.trans('contact.delete')
+        delete: Translator.trans('contact.delete'),
       },
-      updating: false
+      updating: false,
     }
   },
 
   computed: {
-    ...mapState('customerContact', {
-      contacts: 'items'
+    ...mapState('CustomerContact', {
+      contacts: 'items',
     }),
 
     titlesInUsePattern () {
@@ -133,19 +185,30 @@ export default {
         .map(contact => contact.attributes.title)
 
       return `^(?!(?:${usedTitle.join('|')})$)`
-    }
+    },
+
+    /*
+     * `contacts` (store items) is an object keyed by id, so the editable list
+     * slot's `index` is the id key rather than a numeric index. Identify the
+     * last entry by its key to draw a divider below every entry but the last.
+     */
+    lastContactId () {
+      const keys = Object.keys(this.contacts)
+
+      return keys[keys.length - 1]
+    },
   },
 
   methods: {
-    ...mapActions('customerContact', {
+    ...mapActions('CustomerContact', {
       createContact: 'create',
       fetchContacts: 'list',
       deleteContact: 'delete',
-      saveContact: 'save'
+      saveContact: 'save',
     }),
 
-    ...mapMutations('customerContact', {
-      updateContact: 'setItem'
+    ...mapMutations('CustomerContact', {
+      updateContact: 'setItem',
     }),
 
     reset () {
@@ -162,8 +225,8 @@ export default {
           phoneNumber: this.customerContact.phoneNumber ?? null,
           text: this.customerContact.text ?? null,
           visible: this.customerContact.visible,
-          eMailAddress: this.customerContact.eMailAddress ?? null
-        }
+          eMailAddress: this.customerContact.eMailAddress ?? null,
+        },
       }
 
       if (id === 'new') {
@@ -182,6 +245,13 @@ export default {
       this.resetForm()
     },
 
+    deleteEntry (id) {
+      this.deleteContact(id).then(() => {
+        this.getContacts()
+        dplan.notify.notify('confirm', Translator.trans('contact.deleted'))
+      })
+    },
+
     getContacts () {
       this.fetchContacts({
         fields: {
@@ -190,15 +260,23 @@ export default {
             'phoneNumber',
             'text',
             'visible',
-            'eMailAddress'
-          ].join()
-        }
+            'eMailAddress',
+          ].join(),
+        },
       })
     },
 
     resetForm () {
       this.customerContact = { ...emptyCustomer }
       this.updating = false
+    },
+
+    showUpdateForm (index) {
+      this.updateForm(index)
+
+      this.$nextTick(() => {
+        document.getElementById('contactForm').scrollIntoView()
+      })
     },
 
     updateForm (id) {
@@ -211,26 +289,13 @@ export default {
         eMailAddress: currentData.eMailAddress ?? '',
         text: currentData.text ?? '',
         visible: currentData.visible,
-        id: id
+        id,
       }
-    }
+    },
   },
 
   mounted () {
-    this.$on('showUpdateForm', (index) => {
-      this.updateForm(index)
-      this.$nextTick(() => {
-        document.getElementById('contactForm').scrollIntoView()
-      })
-    })
-
-    this.$on('delete', (id) => {
-      this.deleteContact(id).then(() => {
-        dplan.notify.notify('confirm', Translator.trans('contact.deleted'))
-      })
-    })
-
     this.getContacts()
-  }
+  },
 }
 </script>

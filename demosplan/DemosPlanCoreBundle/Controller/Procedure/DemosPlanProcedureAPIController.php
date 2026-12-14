@@ -17,16 +17,18 @@ use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Controller\APIController;
 use DemosEurope\DemosplanAddon\Response\APIResponse;
 use DemosEurope\DemosplanAddon\Utilities\Json;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\HashedQuery;
 use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceLinkageFactory;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableServiceOutput;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\HashedQueryService;
+use demosplan\DemosPlanCoreBundle\Logic\CustomField\CustomFieldFilterResponseBuilder;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\BookmarkService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\PublicIndexProcedureLister;
-use demosplan\DemosPlanCoreBundle\Logic\Procedure\UserFilterSetService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementFilterHandler;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\HashedQueryResourceType;
@@ -46,7 +48,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class DemosPlanProcedureAPIController extends APIController
@@ -61,7 +63,7 @@ class DemosPlanProcedureAPIController extends APIController
         GlobalConfigInterface $globalConfig,
         MessageBagInterface $messageBag,
         MessageFormatter $messageFormatter,
-        SchemaPathProcessor $schemaPathProcessor
+        SchemaPathProcessor $schemaPathProcessor,
     ) {
         parent::__construct(
             $apiLogger,
@@ -76,14 +78,12 @@ class DemosPlanProcedureAPIController extends APIController
         );
     }
 
-    /**
-     * @DplanPermissions("area_public_participation")
-     */
-    #[Route(path: '/api/1.0/procedure/', methods: ['GET'], name: 'dplan_api_procedure_')]
-    public function listAction(Request $request): APIResponse
+    #[DplanPermissions('area_public_participation')]
+    #[Route(path: '/api/1.0/procedure', name: 'dplan_api_procedure_', methods: ['GET'])]
+    public function list(Request $request): APIResponse
     {
         $rawData = $this->forward(
-            'demosplan\DemosPlanCoreBundle\Controller\Procedure\DemosPlanProcedureAPIController::searchProceduresAjaxAction',
+            'demosplan\DemosPlanCoreBundle\Controller\Procedure\DemosPlanProcedureAPIController::searchProceduresAjax',
             $request->query->all()
         );
         $data = Json::decodeToArray($rawData->getContent());
@@ -92,16 +92,15 @@ class DemosPlanProcedureAPIController extends APIController
     }
 
     /**
-     * @DplanPermissions("feature_procedures_mark_participated")
-     *
      * @param string $procedureId
      *
      * @return JsonResponse
      *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/mark/participated', methods: ['POST'], name: 'dp_api_procedure_mark_participated', options: ['expose' => true])]
-    public function markParticipatedAction($procedureId)
+    #[DplanPermissions('feature_procedures_mark_participated')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/mark/participated', name: 'dp_api_procedure_mark_participated', options: ['expose' => true], methods: ['POST'])]
+    public function markParticipated($procedureId)
     {
         try {
             $this->procedureHandler->markParticipated($procedureId);
@@ -115,16 +114,15 @@ class DemosPlanProcedureAPIController extends APIController
     }
 
     /**
-     * @DplanPermissions("feature_procedures_mark_participated")
-     *
      * @param string $procedureId
      *
      * @return JsonResponse
      *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/unmark/participated', methods: ['POST'], name: 'dp_api_procedure_unmark_participated', options: ['expose' => true])]
-    public function unMarkParticipatedAction($procedureId)
+    #[DplanPermissions('feature_procedures_mark_participated')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/unmark/participated', name: 'dp_api_procedure_unmark_participated', options: ['expose' => true], methods: ['POST'])]
+    public function unMarkParticipated($procedureId)
     {
         try {
             $this->procedureHandler->unmarkParticipated($procedureId);
@@ -138,15 +136,59 @@ class DemosPlanProcedureAPIController extends APIController
     }
 
     /**
-     * Returns a JSON with the available filters for the assessment table.
+     * Records the usage of a boilerplate in the recommendations of multiple
+     * segments at once (bulk edit). Idempotent per boilerplate/segment pair.
+     * Failures are logged but not surfaced to the user: recording is
+     * non-critical, the text was inserted regardless.
      *
-     * @DplanPermissions("area_admin_assessmenttable")
+     * Bulk edit inserts plain text, so it cannot rely on the tag-based usage
+     * reconciliation that replaced insert-time recording for single edits
+     * (DPLAN-18271). Stays until bulk edit inserts linked tags (DPLAN-18261).
+     */
+    #[DplanPermissions(['feature_boilerplate_usage_list', 'feature_segment_recommendation_edit'])]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/boilerplates/{boilerplateId}/usages', name: 'dplan_boilerplate_usage_create_bulk', options: ['expose' => true], methods: ['POST'])]
+    public function createBoilerplateUsages(
+        ProcedureService $procedureService,
+        string $procedureId,
+        string $boilerplateId,
+    ): Response {
+        try {
+            $boilerplate = $procedureService->getBoilerplateOfProcedure($boilerplateId, $procedureId);
+            if (null === $boilerplate) {
+                $this->logger->warning(
+                    'Boilerplate usages not recorded: boilerplate not found in procedure',
+                    ['boilerplateId' => $boilerplateId, 'procedureId' => $procedureId]
+                );
+
+                return $this->renderEmpty(Response::HTTP_NOT_FOUND);
+            }
+
+            $segmentIds = $this->getRequestJson('segmentIds');
+            $recorded = is_array($segmentIds)
+                && 0 < $procedureService->addBoilerplateUsages($boilerplate, $segmentIds, $procedureId);
+
+            return $recorded
+                ? $this->renderSuccess(Response::HTTP_NO_CONTENT)
+                : $this->renderEmpty(Response::HTTP_BAD_REQUEST);
+        } catch (Exception $e) {
+            $this->logger->error(
+                'Failed to record boilerplate usages',
+                ['boilerplateId' => $boilerplateId, 'procedureId' => $procedureId, 'exception' => $e]
+            );
+
+            return $this->renderEmpty(Response::HTTP_BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Returns a JSON with the available filters for the assessment table.
      *
      * @return APIResponse
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/statementemptyfilters', methods: ['GET'], name: 'dp_api_procedure_get_statement_empty_filters', options: ['expose' => true])]
-    #[Route(path: '/api/1.0/procedures/{procedureId}/statementemptyfilters', methods: ['GET'], name: 'dp_api_procedure_get_statement_empty_filters', options: ['expose' => true])]
-    public function getStatementEmptyFilterAction(StatementFilterHandler $statementFilterHandler)
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/statementemptyfilters', name: 'dp_api_procedure_get_statement_empty_filters', options: ['expose' => true], methods: ['GET'])]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/statementemptyfilters', name: 'dp_api_procedure_get_statement_empty_filters', options: ['expose' => true], methods: ['GET'])]
+    public function getStatementEmptyFilters(StatementFilterHandler $statementFilterHandler)
     {
         return $this->getStatementEmptyFilter($statementFilterHandler);
     }
@@ -154,34 +196,33 @@ class DemosPlanProcedureAPIController extends APIController
     /**
      * Returns a JSON with the available filters for the original statements list.
      *
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @return APIResponse
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/originalstatementemptyfilters', methods: ['GET'], name: 'dp_api_procedure_get_original_statement_empty_filters', options: ['expose' => true])]
-    public function getOriginalStatementEmptyFilterAction(StatementFilterHandler $statementFilterHandler)
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/originalstatementemptyfilters', name: 'dp_api_procedure_get_original_statement_empty_filters', options: ['expose' => true], methods: ['GET'])]
+    public function getOriginalStatementEmptyFilter(StatementFilterHandler $statementFilterHandler)
     {
         return $this->getStatementEmptyFilter($statementFilterHandler, true);
     }
 
     /**
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @param string $procedureId
      * @param string $filterHash
      *
      * @return APIResponse
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/originalfilters/{filterHash}', methods: ['GET'], name: 'dp_api_procedure_get_original_filters', options: ['expose' => true])]
-    public function getOriginalStatementFilterAction(
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/originalfilters/{filterHash}', name: 'dp_api_procedure_get_original_filters', options: ['expose' => true], methods: ['GET'])]
+    public function getOriginalStatementFilter(
         AssessmentHandler $assessmentHandler,
         AssessmentTableServiceOutput $assessmentTableServiceOutput,
         HashedQueryService $filterSetService,
         PermissionsInterface $permissions,
         Request $request,
         StatementFilterHandler $statementFilterHandler,
+        CustomFieldFilterResponseBuilder $cfFilterResponseBuilder,
         $procedureId,
-        $filterHash = ''
+        $filterHash = '',
     ) {
         return $this->getStatementFilter(
             $assessmentHandler,
@@ -190,6 +231,7 @@ class DemosPlanProcedureAPIController extends APIController
             $permissions,
             $request,
             $statementFilterHandler,
+            $cfFilterResponseBuilder,
             $procedureId,
             $filterHash,
             true
@@ -197,23 +239,23 @@ class DemosPlanProcedureAPIController extends APIController
     }
 
     /**
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @param string $procedureId
      * @param string $filterHash
      *
      * @return APIResponse
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/statementfilters/{filterHash}', methods: ['GET'], name: 'dp_api_procedure_get_statement_filters', options: ['expose' => true])]
-    public function getNonOriginalStatementFilterAction(
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/statementfilters/{filterHash}', name: 'dp_api_procedure_get_statement_filters', options: ['expose' => true], methods: ['GET'])]
+    public function getNonOriginalStatementFilter(
         AssessmentHandler $assessmentHandler,
         AssessmentTableServiceOutput $assessmentTableServiceOutput,
         HashedQueryService $filterSetService,
         PermissionsInterface $permissions,
         Request $request,
         StatementFilterHandler $statementFilterHandler,
+        CustomFieldFilterResponseBuilder $cfFilterResponseBuilder,
         $procedureId,
-        $filterHash = ''
+        $filterHash = '',
     ) {
         return $this->getStatementFilter(
             $assessmentHandler,
@@ -222,6 +264,7 @@ class DemosPlanProcedureAPIController extends APIController
             $permissions,
             $request,
             $statementFilterHandler,
+            $cfFilterResponseBuilder,
             $procedureId,
             $filterHash,
             false
@@ -229,29 +272,27 @@ class DemosPlanProcedureAPIController extends APIController
     }
 
     /**
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @param string $procedureId
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/updatefilterhash', methods: ['POST'], name: 'dplan_api_procedure_update_filter_hash', options: ['expose' => true])]
-    public function updateNonOriginalFilterSetAction(
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/updatefilterhash', name: 'dplan_api_procedure_update_filter_hash', options: ['expose' => true], methods: ['POST'])]
+    public function updateNonOriginalFilterSet(
         AssessmentHandler $assessmentHandler,
         Request $request,
-        $procedureId
+        $procedureId,
     ): APIResponse {
         return $this->updateFilterSet($assessmentHandler, $request, $procedureId, false);
     }
 
     /**
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @param string $procedureId
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/updatefilterhash/original', methods: ['POST'], name: 'dplan_api_procedure_update_original_filter_hash', options: ['expose' => true])]
-    public function updateOriginalFilterSetAction(
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/updatefilterhash/original', name: 'dplan_api_procedure_update_original_filter_hash', options: ['expose' => true], methods: ['POST'])]
+    public function updateOriginalFilterSet(
         AssessmentHandler $assessmentHandler,
         Request $request,
-        $procedureId
+        $procedureId,
     ): APIResponse {
         return $this->updateFilterSet($assessmentHandler, $request, $procedureId, true);
     }
@@ -306,13 +347,14 @@ class DemosPlanProcedureAPIController extends APIController
         PermissionsInterface $permissions,
         Request $request,
         StatementFilterHandler $statementFilterHandler,
+        CustomFieldFilterResponseBuilder $cfFilterResponseBuilder,
         $procedureId,
         $filterHash,
-        $original
+        $original,
     ) {
         // @improve T14122
         $filterSet = $filterSetService->findHashedQueryWithHash($filterHash);
-        if (null === $filterSet) {
+        if (!$filterSet instanceof HashedQuery) {
             $filterSet = $assessmentHandler->handleFilterHash($request, $procedureId, $filterHash, $original);
         }
 
@@ -392,24 +434,33 @@ class DemosPlanProcedureAPIController extends APIController
             $responseData[] = $assessmentTableFilter;
         }
 
+        if ($permissions->hasPermission('feature_statements_custom_fields')) {
+            $cfFilterItems = $cfFilterResponseBuilder->buildFilterItems(
+                $procedureId,
+                $original,
+                $rParams['filters'],
+                $rParams['search'] ?? null,
+            );
+            array_push($responseData, ...$cfFilterItems);
+        }
+
         return $this->renderCollection($responseData, AssessmentTableFilterTransformer::class);
     }
 
     /**
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @param string $filterSetId
      *
      * @return JsonResponse
      *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/procedures/{procedureId}/statementfilters/delete/{filterSetId}', methods: ['DELETE'], name: 'dplan_api_procedure_delete_statement_filter', options: ['expose' => true])]
-    public function deleteStatementFilterAction(Request $request, UserFilterSetService $userFilterSetService, $filterSetId)
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/procedures/{procedureId}/statementfilters/delete/{filterSetId}', name: 'dplan_api_procedure_delete_statement_filter', options: ['expose' => true], methods: ['DELETE'])]
+    public function deleteStatementFilter(BookmarkService $bookmarkService, $filterSetId)
     {
         try {
             // @improve T14122
-            $successful = $userFilterSetService->deleteUserFilterSet($filterSetId);
+            $successful = $bookmarkService->deleteBookmark($filterSetId);
 
             if ($successful) {
                 $this->messageBag->add('confirm', 'confirm.savedFilterSet.deleted');
@@ -447,10 +498,7 @@ class DemosPlanProcedureAPIController extends APIController
                 $requestData['name'] = str_replace('[]', '', (string) $requestData['name']);
             }
             if ($multiselect) {
-                $filter = $request->request->get($requestData['name'], []);
-                if (is_string($filter)) {
-                    $filter = [];
-                }
+                $filter = $request->request->all($requestData['name']);
                 $filter[] = $requestData['value'];
                 $request->request->set($requestData['name'], $filter);
             } else {
@@ -466,14 +514,12 @@ class DemosPlanProcedureAPIController extends APIController
         return $this->renderResource($resource);
     }
 
-    /**
-     * @DplanPermissions("area_admin_invitable_institution")
-     */
-    #[Route(path: '/api/1.0/procedure/{procedureId}/relationships/invitedPublicAffairsAgents', methods: ['POST'], name: 'dplan_api_procedure_add_invited_public_affairs_bodies', options: ['expose' => true])]
-    public function addInvitedPublicAffairsAgentsAction(
+    #[DplanPermissions('area_admin_invitable_institution')]
+    #[Route(path: '/api/1.0/procedure/{procedureId}/relationships/invitedPublicAffairsAgents', name: 'dplan_api_procedure_add_invited_public_affairs_bodies', options: ['expose' => true], methods: ['POST'])]
+    public function addInvitedPublicAffairsAgents(
         Request $request,
         ResourceLinkageFactory $linkageFactory,
-        string $procedureId
+        string $procedureId,
     ): JsonResponse {
         // Check if normalizer succeeded, even if we don't need its object here
         if (null === $this->requestData) {
@@ -493,18 +539,17 @@ class DemosPlanProcedureAPIController extends APIController
      * Search for Procedures and returns a resultlist
      * in json format.
      *
-     * @DplanPermissions("area_public_participation")
-     *
      * @return JsonResponse
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_procedure_search_ajax', path: '/verfahren/suche/ajax', options: ['expose' => true])]
-    public function searchProceduresAjaxAction(
+    #[DplanPermissions('area_public_participation')]
+    #[Route(path: '/verfahren/suche/ajax', name: 'DemosPlan_procedure_search_ajax', options: ['expose' => true])]
+    public function searchProceduresAjax(
         ProcedureResourceType $procedureResourceType,
         PublicIndexProcedureLister $procedureLister,
         ProcedureService $procedureService,
-        Request $request
+        Request $request,
     ) {
         $this->fractal->parseFieldsets([
             $procedureResourceType::getName() => $this->buildSparseFieldsetString(
@@ -516,11 +561,11 @@ class DemosPlanProcedureAPIController extends APIController
                 $procedureResourceType->externalName,
                 $procedureResourceType->externalStartDate,
                 $procedureResourceType->externalEndDate,
-                $procedureResourceType->externalPhaseTranslationKey,
+                $procedureResourceType->externalPhaseDefinitionName,
                 $procedureResourceType->name,
                 $procedureResourceType->internalStartDate,
                 $procedureResourceType->internalEndDate,
-                $procedureResourceType->internalPhaseTranslationKey,
+                $procedureResourceType->internalPhaseDefinitionName,
                 $procedureResourceType->daysLeft,
                 $procedureResourceType->internalPhasePermissionset,
                 $procedureResourceType->externalPhasePermissionset

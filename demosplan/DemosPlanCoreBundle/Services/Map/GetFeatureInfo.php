@@ -21,6 +21,7 @@ use demosplan\DemosPlanCoreBundle\Traits\IsProfilableTrait;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use Exception;
 use SimpleXMLElement;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class GetFeatureInfo
@@ -78,7 +79,9 @@ class GetFeatureInfo
         private readonly DatasheetService $datasheetService,
         GlobalConfigInterface $config,
         HttpCall $httpCall,
-        private readonly StatementGeoService $statementGeoService
+        private readonly StatementGeoService $statementGeoService,
+        #[Autowire('%map_getfeatureinfo_url_planning_area%')]
+        private readonly string $planningAreaUrl,
     ) {
         $this->globalConfig = $config;
 
@@ -173,7 +176,7 @@ class GetFeatureInfo
      */
     public function getUrl2VersionString()
     {
-        $versionString = '';
+        $versionString = '_2025';
         $globalConfig = $this->getGlobalConfig();
         $procedure = $this->getProcedureArray();
         $dataSheetVersion = $this->datasheetService->getDatasheetVersion($procedure['id']);
@@ -250,12 +253,12 @@ class GetFeatureInfo
                 // schneide alle hart eingetragenen styles aus
                 $return = preg_replace('|style=\\"(.*?)\\"|', '', $result[1]);
                 // valigns raus
-                $return = preg_replace('|valign=\\"(.*?)\\"|', '', $return);
+                $return = preg_replace('|valign=\\"(.*?)\\"|', '', (string) $return);
                 // strip script tag
-                $return = preg_replace('|<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>|mi', '', $return);
+                $return = preg_replace('|<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>|mi', '', (string) $return);
                 // Ersetze h2 durch h4
-                $return = preg_replace('|h2>|', 'h4>', $return);
-                $return = strip_tags($return, '<h4><table><tr><th><td><strong><b><a>');
+                $return = preg_replace('|h2>|', 'h4>', (string) $return);
+                $return = strip_tags((string) $return, '<h4><table><tr><th><td><strong><b><a>');
             }
         }
 
@@ -303,10 +306,6 @@ class GetFeatureInfo
                 // ""
 
                 $type = 'vorranggebiet';
-                break;
-            case 'plain':
-                $featureInfoUrl = array_key_exists('url', $requestparameter) ? $requestparameter['url'] : '';
-                $type = 'plain';
                 break;
             default:
                 return '';
@@ -370,12 +369,26 @@ class GetFeatureInfo
                         $this->getLogger()->warning('Response getFeatureInfo '.$type.' failed: '.DemosPlanTools::varExport($response, true));
                     }
                     break;
-                case 'plain':
-                    return $response;
             }
         }
 
         return $return;
+    }
+
+    /**
+     * Queries the planning area WMS configured in `map_getfeatureinfo_url_planning_area`.
+     *
+     * @param array<string, mixed> $requestparameter only `params` is used
+     *
+     * @return array{body: string, responseCode: int}
+     *
+     * @throws Exception
+     */
+    public function getPlanningAreaFeatureInfo(array $requestparameter): array
+    {
+        parse_str((string) ($requestparameter['params'] ?? ''), $query);
+
+        return $this->sendGetFeatureInfoRequest($this->planningAreaUrl, $query);
     }
 
     /** Setze den Request ab.

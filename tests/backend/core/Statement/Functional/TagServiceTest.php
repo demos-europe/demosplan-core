@@ -14,10 +14,12 @@ use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\TagFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\TagTopicFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTitleException;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTopicTitleException;
+use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\TagService;
 use demosplan\DemosPlanCoreBundle\Traits\DI\RefreshElasticsearchIndexTrait;
 use Doctrine\ORM\EntityNotFoundException;
@@ -27,6 +29,8 @@ use Tests\Base\FunctionalTestCase;
 class TagServiceTest extends FunctionalTestCase
 {
     use RefreshElasticsearchIndexTrait;
+
+    private const TAG_DESCRIPTION = 'Fachliche Beschreibung';
 
     /**
      * @var TagService
@@ -39,7 +43,7 @@ class TagServiceTest extends FunctionalTestCase
 
         $this->sut = $this->getContainer()->get(TagService::class);
 
-        $this->setElasticsearchIndexManager(self::$container->get('fos_elastica.index_manager'));
+        $this->setElasticsearchIndexManager($this->getContainer()->get('fos_elastica.index_manager'));
     }
 
     public function testCreateTag(): void
@@ -47,14 +51,14 @@ class TagServiceTest extends FunctionalTestCase
         $testTopic = TagTopicFactory::createOne();
         $title = 'ersterTag';
 
-        $tag = $this->sut->createTag($title, $testTopic->object());
+        $tag = $this->sut->createTag($title, $testTopic);
 
         $result = $this->sut->getTag($tag->getId());
         static::assertNotNull($result);
         static::assertInstanceOf(Tag::class, $result);
 
         static::assertSame($title, $result->getTitle());
-        static::assertEquals($testTopic->object(), $result->getTopic());
+        static::assertEquals($testTopic, $result->getTopic());
         static::assertNotNull($result->getId());
     }
 
@@ -63,7 +67,7 @@ class TagServiceTest extends FunctionalTestCase
         $title = 'erstesTopic';
         $testProcedure = ProcedureFactory::createOne();
 
-        $topic = $this->sut->createTagTopic($title, $testProcedure->object());
+        $topic = $this->sut->createTagTopic($title, $testProcedure);
 
         $result = $this->sut->getTopic($topic->getId());
 
@@ -74,13 +78,58 @@ class TagServiceTest extends FunctionalTestCase
         static::assertEmpty($result->getTags());
 
         $testTag = TagFactory::createOne();
-        $moved = $this->sut->moveTagToTopic($testTag->object(), $topic);
+        $moved = $this->sut->moveTagToTopic($testTag, $topic);
         static::assertTrue($moved);
 
         $result = $this->sut->getTopic($topic->getId());
 
         static::assertNotEmpty($result->getTags());
-        static::assertContains($testTag->object(), $result->getTags());
+        static::assertContains($testTag, $result->getTags());
+    }
+
+    public function testSetDefaultAssignee(): void
+    {
+        $testTag = TagFactory::createOne();
+        $testUser = UserFactory::createOne();
+
+        $this->sut->setDefaultAssignee($testTag, $testUser);
+
+        $result = $this->sut->getTag($testTag->getId());
+        static::assertNotNull($result->getDefaultAssignee());
+        static::assertSame($testUser->getId(), $result->getDefaultAssignee()->getId());
+
+        $this->sut->setDefaultAssignee($testTag, null);
+
+        $result = $this->sut->getTag($testTag->getId());
+        static::assertNull($result->getDefaultAssignee());
+    }
+
+    public function testSetDescription(): void
+    {
+        $testTag = TagFactory::createOne();
+
+        $this->sut->setDescription($testTag, self::TAG_DESCRIPTION);
+
+        $this->getEntityManager()->clear();
+        self::assertSame(self::TAG_DESCRIPTION, $this->sut->getTag($testTag->getId())->getDescription());
+
+        $this->sut->setDescription($this->sut->getTag($testTag->getId()), '');
+
+        $this->getEntityManager()->clear();
+        self::assertNull($this->sut->getTag($testTag->getId())->getDescription());
+    }
+
+    public function testSetDescriptionTooLongIsRejected(): void
+    {
+        $testTag = TagFactory::createOne(['description' => self::TAG_DESCRIPTION]);
+
+        try {
+            $this->sut->setDescription($testTag, str_repeat('a', 1001));
+            self::fail('Expected a ViolationsException for a description longer than 1000 characters.');
+        } catch (ViolationsException) {
+            $this->getEntityManager()->clear();
+            self::assertSame(self::TAG_DESCRIPTION, $this->sut->getTag($testTag->getId())->getDescription());
+        }
     }
 
     public function testDuplicatedTopic(): void
@@ -88,8 +137,8 @@ class TagServiceTest extends FunctionalTestCase
         $this->expectException(DuplicatedTagTopicTitleException::class);
         $title = 'erstesTopic';
         $testProcedure = ProcedureFactory::createOne();
-        $this->sut->createTagTopic($title, $testProcedure->object());
-        $this->sut->createTagTopic($title, $testProcedure->object());
+        $this->sut->createTagTopic($title, $testProcedure);
+        $this->sut->createTagTopic($title, $testProcedure);
     }
 
     /**
@@ -99,8 +148,8 @@ class TagServiceTest extends FunctionalTestCase
     public function testMoveTagToTopic(): void
     {
         $testProcedure = ProcedureFactory::createOne();
-        $topic1 = $this->sut->createTagTopic('Topic1', $testProcedure->object());
-        $topic2 = $this->sut->createTagTopic('Topic2', $testProcedure->object());
+        $topic1 = $this->sut->createTagTopic('Topic1', $testProcedure);
+        $topic2 = $this->sut->createTagTopic('Topic2', $testProcedure);
         $tag1 = $this->sut->createTag('newTag1', $topic1);
         $tag2 = $this->sut->createTag('newTag2', $topic1);
 
@@ -152,8 +201,8 @@ class TagServiceTest extends FunctionalTestCase
     public function testAttachTagsAndTopic(): void
     {
         $testProcedure = ProcedureFactory::createOne();
-        $topic = $this->sut->createTagTopic('filledTopic', $testProcedure->object());
-        $initialTopic = $this->sut->createTagTopic('initialTopic', $testProcedure->object());
+        $topic = $this->sut->createTagTopic('filledTopic', $testProcedure);
+        $initialTopic = $this->sut->createTagTopic('initialTopic', $testProcedure);
         $tag2 = $this->sut->createTag('tagToFillInTopic2', $initialTopic);
         $tag3 = $this->sut->createTag('tagToFillInTopic3', $initialTopic);
         $tag4 = $this->sut->createTag('tagToFillInTopic4', $initialTopic);
@@ -198,13 +247,13 @@ class TagServiceTest extends FunctionalTestCase
         ]);
 
         $tagId1 = $tags[0]->getId();
-        static::assertContains($tags[0]->object(), $topic->getTags());
+        static::assertContains($tags[0], $topic->getTags());
         $tagId2 = $tags[1]->getId();
-        static::assertContains($tags[1]->object(), $topic->getTags());
+        static::assertContains($tags[1], $topic->getTags());
         $tagId3 = $tags[2]->getId();
-        static::assertContains($tags[2]->object(), $topic->getTags());
+        static::assertContains($tags[2], $topic->getTags());
 
-        $this->sut->deleteTopic($topic->object());
+        $this->sut->deleteTopic($topic);
         static::assertNull($this->sut->getTopic($topicId));
         static::assertNull($this->sut->getTag($tagId1));
         static::assertNull($this->sut->getTag($tagId2));
@@ -212,7 +261,7 @@ class TagServiceTest extends FunctionalTestCase
     }
 
     protected function setUpMockSession(
-        string $userReferenceName = LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY
+        string $userReferenceName = LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY,
     ): Session {
         $session = parent::setUpMockSession($userReferenceName);
         $permissions['feature_statement_assignment']['enabled'] = false;
@@ -230,7 +279,8 @@ class TagServiceTest extends FunctionalTestCase
     {
         $testTag1 = TagFactory::createOne();
         $testTopic1 = TagTopicFactory::createOne();
+        $this->sut->createTag($testTag1->getTitle(), $testTopic1);
         $this->expectException(DuplicatedTagTitleException::class);
-        $this->sut->createTag($testTag1->getTitle(), $testTopic1->object());
+        $this->sut->createTag($testTag1->getTitle(), $testTopic1);
     }
 }

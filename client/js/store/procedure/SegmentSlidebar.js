@@ -6,18 +6,18 @@
  *
  * All rights reserved
  */
-
-import { set } from 'vue'
-
 const SegmentSlidebarStore = {
   namespaced: true,
-  name: 'segmentSlidebar',
+
+  name: 'SegmentSlidebar',
 
   state: {
+    currentQueryHash: '',
     slidebar: {
+      externId: '',
       isOpen: false,
       segmentId: '',
-      showTab: ''
+      showTab: '',
     },
     commentsList: {
       currentCommentText: '',
@@ -26,25 +26,29 @@ const SegmentSlidebarStore = {
       segmentId: '',
       show: false,
       showForm: false,
-      statementId: ''
+      statementId: '',
     },
-    isLoading: false
+    isLoading: false,
   },
 
   mutations: {
     setContent (state, data) {
-      set(state, data.prop, data.val)
+      state[data.prop] = data.val
+    },
+
+    setCurrentQueryHash (state, hash) {
+      state.currentQueryHash = hash
     },
 
     setProperty (state, data) {
-      set(state, [data.prop], data.val)
-    }
+      state[data.prop] = data.val
+    },
   },
 
   actions: {
     toggleSlidebarContent ({ commit }, data) {
       commit('setContent', data)
-    }
+    },
   },
 
   getters: {
@@ -52,12 +56,14 @@ const SegmentSlidebarStore = {
 
     currentCommentText: (state) => state.commentsList.currentCommentText,
 
+    currentQueryHash: (state) => state.currentQueryHash,
+
     procedureId: (state) => state.commentsList.procedureId,
 
     showForm: (state) => state.commentsList.showForm,
 
-    statementId: (state) => state.commentsList.statementId
-  }
+    statementId: (state) => state.commentsList.statementId,
+  },
 }
 
 export default SegmentSlidebarStore

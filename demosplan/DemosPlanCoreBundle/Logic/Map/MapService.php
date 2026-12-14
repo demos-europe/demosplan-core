@@ -11,6 +11,7 @@
 namespace demosplan\DemosPlanCoreBundle\Logic\Map;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
 use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\Entity\Map\GisLayer;
 use demosplan\DemosPlanCoreBundle\Entity\Map\GisLayerCategory;
@@ -18,8 +19,8 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Exception\AttachedChildException;
+use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementOrDraftStatementNotFoundException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\DateHelper;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
@@ -28,6 +29,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\MasterTemplateService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
+use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Repository\GisLayerCategoryRepository;
 use demosplan\DemosPlanCoreBundle\Repository\MapRepository;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
@@ -35,8 +37,9 @@ use demosplan\DemosPlanCoreBundle\Utilities\Map\MapScreenshotter;
 use demosplan\DemosPlanCoreBundle\ValueObject\Map\MapOptions;
 use Doctrine\ORM\EntityNotFoundException;
 use Exception;
+use Psr\Log\LoggerInterface;
 
-class MapService extends CoreService
+class MapService
 {
     final public const PSEUDO_MERCATOR_PROJECTION_LABEL = 'EPSG:3857';
     final public const PSEUDO_MERCATOR_PROJECTION_VALUE = '+proj=merc +a=6378137 +b=6378137 +lat_ts=0.0 +lon_0=0.0 +x_0=0.0 +y_0=0 +k=1.0 +units=m +nadgrids=@null +wktext  +no_defs';
@@ -84,7 +87,9 @@ class MapService extends CoreService
         private readonly MapRepository $mapRepository,
         MapScreenshotter $mapScreenshotter,
         private readonly MasterTemplateService $masterTemplateService,
-        private readonly StatementService $statementService
+        private readonly StatementService $statementService,
+        private readonly CustomerService $customerService,
+        private readonly LoggerInterface $logger,
     ) {
         $this->fileService = $fileService;
         $this->httpCall = $httpCall;
@@ -127,7 +132,7 @@ class MapService extends CoreService
         // transform object and date times to array/timestamp
         foreach ($listOfGisLayers as $gisLayer) {
             $gisLayer = $this->convertToLegacy($gisLayer);
-            if (isset($gisLayer['gId']) && 0 < strlen((string) $gisLayer['gId'])) {
+            if (isset($gisLayer['gId']) && '' !== (string) $gisLayer['gId']) {
                 $globalLayer = $this->mapRepository->get($gisLayer['gId']);
                 $gisLayer['globalGis'] = $this->convertToLegacy($globalLayer);
                 $gisLayer['globalLayer'] = true;
@@ -168,7 +173,7 @@ class MapService extends CoreService
         foreach ($listOfGisLayers as $gisLayer) {
             $gisLayer = $this->convertToLegacy($gisLayer);
 
-            if (isset($gisLayer['gId']) && 0 < strlen((string) $gisLayer['gId'])) {
+            if (isset($gisLayer['gId']) && '' !== (string) $gisLayer['gId']) {
                 $globalLayer = $this->mapRepository->get($gisLayer['gId']);
                 $gisLayer['globalGis'] = $this->convertToLegacy($globalLayer);
                 $gisLayer['globalLayer'] = true;
@@ -191,17 +196,7 @@ class MapService extends CoreService
         // $search und $sort werden bisher bei den GislayerListen nicht verwendet, deshalb werden sie nicht weiter beachtet
 
         $listOfGlobalGisLayers = $this->mapRepository
-            ->findBy(
-                [
-                    'procedureId' => '',
-                    'deleted'     => false,
-                    'enabled'     => true,
-                ],
-                [
-                    'type' => 'desc',
-                    'name' => 'asc',
-                ]
-            );
+            ->findGlobalLayersForCustomer($this->getCurrentCustomer());
 
         return array_map($this->convertToLegacy(...), $listOfGlobalGisLayers);
     }
@@ -221,7 +216,7 @@ class MapService extends CoreService
             $singleGis = $this->mapRepository->get($ident);
             $singleGis = $this->convertToLegacy($singleGis);
 
-            if (isset($singleGis['gId']) && 0 < strlen((string) $singleGis['gId'])) {
+            if (isset($singleGis['gId']) && '' !== (string) $singleGis['gId']) {
                 $globalLayer = $this->mapRepository->get($singleGis['gId']);
                 $singleGis['globalGis'] = $this->convertToLegacy($globalLayer);
                 $singleGis['globalLayer'] = true;
@@ -265,6 +260,12 @@ class MapService extends CoreService
     public function addGis($data)
     {
         try {
+            // A layer without a procedure is global and is copied into every procedure of
+            // its customer, so it has to be bound to the customer it is created in.
+            if (!isset($data['pId']) || '' === $data['pId']) {
+                $data['customer'] = $this->getCurrentCustomer();
+            }
+
             $singleGis = $this->mapRepository->add($data);
             // convert to Legacy Array
             $singleGis = $this->convertToLegacy($singleGis);
@@ -273,6 +274,16 @@ class MapService extends CoreService
         } catch (Exception $e) {
             $this->logger->warning('Fehler beim Anlegen eines GisLayers: ', [$e]);
             throw $e;
+        }
+    }
+
+    private function getCurrentCustomer(): ?CustomerInterface
+    {
+        try {
+            return $this->customerService->getCurrentCustomer();
+        } catch (CustomerNotFoundException) {
+            // e.g. CLI context, where no subdomain resolves to a customer
+            return null;
         }
     }
 
@@ -336,7 +347,7 @@ class MapService extends CoreService
             return $this->mapRepository->reOrderGisLayers($gisLayerIds);
         } catch (Exception $e) {
             $this->logger->error('ReOrder gis  failed ', ['idents' => Json::encode($gisLayerIds), 'exception' => $e]);
-            throw new Exception('ContentService error', 5012);
+            throw new Exception('ContentService error', 5012, $e);
         }
     }
 
@@ -411,7 +422,7 @@ class MapService extends CoreService
             // Make screenshot and return file name and path
             $copyrightText = $this->getReplacedMapAttribution($kindOfStatement->getProcedure());
             $polygon = $kindOfStatement->getPolygon();
-            $this->getLogger()->info('Found polygon: '.DemosPlanTools::varExport($polygon, true));
+            $this->logger->info('Found polygon: '.DemosPlanTools::varExport($polygon, true));
             $file = $this->mapScreenshotter->makeScreenshot($polygon, $gisLayer, $copyrightText);
 
             // Speichere die Datei via Fileservice
@@ -420,7 +431,7 @@ class MapService extends CoreService
 
             $hash = '';
             try {
-                $hash = $this->fileService->saveTemporaryFile(
+                $hash = $this->fileService->saveTemporaryLocalFile(
                     $file,
                     $fileName,
                     null,
@@ -428,7 +439,7 @@ class MapService extends CoreService
                     $this->fileService::VIRUSCHECK_NONE
                 )->getId();
             } catch (Exception $e) {
-                $this->getLogger()->error('Could not write ScreenshotFile: ', [$e]);
+                $this->logger->error('Could not write ScreenshotFile: ', [$e]);
             }
 
             $update = [
@@ -438,20 +449,15 @@ class MapService extends CoreService
 
             // check what kind of statement and save
             $statement = $this->statementService->getStatement($draftStatementOrStatementId);
-            if (null === $statement) {
+            if (!$statement instanceof Statement) {
                 $this->getServiceDraftStatement()->updateDraftStatement($update, true, false);
             } else {
                 $this->statementService->updateStatement($update, true, true, true);
             }
 
-            // Lösche die Datei falls vorhanden
-            if (file_exists($file)) {
-                @unlink($file);
-            }
-
             return $fileName.':'.$hash;
         } catch (Exception $e) {
-            $this->getLogger()->error('Fehler beim Erstellen des Screenshots ', [$e]);
+            $this->logger->error('Fehler beim Erstellen des Screenshots ', [$e]);
 
             return '';
         }
@@ -499,7 +505,7 @@ class MapService extends CoreService
                             if ('VERSION' === $keyToRemove && isset($urlParameterSplit[1])) {
                                 $version = $urlParameterSplit[1];
                             }
-                            if (array_key_exists($keyToRemove, $defaultValues) && '' != $keyToRemove) {
+                            if (array_key_exists($keyToRemove, $defaultValues) && '' !== $keyToRemove) {
                                 unset($defaultValues[$keyToRemove]);
                             }
                         }
@@ -717,9 +723,9 @@ class MapService extends CoreService
      *
      * @throws Exception
      */
-    public function getVisibilityGroup($visibilityGroupId)
+    public function getVisibilityGroup($visibilityGroupId, $procedureId)
     {
-        return $this->mapRepository->getByVisibilityGroupId($visibilityGroupId);
+        return $this->mapRepository->getByVisibilityGroupId($visibilityGroupId, $procedureId);
     }
 
     /**
@@ -727,7 +733,7 @@ class MapService extends CoreService
      *
      * @throws Exception
      */
-    public function getMapOptions(string $procedureId = null): MapOptions
+    public function getMapOptions(?string $procedureId = null): MapOptions
     {
         $procedureId ??= $this->procedureService->calculateCopyMasterId(null);
 
@@ -830,7 +836,7 @@ class MapService extends CoreService
 
     private function ifNoPrintLayerRemainsThenResortToParametersYml(array $gisLayerList): array
     {
-        if (0 === count($gisLayerList)) {
+        if ([] === $gisLayerList) {
             $defaultBasePrintLayer = new GisLayer();
             $defaultBasePrintLayer->set(
                 [

@@ -18,14 +18,8 @@
       # > 'layerFeatures:changed'
       # >>> fired after feature-data changed
       # >>> Payload: features
-      # > 'setDrawingActive'
-      # >>> fired after clicking the Control
-      # >>> Payload: [name]|''
       #
-      # On:
-      # > 'setDrawingActive'
-      # >>> updates the active-state of the control and the featureLayer (Einzeichnungs-Ebene)
-      # >>> checks against the provided name
+      # Only one draw/edit tool per map is active at a time, tracked by name in olMapState.activeTool
   -->
   <usage variant="With Control rendered">
     <dp-ol-map-draw-feature
@@ -55,13 +49,15 @@
     :class="{'color-highlight': currentlyActive}"
     type="button"
     :title="title"
-    @click="toggle">
+    @click="toggle"
+  >
     {{ label }}
     <i
       v-if="icon"
       class="fa"
       :class="iconClass"
-      aria-hidden="true" />
+      aria-hidden="true"
+    />
   </button>
 </template>
 
@@ -83,110 +79,123 @@ export default {
     defaultControl: {
       required: false,
       type: Boolean,
-      default: false
+      default: false,
     },
 
     drawStyle: {
       required: false,
       type: [Object, null],
-      default: null
+      default: null,
     },
 
     features: {
       required: false,
       type: Object,
-      default: () => ({})
+      default: () => ({}),
     },
 
     fitDrawing: {
       required: false,
       type: Boolean,
-      default: false
+      default: false,
     },
 
     icon: {
       required: false,
       type: Boolean,
-      default: false
+      default: false,
     },
 
     iconClass: {
       required: false,
       type: String,
-      default: 'fa-map'
+      default: 'fa-map',
     },
 
     initActive: {
       required: false,
       type: Boolean,
-      default: false
+      default: false,
     },
 
     label: {
       required: false,
       type: String,
-      default: ''
+      default: '',
     },
 
     name: {
       required: false,
       type: String,
-      default: uuid()
+      default: uuid(),
     },
 
     options: {
       type: Object,
       required: false,
-      default: () => ({})
+      default: () => ({}),
     },
 
     renderControl: {
       required: false,
       type: Boolean,
-      default: false
+      default: false,
     },
 
     title: {
       required: false,
       type: String,
-      default: ''
+      default: '',
     },
 
     type: {
       required: false,
       type: String,
-      default: 'Point'
-    }
+      default: 'Point',
+    },
   },
+
+  emits: [
+    'layerFeatures:changed',
+  ],
 
   data () {
     return {
-      currentlyActive: this.initActive,
       drawingExtent: '',
       drawInteraction: null,
       featureId: uuid(),
       layerToDrawInto: null,
       snap: null,
-      vectorSourceOptions: {}
+      vectorSourceOptions: {},
     }
   },
 
   computed: {
+    currentlyActive () {
+      const { activeTool } = this.olMapState
+
+      return this.renderControl && (activeTool === this.name || (this.defaultControl && activeTool === ''))
+    },
+
     map () {
       return this.olMapState.map
-    }
+    },
+  },
+
+  watch: {
+    currentlyActive (isActive) {
+      this.setInteractions(isActive)
+    },
   },
 
   methods: {
-    /**
-     *
-     * @param name
-     */
-    activateTool (name) {
-      if (this.map === null || this.renderControl === false) {
+    setInteractions (isActive) {
+      if (this.map === null) {
         return
       }
-      if (((this.currentlyActive === false && name === this.name) || (this.defaultControl && name === ''))) {
+
+      // Guard against adding twice: init() and the watcher both fire when initActive is set
+      if (isActive && this.drawInteraction === null) {
         const style = this.drawStyle ? this.drawStyle : this.olMapState.drawStyles
 
         this.drawInteraction = new Draw({
@@ -194,7 +203,7 @@ export default {
           type: this.type,
           name: this.name,
           id: `draw${this.featureId}`,
-          style: drawStyle(style)
+          style: drawStyle(style),
         })
 
         if (this.type === 'Point' && !this.options.multiplePoints) {
@@ -204,15 +213,15 @@ export default {
         }
 
         this.snap = new Snap({
-          source: new VectorSource()
+          source: new VectorSource(),
         })
         this.map.addInteraction(this.drawInteraction)
         this.map.addInteraction(this.snap)
-        this.currentlyActive = true
-      } else {
+      } else if (!isActive && this.drawInteraction !== null) {
         this.map.removeInteraction(this.drawInteraction)
         this.map.removeInteraction(this.snap)
-        this.currentlyActive = false
+        this.drawInteraction = null
+        this.snap = null
       }
     },
 
@@ -234,7 +243,7 @@ export default {
       this.vectorSourceOptions = {
         format: new GeoJSON(),
         projection: this.map.getView().getProjection(),
-        id: `source${this.featureId}`
+        id: `source${this.featureId}`,
       }
 
       // Validate geojson? https://github.com/craveprogramminginc/GeoJSON-Validation
@@ -255,8 +264,8 @@ export default {
         type: this.type,
         id: `layer${this.featureId}`,
         style: drawStyle(style),
-        // make sure drawing layer is always on top
-        zIndex: 1000
+        // Make sure drawing layer is always on top
+        zIndex: 1000,
       })
 
       this.map.addLayer(layer)
@@ -276,8 +285,9 @@ export default {
       if (this.fitDrawing) {
         this.fitMapToDrawing()
       }
+
       if (this.currentlyActive) {
-        this.activateTool(this.name)
+        this.setInteractions(true)
       }
 
       this.map.updateSize()
@@ -293,6 +303,7 @@ export default {
         this.features.features[0].type === 'Feature' &&
         this.features.features[0].geometry.coordinates.length === 2) {
         const center = this.vectorSourceOptions.features[0].getGeometry().getCoordinates()
+
         /*
          *  Centering the map view around the given coordinate.
          *  This only works with point feature atm.
@@ -309,17 +320,16 @@ export default {
     },
 
     toggle () {
-      if (this.currentlyActive === false) {
-        this.$root.$emit('setDrawingActive', this.name)
-      } else {
-        this.$root.$emit('setDrawingActive', '')
-      }
-    }
+      this.olMapState.activeTool = this.currentlyActive ? '' : this.name
+    },
   },
 
   mounted () {
+    if (this.initActive) {
+      this.olMapState.activeTool = this.name
+    }
+
     this.init()
-    this.$root.$on('setDrawingActive', name => this.activateTool(name))
-  }
+  },
 }
 </script>

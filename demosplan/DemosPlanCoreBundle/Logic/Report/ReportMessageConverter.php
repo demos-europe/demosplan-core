@@ -11,8 +11,11 @@
 namespace demosplan\DemosPlanCoreBundle\Logic\Report;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
+use demosplan\DemosPlanCoreBundle\Logic\FileService;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedurePhaseDefinitionService;
 use demosplan\DemosPlanCoreBundle\Twig\Extension\DateExtension;
 use demosplan\DemosPlanCoreBundle\ValueObject\Report\ProcedureFinalMailReportEntryData;
 use demosplan\DemosPlanCoreBundle\ValueObject\Report\RegisteredInvitationReportEntryData;
@@ -42,8 +45,10 @@ class ReportMessageConverter
         GlobalConfigInterface $globalConfig,
         private readonly LoggerInterface $logger,
         private readonly PermissionsInterface $permissions,
+        private readonly ProcedurePhaseDefinitionService $procedurePhaseDefinitionService,
         private readonly RouterInterface $router,
-        private readonly TranslatorInterface $translator
+        private readonly TranslatorInterface $translator,
+        private readonly FileService $fileService,
     ) {
         $this->dateExtension = $dateExtension;
         $this->globalConfig = $globalConfig;
@@ -113,6 +118,35 @@ class ReportMessageConverter
                 }
                 if (ReportEntry::CATEGORY_DELETE_ATTACHMENTS === $category) {
                     $message = $this->getOriginalStatementMessage($reportEntryMessage, 'confirm.original.statement.attachment.deleted');
+                }
+            } elseif (ReportEntry::GROUP_ELEMENT === $group) { // Planungsdokumentenkategorien
+                $message = match ($category) {
+                    ReportEntry::CATEGORY_ADD    => $this->translator->trans('report.add.element', $this->createElementMessageData($reportEntryMessage)),
+                    ReportEntry::CATEGORY_UPDATE => $this->translator->trans('report.update.element', $this->createElementMessageData($reportEntryMessage)),
+                    ReportEntry::CATEGORY_DELETE => $this->createDeleteElementMessage($reportEntryMessage),
+                };
+            } elseif (ReportEntry::GROUP_PARAGRAPH === $group) { // Kapitel
+                $message = match ($category) {
+                    ReportEntry::CATEGORY_ADD    => $this->translator->trans('report.add.paragraph', $this->createParagraphMessageData($reportEntryMessage)),
+                    ReportEntry::CATEGORY_UPDATE => $this->translator->trans('report.update.paragraph', $this->createParagraphMessageData($reportEntryMessage)),
+                    ReportEntry::CATEGORY_DELETE => $this->translator->trans('report.delete.paragraph', $reportEntryMessage),
+                };
+            } elseif (ReportEntry::GROUP_SINGLE_DOCUMENT === $group) { // Planungsdokumente
+                $message = match ($category) {
+                    ReportEntry::CATEGORY_ADD    => $this->translator->trans('report.add.singleDocument', $this->createSingleDocumentMessageData($reportEntryMessage)),
+                    ReportEntry::CATEGORY_UPDATE => $this->translator->trans('report.update.singleDocument', $this->createSingleDocumentMessageData($reportEntryMessage)),
+                    ReportEntry::CATEGORY_DELETE => $this->translator->trans('report.delete.singleDocument', $reportEntryMessage),
+                };
+            } elseif (ReportEntry::GROUP_PLAN_DRAW === $group) { // Planzeichnung
+                if (ReportEntry::CATEGORY_CHANGE === $category) {
+                    $message = $this->createChangePlanDrawMessage($reportEntryMessage);
+                }
+            } elseif (ReportEntry::GROUP_PROCEDURE_PHASE_DEFINITION === $group) {
+                if (ReportEntry::CATEGORY_UPDATE === $category) {
+                    $message = $this->getProcedurePhaseDefinitionUpdateMessage(
+                        $reportEntry->getIdentifier(),
+                        $reportEntryMessage
+                    );
                 }
             }
         } catch (Exception $e) {
@@ -315,7 +349,6 @@ class ReportMessageConverter
             $message,
             $dateExtension,
             $this->translator,
-            $this->globalConfig,
             'oldDesignated',
             'newDesignated'
         );
@@ -374,6 +407,11 @@ class ReportMessageConverter
                 'externalDesc' => $message['externalDesc'],
             ]);
         }
+        if (array_key_exists('readOnly', $message)) {
+            $returnMessage[] = $this->translator->trans($message['readOnly']
+                ? 'text.protocol.procedure.read.only.set'
+                : 'text.protocol.procedure.read.only.reactivated');
+        }
         if (array_key_exists('oldAuthorizedUsers', $message) && array_key_exists('newAuthorizedUsers', $message)) {
             $returnMessage[] = $this->translator->trans('text.protocol.procedure.authorized.user.changed', [
                 'oldAuthorizedUsers' => $message['oldAuthorizedUsers'],
@@ -399,7 +437,7 @@ class ReportMessageConverter
         }
 
         // Fallback for really old report entries
-        if (0 === count($returnMessage)) {
+        if ([] === $returnMessage) {
             $returnMessage[] = $this->translator->trans('text.protocol.procedure.changed.generic');
         }
 
@@ -414,7 +452,7 @@ class ReportMessageConverter
         // only log recipients with email address
         $recipients = $entryData->getRecipients();
         foreach ($recipients as $recipient) {
-            if (isset($recipient['email2']) && 0 < strlen((string) $recipient['email2'])) {
+            if (isset($recipient['email2']) && '' !== (string) $recipient['email2']) {
                 $invitedOrga = [
                     'ident'     => $recipient['ident'],
                     'nameLegal' => $recipient['nameLegal'],
@@ -432,9 +470,8 @@ class ReportMessageConverter
             $returnMessage[] = $this->getSubjectLine($mailSubject);
         }
 
-        // hole den Phasennamen
-        $returnMessage[] = $this->globalConfig->getPhaseNameWithPriorityInternal($entryData->getPhase());
-        if (0 !== count($invitedOrgas)) {
+        $returnMessage[] = $entryData->getPhase();
+        if ([] !== $invitedOrgas) {
             $returnMessage[] = $this->translator->trans('email.invitation.sent');
 
             foreach ($invitedOrgas as $orga) {
@@ -483,6 +520,53 @@ class ReportMessageConverter
         $returnMessage[] = $this->translator->trans('message').': '.nl2br((string) $entry->getMailBody());
 
         return $this->toHtmlLines($returnMessage);
+    }
+
+    private function getProcedurePhaseDefinitionUpdateMessage(string $phaseDefinitionId, array $message): string
+    {
+        $field = $message[ProcedurePhaseDefinitionReportEntryField::FIELD->value] ?? '';
+        $oldValue = $message[ProcedurePhaseDefinitionReportEntryField::OLD_VALUE->value] ?? null;
+        $newValue = $message[ProcedurePhaseDefinitionReportEntryField::NEW_VALUE->value] ?? null;
+        $phaseDefinitionName = $message[ProcedurePhaseDefinitionReportEntryField::PHASE_DEFINITION_NAME->value] ?? null;
+
+        $transKey = match ($field) {
+            ProcedurePhaseDefinitionUpdatableField::NAME->value              => 'text.protocol.phase.definition.name.changed',
+            ProcedurePhaseDefinitionUpdatableField::PERMISSION_SET->value    => 'text.protocol.phase.definition.permissionSet.changed',
+            ProcedurePhaseDefinitionUpdatableField::PARTICIPANT_STATE->value => 'text.protocol.phase.definition.participantState.changed',
+            ProcedurePhaseDefinitionUpdatableField::IS_DELETED->value        => $newValue
+                ? 'text.protocol.phase.definition.deleted'
+                : 'text.protocol.phase.definition.restored',
+            default                                                          => '',
+        };
+
+        if ('' === $transKey) {
+            return '';
+        }
+
+        if (ProcedurePhaseDefinitionUpdatableField::PERMISSION_SET->value === $field) {
+            $oldValue = $this->translator->trans('permissionset.'.$oldValue);
+            $newValue = $this->translator->trans('permissionset.'.$newValue);
+        } elseif (ProcedurePhaseDefinitionUpdatableField::PARTICIPANT_STATE->value === $field) {
+            $oldValue = $this->translator->trans('finished' === $oldValue ? 'yes' : 'no');
+            $newValue = $this->translator->trans('finished' === $newValue ? 'yes' : 'no');
+        }
+
+        $phaseDefinition = $this->procedurePhaseDefinitionService->findById($phaseDefinitionId);
+        if (null === $phaseDefinition) {
+            return '';
+        }
+
+        $transKeyAudience = 'public.participation';
+        if (StatementInterface::INTERNAL === $phaseDefinition->getAudience()) {
+            $transKeyAudience = 'invitable_institution.participation';
+        }
+
+        return $this->translator->trans($transKey, [
+            'phaseName' => $phaseDefinitionName,
+            'audience'  => $this->translator->trans($transKeyAudience),
+            'oldValue'  => $oldValue ?? '',
+            'newValue'  => $newValue ?? '',
+        ]);
     }
 
     protected function getProcedureChangePhasesMessage(array $message): string
@@ -615,7 +699,7 @@ class ReportMessageConverter
             }
         }
 
-        if (0 === count($documents)) {
+        if ([] === $documents) {
             $documents[] = $translator->trans('none');
         }
 
@@ -632,20 +716,6 @@ class ReportMessageConverter
     protected function alterPhaseEntry($message)
     {
         $translator = $this->translator;
-        // Es gibt derzeit leider keine geschicktere Stelle als hier, die Phasennamen zu ersetzen...
-        if (isset($message['newPhase'])) {
-            $message['oldPhase'] = $this->globalConfig->getPhaseNameWithPriorityInternal($message['oldPhase']);
-            $message['newPhase'] = $this->globalConfig->getPhaseNameWithPriorityInternal($message['newPhase']);
-        }
-        if (isset($message['newPublicPhase'])) {
-            $message['oldPublicPhase'] = $this->globalConfig->getPhaseNameWithPriorityExternal(
-                $message['oldPublicPhase']
-            );
-            $message['newPublicPhase'] = $this->globalConfig->getPhaseNameWithPriorityExternal(
-                $message['newPublicPhase']
-            );
-        }
-
         // Welche Dokumente waren zum Zeitpunkt der Phasenumstellung eingestellt?
         $publishedDocuments = [];
         if (isset($message['begruendung']) && true === $message['begruendung']) {
@@ -670,7 +740,7 @@ class ReportMessageConverter
             $publishedDocuments[] = $translator->trans('pdf.public.drawing');
         }
 
-        if (0 < count($publishedDocuments)) {
+        if ([] !== $publishedDocuments) {
             $message['publishedDocuments'] = $publishedDocuments;
         }
 
@@ -734,18 +804,22 @@ class ReportMessageConverter
                 $category['name'] = $elementTitle;
 
                 if (array_key_exists('hasParagraphPdf', $element)) {
-                    $category['existingParagraphs'][] = $this->translator->trans('file.as.pdf');
+                    if (array_key_exists('paragraphPdfName', $element)) {
+                        $category['existingParagraphs'][] = $element['paragraphPdfName'];
+                    } else {
+                        $category['existingParagraphs'][] = $this->translator->trans('file.as.pdf');
+                    }
                 }
                 if (array_key_exists('hasParagraphs', $element)) {
                     $category['existingParagraphs'][] = $this->translator->trans('file.as.paragraphs');
                 }
-                if (0 < count($category['existingParagraphs'])) {
+                if ([] !== $category['existingParagraphs']) {
                     $categories[] = $category;
                 }
             }
         }
 
-        if (0 < count($categories)) {
+        if ([] !== $categories) {
             $message['categories'] = $categories;
         }
 
@@ -809,5 +883,129 @@ class ReportMessageConverter
         ]);
 
         return "$visibilityMessage: $mainMessage";
+    }
+
+    private function createElementMessageData(array $reportEntryMessage): array
+    {
+        $preparedMessageData = $reportEntryMessage;
+        $preparedMessageData['organisations'] = '' === $preparedMessageData['organisations'] ?
+            $this->translator->trans('unrestricted') : $preparedMessageData['organisations'];
+
+        $preparedMessageData['text'] = $this->shortenText($preparedMessageData['text']);
+
+        $translationKey = 'file' === $preparedMessageData['category'] ? 'file.related' : 'paragraph.related';
+        $preparedMessageData['category'] = $this->translator->trans($translationKey);
+
+        $preparedMessageData['enabled'] = $preparedMessageData['enabled'] ?
+            $this->translator->trans('yes') : $this->translator->trans('no');
+
+        return $preparedMessageData;
+    }
+
+    private function createParagraphMessageData(array $reportEntryMessage): array
+    {
+        $preparedMessageData = $reportEntryMessage;
+        $preparedMessageData['visible'] = $preparedMessageData['visible'] ?
+            $this->translator->trans('yes') : $this->translator->trans('no');
+        $preparedMessageData['text'] = $this->shortenText($preparedMessageData['text']);
+
+        return $preparedMessageData;
+    }
+
+    private function createSingleDocumentMessageData(array $reportEntryMessage): array
+    {
+        $preparedMessageData = $reportEntryMessage;
+
+        $preparedMessageData['visible'] = $preparedMessageData['visible'] ?
+            $this->translator->trans('yes') : $this->translator->trans('no');
+        $preparedMessageData['statement_enabled'] = $preparedMessageData['statement_enabled'] ?
+            $this->translator->trans('yes') : $this->translator->trans('no');
+
+        return $preparedMessageData;
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function createChangePlanDrawMessage(array $reportEntryMessage): string
+    {
+        $planDrawMessage = '';
+
+        if (array_key_exists('planDrawFile', $reportEntryMessage)) {
+            if ('' === $reportEntryMessage['planDrawFile']['old'] && '' !== $reportEntryMessage['planDrawFile']['new']) {
+                $planDrawMessage .= $this->translator->trans('report.create.planDrawingFile', [
+                    'fileName' => $this->getFileName($reportEntryMessage['planDrawFile']['new']),
+                ]
+                );
+            } elseif ('' !== $reportEntryMessage['planDrawFile']['old'] && '' === $reportEntryMessage['planDrawFile']['new']) {
+                $planDrawMessage .= $this->translator->trans('report.delete.planDrawingFile', [
+                    'fileName' => $this->getFileName($reportEntryMessage['planDrawFile']['old']),
+                ]
+                );
+            } else {
+                $planDrawMessage .= $this->translator->trans('report.update.planDrawingFile', [
+                    'oldFileName' => $this->getFileName($reportEntryMessage['planDrawFile']['old']),
+                    'newFileName' => $this->getFileName($reportEntryMessage['planDrawFile']['new']),
+                ]
+                );
+            }
+        }
+
+        if (array_key_exists('planDrawingExplanation', $reportEntryMessage)) {
+            if ('' === $reportEntryMessage['planDrawingExplanation']['old'] && '' !== $reportEntryMessage['planDrawingExplanation']['new']) {
+                $planDrawMessage .= $this->translator->trans('report.create.planDrawingExplanation', [
+                    'fileName' => $this->getFileName($reportEntryMessage['planDrawingExplanation']['new']),
+                ]
+                );
+            } elseif ('' !== $reportEntryMessage['planDrawingExplanation']['old'] && '' === $reportEntryMessage['planDrawingExplanation']['new']) {
+                $planDrawMessage .= $this->translator->trans('report.delete.planDrawingExplanation', [
+                    'fileName' => $this->getFileName($reportEntryMessage['planDrawingExplanation']['old']),
+                ]
+                );
+            } else {
+                $planDrawMessage .= $this->translator->trans('report.update.planDrawingExplanation', [
+                    'oldFileName' => $this->getFileName($reportEntryMessage['planDrawingExplanation']['old']),
+                    'newFileName' => $this->getFileName($reportEntryMessage['planDrawingExplanation']['new']),
+                ]
+                );
+            }
+        }
+
+        return $planDrawMessage;
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function getFileName($fileString): string
+    {
+        return $this->fileService->getFileInfoFromFileString($fileString)->getFileName();
+    }
+
+    /**
+     * @param array<string, string> $reportEntryMessage
+     */
+    private function createDeleteElementMessage(array $reportEntryMessage): string
+    {
+        $translationKey = 'file' === $reportEntryMessage['category'] ? 'file.related' : 'paragraph.related';
+        $elementCategory = $this->translator->trans($translationKey);
+
+        return $this->translator->trans('report.delete.element',
+            [
+                'title'               => $reportEntryMessage['title'],
+                'category'            => $elementCategory,
+                'nameOfInternalPhase' => $reportEntryMessage['nameOfInternalPhase'],
+                'nameOfExternalPhase' => $reportEntryMessage['nameOfExternalPhase'],
+            ]
+        );
+    }
+
+    private function shortenText(string $text, int $length = 50): string
+    {
+        if ('' === $text) {
+            return '';
+        }
+
+        return substr($text, 0, $length).'...';
     }
 }

@@ -11,16 +11,21 @@
 <template>
   <div
     :class="prefixClass('c-notify')"
-    :aria-live="liveState">
+    :aria-live="liveState"
+  >
     <transition-group
       name="transition-slide-up"
-      tag="span">
+      tag="span"
+    >
       <dp-notification
         v-for="message in messages"
         :key="message.uid"
+        :hide-timer="message.hideTimer"
         :message="message"
         :role="messageRole"
-        @dp-notify-remove="removeMessage" />
+        @dp-notify-action="dplan.notify.runAction($event.actionId)"
+        @dp-notify-remove="removeMessage"
+      />
     </transition-group>
   </div>
 </template>
@@ -33,7 +38,7 @@ export default {
   name: 'NotifyContainer',
 
   components: {
-    DpNotification
+    DpNotification,
   },
 
   mixins: [prefixClassMixin],
@@ -42,18 +47,18 @@ export default {
     notifications: {
       type: [Object, Array],
       required: false,
-      default: () => ([])
-    }
+      default: () => ([]),
+    },
   },
 
   data () {
     return {
-      isVisible: true
+      isVisible: true,
     }
   },
 
   computed: {
-    ...mapState('notify', ['messages']),
+    ...mapState('Notify', ['messages']),
 
     liveState () {
       return (this.isVisible) ? 'polite' : 'off'
@@ -61,11 +66,11 @@ export default {
 
     messageRole () {
       return (this.isVisible) ? 'status' : 'none'
-    }
+    },
   },
 
   methods: {
-    ...mapMutations('notify', ['add', 'remove']),
+    ...mapMutations('Notify', ['add']),
 
     init () {
       for (const type in this.notifications) {
@@ -74,31 +79,40 @@ export default {
           let i = 0
           const l = messages.length
           let message
+
           for (; i < l; i++) {
             message = messages[i]
             // Support legacy messages
             if (typeof message === 'string') {
-              message = { message: message }
+              message = { message }
             }
+
             this.add({
               type,
               text: message.message || '',
               linkUrl: message.linkUrl || '',
-              linkText: message.linkText || ''
+              linkText: message.linkText || '',
             })
           }
         }
       }
-      document.addEventListener('visibilitychange', () => { this.isVisible = !document.hidden })
+
+      document.addEventListener('visibilitychange', () => {
+        this.isVisible = !document.hidden
+      })
     },
 
     removeMessage (message) {
-      this.remove(message)
-    }
+      /*
+       * Through the adapter rather than the store mutation directly, so it can clean up
+       * its per-message action handler (see NotificationStoreAdapter).
+       */
+      dplan.notify.remove(message)
+    },
   },
 
   created () {
     this.init()
-  }
+  },
 }
 </script>

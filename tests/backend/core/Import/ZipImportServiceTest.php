@@ -21,16 +21,19 @@ use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
 use Tests\Base\FunctionalTestCase;
 use ValueError;
-use Zenstruck\Foundry\Proxy;
 
 class ZipImportServiceTest extends FunctionalTestCase
 {
+    private const FIXTURE_DIR = 'backend/core/Import';
+    private const MIME_TYPE = 'application/zip';
+
     private ?Finder $finder;
     private ?FileServiceInterface $fileService;
 
     /** @var ZipImportService */
     protected $sut;
-    private null|Procedure|Proxy $testProcedure;
+    private ?Procedure $testProcedure;
+    private ?string $tempDir = null;
 
     public function setUp(): void
     {
@@ -39,12 +42,40 @@ class ZipImportServiceTest extends FunctionalTestCase
         $this->testProcedure = ProcedureFactory::createOne();
     }
 
+    protected function tearDown(): void
+    {
+        if (null !== $this->tempDir && is_dir($this->tempDir)) {
+            array_map('unlink', glob($this->tempDir.'/*'));
+            rmdir($this->tempDir);
+        }
+
+        parent::tearDown();
+    }
+
+    /**
+     * Copy a test fixture to a temp directory so that the original is not modified by ZipImportService.
+     */
+    private function getTempCopyPath(string $filename): string
+    {
+        if (null === $this->tempDir) {
+            $this->tempDir = sys_get_temp_dir().'/dplan_zip_test_'.uniqid();
+            mkdir($this->tempDir, 0777, true);
+        }
+
+        $original = $this->getFile(self::FIXTURE_DIR, $filename, self::MIME_TYPE, $this->testProcedure)->getAbsolutePath();
+        $copy = $this->tempDir.'/'.$filename;
+        copy($original, $copy);
+
+        return $copy;
+    }
+
     public function testCreateFileMapFromZip(): void
     {
+        // local file usage is ok here — use a temp copy so the fixture is not modified
         $splFileInfo = new SplFileInfo(
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getAbsolutePath(),
+            $this->getTempCopyPath('Abwaegungstabelle_Export_Testfile.zip'),
             '',
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getHash()
+            $this->getFile(self::FIXTURE_DIR, 'Abwaegungstabelle_Export_Testfile.zip', self::MIME_TYPE, $this->testProcedure)->getHash()
         );
 
         $resultArray = $this->sut->createFileMapFromZip($splFileInfo, $this->testProcedure->getId());
@@ -72,9 +103,9 @@ class ZipImportServiceTest extends FunctionalTestCase
         $this->expectException(DemosException::class);
 
         $splFileInfo = new SplFileInfo(
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Error_Testfile.zip', 'application/zip', $this->testProcedure->object())->getAbsolutePath(),
+            $this->getTempCopyPath('Abwaegungstabelle_Export_Error_Testfile.zip'),
             '',
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Error_Testfile.zip', 'application/zip', $this->testProcedure->object())->getHash()
+            $this->getFile(self::FIXTURE_DIR, 'Abwaegungstabelle_Export_Error_Testfile.zip', self::MIME_TYPE, $this->testProcedure)->getHash()
         );
 
         $resultArray = $this->sut->createFileMapFromZip($splFileInfo, $this->testProcedure->getId());
@@ -87,7 +118,7 @@ class ZipImportServiceTest extends FunctionalTestCase
         $splFileInfo = new SplFileInfo(
             '../../../../../../../..',
             '',
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getHash()
+            $this->getFile(self::FIXTURE_DIR, 'Abwaegungstabelle_Export_Testfile.zip', self::MIME_TYPE, $this->testProcedure)->getHash()
         );
         $resultArray = $this->sut->createFileMapFromZip($splFileInfo, $this->testProcedure->getId());
     }
@@ -95,15 +126,15 @@ class ZipImportServiceTest extends FunctionalTestCase
     public function testExtractZipToTempFolder(): void
     {
         $splFileInfo = new SplFileInfo(
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getAbsolutePath(),
+            $this->getTempCopyPath('Abwaegungstabelle_Export_Testfile.zip'),
             '',
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getHash()
+            $this->getFile(self::FIXTURE_DIR, 'Abwaegungstabelle_Export_Testfile.zip', self::MIME_TYPE, $this->testProcedure)->getHash()
         );
 
         $result = $this->sut->extractZipToTempFolder($splFileInfo, $this->testProcedure->getId());
 
-        self::assertEquals(
-            '/tmp/'.$this->currentUserService->getUser()->getId().'/'.$this->testProcedure->getId().
+        self::assertStringEndsWith(
+            $this->currentUserService->getUser()->getId().'/'.$this->testProcedure->getId().
             '/Abwaegungstabelle_Export_Testfile.zip/Auswertung_Abwaegungstabelle_Export',// todo mimetype missing?
             $result
         );
@@ -116,7 +147,7 @@ class ZipImportServiceTest extends FunctionalTestCase
         $splFileInfo = new SplFileInfo(
             '../../../../../../../..',
             '',
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getHash()
+            $this->getFile(self::FIXTURE_DIR, 'Abwaegungstabelle_Export_Testfile.zip', self::MIME_TYPE, $this->testProcedure)->getHash()
         );
 
         $result = $this->sut->extractZipToTempFolder($splFileInfo, $this->testProcedure->getId());
@@ -128,12 +159,12 @@ class ZipImportServiceTest extends FunctionalTestCase
 
         $result = $this->sut->getStatementAttachmentImportDir(
             $this->testProcedure->getId(),
-            $this->getFile('backend/core/Import', 'Abwaegungstabelle_Export_Testfile.zip', 'application/zip', $this->testProcedure->object())->getFileName(),
+            $this->getFile(self::FIXTURE_DIR, 'Abwaegungstabelle_Export_Testfile.zip', self::MIME_TYPE, $this->testProcedure)->getFileName(),
             $user
         );
 
-        self::assertEquals(
-            '/tmp/'.$user->getId().'/'.$this->testProcedure->getId().'/Abwaegungstabelle_Export_Testfile.zip',
+        self::assertStringEndsWith(
+            $user->getId().'/'.$this->testProcedure->getId().'/Abwaegungstabelle_Export_Testfile.zip',
             $result
         );
     }

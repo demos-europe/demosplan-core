@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of the package demosplan.
  *
@@ -102,12 +104,6 @@ class LoadRolesData extends ProdFixture
                 'name'      => 'Moderator',
                 'groupCode' => RoleInterface::GMODER,
                 'groupName' => 'Moderator',
-            ],
-            [
-                'code'      => RoleInterface::PLANNING_AGENCY_ADMIN,
-                'name'      => 'Fachplaner-Admin',
-                'groupCode' => RoleInterface::GLAUTH,
-                'groupName' => 'Kommune',
             ],
             [
                 'code'      => RoleInterface::CONTENT_EDITOR,

@@ -12,18 +12,24 @@
  */
 
 import { DpUploadFiles, prefixClass, TableWrapper } from '@demos-europe/demosplan-ui'
-import DpPublicDetailNoMap from '@DpJs/components/statement/DpPublicDetailNoMap'
+import DpPublicDetailNoMap from '@DpJs/components/statement/DpPublicDetailNoMap.vue'
 import { initialize } from '@DpJs/InitVue'
 import publicStatement from '@DpJs/store/statement/PublicStatement'
+import StatementModal from '@DpJs/components/statement/publicStatementModal/StatementModal.vue'
 import TocStateMemorizer from '@DpJs/lib/statement/TocStateMemorizer'
 
+/*
+ * DpPublicDetailNoMap renders the Twig markup as scoped slot content, which is compiled in the
+ * scope of this app - so everything the template uses has to be registered here, not on the component
+ */
 const components = {
   DpPublicDetailNoMap,
-  DpUploadFiles
+  DpUploadFiles,
+  StatementModal,
 }
 
 const stores = {
-  publicStatement
+  publicStatement,
 }
 
 initialize(components, stores).then(() => {

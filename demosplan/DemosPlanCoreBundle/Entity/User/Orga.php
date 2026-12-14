@@ -25,138 +25,135 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaStatusInCustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\SlugInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
+use demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator;
 use demosplan\DemosPlanCoreBundle\Entity\Branding;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Slug;
 use demosplan\DemosPlanCoreBundle\Entity\SluggedEntity;
+use demosplan\DemosPlanCoreBundle\Repository\OrgaRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
+use Illuminate\Support\Collection as IlluminateCollection;
 use Stringable;
 use Symfony\Component\Validator\Constraints as Assert;
-use Tightenco\Collect\Support\Collection as TightencoCollection;
 
-/**
- * @ORM\Table(
- *     name="_orga",
- *     uniqueConstraints={
- *
- *         @ORM\UniqueConstraint(
- *             name="_o_gw_id",
- *             columns={"_o_gw_id"}
- *         )
- *     }
- * )
- *
- * @ORM\Entity(repositoryClass="demosplan\DemosPlanCoreBundle\Repository\OrgaRepository")
- *
- * @ORM\AssociationOverrides({
- *
- *      @ORM\AssociationOverride(name="slugs",
- *          joinTable=@ORM\JoinTable(
- *              joinColumns=@ORM\JoinColumn(name="o_id", referencedColumnName="_o_id"),
- *              inverseJoinColumns=@ORM\JoinColumn(name="s_id", referencedColumnName="id")
- *          )
- *      )
- * })
- */
+#[ORM\Table(name: '_orga')]
+#[ORM\UniqueConstraint(name: '_o_gw_id', columns: ['_o_gw_id'])]
+#[ORM\Entity(repositoryClass: OrgaRepository::class)]
 class Orga extends SluggedEntity implements OrgaInterface, Stringable
 {
     /**
-     * @var string|null
-     *
-     * @ORM\Column(name="_o_id", type="string", length=36, options={"fixed":true})
-     *
-     * @ORM\Id
-     *
-     * @ORM\GeneratedValue(strategy="CUSTOM")
-     *
-     * @ORM\CustomIdGenerator(class="\demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator")
+     * Data key and API attribute name of the two-factor requirement.
      */
-    protected $id;
+    final public const TWO_FACTOR_REQUIRED = 'twoFactorRequired';
+
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_o_name", type="string", length=255, nullable=true)
      */
+    #[ORM\Column(name: '_o_id', type: 'string', length: 36, options: ['fixed' => true])]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'CUSTOM')]
+    #[ORM\CustomIdGenerator(class: UuidV4Generator::class)]
+    protected $id;
+
+    /**
+     * @var Collection<int, SlugInterface>
+     */
+    #[ORM\JoinTable(
+        name: 'orga_slug',
+        joinColumns: [new ORM\JoinColumn(name: 'o_id', referencedColumnName: '_o_id')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: 's_id', referencedColumnName: 'id')]
+    )]
+    #[ORM\ManyToMany(targetEntity: Slug::class, cascade: ['persist'])]
+    protected $slugs;
+    /**
+     * @var string|null
+     */
+    #[ORM\Column(name: '_o_name', type: 'string', length: 255, nullable: true)]
     protected $name;
     /**
-     * @var string|null
-     *
-     * @ORM\Column(name="_o_gateway_name", type="string", length=255, nullable=true)
+     * Official name as delivered by the identity provider (Keycloak). Read-only for users.
+     * NULL = not synced yet. {@link $name} is the user-editable display name.
      */
+    #[ORM\Column(name: '_o_name_technical', type: 'string', length: 255, nullable: true)]
+    private ?string $technicalName = null;
+    /**
+     * @var string|null
+     */
+    #[ORM\Column(name: '_o_gateway_name', type: 'string', length: 255, nullable: true)]
     protected $gatewayName = '';
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_o_code", type="string", length=128, nullable=true)
      */
+    #[ORM\Column(name: '_o_code', type: 'string', length: 128, nullable: true)]
     protected $code;
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="create")
-     *
-     * @ORM\Column(name="_o_created_date", type="datetime", nullable=false)
      */
+    #[ORM\Column(name: '_o_created_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'create')]
     protected $createdDate;
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="update")
-     *
-     * @ORM\Column(name="_o_modified_date", type="datetime", nullable=false)
      */
+    #[ORM\Column(name: '_o_modified_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'update')]
     protected $modifiedDate;
     /**
      * Comma separated list of cc-Email addresses.
      *
      * @var string|null
-     *
-     * @ORM\Column(name="_o_cc_email2", type="string", length=4096, nullable=true)
      */
+    #[ORM\Column(name: '_o_cc_email2', type: 'string', length: 4096, nullable: true)]
     protected $ccEmail2;
     /**
      * This E-mail is used as "Koordinatoremail der Fachbehörden".
      *
      * @var string|null
-     *
-     * @ORM\Column(name="_o_email_reviewer_admin", type="string", length=4096, nullable=true)
      */
     #[Assert\Email(message: 'email.address.invalid')]
+    #[ORM\Column(name: '_o_email_reviewer_admin', type: 'string', length: 4096, nullable: true)]
     protected $emailReviewerAdmin;
     /**
      * @var bool
-     *
-     * @ORM\Column(name="_o_deleted", type="boolean", nullable=false, options={"default":false})
      */
+    #[ORM\Column(name: '_o_deleted', type: 'boolean', nullable: false, options: ['default' => false])]
     protected $deleted = false;
     /**
      * @var bool
-     *
-     * @ORM\Column(name="_o_showname", type="boolean", nullable=false, options={"default":false})
      */
+    #[ORM\Column(name: '_o_showname', type: 'boolean', nullable: false, options: ['default' => false])]
     protected $showname = false;
     /**
      * @var bool
      *           Is this orga listed in public toeb list
      *
-     * @ORM\Column(name="_o_showlist", type="boolean", nullable=false, options={"default":false})
+     * @deprecated moved per-customer to {@link OrgaStatusInCustomer::$showlist}; use
+     *             {@link getShowlistForCustomer()} for the current-customer value. Retained for the
+     *             transition dual-write until the column is dropped.
      */
+    #[ORM\Column(name: '_o_showlist', type: 'boolean', nullable: false, options: ['default' => false])]
     protected $showlist = true;
     /**
-     * @var string|null
-     *
-     * @ORM\Column(name="_o_gw_id", type="string", length=250, nullable=true)
+     * Forces every user of this orga to log in with a second factor.
      */
+    #[ORM\Column(name: '_o_two_factor_required', type: 'boolean', nullable: false, options: ['default' => false])]
+    protected bool $twoFactorRequired = false;
+    /**
+     * @var string|null
+     */
+    #[ORM\Column(name: '_o_gw_id', type: 'string', length: 250, nullable: true)]
     protected $gwId;
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_o_competence", type="text", length=65535, nullable=true)
      */
+    #[ORM\Column(name: '_o_competence', type: 'text', length: 65535, nullable: true)]
     protected $competence;
     /**
      * In case of this organisation is a public agency and is in use, logically this property
@@ -164,43 +161,37 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
      * Beteiligungsemail - "Sie erhalten Benachrichtigungen an diese Adresse bezüglich Ihrer Stellungnahme(n).".
      *
      * @var string|null
-     *
-     * @ORM\Column(name="_o_email2", type="string", length=364, nullable=true)
      */
     #[Assert\Email(message: 'email.address.invalid')]
+    #[ORM\Column(name: '_o_email2', type: 'string', length: 364, nullable: true)]
     protected $email2;
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_o_contact_person", type="string", length=256, nullable=true)
      */
+    #[ORM\Column(name: '_o_contact_person', type: 'string', length: 256, nullable: true)]
     protected $contactPerson;
     /**
      * @var int|null This is currently nullable, but we're phasing that out. Eventually, it should
      *               not be nullable. This is why the setter requires an non-nullable int.
-     *
-     * @ORM\Column(name="_o_paper_copy", type="integer", length=2, nullable=true, options={"unsigned":true})
      */
+    #[ORM\Column(name: '_o_paper_copy', type: 'integer', length: 2, nullable: true, options: ['unsigned' => true])]
     protected $paperCopy;
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_o_paper_copy_spec", type="string", length=4096, nullable=true)
      */
+    #[ORM\Column(name: '_o_paper_copy_spec', type: 'string', length: 4096, nullable: true)]
     protected $paperCopySpec;
     /**
      * @var Collection<int, AddressInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\Address", cascade={"all"})
-     *
-     * @ORM\JoinTable(
-     *     name="_orga_addresses_doctrine",
-     *     joinColumns={@ORM\JoinColumn(name="_o_id", referencedColumnName="_o_id", onDelete="RESTRICT")},
-     *     inverseJoinColumns={@ORM\JoinColumn(name="_a_id", referencedColumnName="_a_id", onDelete="RESTRICT")}
-     * )
      */
     #[Assert\All([new Assert\Type(type: 'demosplan\DemosPlanCoreBundle\Entity\User\Address')])]
     #[Assert\Type(type: Collection::class)]
+    #[ORM\JoinTable(
+        name: '_orga_addresses_doctrine',
+        joinColumns: [new ORM\JoinColumn(name: '_o_id', referencedColumnName: '_o_id', onDelete: 'cascade')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: '_a_id', referencedColumnName: '_a_id', onDelete: 'cascade')]
+    )]
+    #[ORM\ManyToMany(targetEntity: Address::class, cascade: ['persist'])]
     protected $addresses;
     /**
      * $customers not mapped to a Table because they are now retrieved from {@link Orga::$statusInCustomers}.
@@ -237,20 +228,18 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
      *
      * @see https://yaits.demos-deutschland.de/w/demosplan/functions/impressum/ Wiki: Impressum / Datenschutz
      *
-     * @ORM\Column(name="data_protection", type="text", length=65535, nullable=false)
-     *
      * @var string
      */
+    #[ORM\Column(name: 'data_protection', type: 'text', length: 65535, nullable: false)]
     protected $dataProtection = '';
     /**
      * Data privacy protection setting of the orga which is displayed as legal requirement on the website.
      *
      * @see https://yaits.demos-deutschland.de/w/demosplan/functions/impressum/ Wiki: Impressum / Datenschutz
      *
-     * @ORM\Column(name="imprint", type="text", length=65535, nullable=false)
-     *
      * @var string
      */
+    #[ORM\Column(name: 'imprint', type: 'text', length: 65535, nullable: false)]
     protected $imprint = '';
     /**
      * @var ArrayCollection array[]
@@ -261,44 +250,36 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
      * Fachlich ist es derzeit eine One-to-Many-Association.
      *
      * @var Collection<int, UserInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\User", inversedBy="orga",
-     *                 cascade={"persist"})
-     *
-     * @ORM\JoinTable(
-     *     name="_orga_users_doctrine",
-     *     joinColumns={@ORM\JoinColumn(name="_o_id", referencedColumnName="_o_id", onDelete="RESTRICT")},
-     *     inverseJoinColumns={@ORM\JoinColumn(name="_u_id", referencedColumnName="_u_id", onDelete="RESTRICT")}
-     * )
      */
+    #[ORM\JoinTable(
+        name: '_orga_users_doctrine',
+        joinColumns: [new ORM\JoinColumn(name: '_o_id', referencedColumnName: '_o_id', onDelete: 'RESTRICT')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: '_u_id', referencedColumnName: '_u_id', onDelete: 'RESTRICT')]
+    )]
+    #[ORM\ManyToMany(targetEntity: User::class, inversedBy: 'orga', cascade: ['persist'])]
     protected $users;
     /**
      * Aus Legacygründen wird dies als Many-to-Many-Association modelliert, damit das DB-Schema erhalten bleibt
      * Fachlich ist es derzeit eine One-to-Many-Association.
      *
      * @var Collection<int, DepartmentInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\Department", inversedBy="orgas",
-     *                 cascade={"persist", "all"})
-     *
-     * @ORM\JoinTable(
-     *     name="_orga_departments_doctrine",
-     *     joinColumns={@ORM\JoinColumn(name="_o_id", referencedColumnName="_o_id", onDelete="RESTRICT")},
-     *     inverseJoinColumns={@ORM\JoinColumn(name="_d_id", referencedColumnName="_d_id", onDelete="RESTRICT")}
-     * )
      */
+    #[ORM\JoinTable(
+        name: '_orga_departments_doctrine',
+        joinColumns: [new ORM\JoinColumn(name: '_o_id', referencedColumnName: '_o_id', onDelete: 'RESTRICT')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: '_d_id', referencedColumnName: '_d_id', onDelete: 'RESTRICT')]
+    )]
+    #[ORM\ManyToMany(targetEntity: Department::class, inversedBy: 'orgas', cascade: ['persist', 'all'])]
     protected $departments;
     /**
      ** @var Collection<int, Procedure>
-     *
-     * @ORM\OneToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure", mappedBy="orga")
      */
+    #[ORM\OneToMany(targetEntity: Procedure::class, mappedBy: 'orga')]
     protected $procedures;
     /**
      * @var Collection<int, Procedure>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure", mappedBy="organisation")
      */
+    #[ORM\ManyToMany(targetEntity: Procedure::class, mappedBy: 'organisation')]
     protected $procedureInvitations;
     /**
      * Virtual property for statement submissionType saved in Settings.
@@ -309,57 +290,50 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     /**
      * @var Collection<int, AddressBookEntryInterface>
      *                                                 One organisation has many address book entries. This is the inverse side.
-     *
-     * @ORM\OneToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\AddressBookEntry", mappedBy="organisation")
      */
+    #[ORM\OneToMany(targetEntity: AddressBookEntry::class, mappedBy: 'organisation')]
     protected $addressBookEntries;
     /**
      * @var Collection<int, OrgaStatusInCustomerInterface>
-     *
-     * @ORM\OneToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer", mappedBy="orga", cascade={"persist"})
      */
+    #[ORM\OneToMany(targetEntity: OrgaStatusInCustomer::class, mappedBy: 'orga', cascade: ['persist'])]
     protected $statusInCustomers;
     /**
      * @var MasterToebInterface|null
-     *
-     * @ORM\OneToOne(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\MasterToeb", mappedBy="orga")
      */
+    #[ORM\OneToOne(targetEntity: MasterToeb::class, mappedBy: 'orga')]
     protected $masterToeb;
     /**
      * @var BrandingInterface|null
-     *
-     * @ORM\OneToOne(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Branding", cascade={"persist", "remove"})
      */
+    #[ORM\OneToOne(targetEntity: Branding::class, cascade: ['persist', 'remove'])]
     protected $branding;
     /**
      * The {@link Procedure} entities this organisation (if a planning agency) is allowed to administrate.
      *
      * @var Collection<int, ProcedureInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure", mappedBy="planningOffices")
      */
+    #[ORM\ManyToMany(targetEntity: Procedure::class, mappedBy: 'planningOffices')]
     protected $administratableProcedures;
     /**
      * @var Collection<int,InstitutionTagInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\InstitutionTag", inversedBy="taggedInstitutions", cascade={"persist", "remove"})
-     *
-     * @ORM\JoinTable(
-     *     joinColumns={@ORM\JoinColumn(referencedColumnName="_o_id", onDelete="CASCADE")},
-     *     inverseJoinColumns={@ORM\JoinColumn(referencedColumnName="id", onDelete="CASCADE")}
-     * )
      */
+    #[ORM\JoinTable(
+        joinColumns: [new ORM\JoinColumn(referencedColumnName: '_o_id', onDelete: 'CASCADE')],
+        inverseJoinColumns: [new ORM\JoinColumn(referencedColumnName: 'id', onDelete: 'CASCADE')]
+    )]
+    #[ORM\ManyToMany(targetEntity: InstitutionTag::class, inversedBy: 'taggedInstitutions', cascade: ['persist', 'remove'])]
     protected $assignedTags;
+
+    #[ORM\Column(type: 'dplan.custom_fields_value', nullable: true)]
+    private ?CustomFieldValuesList $customFields = null;
+
     /**
-     * @var Collection<int,InstitutionTag>
-     *
-     * @ORM\OneToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\InstitutionTag", mappedBy="owningOrganisation")
-     *
-     * @ORM\JoinColumn(referencedColumnName="id")
-     *
-     * @ORM\OrderBy({"label" = "ASC"})
+     * Explicitly chosen AI mode, NULL = no explicit choice. Validity is checked at runtime against
+     * the providers registered by addons, see AiModeResolver.
      */
-    protected $ownInstitutionTags;
+    #[ORM\Column(name: 'ai_mode', type: 'string', length: 32, nullable: true)]
+    private ?string $aiMode = null;
 
     public function __construct()
     {
@@ -374,7 +348,6 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         $this->users = new ArrayCollection();
         $this->administratableProcedures = new ArrayCollection();
         $this->assignedTags = new ArrayCollection();
-        $this->ownInstitutionTags = new ArrayCollection();
     }
 
     public function getId(): ?string
@@ -407,6 +380,18 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    public function getTechnicalName(): ?string
+    {
+        return $this->technicalName;
+    }
+
+    public function setTechnicalName(?string $technicalName): self
+    {
+        $this->technicalName = $technicalName;
+
+        return $this;
     }
 
     public function getNameLegal(): ?string
@@ -547,6 +532,70 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function isShowlist(): bool
     {
         return $this->getShowlist();
+    }
+
+    public function isTwoFactorRequired(): bool
+    {
+        return $this->twoFactorRequired;
+    }
+
+    public function setTwoFactorRequired(bool $twoFactorRequired): self
+    {
+        $this->twoFactorRequired = $twoFactorRequired;
+
+        return $this;
+    }
+
+    /**
+     * Returns the per-customer {@link OrgaStatusInCustomer::$showlist} value for the given customer.
+     *
+     * An orga may hold one status row per orgaType within a customer, but `showlist` is a single
+     * per-customer decision: {@link OrgaRepository::updateShowlistForCustomer()} writes every row of
+     * the customer, and {@link Orga::addCustomerAndOrgaType()} makes new rows inherit the value, so
+     * the rows do not diverge. The PUBLIC_AGENCY row is preferred as the canonical one because it is
+     * the grain {@link InvitablePublicAgencyResourceType} filters on; any other row of the customer
+     * is used for orgas that hold no PUBLIC_AGENCY row.
+     *
+     * Defaults to `false` when the orga has no status row in that customer at all, matching the
+     * query paths which inner-join `statusInCustomers` and exclude such orgas entirely. Used as the
+     * backing value of the {@link OrgaResourceType::$showlist} attribute, read per current customer.
+     */
+    public function getShowlistForCustomer(CustomerInterface $customer): bool
+    {
+        $statusesInCustomer = $this->getStatusesInCustomer($customer);
+        if ([] === $statusesInCustomer) {
+            return false;
+        }
+
+        foreach ($statusesInCustomer as $statusInCustomer) {
+            if (OrgaTypeInterface::PUBLIC_AGENCY === $statusInCustomer->getOrgaType()->getName()) {
+                return $statusInCustomer->getShowlist();
+            }
+        }
+
+        return reset($statusesInCustomer)->getShowlist();
+    }
+
+    /**
+     * Returns all status rows the orga holds in the given customer — one per orgaType.
+     *
+     * Compares by id rather than identity to stay correct for detached or session-deserialized
+     * customers (the Doctrine identity map is only reliable within a request).
+     *
+     * @return list<OrgaStatusInCustomer>
+     */
+    public function getStatusesInCustomer(CustomerInterface $customer): array
+    {
+        $customerId = $customer->getId();
+        $statusesInCustomer = [];
+        /** @var OrgaStatusInCustomer $statusInCustomer */
+        foreach ($this->getStatusInCustomers() as $statusInCustomer) {
+            if ($customerId === $statusInCustomer->getCustomer()->getId()) {
+                $statusesInCustomer[] = $statusInCustomer;
+            }
+        }
+
+        return $statusesInCustomer;
     }
 
     public function setGwId(?string $gwId): self
@@ -726,6 +775,22 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function setStreet($street): self
     {
         $this->setAddressValue('street', $street);
+
+        return $this;
+    }
+
+    public function getAddressExtension(): string
+    {
+        if ($this->addresses instanceof Collection && false !== $this->addresses->first()) {
+            return $this->addresses->first()->getStreet1() ?? '';
+        }
+
+        return '';
+    }
+
+    public function setAddressExtension($addressExtension): self
+    {
+        $this->setAddressValue('street1', $addressExtension);
 
         return $this;
     }
@@ -925,14 +990,14 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     }
 
     /**
-     * @return ArrayCollection|TightencoCollection
+     * @return ArrayCollection|IlluminateCollection
      */
     public function getAllUsers()
     {
         return $this->users;
     }
 
-    public function getUsers(): TightencoCollection
+    public function getUsers(): IlluminateCollection
     {
         /** @var User[] $allUser */
         $allUser = $this->users;
@@ -945,6 +1010,15 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         }
 
         return $notDeletedUser;
+    }
+
+    /**
+     * True if at least one of the users of this organisation is not deleted and holds an institution role
+     * ({@see User::PUBLIC_AGENCY_ROLES}) in the current customer.
+     */
+    public function hasActiveInstitutionUsers(): bool
+    {
+        return $this->getUsers()->contains(static fn (User $user): bool => $user->isPublicAgency());
     }
 
     /**
@@ -981,7 +1055,37 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         return $this;
     }
 
-    public function getDepartments(): TightencoCollection
+    /**
+     * Add a user to this organisation's users collection without calling setOrga().
+     * Use this for multi-organisation sync where the user's orga collection must not be overwritten.
+     */
+    public function linkUser(UserInterface $user): self
+    {
+        if ($this->users instanceof Collection) {
+            if (!$this->users->contains($user)) {
+                $this->users->add($user);
+            }
+        } else {
+            $this->users = new ArrayCollection([$user]);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Remove a user from this organisation's users collection without calling unsetOrgas().
+     * Use this for multi-organisation sync where the user's orga collection must not be cleared.
+     */
+    public function unlinkUser(UserInterface $user): self
+    {
+        if ($this->users instanceof Collection) {
+            $this->users->removeElement($user);
+        }
+
+        return $this;
+    }
+
+    public function getDepartments(): IlluminateCollection
     {
         $nonDeletedDepartments = $this->departments->filter(
             static fn (Department $department) => !$department->isDeleted()
@@ -1049,13 +1153,13 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
 
     // @improve T12377
     /**
-     * @return TightencoCollection[User]
+     * @return IlluminateCollection[User]
      */
     public function getAllUsersOfDepartments()
     {
         $users = collect([]);
 
-        /** @var Department[] $departments */
+        /** @var IlluminateCollection<int, Department> $departments */
         $departments = $this->getDepartments();
         foreach ($departments as $department) {
             $users = $users->merge($department->getUsers());
@@ -1085,10 +1189,10 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function addAddressBookEntry(AddressBookEntryInterface $addressBookEntry): bool
     {
         if (!$this->addressBookEntries->contains($addressBookEntry)) {
-            $addedAddressBookEntrySuccessful = $this->addressBookEntries->add($addressBookEntry);
+            $this->addressBookEntries->add($addressBookEntry);
             $addressBookEntry->setOrganisation($this);
 
-            return $addedAddressBookEntrySuccessful;
+            return true;
         }
 
         return false;
@@ -1123,7 +1227,7 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         }
         // If a branding relationship does not exist, but a file is given,
         // create branding entity and add it as a relationship
-        if (null === $branding && $logo instanceof File) {
+        if (!$branding instanceof Branding && $logo instanceof File) {
             $branding = new Branding();
             $branding->setLogo($logo);
             $this->setBranding($branding);
@@ -1153,7 +1257,7 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function addCustomerAndOrgaType(
         CustomerInterface $customer,
         OrgaTypeInterface $orgaType,
-        string $status = OrgaStatusInCustomer::STATUS_ACCEPTED
+        string $status = OrgaStatusInCustomer::STATUS_ACCEPTED,
     ): self {
         // create new
         $relation = new OrgaStatusInCustomer();
@@ -1161,6 +1265,13 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         $relation->setOrgaType($orgaType);
         $relation->setOrga($this);
         $relation->setStatus($status);
+        // showlist is a per-customer decision, so a new orgaType row adopts the value already set
+        // for this customer. Without this an orga hidden by an admin would silently become visible
+        // again as soon as it gains another orgaType.
+        $existingStatuses = $this->getStatusesInCustomer($customer);
+        if ([] !== $existingStatuses) {
+            $relation->setShowlist($this->getShowlistForCustomer($customer));
+        }
 
         // add to list if not yet exists
         // Collection->contains does not find relation
@@ -1204,7 +1315,9 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
 
     public function addStatusInCustomer(OrgaStatusInCustomerInterface $orgaStatusInCustomer): self
     {
-        $this->statusInCustomers->add($orgaStatusInCustomer);
+        if (!$this->statusInCustomers->contains($orgaStatusInCustomer)) {
+            $this->statusInCustomers->add($orgaStatusInCustomer);
+        }
 
         return $this;
     }
@@ -1260,6 +1373,10 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         return false;
     }
 
+    /**
+     * @deprecated this was used to get the customer of a procedure before the
+     *             procedure had a customer relationship
+     */
     public function getMainCustomer(): ?CustomerInterface
     {
         /** @var OrgaStatusInCustomer $customerOrgaTypes */
@@ -1365,23 +1482,25 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
         }
     }
 
-    public function addOwnInstitutionTag(InstitutionTagInterface $tag): void
+    public function getCustomFields(): ?CustomFieldValuesList
     {
-        $this->ownInstitutionTags->add($tag);
+        return $this->customFields;
     }
 
-    /**
-     * @return Collection<int, InstitutionTag>
-     */
-    public function getOwnInstitutionTags(): Collection
+    public function setCustomFields(?CustomFieldValuesList $customFields): void
     {
-        return $this->ownInstitutionTags;
+        $this->customFields = $customFields;
     }
 
-    public function removeOwnInstitutionTag(InstitutionTagInterface $tag): void
+    public function getAiMode(): ?string
     {
-        if ($this->ownInstitutionTags->contains($tag)) {
-            $this->ownInstitutionTags->removeElement($tag);
-        }
+        return $this->aiMode;
+    }
+
+    public function setAiMode(?string $aiMode): self
+    {
+        $this->aiMode = $aiMode;
+
+        return $this;
     }
 }

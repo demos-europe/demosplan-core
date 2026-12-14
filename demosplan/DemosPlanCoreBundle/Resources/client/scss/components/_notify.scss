@@ -86,6 +86,20 @@
         position: absolute;
         right: .25em;
         top: .25em;
+        background: none;
+        border: none;
+        padding: 0;
+        color: inherit;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid currentcolor;
+            outline-offset: 2px;
+        }
+
+        &:hover {
+            opacity: 0.8;
+        }
     }
 
     &__link {
@@ -93,22 +107,29 @@
 
         &:hover {
             text-decoration: underline;
+
+            // Cancel DpButton's own (blue) hover background so the type color stays consistent.
+            background-color: $dp-color-white !important;
         }
 
         .c-notify__message--info & {
-            color: $dp-color-message-info-interactive;
+            color: $dp-color-message-info-interactive !important;
+            border-color: $dp-color-message-info-interactive !important;
         }
 
         .c-notify__message--confirm & {
-            color: $dp-color-message-success-interactive;
+            color: $dp-color-message-success-interactive !important;
+            border-color: $dp-color-message-success-interactive !important;
         }
 
         .c-notify__message--warning & {
-            color: $dp-color-message-warning-interactive;
+            color: $dp-color-message-warning-interactive !important;
+            border-color: $dp-color-message-warning-interactive !important;
         }
 
         .c-notify__message--error & {
-            color: $dp-color-message-severe-interactive;
+            color: $dp-color-message-severe-interactive !important;
+            border-color: $dp-color-message-severe-interactive !important;
         }
 
         .c-notify__message--dev & {
@@ -118,7 +139,7 @@
 }
 
 .transition-slide-up {
-    &-enter,
+    &-enter-from,
     &-leave-to {
         height: 0;
 
@@ -130,7 +151,7 @@
 
 
     &-enter-to,
-    &-leave {
+    &-leave-from {
         height: 100%;
 
         transition-duration: .5s;

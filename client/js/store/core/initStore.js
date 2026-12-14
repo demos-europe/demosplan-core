@@ -7,12 +7,11 @@
  * All rights reserved
  */
 
-import { checkResponse, handleResponseMessages, hasOwnProp } from '@demos-europe/demosplan-ui'
-import { initJsonApiPlugin, prepareModuleHashMap, StaticRouter } from '@efrane/vuex-json-api'
+import { api1_0Routes, generateApi2_0Routes, generateApi3_0Routes } from './VuexApiRoutes'
+import { checkResponse, hasOwnProp } from '@demos-europe/demosplan-ui'
+import { initJsonApiPlugin, prepareModuleHashMap, Route, StaticRoute, StaticRouter } from '@efrane/vuex-json-api'
+import { createStore } from 'vuex'
 import notify from './Notify'
-import Vue from 'vue'
-import Vuex from 'vuex'
-import { VuexApiRoutes } from './VuexApiRoutes'
 
 function registerPresetModules (store, presetStoreModules) {
   if (Object.keys(presetStoreModules).length > 0) {
@@ -25,20 +24,48 @@ function registerPresetModules (store, presetStoreModules) {
 
           store.createPresetModule(presetModule.name, {
             base: rootModule,
-            defaultQuery: presetModule.defaultQuery
+            defaultQuery: presetModule.defaultQuery,
           })
         })
       }
     }
   }
+
   return store
 }
 
-function initStore (storeModules, apiStoreModules, presetStoreModules) {
-  Vue.use(Vuex)
+const handleResponse = async (response, messages = {}) => {
+  // If the response body is empty, contentType will be null
+  const contentType = response.headers.get('Content-Type')
+  let payload
 
+  if (contentType && contentType.includes('json')) {
+    payload = await response.json()
+  } else {
+    payload = await response
+  }
+
+  return checkResponse({ data: payload, status: '200', ok: 'ok', url: payload.url }, messages)
+}
+
+/**
+ * Initialize Vuex store with API route configuration
+ *
+ * @param {Object} storeModules - Static Vuex modules
+ * @param {Array} apiStoreModules - API modules (defaults to 2.0 routes)
+ * @param {Object} presetStoreModules - Preset modules configuration
+ * @param {Object} pageSpecificApi3Modules - Page-specific modules to use API 3.0 instead of 2.0
+ *                                         Enables gradual migration to API Platform 3.0 by allowing
+ *                                         different pages to use different API versions.
+ */
+function initStore (storeModules, apiStoreModules, presetStoreModules, pageSpecificApi3Modules = {}) {
   const staticModules = { notify, ...storeModules }
-
+  // Order is important here - the latter overwrite the former
+  const VuexApiRoutes = [
+    ...generateApi2_0Routes(apiStoreModules),
+    ...api1_0Routes,
+    ...generateApi3_0Routes(pageSpecificApi3Modules),
+  ]
   // This should probably be replaced with an adapter to our existing routes
   const router = new StaticRouter(VuexApiRoutes)
 
@@ -48,55 +75,45 @@ function initStore (storeModules, apiStoreModules, presetStoreModules) {
     baseUrl = '/app_dev.php' + baseUrl
   }
 
-  // eslint-disable-next-line no-undef
   if (URL_PATH_PREFIX) {
-    // eslint-disable-next-line no-undef
     baseUrl = URL_PATH_PREFIX + baseUrl
   }
 
   return router
     .updateRoutes()
     .then(router => {
-      const store = new Vuex.Store({
+      const store = createStore({
         strict: process.env.NODE_ENV !== 'production',
-
+        devtools: process.env.NODE_ENV !== 'production',
         modules: prepareModuleHashMap(staticModules),
         plugins: [
           initJsonApiPlugin({
             apiModules: apiStoreModules,
-            router: router,
-            baseUrl: baseUrl,
+            router,
+            baseUrl,
             headers: {
-              'X-JWT-Authorization': 'Bearer ' + dplan.jwtToken,
-              'X-Demosplan-Procedure-Id': dplan.procedureId
+              'X-Demosplan-Procedure-Id': dplan.procedureId,
+              'X-CSRF-Token': dplan.csrfToken,
             },
-            preprocessingCallbacks: [
-              (response) => {
-                if (typeof response.data !== 'undefined' &&
-                typeof response.data.meta !== 'undefined' &&
-                typeof response.data.meta.messages !== 'undefined') {
-                  handleResponseMessages(response.data.meta)
-                }
-                return Promise.resolve(response)
-              }
+            successCallbacks: [
+              handleResponse,
             ],
             errorCallbacks: [
-              (err) => {
-                const response = err.response
-                if (typeof response !== 'undefined' &&
-                typeof response.data !== 'undefined' &&
-                typeof response.data.meta !== 'undefined' &&
-                typeof response.data.meta.messages !== 'undefined') {
-                  handleResponseMessages(response.data.meta)
-                }
-                return Promise.reject(err)
-              }
-            ]
+              handleResponse,
+            ],
           }),
           store => {
-            store.api.checkResponse = checkResponse
-          }
-        ]
+            store.api.newStaticRoute = (route) => {
+              return new StaticRoute(route)
+            }
+
+            store.api.newRoute = (route) => {
+              return new Route(route)
+            }
+
+            store.api.handleResponse = handleResponse
+          },
+        ],
       })
 
       if (process.env.NODE_ENV === 'development') {

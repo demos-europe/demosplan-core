@@ -14,9 +14,9 @@ use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\ValueObject\Map\Feature;
 use demosplan\DemosPlanCoreBundle\ValueObject\Map\MapLayer;
 use GdImage;
+use Illuminate\Support\Collection;
 use Point;
 use stdClass;
-use Tightenco\Collect\Support\Collection;
 
 class PolygonIntoMapLayerMerger
 {
@@ -44,7 +44,7 @@ class PolygonIntoMapLayerMerger
      */
     public function merge(Collection $geo, MapLayer $mapLayer): GdImage
     {
-        $image = $mapLayer->getImage()->getCore();
+        $image = $mapLayer->getImage()->core()->native();
         $image = $this->assertGdImage($image);
         $this->viewport->bottom = $mapLayer->getBottom();
         $this->viewport->left = $mapLayer->getLeft();
@@ -86,7 +86,7 @@ class PolygonIntoMapLayerMerger
                         $color_rgb[0],
                         $color_rgb[1],
                         $color_rgb[2],
-                        127 - $style['fillOpacity'] * 127
+                        (int) round(127 - $style['fillOpacity'] * 127)
                     );
                     $radius = $style['pointRadius'] * 2 * $this->resFactor;
                     imagefilledellipse($image, $dst_x, $dst_y, $radius, $radius, $color);
@@ -99,9 +99,9 @@ class PolygonIntoMapLayerMerger
                         $color_rgb[0],
                         $color_rgb[1],
                         $color_rgb[2],
-                        127 - $style['strokeOpacity'] * 127
+                        (int) round(127 - $style['strokeOpacity'] * 127)
                     );
-                    imagesetthickness($image, $style['strokeWidth'] * $this->resFactor);
+                    imagesetthickness($image, (int) round($style['strokeWidth'] * $this->resFactor));
 
                     $pts = $geometry->getPoints();
                     $numPoints = is_countable($pts) ? count($pts) : 0;
@@ -122,11 +122,11 @@ class PolygonIntoMapLayerMerger
 
                 case 'POLYGON':
                     $color_rgb = $this->html2rgb($style['strokeColor']);
-                    $lineColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], 127 - $style['strokeOpacity'] * 127);
+                    $lineColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], (int) round(127 - $style['strokeOpacity'] * 127));
                     $color_rgb = $this->html2rgb($style['fillColor']);
-                    $fillColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], 127 - $style['fillOpacity'] * 127);
+                    $fillColor = imagecolorallocatealpha($image, $color_rgb[0], $color_rgb[1], $color_rgb[2], (int) round(127 - $style['fillOpacity'] * 127));
 
-                    imagesetthickness($image, $style['strokeWidth'] * $this->resFactor);
+                    imagesetthickness($image, (int) round($style['strokeWidth'] * $this->resFactor));
 
                     $polyPts = [];
 
@@ -140,8 +140,8 @@ class PolygonIntoMapLayerMerger
                         $polyPts[] = $dst_y;
                     }
 
-                    imagepolygon($image, $polyPts, count($polyPts) / 2, $lineColor);
-                    imagefilledpolygon($image, $polyPts, count($polyPts) / 2, $fillColor);
+                    imagepolygon($image, $polyPts, $lineColor);
+                    imagefilledpolygon($image, $polyPts, $fillColor);
                     break;
             }
         }
@@ -163,13 +163,11 @@ class PolygonIntoMapLayerMerger
      * wkt2px()
      * Umrechnen einer Koordinate in Pixel.
      *
-     * @param mixed    $x
-     * @param mixed    $y
      * @param stdClass $viewport
      * @param int      $width
      * @param int      $height
      */
-    private function wkt2px(&$x, &$y, $viewport, $width, $height)
+    private function wkt2px(mixed &$x, mixed &$y, $viewport, $width, $height)
     {
         $dx = $viewport->right - $viewport->left;
         $dy = $viewport->top - $viewport->bottom;
@@ -182,11 +180,9 @@ class PolygonIntoMapLayerMerger
      * html2rgb()
      * Transformiert eine CSS-Farbangabe nach RGB.
      *
-     * @param mixed $color
-     *
      * @return array|false
      */
-    private function html2rgb($color)
+    private function html2rgb(mixed $color)
     {
         if ('#' == $color[0]) {
             $color = substr((string) $color, 1);

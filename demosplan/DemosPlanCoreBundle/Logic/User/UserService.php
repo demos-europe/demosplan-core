@@ -11,6 +11,8 @@
 namespace demosplan\DemosPlanCoreBundle\Logic\User;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaStatusInCustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Contracts\Services\UserServiceInterface;
@@ -18,9 +20,9 @@ use demosplan\DemosPlanCoreBundle\Entity\Branding;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
-use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Entity\User\UserPasswordHistory;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteAddressesOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteDraftStatementsOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDetachMasterToebOfDepartmentException;
@@ -29,10 +31,10 @@ use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicateGwIdException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\NullPointerException;
+use demosplan\DemosPlanCoreBundle\Exception\PasswordAlreadyUsedException;
 use demosplan\DemosPlanCoreBundle\Exception\UserAlreadyExistsException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Logger\ProdLogger;
 use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
@@ -41,36 +43,38 @@ use demosplan\DemosPlanCoreBundle\Repository\BrandingRepository;
 use demosplan\DemosPlanCoreBundle\Repository\DepartmentRepository;
 use demosplan\DemosPlanCoreBundle\Repository\OrgaRepository;
 use demosplan\DemosPlanCoreBundle\Repository\StatementVoteRepository;
+use demosplan\DemosPlanCoreBundle\Repository\UserPasswordHistoryRepository;
 use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use demosplan\DemosPlanCoreBundle\Repository\UserRoleInCustomerRepository;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
-use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use demosplan\DemosPlanCoreBundle\ValueObject\TestUserValueObject;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\CustomerResourceInterface;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\OrgaUsersPair;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
+use Doctrine\Persistence\ManagerRegistry;
 use DOMDocument;
 use Exception;
+use Illuminate\Support\Collection as IlluminateCollection;
 use LSS\XML2Array;
 use Pagerfanta\Pagerfanta;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Contracts\Translation\TranslatorInterface;
-use Tightenco\Collect\Support\Collection as IlluminateCollection;
 
 use function array_key_exists;
 
-class UserService extends CoreService implements UserServiceInterface
+class UserService implements UserServiceInterface
 {
     /**
      * The hash function that is being used to generate password hashes.
      */
     private const PW_HASH = 'sha512';
-
     /**
      * @var ContentService
      */
@@ -121,8 +125,12 @@ class UserService extends CoreService implements UserServiceInterface
         private readonly StatementVoteRepository $statementVoteRepository,
         private readonly TranslatorInterface $translator,
         private readonly UserPasswordHasherInterface $userPasswordHasher,
+        private readonly UserPasswordHistoryRepository $userPasswordHistoryRepository,
         private readonly UserRepository $userRepository,
-        private readonly UserRoleInCustomerRepository $userRoleInCustomerRepository
+        private readonly UserRoleInCustomerRepository $userRoleInCustomerRepository,
+        private readonly LoggerInterface $logger,
+        private readonly ManagerRegistry $doctrine,
+        private readonly ParameterBagInterface $parameterBag,
     ) {
         $this->addressService = $addressService;
         $this->contentService = $serviceContent;
@@ -141,8 +149,10 @@ class UserService extends CoreService implements UserServiceInterface
             $user = $this->findDistinctUserByEmailOrLogin($login);
 
             if (false === $user) {
-                $this->logger->warning('Could not find one distinct user by login or email. Maybe given email is not unique',
-                    [DemosPlanTools::varExport($login, true)]);
+                $this->logger->warning(
+                    'Could not find one distinct user by login or email. Maybe given email is not unique',
+                    ['login' => $login]
+                );
 
                 return null;
             }
@@ -168,9 +178,16 @@ class UserService extends CoreService implements UserServiceInterface
                 throw new NullPointerException('The orga of a user that is not in the role group of customer master users is null. This is probably an invalid database state.');
             }
 
+            // orga should not be soft deleted
+            if ($orga->isDeleted()) {
+                $this->logger->info('User Orga is soft deleted', ['orgaId' => $orga->getId()]);
+
+                return null;
+            }
+
             // user needs to have a role in current customer
             if (0 === count($user->getRoles())) {
-                $this->getLogger()->info('User is not registered in current customer',
+                $this->logger->info('User is not registered in current customer',
                     [
                         'user'              => $user->getId(),
                         'currentCustomer'   => $currentCustomer->getId(),
@@ -195,10 +212,10 @@ class UserService extends CoreService implements UserServiceInterface
                     return $user;
                 }
 
-                $this->getLogger()->warning('User Orga has no accepted orgaType in current customer');
+                $this->logger->warning('User Orga has no accepted orgaType in current customer');
             }
 
-            $this->getLogger()->warning('User Orga is not registered in current customer',
+            $this->logger->warning('User Orga is not registered in current customer',
                 [
                     'user'              => $user->getId(),
                     'userOrga'          => $orga->getId(),
@@ -214,19 +231,23 @@ class UserService extends CoreService implements UserServiceInterface
         return null;
     }
 
+    /**
+     * @return User|false
+     */
     public function findDistinctUserByEmailOrLogin($loginOrEmail)
     {
-        $user = $this->userRepository->findOneBy(['login' => $loginOrEmail, 'deleted' => false]);
+        // Use case-insensitive login lookup (explicit UPPER() in query)
+        $user = $this->userRepository->getFirstUserByCaseInsensitiveLogin($loginOrEmail);
 
-        if ($user instanceof User) {
+        if ($user instanceof User && !$user->isDeleted()) {
             return $user;
         }
-        // User not found, try to find user by email address:
-        $this->getLogger()->info('Could not find user by given login',
+        // User not found, try to find user by email address (case-insensitive):
+        $this->logger->info('Could not find user by given login',
             [$loginOrEmail]);
 
         // important to return null in case of more than one user was found!
-        $foundUsers = $this->userRepository->findBy(['email' => $loginOrEmail, 'deleted' => false]);
+        $foundUsers = $this->userRepository->findNonDeletedUsersByEmailCaseInsensitive($loginOrEmail);
 
         if (1 === count($foundUsers) && $foundUsers[0] instanceof User) {
             $this->logger->info('User found by email');
@@ -235,7 +256,7 @@ class UserService extends CoreService implements UserServiceInterface
         }
 
         if ([] === $foundUsers) {
-            $this->getLogger()->warning('Could not find user by login or email.',
+            $this->logger->warning('Could not find user by login or email.',
                 ['loginOrEmail' => $loginOrEmail]);
 
             return false;
@@ -243,7 +264,7 @@ class UserService extends CoreService implements UserServiceInterface
 
         // In case more than one user was found, do not login
         if (1 < count($foundUsers)) {
-            $this->getLogger()->warning('Found more than one user matched to given mail.',
+            $this->logger->warning('Found more than one user matched to given mail.',
                 ['loginOrEmail' => $loginOrEmail]);
             $this->messageBag->add('warning', 'warning.use.login');
 
@@ -497,7 +518,9 @@ class UserService extends CoreService implements UserServiceInterface
         try {
             /** @var Orga $orgaBefore */
             $orgaBefore = $this->orgaRepository->find($orgaId);
-            $showListBefore = $orgaBefore->getShowlist();
+            $currentCustomer = $this->customerService->getCurrentCustomer();
+            $showListBefore = $orgaBefore->getShowlistForCustomer($currentCustomer);
+            $twoFactorRequiredBefore = $orgaBefore->isTwoFactorRequired();
             $emailBefore = $orgaBefore->getEmail2();
             $emailCCBefore = $orgaBefore->getCcEmail2();
 
@@ -524,6 +547,13 @@ class UserService extends CoreService implements UserServiceInterface
             }
 
             $orga = $this->orgaRepository->update($orgaId, $data);
+            // Mirror the showlist write onto the per-customer status row, matching the
+            // orga-level write performed by OrgaRepository::generateObjectValues() under the
+            // `updateShowlist` guard. Dual-write during transition until the orga-level column
+            // is dropped.
+            if (array_key_exists('updateShowlist', $data)) {
+                $this->orgaRepository->updateShowlistForCustomer($orga, $currentCustomer, (bool) ($data['showlist'] ?? false));
+            }
             // update ggf. Notifications
             $orga = $this->orgaService->updateOrgaNotifications($orga, $data);
             $orga = $this->orgaService->updateOrgaSubmissionType($orga, $data);
@@ -539,16 +569,16 @@ class UserService extends CoreService implements UserServiceInterface
                     if (isset($data['ccEmail2']) && $data['ccEmail2'] != $emailCCBefore) {
                         $masterToebUpdate['ccEmail'] = $data['ccEmail2'];
                     }
-                    if (0 < count($masterToebUpdate) && !is_null($masterToebEntry)) {
+                    if ([] !== $masterToebUpdate && !is_null($masterToebEntry)) {
                         $this->serviceMasterToeb->updateMasterToeb($masterToebEntry->getIdent(), $masterToebUpdate);
                     }
                 } catch (Exception $e) {
-                    $this->getLogger()->error('Update MasterToeb after OrgaUpdate failed ', [$e]);
+                    $this->logger->error('Update MasterToeb after OrgaUpdate failed ', [$e]);
                 }
             }
             try {
                 $data['name'] = $orga->getName();
-                $this->orgaService->addReport($orga->getId(), $data, $showListBefore);
+                $this->orgaService->addReport($orga->getId(), $data, $showListBefore, $twoFactorRequiredBefore);
             } catch (ViolationsException $e) {
                 $this->logger->warning('Add Report in updateOrga() failed due to Violation: ', [$e, $e->getViolationsAsStrings()]);
             } catch (Exception $e) {
@@ -576,7 +606,7 @@ class UserService extends CoreService implements UserServiceInterface
     public function handleBrandingByUpdate(Orga $orga, array $data): Branding
     {
         $orgaBranding = $orga->getBranding();
-        if (null === $orgaBranding) {
+        if (!$orgaBranding instanceof Branding) {
             return $this->brandingRepository->createFromData($data);
         }
 
@@ -640,7 +670,7 @@ class UserService extends CoreService implements UserServiceInterface
     public function orgaAddDepartment($orgaId, Department $department)
     {
         try {
-            $em = $this->getDoctrine()->getManager();
+            $em = $this->doctrine->getManager();
 
             $orga = $this->orgaService->getOrga($orgaId);
             $orga->addDepartment($department);
@@ -794,7 +824,7 @@ class UserService extends CoreService implements UserServiceInterface
         try {
             $orga = $this->orgaService->getOrga($organisationId);
             if (null === $orga) {
-                $this->logger->warning('No orga found for orgaId: '.DemosPlanTools::varExport($organisationId, true));
+                $this->logger->warning('No orga found for orgaId: {orgaId}', ['orgaId' => $organisationId]);
 
                 return [];
             }
@@ -955,7 +985,7 @@ class UserService extends CoreService implements UserServiceInterface
 
             // display only users of current Customer
             if ($customer instanceof Customer) {
-                $users = collect($users)->filter(static fn (User $user) => null !== $user->getOrga() && $user->getOrga()->getCustomers()->contains($customer))->all();
+                $users = collect($users)->filter(static fn (User $user) => $user->getOrga() instanceof OrgaInterface && $user->getOrga()->getCustomers()->contains($customer))->all();
             }
 
             // never show internal Citizen user
@@ -987,15 +1017,28 @@ class UserService extends CoreService implements UserServiceInterface
             }
 
             if ($verifyOld && !$this->userPasswordHasher->isPasswordValid($user, $oldPassword)) {
-                throw new \InvalidArgumentException("This is either not the user's old password or the user does not exist");
+                throw new InvalidArgumentException("This is either not the user's old password or the user does not exist");
+            }
+            // check new password against stored history entries
+            $hasher = $this->passwordHasherFactory->getPasswordHasher($user);
+            foreach ($this->userPasswordHistoryRepository->findByUser($user) as $entry) {
+                if ($hasher->verify($entry->getHashedPassword(), $newPassword)) {
+                    throw new PasswordAlreadyUsedException('This password has already been used. Please choose a different one.');
+                }
+            }
+            // check new password against the current password
+            if (null !== $user->getPassword() && $this->userPasswordHasher->isPasswordValid($user, $newPassword)) {
+                throw new PasswordAlreadyUsedException('This password has already been used. Please choose a different one.');
             }
 
             $newPasswordHash = $this->userPasswordHasher->hashPassword($user, $newPassword);
+            $em = $this->doctrine->getManager();
+            $em->persist(new UserPasswordHistory($user, $newPasswordHash));
+            $this->userPasswordHistoryRepository->deleteExceedingEntries($user, $this->parameterBag->get('password_history_max_entries') - 1);
 
             $user->setPassword($newPasswordHash);
             $user->setAlternativeLoginPassword($newPasswordHash);
 
-            $em = $this->getDoctrine()->getManager();
             $em->persist($user);
             $em->flush();
         } catch (RuntimeException $e) {
@@ -1007,7 +1050,7 @@ class UserService extends CoreService implements UserServiceInterface
     /**
      * Change the login and the email of a user.
      *
-     * @return user|bool - User in case of successfully set Email, otherwise false
+     * @return User|bool - User in case of successfully set Email, otherwise false
      *
      * @throws Exception
      */
@@ -1024,14 +1067,14 @@ class UserService extends CoreService implements UserServiceInterface
             $user = $this->userRepository->updateObject($user);
 
             if ($user instanceof User) {
-                $this->getLogger()->info('Email of user was changed.', ['uId' => $user->getId()]);
+                $this->logger->info('Email of user was changed.', ['uId' => $user->getId()]);
 
                 return $user;
             }
 
             return false;
         } catch (RuntimeException $e) {
-            $this->getLogger()->error('Fehler beim Ändern der E-Mail-Adresse:', [$e]);
+            $this->logger->error('Fehler beim Ändern der E-Mail-Adresse:', [$e]);
             throw $e;
         }
     }
@@ -1046,7 +1089,7 @@ class UserService extends CoreService implements UserServiceInterface
         try {
             return $this->reportService->getInvitableInstitutionShowlistChanges();
         } catch (Exception $e) {
-            $this->getLogger()->warning('Error getInvitableInstitutionShowlistChanges: ', [$e]);
+            $this->logger->warning('Error getInvitableInstitutionShowlistChanges: ', [$e]);
             throw $e;
         }
     }
@@ -1291,21 +1334,21 @@ class UserService extends CoreService implements UserServiceInterface
 
             // in case of not changing the email address, we do not want to check if the current email is unique.
             if (!$isEmailChanging && $userToUpdate instanceof User) {
-                $this->getLogger()->info('Given Email is unique as email or login', ['email' => $stringToCheck]);
+                $this->logger->info('Given Email is unique as email or login', ['email' => $stringToCheck]);
 
                 return true;
             }
 
             // in case of email is changing, check if incoming email is already existing as email or as login.
             if (!$this->isEmailExisting($stringToCheck, $updateUserId) && !$this->isLoginExisting($stringToCheck, $updateUserId)) {
-                $this->getLogger()->info('Given Email is unique as email or login', ['email' => $stringToCheck]);
+                $this->logger->info('Given Email is unique as email or login', ['email' => $stringToCheck]);
 
                 return true;
             }
 
             return false;
         } catch (Exception $e) {
-            $this->getLogger()->error('Fehler beim Prüfen der E-Mail-Adresse: ', [$e]);
+            $this->logger->error('Fehler beim Prüfen der E-Mail-Adresse: ', [$e]);
 
             return false;
         }
@@ -1331,21 +1374,21 @@ class UserService extends CoreService implements UserServiceInterface
 
             // in case of not changing the login, we do not want to check if the current login is unique.
             if (!$isLoginChanging && $userToUpdate instanceof User) {
-                $this->getLogger()->info('Given Login is unique as email or login', ['login' => $stringToCheck]);
+                $this->logger->info('Given Login is unique as email or login', ['login' => $stringToCheck]);
 
                 return true;
             }
 
             // in case of login is changing, check if incoming login is already existing as email or as login.
             if (!$this->isEmailExisting($stringToCheck, $updateUserId) && !$this->isLoginExisting($stringToCheck, $updateUserId)) {
-                $this->getLogger()->info('Given Login is unique as email or login', ['login' => $stringToCheck]);
+                $this->logger->info('Given Login is unique as email or login', ['login' => $stringToCheck]);
 
                 return true;
             }
 
             return false;
         } catch (Exception $e) {
-            $this->getLogger()->error('Fehler beim prüfen des user-Login: ', [$e]);
+            $this->logger->error('Fehler beim prüfen des user-Login: ', [$e]);
 
             return false;
         }
@@ -1374,14 +1417,14 @@ class UserService extends CoreService implements UserServiceInterface
 
         $uniqueAsEmail = $this->checkUniqueAsEmail($userToUpdate, $stringToCheck);
         if (!$uniqueAsEmail) {
-            $this->getLogger()->error('Given Email or Login is not unique as email or login', ['email' => $stringToCheck]);
+            $this->logger->error('Given Email or Login is not unique as email or login', ['email' => $stringToCheck]);
 
             return false;
         }
 
         $uniqueAsLogin = $this->checkUniqueAsLogin($userToUpdate, $stringToCheck);
         if (!$uniqueAsLogin) {
-            $this->getLogger()->error('Given Login or Login is not unique as email or login', ['login' => $stringToCheck]);
+            $this->logger->error('Given Login or Login is not unique as email or login', ['login' => $stringToCheck]);
 
             return false;
         }
@@ -1448,9 +1491,9 @@ class UserService extends CoreService implements UserServiceInterface
 
     public function getTestUsers($testPassword): IlluminateCollection
     {
-        return collect($this->getAllActiveUsers())
+        return collect($this->userRepository->findActiveUsersWithPasswordInCustomer($this->customerService->getCurrentCustomer()))
             ->filter(function (User $user) use ($testPassword) {
-                if (null === $this->getValidUser($user->getLogin() ?? '')) {
+                if (!$this->getValidUser($user->getLogin() ?? '') instanceof User) {
                     return false;
                 }
 
@@ -1487,8 +1530,8 @@ class UserService extends CoreService implements UserServiceInterface
     {
         $testUserXml = match ($project) {
             'bimschgsh', 'bobsh', 'planfestsh', 'robobsh' => UserMapperDataportGatewaySHStatic::AVAILABLE_USER,
-            'bobhh' => UserMapperDataportGatewayHHStatic::AVAILABLE_USER,
-            default => [],
+            'bobhh'                                       => UserMapperDataportGatewayHHStatic::AVAILABLE_USER,
+            default                                       => [],
         };
 
         return collect($testUserXml)
@@ -1539,7 +1582,7 @@ class UserService extends CoreService implements UserServiceInterface
     {
         $mailAddresses = [];
         /** @var Orga $orga */
-        foreach ($customer->getOrgas([OrgaStatusInCustomer::STATUS_ACCEPTED]) as $orga) {
+        foreach ($customer->getOrgas([OrgaStatusInCustomerInterface::STATUS_ACCEPTED]) as $orga) {
             /** @var User $user */
             foreach ($orga->getUsers() as $user) {
                 // ensure that user is registered in current customer

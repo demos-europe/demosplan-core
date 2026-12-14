@@ -11,19 +11,21 @@
   <section class="u-mb">
     <template v-if="fragments.length">
       <dp-statement-fragment
-        :csrf-token="csrfToken"
-        :is-archive="isArchive"
         v-for="fragment in fragments"
         :key="missKeyValue(fragment.id, 0)"
+        :csrf-token="csrfToken"
+        :is-archive="isArchive"
         :fragment-id="missKeyValue(fragment.id, 0)"
         :statement-id="missKeyValue(fragment.statement.id, 0)"
         :current-user-id="currentUserId"
         :current-user-name="currentUserName"
-        :advice-values="adviceValues" />
+        :advice-values="adviceValues"
+      />
     </template>
     <article
       v-else
-      class="c-at-item u-mb">
+      class="c-at-item u-mb"
+    >
       {{ Translator.trans('fragments.none') }}
     </article>
   </section>
@@ -31,54 +33,54 @@
 
 <script>
 import AnimateById from '@DpJs/lib/shared/AnimateById'
-import DpStatementFragment from './Fragment'
+import DpStatementFragment from './Fragment.vue'
 import { mapMutations } from 'vuex'
 
 export default {
   name: 'DpFragmentList',
 
   components: {
-    DpStatementFragment
+    DpStatementFragment,
   },
 
   props: {
     csrfToken: {
       type: String,
-      required: true
+      required: true,
     },
 
     isArchive: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
     },
 
     fragments: {
       type: Array,
-      required: true
+      required: true,
     },
 
     currentUserId: {
       type: String,
       required: false,
-      default: ''
+      default: '',
     },
 
     currentUserName: {
       type: String,
       required: false,
-      default: ''
+      default: '',
     },
 
     adviceValues: {
       type: Object,
       required: false,
-      default: () => ({})
-    }
+      default: () => ({}),
+    },
   },
 
   methods: {
-    ...mapMutations('assessmentTable', ['setAssessmentBaseProperty']),
+    ...mapMutations('AssessmentTable', ['setAssessmentBaseProperty']),
 
     missKeyValue (value, defaultValue) {
       if (typeof value === 'undefined' || value === null) {
@@ -90,7 +92,7 @@ export default {
       }
 
       return value
-    }
+    },
   },
 
   created () {
@@ -106,19 +108,19 @@ export default {
     let i = fragments ? fragments.length : 0
 
     /*
-     * We have to do such weird stuff because the data-structure is not the same as n the a-table.
-     * we can what for the JSON-API-Magic or think about refactoring the fragment-store, that we don't have the statement-Layer in between
+     * We have to do such weird stuff because the data-structure is not the same as in the a-table.
+     * We can wait for the JSON-API-Magic or think about refactoring the fragment-store, that we don't have the statement-Layer in between
      */
     while (i--) {
-      this.$store.commit('fragment/addFragment', {
+      this.$store.commit('Fragment/addFragment', {
         statementId: this.fragments[i].statement.id,
-        fragment: this.fragments[i]
+        fragment: this.fragments[i],
       })
     }
   },
 
   mounted () {
     AnimateById()
-  }
+  },
 }
 </script>

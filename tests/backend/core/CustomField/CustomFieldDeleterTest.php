@@ -1,0 +1,269 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * This file is part of the package demosplan.
+ *
+ * (c) 2010-present DEMOS plan GmbH, for more information see the license file.
+ *
+ * All rights reserved
+ */
+
+namespace Tests\Core\CustomField;
+
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValue;
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\CustomFields\CustomFieldConfigurationFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Orga\OrgaFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\SegmentFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
+use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
+use demosplan\DemosPlanCoreBundle\Repository\CustomFieldConfigurationRepository;
+use demosplan\DemosPlanCoreBundle\Repository\OrgaRepository;
+use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldDeleter;
+use Tests\Base\UnitTestCase;
+
+use function Zenstruck\Foundry\Persistence\save;
+
+class CustomFieldDeleterTest extends UnitTestCase
+{
+    /**
+     * @var CustomFieldDeleter|null
+     */
+    protected $sut;
+    private $repository;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->sut = $this->getContainer()->get(CustomFieldDeleter::class);
+        $this->repository = $this->getContainer()->get(CustomFieldConfigurationRepository::class);
+    }
+
+    public function testDeleteCustomFieldSuccessfully(): void
+    {
+        // Arrange
+        $procedure = ProcedureFactory::createOne();
+        $customField1 = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->asRadioButton('Color1')->create();
+
+        $entityId = $customField1->getId();
+
+        // Verify entity exists before deletion
+        $entityBeforeDeletion = $this->repository->find($entityId);
+        self::assertNotNull($entityBeforeDeletion);
+
+        // Act
+        $this->sut->deleteCustomField($entityId);
+
+        // Assert: Verify entity no longer exists in database
+        $entityAfterDeletion = $this->repository->find($entityId);
+        self::assertNull($entityAfterDeletion, 'CustomFieldConfiguration should be deleted from database');
+    }
+
+    public function testDeleteCustomFieldThrowsExceptionWhenNotFound(): void
+    {
+        // Arrange
+        $entityId = 'non-existent-id';
+
+        // Act & Assert
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("CustomFieldConfiguration with ID 'non-existent-id' not found");
+
+        $this->sut->deleteCustomField($entityId);
+    }
+
+    public function testDeleteCustomFieldHandlesStrategyFactoryException(): void
+    {
+        // Arrange
+        $targetEntityClass = 'UnsupportedEntity';
+        $procedure = ProcedureFactory::createOne();
+        $customField1 = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->withRelatedTargetEntity($targetEntityClass)
+            ->asRadioButton('Color1')->create();
+
+        $entityId = $customField1->getId();
+
+        // Act & Assert
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('No entity usage removal strategy found for target entity class: UnsupportedEntity');
+
+        $this->sut->deleteCustomField($entityId);
+    }
+
+    public function testDeleteCustomFieldCallsRemoveUsagesWithCorrectEntityId(): void
+    {
+        // Arrange - Create custom field for SEGMENT target entity
+        $targetEntityClass = 'SEGMENT';
+        $procedure = ProcedureFactory::createOne();
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->withRelatedTargetEntity($targetEntityClass) // Target entity is SEGMENT
+            ->asRadioButton('TestField', options: ['Option1', 'Option2'])
+            ->create();
+
+        $customFieldId = $customField->getId();
+        $option1 = $customField->getConfiguration()->getOptions()[0];
+        $option2 = $customField->getConfiguration()->getOptions()[1];
+
+        // Create segments that use this custom field
+        $segment1 = SegmentFactory::createOne();
+        $segment2 = SegmentFactory::createOne();
+
+        // Add custom field values to segments (simulating actual usage)
+        $customFieldValue1 = new CustomFieldValue();
+        $customFieldValue1->setId($customFieldId);
+        $customFieldValue1->setValue($option1->getId());
+
+        $customFieldValue2 = new CustomFieldValue();
+        $customFieldValue2->setId($customFieldId);
+        $customFieldValue2->setValue($option2->getId());
+
+        $customFieldsList1 = new CustomFieldValuesList();
+        $customFieldsList1->addCustomFieldValue($customFieldValue1);
+        $segment1->setCustomFields($customFieldsList1);
+        save($segment1);
+
+        $customFieldsList2 = new CustomFieldValuesList();
+        $customFieldsList2->addCustomFieldValue($customFieldValue2);
+        $segment2->setCustomFields($customFieldsList2);
+
+        save($segment2);
+
+        // Verify segments have the custom field values before deletion
+        $segmentRepo = $this->getContainer()->get(SegmentRepository::class);
+        $segmentsWithField = $segmentRepo->findSegmentsWithCustomField($customFieldId);
+        self::assertCount(2, $segmentsWithField, 'Should have 2 segments with custom field before deletion');
+
+        // Act
+        $this->sut->deleteCustomField($customFieldId);
+
+        // Assert: Verify custom field usages were removed from segments
+
+        $segmentsWithFieldAfterDeletion = $segmentRepo->findSegmentsWithCustomField($customFieldId);
+        self::assertCount(0, $segmentsWithFieldAfterDeletion, 'No segments should have the custom field after deletion');
+
+        // Additional verification: Check that specific segments no longer have the field
+        $refreshedSegment1 = $segmentRepo->find($segment1->getId());
+        $refreshedSegment2 = $segmentRepo->find($segment2->getId());
+
+        $customFields1 = $refreshedSegment1->getCustomFields();
+        $customFields2 = $refreshedSegment2->getCustomFields();
+
+        self::assertNull(
+            $customFields1 ? $customFields1->findById($customFieldId) : null,
+            'Segment 1 should no longer have the custom field value'
+        );
+        self::assertNull(
+            $customFields2 ? $customFields2->findById($customFieldId) : null,
+            'Segment 2 should no longer have the custom field value'
+        );
+    }
+
+    public function testDeleteCustomFieldRemovesUsagesFromOrgas(): void
+    {
+        // Arrange
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedTargetEntity('ORGA')
+            ->asTextField('Notes')
+            ->create();
+
+        $customFieldId = $customField->getId();
+
+        $orga1 = OrgaFactory::createOne();
+        $orga2 = OrgaFactory::createOne();
+
+        $customFieldValue1 = new CustomFieldValue();
+        $customFieldValue1->setId($customFieldId);
+        $customFieldValue1->setValue('Some note for orga 1');
+
+        $customFieldValue2 = new CustomFieldValue();
+        $customFieldValue2->setId($customFieldId);
+        $customFieldValue2->setValue('Some note for orga 2');
+
+        $customFieldsList1 = new CustomFieldValuesList();
+        $customFieldsList1->addCustomFieldValue($customFieldValue1);
+        $orga1->setCustomFields($customFieldsList1);
+        save($orga1);
+
+        $customFieldsList2 = new CustomFieldValuesList();
+        $customFieldsList2->addCustomFieldValue($customFieldValue2);
+        $orga2->setCustomFields($customFieldsList2);
+        save($orga2);
+
+        $orgaRepo = $this->getContainer()->get(OrgaRepository::class);
+        $orgasWithField = $orgaRepo->findOrgasWithCustomField($customFieldId);
+        self::assertCount(2, $orgasWithField, 'Should have 2 orgas with custom field before deletion');
+
+        // Act
+        $this->sut->deleteCustomField($customFieldId);
+
+        // Assert: configuration deleted, usages cleaned up
+        $orgasWithFieldAfterDeletion = $orgaRepo->findOrgasWithCustomField($customFieldId);
+        self::assertCount(0, $orgasWithFieldAfterDeletion, 'No orgas should have the custom field after deletion');
+
+        $refreshedOrga1 = $orgaRepo->find($orga1->getId());
+        $refreshedOrga2 = $orgaRepo->find($orga2->getId());
+
+        self::assertNull(
+            $refreshedOrga1->getCustomFields()?->findById($customFieldId),
+            'Orga 1 should no longer have the custom field value'
+        );
+        self::assertNull(
+            $refreshedOrga2->getCustomFields()?->findById($customFieldId),
+            'Orga 2 should no longer have the custom field value'
+        );
+    }
+
+    public function testDeleteStatementCustomFieldThrowsWhenProcedureHasStatements(): void
+    {
+        // Arrange: procedure with statements
+        $procedure = ProcedureFactory::createOne();
+        $statementOriginal = StatementFactory::createOne(['procedure' => $procedure]);
+        StatementFactory::createOne([
+            'procedure' => $procedure,
+            'original'  => $statementOriginal,
+        ]);
+
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->withRelatedTargetEntity('STATEMENT')
+            ->asMultiSelect('Color1')
+            ->create();
+
+        // Assert & Act
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('CustomField cannot be deleted: Procedure with statements');
+
+        $this->sut->deleteCustomField($customField->getId());
+    }
+
+    public function testDeleteStatementCustomFieldSucceedsWhenProcedureHasNoStatements(): void
+    {
+        // Arrange: procedure with no statements
+        $procedure = ProcedureFactory::createOne();
+
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->withRelatedTargetEntity('STATEMENT')
+            ->asMultiSelect('Color1')
+            ->create();
+
+        $entityId = $customField->getId();
+
+        // Act
+        $this->sut->deleteCustomField($entityId);
+
+        // Assert
+        self::assertNull(
+            $this->repository->find($entityId),
+            'CustomFieldConfiguration should be deleted when procedure has no statements'
+        );
+    }
+}

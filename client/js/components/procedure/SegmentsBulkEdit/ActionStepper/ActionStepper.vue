@@ -9,24 +9,31 @@
 
 <template>
   <div>
+    <p class="mb-1">
+      {{ Translator.trans('bulk.edit.stepper.progress', { step, total: totalSteps }) }}
+    </p>
     <h3
-      class="u-mb-0_5"
-      v-text="stepTitle" />
+      class="mb-2"
+      v-text="stepTitle"
+    />
 
     <template v-if="step === 1">
       <slot name="step-1" />
 
       <div class="u-mt flow-root">
         <dp-button
-          color="secondary"
           :href="sanitizedReturnLink"
-          :text="Translator.trans('bulk.edit.actions.back.to.list')" />
+          :text="mergedTranslations.back"
+          color="secondary"
+          icon="arrow-left"
+        />
         <dp-button
-          class="float-right"
           :disabled="!valid"
-          icon-after="chevron-right"
-          :text="Translator.trans('continue.confirm')"
-          @click="$emit('confirm')" />
+          :text="mergedTranslations.confirm"
+          class="float-right"
+          icon-after="arrow-right"
+          @click="$emit('confirm')"
+        />
       </div>
     </template>
 
@@ -35,26 +42,31 @@
 
       <div class="u-mt flow-root">
         <dp-button
+          :text="mergedTranslations.edit"
           color="secondary"
-          icon="chevron-left"
-          :text="Translator.trans('bulk.edit.actions.edit')"
-          @click="$emit('edit')" />
+          icon="arrow-left"
+          @click="$emit('edit')"
+        />
         <dp-button
-          class="float-right"
           :busy="busy"
-          icon-after="chevron-right"
-          :text="Translator.trans('bulk.edit.actions.apply')"
-          @click="$emit('apply')" />
+          :text="mergedTranslations.apply"
+          class="float-right"
+          icon-after="arrow-right"
+          @click="$emit('apply')"
+        />
       </div>
     </template>
 
     <template v-if="step === 3">
       <slot name="step-3" />
 
-      <div class="u-mt">
+      <div class="u-mt flow-root">
         <dp-button
           :href="sanitizedReturnLink"
-          :text="Translator.trans('bulk.edit.actions.back.to.list')" />
+          :text="mergedTranslations.backToList"
+          class="float-right"
+          icon-after="arrow-right"
+        />
       </div>
     </template>
   </div>
@@ -68,38 +80,75 @@ export default {
   name: 'ActionStepper',
 
   components: {
-    DpButton
+    DpButton,
   },
 
   props: {
     busy: {
       type: Boolean,
-      required: true
-    },
-
-    valid: {
-      type: Boolean,
-      required: true
+      required: true,
     },
 
     returnLink: {
       required: true,
-      type: String
+      type: String,
     },
 
     selectedElements: {
       required: true,
-      type: Number
+      type: Number,
     },
 
     step: {
       required: false,
       type: Number,
-      default: 1
-    }
+      default: 1,
+    },
+
+    totalSteps: {
+      type: Number,
+      required: false,
+      default: 3,
+    },
+
+    translations: {
+      type: Object,
+      required: false,
+      default: () => ({}),
+    },
+
+    valid: {
+      type: Boolean,
+      required: true,
+    },
   },
 
+  emits: [
+    'apply',
+    'confirm',
+    'edit',
+  ],
+
   computed: {
+    defaultTranslations () {
+      return {
+        back: Translator.trans('back.to.segments.list'),
+        backToList: Translator.trans('back.to.segments.list'),
+        confirm: Translator.trans('continue.confirm'),
+        apply: Translator.trans('bulk.edit.actions.apply'),
+        edit: Translator.trans('bulk.edit.actions.edit'),
+        stepTitles: [
+          Translator.trans('bulk.edit.title.actions.choose', { count: this.selectedElements }),
+          Translator.trans('bulk.edit.title.actions.apply', { count: this.selectedElements }),
+          Translator.trans('confirm.saved.plural'),
+        ],
+      }
+    },
+
+    mergedTranslations () {
+      return { ...this.defaultTranslations, ...this.translations }
+    },
+
     sanitizedReturnLink () {
       return sanitizeUrl(this.returnLink)
     },
@@ -108,13 +157,9 @@ export default {
       if (this.selectedElements === 0) {
         return Translator.trans('warning.entries.no.selected')
       } else {
-        return Translator.trans([
-          'bulk.edit.title.actions.choose',
-          'bulk.edit.title.actions.apply',
-          'confirm.saved.plural'
-        ][this.step - 1], { count: this.selectedElements })
+        return this.mergedTranslations.stepTitles[this.step - 1] || ''
       }
-    }
-  }
+    },
+  },
 }
 </script>

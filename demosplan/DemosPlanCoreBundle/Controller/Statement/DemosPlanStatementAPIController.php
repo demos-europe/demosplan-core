@@ -19,7 +19,7 @@ use DemosEurope\DemosplanAddon\Logic\ApiRequest\ResourceObject;
 use DemosEurope\DemosplanAddon\Logic\ApiRequest\TopLevel;
 use DemosEurope\DemosplanAddon\Response\APIResponse;
 use DemosEurope\DemosplanAddon\Utilities\Json;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\HashedQuery;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
@@ -33,11 +33,13 @@ use demosplan\DemosPlanCoreBundle\Logic\JsonApiPaginationParser;
 use demosplan\DemosPlanCoreBundle\Logic\LinkMessageSerializable;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureHandler;
+use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementFragmentService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementMover;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
+use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\HeadStatementResourceType;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\StatementResourceType;
@@ -53,9 +55,9 @@ use EDT\Wrapping\Utilities\SchemaPathProcessor;
 use Exception;
 use League\Fractal\Resource\Collection;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Validator\Constraints\Uuid;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -77,7 +79,7 @@ class DemosPlanStatementAPIController extends APIController
         GlobalConfigInterface $globalConfig,
         MessageBagInterface $messageBag,
         MessageFormatter $messageFormatter,
-        SchemaPathProcessor $schemaPathProcessor
+        SchemaPathProcessor $schemaPathProcessor,
     ) {
         parent::__construct(
             $apiLogger,
@@ -96,14 +98,18 @@ class DemosPlanStatementAPIController extends APIController
     /**
      * Copy Statement into (another) procedure.
      *
-     * @DplanPermissions("feature_statement_copy_to_procedure")
-     *
-     * @return APIResponse|JsonResponse
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/statements/{statementId}/copy/{procedureId}', methods: ['POST'], name: 'dplan_api_statement_copy_to_procedure', options: ['expose' => true])]
-    public function copyStatementAction(ProcedureHandler $procedureHandler, Request $request, StatementHandler $statementHandler, string $statementId)
+    #[DplanPermissions('feature_statement_copy_to_procedure')]
+    #[Route(path: '/api/1.0/statements/{statementId}/copy/{procedureId}', name: 'dplan_api_statement_copy_to_procedure', options: ['expose' => true], methods: ['POST'])]
+    public function copyStatement(
+        CurrentProcedureService $currentProcedureService,
+        CurrentUserService $currentUser,
+        ProcedureAccessEvaluator $procedureAccessEvaluator,
+        ProcedureHandler $procedureHandler,
+        Request $request,
+        StatementHandler $statementHandler,
+        string $statementId): APIResponse
     {
         try {
             $targetProcedureId = $request->query->get('targetProcedureId');
@@ -111,8 +117,20 @@ class DemosPlanStatementAPIController extends APIController
             $targetProcedure = $procedureHandler->getProcedureWithCertainty($targetProcedureId);
             $statementToCopy = $statementHandler->getStatement($statementId);
 
-            if (null === $statementToCopy) {
+            if (!$statementToCopy instanceof Statement) {
                 throw new Exception('CopyStatement: Could not find Statement ID: '.$statementId);
+            }
+
+            // the procedure access check on kernel level only covers the procedure given in the route,
+            // hence the statement to copy must belong to that procedure
+            if ($currentProcedureService->getProcedureIdWithCertainty() !== $statementToCopy->getProcedureId()) {
+                throw new AccessDeniedException('ProcedureId of given Statement is not equal to given procedureId');
+            }
+
+            $ownsTargetProcedure = $procedureAccessEvaluator->isOwningProcedure($currentUser->getUser(), $targetProcedure);
+            if (!$ownsTargetProcedure
+                && !$this->permissions->hasPermission('feature_statement_copy_to_foreign_procedure')) {
+                throw new AccessDeniedException('Current user may not copy statements into the given target procedure');
             }
 
             // actual copy of statement:
@@ -121,13 +139,6 @@ class DemosPlanStatementAPIController extends APIController
             // generate message + create response:
             if ($copiedStatement instanceof Statement) {
                 // create normal or linked message depending on own or foreign procedure:
-
-                // To check specific procedure with ownsProcedure(), it is necessary to set procedure of permissions,
-                // because ownsProcedure(), use procedure which is set in permissions object.
-                // Reset currentProcedure after check of specific procedure
-                $this->permissions->setProcedure($targetProcedure);
-                $ownsRemoteProcedure = $this->permissions->ownsProcedure();
-
                 $message = 'confirm.statement.copy';
                 $routeName = $copiedStatement->isClusterStatement() ? 'DemosPlan_cluster_view' : 'dm_plan_assessment_single_view';
                 $messageParameters = [
@@ -136,7 +147,7 @@ class DemosPlanStatementAPIController extends APIController
                     'newExternId'     => $copiedStatement->getExternId(),
                 ];
 
-                if ($ownsRemoteProcedure) {
+                if ($ownsTargetProcedure) {
                     $this->messageBag->addObject(
                         LinkMessageSerializable::createLinkMessage(
                             'confirm',
@@ -157,6 +168,7 @@ class DemosPlanStatementAPIController extends APIController
                     'data'    => [
                         'movedStatementId'       => $copiedStatement->getId(),
                         'movedToProcedureId'     => $copiedStatement->getProcedureId(),
+                        'movedToProcedureName'   => $copiedStatement->getProcedure()->getName(),
                         'placeholderStatementId' => $copiedStatement->isPlaceholder() ? $copiedStatement->getPlaceholderStatement()->getId() : $copiedStatement->getId(),
                     ],
                 ];
@@ -178,6 +190,8 @@ class DemosPlanStatementAPIController extends APIController
             }
 
             return $this->createResponse($response, 200);
+        } catch (AccessDeniedException $e) {
+            throw $e;
         } catch (Exception $e) {
             $this->messageBag->add('error', 'error.statement.move');
 
@@ -187,20 +201,19 @@ class DemosPlanStatementAPIController extends APIController
 
     // @improve T12984
     /**
-     * @DplanPermissions("feature_statement_move_to_procedure")
-     *
-     * @return APIResponse|JsonResponse
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/statements/{statementId}/move/{procedureId}', methods: ['POST'], name: 'dplan_api_statement_move', options: ['expose' => true])]
-    public function moveStatementAction(
+    #[DplanPermissions('feature_statement_move_to_procedure')]
+    #[Route(path: '/api/1.0/statements/{statementId}/move/{procedureId}', name: 'dplan_api_statement_move', options: ['expose' => true], methods: ['POST'])]
+    public function moveStatement(
         CurrentProcedureService $currentProcedureService,
+        CurrentUserService $currentUser,
+        ProcedureAccessEvaluator $procedureAccessEvaluator,
         ProcedureHandler $procedureHandler,
         Request $request,
         StatementHandler $statementHandler,
         StatementMover $statementMover,
-        string $statementId)
+        string $statementId): APIResponse
     {
         try {
             $targetProcedureId = $request->query->get('targetProcedureId'); // fix T13442:
@@ -211,9 +224,23 @@ class DemosPlanStatementAPIController extends APIController
             }
             $targetProcedure = $procedureHandler->getProcedureWithCertainty($targetProcedureId);
             $statementToMove = $statementHandler->getStatement($statementId);
-            if (null === $statementToMove) {
+            if (!$statementToMove instanceof Statement) {
                 throw new Exception('MoveStatement: Could not find Statement ID: '.$statementId);
-            } // In case of statement will be moved to his "origin" procedure,
+            }
+
+            // the procedure access check on kernel level only covers the procedure given in the route,
+            // hence the statement to move must belong to that procedure
+            if ($currentProcedureService->getProcedureIdWithCertainty() !== $statementToMove->getProcedureId()) {
+                throw new AccessDeniedException('ProcedureId of given Statement is not equal to given procedureId');
+            }
+
+            $ownsTargetProcedure = $procedureAccessEvaluator->isOwningProcedure($currentUser->getUser(), $targetProcedure);
+            if (!$ownsTargetProcedure
+                && !$this->permissions->hasPermission('feature_statement_move_to_foreign_procedure')) {
+                throw new AccessDeniedException('Current user may not move statements into the given target procedure');
+            }
+
+            // In case of statement will be moved to his "origin" procedure,
             // the statement will be not longer marked as moved statement.
             // Therefore there is no placeholder statement and no "former extern Id" to access.
             // To avoid get null value in case of statement is moved "back" to the origin procedure,
@@ -226,12 +253,7 @@ class DemosPlanStatementAPIController extends APIController
                 $storedExternId = $statementToMove->getExternId();
             } // actual move of statement:
             $movedStatement = $statementMover->moveStatementToProcedure($statementToMove, $targetProcedure, $deleteVersionHistory); // generate message + create response:
-            if ($movedStatement instanceof Statement) { // To check specific procedure with ownsProcedure(), it is necessary to set procedure of permissions,
-                // because ownsProcedure(), use procedure which is set in permissions object.
-                // Reset currentProcedure after check of specific procedure
-                $this->permissions->setProcedure($procedureHandler->getProcedure($targetProcedureId));
-                $ownsRemoteProcedure = $this->permissions->ownsProcedure();
-                $this->permissions->setProcedure($currentProcedureService->getProcedure());
+            if ($movedStatement instanceof Statement) {
                 $message = $movedToFirstProcedure ? 'confirm.statement.move.first' : 'confirm.statement.move';
                 $formerExternId = $movedStatement->getFormerExternId(); // In case of movedToFirstProcedure, there is no formerExternId, because statement seems to be never moved.
                 $formerExternId = $movedToFirstProcedure ? $storedExternId : $formerExternId;
@@ -240,7 +262,7 @@ class DemosPlanStatementAPIController extends APIController
                     'externId'        => $formerExternId,
                     'newExternId'     => $movedStatement->getExternId(),
                 ];
-                if ($ownsRemoteProcedure) {
+                if ($ownsTargetProcedure) {
                     $this->messageBag->addObject(
                         LinkMessageSerializable::createLinkMessage(
                             'confirm',
@@ -260,6 +282,7 @@ class DemosPlanStatementAPIController extends APIController
                     'data'    => [
                         'movedStatementId'       => $movedStatement->getId(),
                         'movedToProcedureId'     => $movedStatement->getProcedureId(),
+                        'movedToProcedureName'   => $movedStatement->getProcedure()->getName(),
                         'placeholderStatementId' => $movedStatement->isPlaceholder() ? $movedStatement->getPlaceholderStatement()->getId() : $movedStatement->getId(),
                     ],
                 ];
@@ -274,6 +297,8 @@ class DemosPlanStatementAPIController extends APIController
             }
 
             return $this->createResponse($response, 200);
+        } catch (AccessDeniedException $e) {
+            throw $e;
         } catch (Exception $e) {
             $this->messageBag->add('error', 'error.statement.move');
 
@@ -284,13 +309,10 @@ class DemosPlanStatementAPIController extends APIController
     // @improve T12984
     /**
      * @param string $statementId
-     *
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
-     * @return JsonResponse
      */
-    #[Route(path: '/api/1.0/statements/{procedureId}/{statementId}/edit', methods: ['POST'], name: 'dplan_api_statement_edit', options: ['expose' => true])]
-    public function editStatementAction(StatementService $statementService, ValidatorInterface $validator, $statementId)
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/statements/{procedureId}/{statementId}/edit', name: 'dplan_api_statement_edit', options: ['expose' => true], methods: ['POST'])]
+    public function editStatement(StatementService $statementService, ValidatorInterface $validator, $statementId): APIResponse
     {
         try {
             // quick and dirty validation that the frontend send the statementId as UUID
@@ -299,7 +321,7 @@ class DemosPlanStatementAPIController extends APIController
                 throw ViolationsException::fromConstraintViolationList($errors);
             }
 
-            if (!($this->requestData instanceof TopLevel)) {
+            if (!$this->requestData instanceof TopLevel) {
                 throw BadRequestException::normalizerFailed();
             }
 
@@ -383,11 +405,9 @@ class DemosPlanStatementAPIController extends APIController
     }
 
     // @improve T12984
-    /**
-     * @DplanPermissions("area_admin_assessmenttable")
-     */
-    #[Route(path: '/api/1.0/assessmentqueryhash/{filterSetHash}/statements/{procedureId}/', methods: ['GET'], name: 'dplan_assessmentqueryhash_get_procedure_statement_list', options: ['expose' => true])]
-    public function listAction(
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(path: '/api/1.0/assessmentqueryhash/{filterSetHash}/statements/{procedureId}', name: 'dplan_assessmentqueryhash_get_procedure_statement_list', options: ['expose' => true], methods: ['GET'])]
+    public function list(
         AssessmentHandler $assessmentHandler,
         HashedQueryService $filterSetService,
         JsonApiPaginationParser $paginationParser,
@@ -398,7 +418,7 @@ class DemosPlanStatementAPIController extends APIController
         StatementService $statementService,
         UserService $userService,
         string $filterSetHash,
-        string $procedureId
+        string $procedureId,
     ): APIResponse {
         try {
             // @improve T14024
@@ -406,7 +426,7 @@ class DemosPlanStatementAPIController extends APIController
             $filterSetHash = $hashNew->getHash();
 
             $pagination = $paginationParser->parseApiPaginationProfile(
-                $this->request->query->get('page', []),
+                $this->request->query->all('page'),
                 $this->request->query->get('sort', ''),
                 25
             );
@@ -455,7 +475,7 @@ class DemosPlanStatementAPIController extends APIController
             }
 
             $collection = new Collection($paginator, $statementResourceType->getTransformer(), $statementResourceType::getName());
-            $paginatorAdapter = $paginatorFactory->createPaginatorAdapter($paginator);
+            $paginatorAdapter = $paginatorFactory->createPaginatorAdapter($paginator, $request);
             $collection->setPaginator($paginatorAdapter);
             $collection->setMeta($meta);
 
@@ -470,12 +490,11 @@ class DemosPlanStatementAPIController extends APIController
      * Creates a new Statements cluster for current procedure.
      * HeadStatement and Statements to be used for the cluster are received in the requestBody.
      *
-     * @DplanPermissions("area_admin_assessmenttable","feature_statement_cluster")
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/statements/{procedureId}/statements/group', methods: ['POST'], name: 'dplan_api_create_group_statement', options: ['expose' => true])]
-    public function createGroupStatementAction(StatementHandler $statementHandler, string $procedureId): APIResponse
+    #[DplanPermissions(['area_admin_assessmenttable', 'feature_statement_cluster'])]
+    #[Route(path: '/api/1.0/statements/{procedureId}/statements/group', name: 'dplan_api_create_group_statement', options: ['expose' => true], methods: ['POST'])]
+    public function createGroupStatement(StatementHandler $statementHandler, string $procedureId): APIResponse
     {
         try {
             /** @var ResourceObject $resourceObject */
@@ -514,12 +533,11 @@ class DemosPlanStatementAPIController extends APIController
      * Updates an existing Statements cluster in current procedure.
      * Cluster and Statements to be used are received in the requestBody.
      *
-     * @DplanPermissions("area_admin_assessmenttable","feature_statement_cluster")
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/statements/{procedureId}/statements/group', methods: ['PATCH'], name: 'dplan_api_update_group_statement', options: ['expose' => true])]
-    public function updateGroupStatementAction(StatementHandler $statementHandler, string $procedureId): APIResponse
+    #[DplanPermissions(['area_admin_assessmenttable', 'feature_statement_cluster'])]
+    #[Route(path: '/api/1.0/statements/{procedureId}/statements/group', name: 'dplan_api_update_group_statement', options: ['expose' => true], methods: ['PATCH'])]
+    public function updateGroupStatement(StatementHandler $statementHandler, string $procedureId): APIResponse
     {
         try {
             /** @var ResourceObject $resourceObject */
@@ -563,14 +581,11 @@ class DemosPlanStatementAPIController extends APIController
      * <li>User sent claim and edit action together for one or more unclaimed statements
      * </ul>
      *
-     * @DplanPermissions("area_admin_assessmenttable","feature_statement_bulk_edit")
-     *
-     * @return JsonResponse
-     *
      * @throws MessageBagException
      */
-    #[Route(path: '/api/1.0/statements/{procedureId}/statements/bulk-edit', methods: ['POST'], name: 'dplan_assessment_table_assessment_table_statement_bulk_edit_api_action', options: ['expose' => true])]
-    public function statementBulkEditApiAction(StatementService $statementService, ValidatorInterface $validator, string $procedureId)
+    #[DplanPermissions(['area_admin_assessmenttable', 'feature_statement_bulk_edit'])]
+    #[Route(path: '/api/1.0/statements/{procedureId}/statements/bulk-edit', name: 'dplan_assessment_table_assessment_table_statement_bulk_edit_api_action', options: ['expose' => true], methods: ['POST'])]
+    public function statementBulkEditApi(StatementService $statementService, ValidatorInterface $validator, string $procedureId): APIResponse
     {
         try {
             if (!$this->requestData instanceof TopLevel) {
@@ -644,7 +659,7 @@ class DemosPlanStatementAPIController extends APIController
                         $this->messageBag->add('error', $violation->getMessage());
                     }
 
-                    return $this->handleApiError(new InvalidDataException());
+                    return $this->handleApiError(new InvalidDataException('Validation failed for statement bulk edit'));
                 } catch (Exception $e) {
                     $this->messageBag->addChoice(
                         'error',
@@ -661,7 +676,7 @@ class DemosPlanStatementAPIController extends APIController
                 }
             }
 
-            return $this->handleApiError(new InvalidDataException());
+            return $this->handleApiError(new InvalidDataException('Invalid data for statement bulk edit'));
         } catch (Exception $e) {
             $this->messageBag->add('error', 'bulk.edit.assign.failure');
 
@@ -690,7 +705,7 @@ class DemosPlanStatementAPIController extends APIController
         }
         // fill remaining parameters with old values
         $oldFilterSet = $filterSetService->findHashedQueryWithHash($filterSetHash);
-        if (null === $oldFilterSet) {
+        if (!$oldFilterSet instanceof HashedQuery) {
             $oldFilterSet = $assessmentHandler->handleFilterHash($request, $procedureId, $filterSetHash);
         }
         /** @var AssessmentTableQuery $oldAssessmentQuery */

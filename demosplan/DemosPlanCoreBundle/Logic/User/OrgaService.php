@@ -12,8 +12,10 @@ namespace demosplan\DemosPlanCoreBundle\Logic\User;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
+use DemosEurope\DemosplanAddon\Contracts\Services\OrgaServiceInterface;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
 use demosplan\DemosPlanCoreBundle\Entity\User\AnonymousUser;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
@@ -25,7 +27,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\EmailAddressInUseException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\MailService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\OrganisationReportEntryFactory;
@@ -35,28 +36,31 @@ use demosplan\DemosPlanCoreBundle\Repository\OrgaRepository;
 use demosplan\DemosPlanCoreBundle\Repository\OrgaTypeRepository;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\InvitablePublicAgencyResourceType;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\OrgaResourceType;
-use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use demosplan\DemosPlanCoreBundle\ValueObject\OrgaSignatureValueObject;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\DataProtectionOrganisation;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\ImprintOrganisation;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\DBAL\ConnectionException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\Query\QueryException;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
 use EDT\Querying\Contracts\FunctionInterface;
 use Exception;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-class OrgaService extends CoreService
+#[AsAlias(OrgaServiceInterface::class)]
+class OrgaService implements OrgaServiceInterface
 {
     /** @var MailService */
     protected $mailService;
@@ -105,7 +109,8 @@ class OrgaService extends CoreService
         private readonly SortMethodFactory $sortMethodFactory,
         TokenStorageInterface $tokenStorage,
         private readonly TranslatorInterface $translator,
-        private readonly UserService $userService
+        private readonly UserService $userService,
+        private readonly LoggerInterface $logger,
     ) {
         $this->addressService = $addressService;
         $this->contentService = $contentService;
@@ -158,7 +163,7 @@ class OrgaService extends CoreService
         string $userLastName,
         string $email,
         Customer $customer,
-        array $orgaTypeNames
+        array $orgaTypeNames,
     ): Orga {
         $masterUserRoles = $this->roleService->getUserRolesByCodes([Role::ORGANISATION_ADMINISTRATION]);
         $masterUserRole = $masterUserRoles[0];
@@ -337,7 +342,7 @@ class OrgaService extends CoreService
     {
         return $this->getOrganisations([
             $this->conditionFactory->propertyHasValue(1, $this->orgaResourceType->showname),
-            $this->conditionFactory->propertyHasValue(true, $this->orgaResourceType->showlist),
+            $this->conditionFactory->propertyHasValue(true, $this->orgaResourceType->statusInCustomers->showlist),
         ]);
     }
 
@@ -350,7 +355,7 @@ class OrgaService extends CoreService
      *
      * * `invitable_institution`: Institutionen
      * * `planningagency`: Planungsbüros
-     * * `procedure.agency`: Verfahrensträger
+     * * `municipality`: Kommune (project-overrides: Gemeinde, Bezirk, Verfahrensträger)
      *
      * @return array<string, int<0, max>>
      */
@@ -418,9 +423,9 @@ class OrgaService extends CoreService
      *
      * * `invitable_institution`: Institutionen
      * * `planningagency`: Planungsbüros
-     * * `procedure.agency`: Verfahrensträger
+     * * `municipality`: Kommune (project-overrides: Gemeinde, Bezirk, Verfahrensträger)
      *
-     * @return array{'procedure.agency': int<0, max>, 'planningagency': int<0, max>, 'invitable_institution': int<0, max>}
+     * @return array{'municipality': int<0, max>, 'planningagency': int<0, max>, 'invitable_institution': int<0, max>}
      */
     protected function getAcceptedOrgaCountByType(Customer $customerContext): array
     {
@@ -431,7 +436,7 @@ class OrgaService extends CoreService
         return [
             'invitable_institution' => $institutionCount,
             'planningagency'        => $planningAgencyCount,
-            'procedure.agency'      => $municipalityCount,
+            'municipality'          => $municipalityCount,
         ];
     }
 
@@ -492,7 +497,7 @@ class OrgaService extends CoreService
                 $notifications['emailNotificationEndingPhase'] = $settingEndingPhase[0];
             }
         }
-        $this->logger->debug('loadOrgaNotifications Loaded: '.DemosPlanTools::varExport($notifications, true));
+        $this->logger->debug('loadOrgaNotifications Loaded', ['notifications' => $notifications]);
         $orga->setNotifications($notifications);
     }
 
@@ -512,7 +517,7 @@ class OrgaService extends CoreService
         );
         if (is_array($settingSubmissionType) && 1 === count($settingSubmissionType)) {
             $orga->setSubmissionType($settingSubmissionType[0]->getContent());
-            $this->logger->debug('loadOrgaSubmissionType Loaded: '.DemosPlanTools::varExport($settingSubmissionType[0]->getContent(), true));
+            $this->logger->debug('loadOrgaSubmissionType Loaded: {submissionType}', ['submissionType' => $settingSubmissionType[0]->getContent()]);
         }
     }
 
@@ -584,8 +589,13 @@ class OrgaService extends CoreService
 
             // update ggf. Notifications
             $orga = $this->updateOrgaNotifications($orga, $data);
+            $orga = $this->updateOrgaSubmissionType($orga, $data);
 
-            return $this->updateOrgaSubmissionType($orga, $data);
+            if ($orga->isTwoFactorRequired()) {
+                $this->addTwoFactorRequiredReport($orga);
+            }
+
+            return $orga;
         } catch (Exception $e) {
             $this->logger->error('Fehler bem Anlegen der Orga: ', [$e]);
             throw $e;
@@ -689,22 +699,19 @@ class OrgaService extends CoreService
     }
 
     /**
-     * Add a report entry about orga update and second if value of showlist changed.
+     * Add a report entry about orga update, plus one each if showlist or the two-factor requirement changed.
      *
-     * @param array  $data
-     * @param string $showListBefore
+     * @param array $data
+     * @param bool  $showListBefore
      *
      * @throws ORMException
      * @throws OptimisticLockException
      * @throws ReflectionException
      */
-    public function addReport(string $orgaId, $data, $showListBefore)
+    public function addReport(string $orgaId, $data, $showListBefore, ?bool $twoFactorRequiredBefore = null)
     {
         $message = [];
-        $user = new AnonymousUser();
-        if ($this->tokenStorage instanceof TokenStorageInterface && $this->tokenStorage->getToken() instanceof TokenInterface) {
-            $user = $this->tokenStorage->getToken()->getUser();
-        }
+        $user = $this->getReportUser();
 
         if (!array_key_exists('showlist', $data)) {
             $data['showlist'] = false;
@@ -740,6 +747,67 @@ class OrgaService extends CoreService
 
             $this->reportService->persistAndFlushReportEntries($showlistEntry);
         }
+
+        if (array_key_exists(Orga::TWO_FACTOR_REQUIRED, $data)
+            && null !== $twoFactorRequiredBefore
+            && (bool) $data[Orga::TWO_FACTOR_REQUIRED] !== $twoFactorRequiredBefore) {
+            $twoFactorEntry = $this->organisationReportEntryFactory->createTwoFactorRequiredEntry(
+                $user,
+                $orgaId,
+                (string) ($data['name'] ?? ''),
+                (bool) $data[Orga::TWO_FACTOR_REQUIRED]
+            );
+
+            $this->reportService->persistAndFlushReportEntries($twoFactorEntry);
+        }
+    }
+
+    /**
+     * Writes the flag and documents the change. Returns false when the orga already had the value.
+     */
+    public function setTwoFactorRequired(Orga $orga, bool $twoFactorRequired): bool
+    {
+        if ($orga->isTwoFactorRequired() === $twoFactorRequired) {
+            return false;
+        }
+
+        $orga->setTwoFactorRequired($twoFactorRequired);
+        $this->orgaRepository->updateObject($orga);
+        $this->reportService->persistAndFlushReportEntries($this->createTwoFactorRequiredEntry($orga));
+
+        return true;
+    }
+
+    /**
+     * A failed report entry must not roll back the orga itself, hence only logged.
+     */
+    private function addTwoFactorRequiredReport(Orga $orga): void
+    {
+        try {
+            $this->reportService->persistAndFlushReportEntries($this->createTwoFactorRequiredEntry($orga));
+        } catch (Exception $e) {
+            $this->logger->warning('Add two-factor report in addOrga() failed: ', [$e]);
+        }
+    }
+
+    private function createTwoFactorRequiredEntry(Orga $orga): ReportEntry
+    {
+        return $this->organisationReportEntryFactory->createTwoFactorRequiredEntry(
+            $this->getReportUser(),
+            $orga->getId(),
+            $orga->getName() ?? '',
+            $orga->isTwoFactorRequired()
+        );
+    }
+
+    private function getReportUser(): UserInterface
+    {
+        $token = $this->tokenStorage->getToken();
+        if ($token instanceof TokenInterface && $token->getUser() instanceof UserInterface) {
+            return $token->getUser();
+        }
+
+        return new AnonymousUser();
     }
 
     /**
@@ -766,16 +834,16 @@ class OrgaService extends CoreService
     }
 
     /**
-     * Get List of Datainput Orgas.
+     * Get List of Datainput Orgas for a specific customer.
      *
      * @return array Orga[]
      *
      * @throws Exception
      */
-    public function getDataInputOrgaList()
+    public function getDataInputOrgaList(Customer $customer)
     {
         try {
-            return $this->orgaRepository->getDataInputOrgaList();
+            return $this->orgaRepository->getDataInputOrgaList($customer);
         } catch (Exception $e) {
             $this->logger->error('Fehler bei der Abfrage der InputOrgas: ', [$e]);
             throw $e;
@@ -834,7 +902,7 @@ class OrgaService extends CoreService
     }
 
     /**
-     * Get single orgaobject by filter.
+     * Gets a list of orgaInterfaces by filter.
      *
      * @param array $filter
      *

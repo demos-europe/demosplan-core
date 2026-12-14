@@ -10,6 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\Logic\Map;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\GisLayerInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Map\GisLayer;
 use demosplan\DemosPlanCoreBundle\Entity\Map\GisLayerCategory;
@@ -200,7 +201,7 @@ class MapHandler extends CoreHandler
         // in case of GisLayer is member of visibilityGroup, set incoming defaultVisibility
         // to all member of visibilityGroup
         if (array_key_exists('defaultVisibility', $gisLayerData) && $isMemberOfVisibilityGroup) {
-            $this->setVisibilityOfVisibilityGroup($visibilityGroupId, $gisLayerData['defaultVisibility']);
+            $this->setVisibilityOfVisibilityGroup($visibilityGroupId, $gisLayerData);
         }
 
         // in case of GisLayer is member of visibilityGroup, do not allow to unset userToggleVisibility
@@ -236,26 +237,27 @@ class MapHandler extends CoreHandler
      * while they are in a visibilityGroup. (change entire defaultVisibility).
      *
      * @param string $visibilityGroupId
-     * @param bool   $visibility
      *
      * @return bool
      *
      * @throws Exception
      */
-    public function setVisibilityOfVisibilityGroup($visibilityGroupId, $visibility)
+    public function setVisibilityOfVisibilityGroup($visibilityGroupId, $gisLayerData)
     {
+        $visibility = $gisLayerData['defaultVisibility'];
+        $procedureId = $gisLayerData['procedureId'];
         try {
-            $visibilityGroup = $this->getVisibilityGroup($visibilityGroupId);
+            $visibilityGroup = $this->getVisibilityGroup($visibilityGroupId, $procedureId);
             $doctrineConnection = $this->entityManager->getConnection();
             $doctrineConnection->beginTransaction();
 
             foreach ($visibilityGroup as $visibilityGroupMember) {
                 // is current default visibility of gisLayer different to incoming Visibility? -> update
-                if (!$visibility === $visibilityGroupMember->hasDefaultVisibility()) {
+                if ($visibility !== $visibilityGroupMember->hasDefaultVisibility()) {
                     $visibilityGroupMember->setDefaultVisibility($visibility);
-                    $updatedGisLayer = $this->entityManager
-                        ->getRepository(GisLayer::class)
-                        ->updateObject($visibilityGroupMember);
+                    /** @var MapRepository $gisLayerRepository */
+                    $gisLayerRepository = $this->entityManager->getRepository(GisLayer::class);
+                    $updatedGisLayer = $gisLayerRepository->updateObject($visibilityGroupMember);
 
                     if (false === $updatedGisLayer instanceof GisLayer) {
                         $doctrineConnection->rollBack();
@@ -344,9 +346,9 @@ class MapHandler extends CoreHandler
      *
      * @throws Exception
      */
-    public function getVisibilityGroup($visibilityGroupId)
+    public function getVisibilityGroup($visibilityGroupId, $procedureId)
     {
-        return $this->mapService->getVisibilityGroup($visibilityGroupId);
+        return $this->mapService->getVisibilityGroup($visibilityGroupId, $procedureId);
     }
 
     /**
@@ -375,6 +377,29 @@ class MapHandler extends CoreHandler
     public function updateGis($data)
     {
         return $this->mapService->updateGis($data);
+    }
+
+    /**
+     * Disable defaultVisibility for all global base layers except the given one.
+     * Uses a single DQL UPDATE to avoid cascading per-procedure copy updates.
+     */
+    public function disableDefaultVisibilityForOtherGlobalBaseLayers(string $exceptLayerId): void
+    {
+        $this->entityManager
+            ->createQueryBuilder()
+            ->update(GisLayer::class, 'g')
+            ->set('g.defaultVisibility', ':false')
+            ->where('g.procedureId = :procedureId')
+            ->andWhere('g.type = :type')
+            ->andWhere('g.id != :exceptId')
+            ->andWhere('g.defaultVisibility = :true')
+            ->setParameter('false', false)
+            ->setParameter('true', true)
+            ->setParameter('procedureId', '')
+            ->setParameter('type', GisLayerInterface::TYPE_BASE)
+            ->setParameter('exceptId', $exceptLayerId)
+            ->getQuery()
+            ->execute();
     }
 
     /**

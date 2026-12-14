@@ -12,10 +12,12 @@ namespace demosplan\DemosPlanCoreBundle\Logic;
 
 use DateTime;
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Services\MailServiceInterface;
 use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\Entity\EmailAddress;
 use demosplan\DemosPlanCoreBundle\Entity\MailAttachment;
 use demosplan\DemosPlanCoreBundle\Entity\MailSend;
+use demosplan\DemosPlanCoreBundle\Entity\MailTemplate;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\SendMailException;
 use demosplan\DemosPlanCoreBundle\Repository\MailRepository;
@@ -23,18 +25,21 @@ use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\Common\Collections\Criteria;
 use Doctrine\ORM\EntityNotFoundException;
+use Doctrine\Persistence\ManagerRegistry;
 use Exception;
+use League\Flysystem\FilesystemException;
+use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToCheckExistence;
+use League\Flysystem\UnableToRetrieveMetadata;
 use League\HTMLToMarkdown\HtmlConverter;
 use Psr\Log\LoggerInterface;
 use stdClass;
-use Symfony\Component\Filesystem\Exception\IOException;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-class MailService extends CoreService
+class MailService implements MailServiceInterface
 {
     /**
      * @var string
@@ -60,17 +65,18 @@ class MailService extends CoreService
     private $globalConfig;
 
     public function __construct(
+        private readonly FilesystemOperator $defaultStorage,
         GlobalConfigInterface $globalConfig,
-        LoggerInterface $logger,
+        private readonly LoggerInterface $logger,
         MailerInterface $mailer,
         private readonly MailRepository $mailRepository,
-        private readonly TranslatorInterface $translator
+        private readonly TranslatorInterface $translator,
+        private readonly ManagerRegistry $doctrine,
     ) {
         $this->emailIsLiveSystem = $globalConfig->isEmailIsLiveSystem();
         $this->emailSubjectPrefix = $globalConfig->getEmailSubjectPrefix();
         $this->emailSystem = $globalConfig->getEmailSystem();
         $this->globalConfig = $globalConfig;
-        $this->logger = $logger;
         $this->mailer = $mailer;
     }
 
@@ -105,7 +111,8 @@ class MailService extends CoreService
         $bcc,
         $scope,
         $vars = [],
-        $attachments = []
+        $attachments = [],
+        $replyTo = null,
     ): MailSend {
         if (!is_string($from) || '' === $from || (is_array($from) && 0 === count($from))) {
             $from = $this->emailSystem;
@@ -113,11 +120,12 @@ class MailService extends CoreService
 
         $emailTo = $this->checkEMailField($to);
         $emailFrom = $this->checkEMailField($from);
+        $emailReplyTo = $this->checkEMailField($replyTo);
         $emailCc = $this->checkEMailField($cc);
         $emailBcc = $this->checkEMailField($bcc);
 
         $emailTemplate = $this->mailRepository->getTemplate($template);
-        if (null === $emailTemplate) {
+        if (!$emailTemplate instanceof MailTemplate) {
             throw new InvalidArgumentException("No template entity found for the given template label: '$template'");
         }
         $emailTitle = $this->mailRepository->replacePlaceholder($emailTemplate->getTitle(), $vars);
@@ -130,30 +138,30 @@ class MailService extends CoreService
         $mail->setCc($emailCc);
         $mail->setBcc($emailBcc);
         $mail->setFrom($emailFrom);
+        $mail->setReplyTo($emailReplyTo);
         $mail->setScope($scope);
         $mail->setTitle($this->emailSubjectPrefix.$emailTitle);
 
         // persist all supplied attachments
         foreach ($attachments as $descriptor) {
-            if (is_string($descriptor) && !file_exists($descriptor)) {
-                $this->logger->warning("Could not attach $descriptor to email. Does not exist in filesystem.");
+            if (!isset($descriptor['content'], $descriptor['name'])) {
                 continue;
             }
+            $filename = DemosPlanPath::getSystemFilesPath(random_int(1000, 9999).'-'.$descriptor['name']);
 
-            if (isset($descriptor['content'], $descriptor['name'])) {
-                $filename = DemosPlanPath::getTemporaryPath(random_int(1000, 9999).'-'.$descriptor['name']);
-                file_put_contents($filename, $descriptor['content']);
-            } else {
-                continue;
+            try {
+                $this->defaultStorage->write($filename, $descriptor['content']);
+            } catch (FilesystemException $e) {
+                $this->logger->warning("Attachment $filename could not be created: ", [$e]);
             }
 
-            if (preg_match("/^\w:/", (string) $filename)) {
+            if (preg_match("/^\w:/", $filename)) {
                 $this->logger->warning("Ignoring attachment created on a Windows™ system: $filename");
-            } else {
-                $attachment = $this->mailRepository->createAttachment($filename);
-                $mail->getAttachments()->add($attachment);
-                $attachment->setMailSend($mail);
             }
+
+            $attachment = $this->mailRepository->createAttachment($filename);
+            $mail->getAttachments()->add($attachment);
+            $attachment->setMailSend($mail);
         }
 
         // Mark this email als ready to send.
@@ -191,9 +199,9 @@ class MailService extends CoreService
         $bcc,
         $scope,
         $vars = [],
-        $attachments = []
+        $attachments = [],
     ) {
-        $em = $this->getDoctrine()->getManager();
+        $em = $this->doctrine->getManager();
         $em->getConnection()->beginTransaction();
         try {
             foreach ($to as $receiver) {
@@ -245,10 +253,9 @@ class MailService extends CoreService
      */
     public function sendMailsFromQueue($limit = 200)
     {
-        $em = $this->getDoctrine()->getManager();
+        $em = $this->doctrine->getManager();
         $em->getConnection()->getConfiguration()->setSQLLogger(null);
         $emailsSent = 0;
-        $fs = new Filesystem();
         try {
             try {
                 $mailList = $this->getMailsToSend($limit);
@@ -283,9 +290,11 @@ class MailService extends CoreService
                         $from = $fromInitial[0];
                     }
                 }
-
-                // set real sender as reply to
-                $replyTo = $this->explodeEmailAddresses($mail->getFrom());
+                // prefer the dedicated reply-to; fall back to the sender address
+                $replyToRaw = $mail->getReplyTo();
+                $replyTo = (null !== $replyToRaw && '' !== $replyToRaw)
+                    ? $this->explodeEmailAddresses($replyToRaw)
+                    : $this->explodeEmailAddresses($mail->getFrom());
                 if (0 === count($replyTo)) {
                     $replyTo = $this->emailSystem;
                 }
@@ -315,10 +324,40 @@ class MailService extends CoreService
                 /** @var MailAttachment $attachment */
                 foreach ($mail->getAttachments() as $attachment) {
                     // attach file only if it really exists
-                    if ($fs->exists($attachment->getFilename())) {
-                        $message->attachFromPath($attachment->getFilename());
-                    } else {
-                        $this->logger->warning('Tried to add non existing attachment to Email', [$attachment->getFilename()]);
+                    try {
+                        if ($this->defaultStorage->fileExists($attachment->getFilename())) {
+                            $mimeType = $this->defaultStorage->mimeType($attachment->getFilename());
+                            $resource = $this->defaultStorage->readStream($attachment->getFilename());
+                            $fileName = basename($attachment->getFilename());
+                            $this->logger->info(
+                                'extracted name for attachment and its contentType is',
+                                ['fileName' => $fileName, 'mimeType' => $mimeType]
+                            );
+                            $mimeType = '' !== $mimeType ? $mimeType : null;
+                            $fileName = '' !== $fileName ? $fileName : null;
+                            $message->attach(
+                                $resource,
+                                $fileName,
+                                $mimeType
+                            );
+                        } else {
+                            $this->logger->warning('Tried to add non existing attachment to Email', [$attachment->getFilename()]);
+                        }
+                    } catch (UnableToCheckExistence $e) {
+                        $this->logger->warning(
+                            'Failed to check the existence of attachment to Email',
+                            ['attachment' => $attachment->getFilename(), 'ExceptionMessage' => $e->getMessage()]
+                        );
+                    } catch (UnableToRetrieveMetadata $e) {
+                        $this->logger->warning(
+                            'Failed to retrieve mimeType of attachment to Email',
+                            ['attachment' => $attachment->getFilename(), 'ExceptionMessage' => $e->getMessage()]
+                        );
+                    } catch (Exception $e) {
+                        $this->logger->warning(
+                            'Failed to append attachment to Email',
+                            ['attachment' => $attachment->getFilename(), 'ExceptionMessage' => $e->getMessage()]
+                        );
                     }
                 }
 
@@ -336,6 +375,9 @@ class MailService extends CoreService
                     $this->mailer->send($message);
                     $mail->setStatus('sent');
                     $mail->setSendDate(new DateTime());
+                    // Clear any previous error information on successful send
+                    $mail->setErrorCode('');
+                    $mail->setErrorMessage('');
                 } catch (TransportExceptionInterface $e) {
                     $this->logger->warning('Could not send Mail',
                         [
@@ -350,12 +392,16 @@ class MailService extends CoreService
                     );
                     // update number of send attempts
                     $mail->setSendAttempt($mail->getSendAttempt() + 1);
+                    $mail->setErrorCode($e->getCode());
+                    $mail->setErrorMessage($e->getMessage());
                     $em->persist($mail);
 
                     continue;
                 } catch (Exception $e) {
                     $this->logger->error('General exception on sending e-mail.', [$e]);
                     $mail->setSendAttempt($mail->getSendAttempt() + 1);
+                    $mail->setErrorCode($e->getCode());
+                    $mail->setErrorMessage($e->getMessage());
                     $em->persist($mail);
 
                     continue;
@@ -376,12 +422,15 @@ class MailService extends CoreService
 
                 /** @var MailAttachment $attachment */
                 foreach ($mail->getAttachments() as $attachment) {
-                    if ($attachment->getDeleteOnSent() && $fs->exists($attachment->getFilename())) {
-                        try {
-                            $fs->remove($attachment->getFilename());
-                        } catch (IOException $exception) {
-                            $this->logger->warning('failed to remove email attachment', [$exception]);
+                    try {
+                        if ($attachment->getDeleteOnSent()
+                            && 'sent' === $mail->getStatus()
+                            && $this->defaultStorage->fileExists($attachment->getFilename())
+                        ) {
+                            $this->defaultStorage->delete($attachment->getFilename());
                         }
+                    } catch (Exception $exception) {
+                        $this->logger->warning('failed to remove email attachment', [$exception]);
                     }
                 }
 
@@ -428,7 +477,7 @@ class MailService extends CoreService
             if (false !== filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $return[] = $email;
             } else {
-                $this->getLogger()->warning('Deleted invalid Email ', [$address]);
+                $this->logger->warning('Deleted invalid Email ', [$address]);
             }
         }
 

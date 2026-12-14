@@ -16,57 +16,67 @@
 <template>
   <dp-table-card
     :id="user.id"
-    class="o-accordion u-ph-0_5"
-    :open="isOpen">
+    class="o-accordion px-2"
+    :open="isOpen"
+  >
     <!-- Item header -->
     <template v-slot:header>
       <div class="flex items-start">
-        <div class="relative z-above-zero u-mt-0_75">
+        <div class="relative z-above-zero mt-3">
           <input
+            :aria-label="Translator.trans('user.select', { name: `${user.attributes.firstname} ${user.attributes.lastname}` })"
             type="checkbox"
             :checked="selected"
             name="elementsToAdminister[]"
             :value="user.id"
             data-cy="userItemSelect"
-            @change="$emit('item:selected', user.id)">
+            @change="$emit('item:selected', user.id)"
+          >
         </div>
         <div
+          class="cursor-pointer py-3 px-1 grow"
+          data-cy="organisationListTitle"
           @click="isOpen = false === isOpen"
-          class="cursor-pointer u-pv-0_75 u-ph-0_25 grow"
-          data-cy="organisationListTitle">
+        >
           <div
             data-cy="editItemToggle"
-            class="layout">
-            <div class="layout__item u-1-of-1 weight--bold u-mb-0_5 o-hellip--nowrap">
-              {{ initialUser.attributes.firstname }} {{ initialUser.attributes.lastname }}
+            class="flex flex-wrap"
+          >
+            <div class="w-full font-semibold mb-2 truncate">
+              {{ user.attributes.firstname }} {{ user.attributes.lastname }}
             </div>
             <div
-              class="u-1-of-2 layout__item"
-              v-if="hasRoles">
+              v-if="hasRoles"
+              class="w-1/2"
+            >
               <div
                 v-for="(role, idx) in userRoles"
-                :key="idx">
+                :key="idx"
+              >
                 {{ Translator.trans(role.attributes.name) }}<br>
               </div>
             </div><!--
          --><div
               v-else
-              class="u-4-of-12 layout__item">
+              class="w-1/3"
+            >
               {{ Translator.trans('unknown') }}<br>
             </div><!--
          --><div
               v-if="userOrga"
-              class="layout__item u-1-of-2">
+              class="w-1/2"
+            >
               {{ Translator.trans(userOrga.attributes.name) }}
               <br>
               <div
                 v-if="userDepartment !== null"
-                class="u-1-of-2 inline">
+                class="w-1/2 inline"
+              >
                 {{ Translator.trans(userDepartment.attributes.name) }}
               </div>
             </div>
             <!--  Registration status -->
-            <div class="layout__item u-pt-0_5">
+            <div class="w-full pt-2">
               <div v-if="user.attributes.profileCompleted">
                 {{ Translator.trans('user.registration.completed') }}
               </div>
@@ -83,14 +93,16 @@
           </div>
         </div>
         <button
-          @click="isOpen = false === isOpen"
           type="button"
           data-cy="userListItemToggle"
-          class="btn--blank o-link--default u-pv-0_75">
+          class="btn--blank o-link--default py-3"
+          @click="isOpen = false === isOpen"
+        >
           <dp-icon
             aria-hidden="true"
             :aria-label="ariaLabel"
-            :icon="icon" />
+            :icon="icon"
+          />
         </button>
       </div>
     </template>
@@ -98,37 +110,56 @@
     <!-- Item content / editable data -->
     <div
       data-cy="userForm"
-      data-dp-validate="userForm">
+      data-dp-validate="userForm"
+    >
       <dp-user-form-fields
         :user="user"
         :user-id="user.id"
-        @user-update="updateUser"
-        :ref="'user-form-fields-' + user.id" />
+        @user:update="updateUser"
+      />
+
+      <div
+        v-if="canResetTwoFactor"
+        class="mb-2"
+      >
+        <p class="lbl__hint mb-1">
+          {{ Translator.trans('2fa.reset.hint') }}
+        </p>
+        <dp-button
+          :busy="isResettingTwoFactor"
+          data-cy="resetTwoFactor"
+          :text="Translator.trans('2fa.reset')"
+          variant="outline"
+          @click="resetTwoFactor"
+        />
+      </div>
 
       <dp-button-row
         form-name="userForm"
         primary
         secondary
         @primary-action="dpValidateAction('userForm', save, false)"
-        @secondary-action="reset" />
+        @secondary-action="reset"
+      />
     </div>
   </dp-table-card>
 </template>
 
 <script>
-import { DpButtonRow, DpIcon, dpValidateMixin } from '@demos-europe/demosplan-ui'
+import { dpApi, DpButton, DpButtonRow, DpIcon, dpValidateMixin } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
-import DpTableCard from '@DpJs/components/user/DpTableCardList/DpTableCard'
-import DpUserFormFields from './DpUserFormFields'
+import DpTableCard from '@DpJs/components/user/DpTableCardList/DpTableCard.vue'
+import DpUserFormFields from './DpUserFormFields.vue'
 
 export default {
   name: 'DpUserListItem',
 
   components: {
+    DpButton,
     DpButtonRow,
     DpIcon,
     DpTableCard,
-    DpUserFormFields
+    DpUserFormFields,
   },
 
   mixins: [dpValidateMixin],
@@ -137,60 +168,64 @@ export default {
     filterValue: {
       required: false,
       type: String,
-      default: ''
+      default: '',
     },
 
     selected: {
       required: false,
       type: Boolean,
-      default: false
+      default: false,
     },
 
     // User from store
     user: {
       required: true,
-      type: Object
-    }
+      type: Object,
+    },
   },
+
+  emits: [
+    'item:selected',
+  ],
 
   data () {
     return {
       isOpen: false,
       editMode: false,
-      isLoading: true
+      isLoading: true,
+      isResettingTwoFactor: false,
     }
   },
 
   computed: {
-    ...mapState('user', {
-      initialUser (state) {
-        return state.initial[this.user.id]
-      }
-    }),
-    ...mapState('role', {
-      roles: 'items'
+    ...mapState('Role', {
+      roles: 'items',
     }),
 
     ariaLabel () {
       return Translator.trans(this.isOpen ? 'aria.collapse' : 'aria.expand')
     },
 
+    canResetTwoFactor () {
+      return hasPermission('feature_2fa') && this.user.attributes.twoFactorEnabled
+    },
+
     hasDepartment () {
-      return this.initialUser.hasRelationship('department')
+      return this.user.hasRelationship('department')
     },
 
     hasOrga () {
-      return this.initialUser.hasRelationship('orga') && typeof this.initialUser.relationships.orga !== 'undefined' && this.initialUser.relationships.orga !== null
+      return this.user.hasRelationship('orga') && typeof this.user.relationships.orga !== 'undefined' && this.user.relationships.orga !== null
     },
 
     hasRoles () {
-      return this.initialUser.hasRelationship('roles')
+      return this.user.hasRelationship('roles')
     },
 
     // Check if user name, roles, organisation or department match the entered search string
     isInFilter () {
       return (this.filterValue === '' ||
-        this.initialUser.attributes.fullName.toLowerCase().includes(this.filterValue.toLowerCase()) ||
+        this.user.attributes.fullName.toLowerCase().includes(this.filterValue.toLowerCase()) ||
         /*
          * For now, we don't want to filter by email, because email is not displayed in closed user item - this might confuse users
          * this.user.attributes.email.toLowerCase().includes(this.filterValue.toLowerCase()) ||
@@ -206,51 +241,42 @@ export default {
     },
 
     userDepartment () {
-      return this.hasDepartment ? this.initialUser.relationships.department.get() : null
+      return this.hasDepartment ? this.user.relationships.department.get() : null
     },
 
     userOrga () {
-      return this.hasOrga ? this.initialUser.relationships.orga.get() : null
+      return this.hasOrga ? this.user.relationships.orga.get() : null
     },
 
     userRoles () {
-      return this.hasRoles ? this.initialUser.relationships.roles.list() : null
+      return this.hasRoles ? this.user.relationships.roles.list() : null
     },
 
     userRolesNames () {
       let names = []
+
       if (this.hasRoles) {
         const roles = Object.values(this.userRoles)
+
         names = roles.map(role => role.attributes.name)
       }
+
       return names
-    }
+    },
   },
 
   methods: {
-    ...mapActions('user', {
+    ...mapActions('AdministratableUser', {
       saveUserAction: 'save',
-      restoreUser: 'restoreFromInitial'
+      restoreUser: 'restoreFromInitial',
     }),
 
-    ...mapMutations('user', ['setItem']),
+    ...mapMutations('AdministratableUser', ['setItem']),
 
     // Close item and reset roles multiselect
     reset () {
       this.restoreUser(this.user.id).then(() => {
-        const userFormFields = this.$refs[`user-form-fields-${this.user.id}`]
-        userFormFields.$data.localUser = JSON.parse(JSON.stringify(userFormFields.$props.user))
-        userFormFields.setInitialOrgaData()
         this.isOpen = !this.isOpen
-
-        const inputsWithErrors = this.$el.querySelector('[data-dp-validate="userForm"]').querySelectorAll('.is-invalid')
-        Array.from(inputsWithErrors).forEach(input => {
-          input.classList.remove('is-invalid')
-          const inputNodeName = input.nodeName
-          if (inputNodeName === 'INPUT' || inputNodeName === 'SELECT') {
-            input.setCustomValidity('')
-          }
-        })
       })
     },
 
@@ -261,11 +287,52 @@ export default {
     save () {
       this.isOpen = !this.isOpen
       this.saveUserAction(this.user.id)
+        .then(() => {
+          dplan.notify.notify('confirm', Translator.trans('confirm.saved'))
+        })
+    },
+
+    async resetTwoFactor () {
+      const userName = `${this.user.attributes.firstname} ${this.user.attributes.lastname}`
+
+      if (!await window.dpconfirm(Translator.trans('2fa.reset.confirm', { name: userName }))) {
+        return
+      }
+
+      this.isResettingTwoFactor = true
+
+      const payload = {
+        data: {
+          id: this.user.id,
+          type: 'AdministratableUser',
+          attributes: {
+            twoFactorEnabled: false,
+          },
+        },
+      }
+
+      try {
+        await dpApi.patch(
+          Routing.generate('api_resource_update', { resourceType: 'AdministratableUser', resourceId: this.user.id }),
+          {},
+          payload,
+        )
+        this.setItem({
+          ...this.user,
+          attributes: { ...this.user.attributes, twoFactorEnabled: false },
+        })
+        dplan.notify.notify('confirm', Translator.trans('2fa.reset.success'))
+      } catch (error) {
+        console.error(error)
+        dplan.notify.notify('error', Translator.trans('error.api.generic'))
+      } finally {
+        this.isResettingTwoFactor = false
+      }
     },
 
     updateUser (payload) {
       this.setItem({ ...payload })
-    }
-  }
+    },
+  },
 }
 </script>

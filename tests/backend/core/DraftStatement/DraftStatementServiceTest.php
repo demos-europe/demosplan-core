@@ -11,6 +11,7 @@
 namespace Tests\Core\DraftStatement;
 
 use DateTime;
+use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldValuesList;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadProcedureData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
@@ -22,9 +23,11 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementService;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\LocationReferenceSplit\LocationReferenceSplitService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementListUserFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\DraftStatementResult;
 use Exception;
+use Illuminate\Support\Collection as IlluminateCollection;
 use Tests\Base\FunctionalTestCase;
 
 class DraftStatementServiceTest extends FunctionalTestCase
@@ -49,7 +52,7 @@ class DraftStatementServiceTest extends FunctionalTestCase
         'user', 'uStreet',
     ];
     /**
-     * @var \demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService|object|null
+     * @var ElementsService|object|null
      */
     protected $elementsService;
 
@@ -67,12 +70,18 @@ class DraftStatementServiceTest extends FunctionalTestCase
      */
     private $otherUserName = 'ein ganz anderer';
 
+    private const DRAFT_STATEMENT_LIST_TO_TEST = [
+        ['ident' => 'id1', 'text' => 'statement 1'],
+        ['ident' => 'id2', 'text' => 'statement 2'],
+        ['ident' => 'id3', 'text' => 'statement 3'],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->sut = self::$container->get(DraftStatementService::class);
-        $this->elementsService = self::$container->get(ElementsService::class);
+        $this->sut = self::getContainer()->get(DraftStatementService::class);
+        $this->elementsService = self::getContainer()->get(ElementsService::class);
         $this->testDraftStatement = $this->fixtures->getReference('testDraftStatement');
     }
 
@@ -86,6 +95,35 @@ class DraftStatementServiceTest extends FunctionalTestCase
         $this->checkDraftStatementStructure($draftStatement);
         $this->checkId($draftStatement['ident']);
         static::assertEquals($this->testDraftStatement->getId(), $draftStatement['ident']);
+    }
+
+    public function testConvertToLegacyContainsCustomFieldsKey(): void
+    {
+        // Arrange
+        $draftStatement = $this->testDraftStatement;
+
+        // Act
+        $legacy = $this->sut->convertToLegacy($draftStatement);
+
+        // Assert
+        static::assertArrayHasKey('customFields', $legacy);
+        static::assertSame($draftStatement->getCustomFields(), $legacy['customFields']);
+    }
+
+    public function testAddContentForPdfProcessToleratesMissingCustomFieldsKey(): void
+    {
+        // Arrange
+        $legacy = $this->sut->convertToLegacy($this->testDraftStatement);
+        unset($legacy['customFields']);
+
+        // Act
+        $result = $this->sut->addContentToStatementsArrayForPdfProcess(
+            collect([$legacy]),
+            $this->testDraftStatement->getProcedureId()
+        )->all();
+
+        // Assert
+        static::assertArrayNotHasKey('resolvedCustomFields', $result[0]);
     }
 
     public function testCopyDraftStatementVersion()
@@ -1292,8 +1330,6 @@ class DraftStatementServiceTest extends FunctionalTestCase
     }
 
     /**
-     * @param $providerData
-     *
      * @throws \Doctrine\Common\DataFixtures\OutOfBoundsException
      * @throws Exception
      */
@@ -1327,7 +1363,7 @@ class DraftStatementServiceTest extends FunctionalTestCase
 
     /**
      * @param $providerData
-     * dataProvider getDetermineStatementCategoryData
+     *                      dataProvider getDetermineStatementCategoryData
      */
     public function testDetermineStatementCategory(/* array $providerData */)
     {
@@ -1366,7 +1402,7 @@ class DraftStatementServiceTest extends FunctionalTestCase
 
     /**
      * @param $providerData
-     * dataProvider getCreateDraftStatementData
+     *                      dataProvider getCreateDraftStatementData
      *
      * @throws \Doctrine\Common\DataFixtures\OutOfBoundsException
      * @throws Exception
@@ -1578,5 +1614,136 @@ class DraftStatementServiceTest extends FunctionalTestCase
             'oName'     => $this->fixtures->getReference('testOrgaInvitableInstitution')->getName(),
             'elementId' => $this->fixtures->getReference('testElement1')->getId(),
         ];
+    }
+
+    public function testParseItemsToExportWithNull()
+    {
+        $result = $this->sut->parseItemsToExport(null);
+        static::assertNull($result);
+    }
+
+    public function testParseItemsToExportWithEmptyArray()
+    {
+        $result = $this->sut->parseItemsToExport([]);
+        static::assertNull($result);
+    }
+
+    public function testParseItemsToExportWithString()
+    {
+        $result = $this->sut->parseItemsToExport('id1,id2,id3');
+        static::assertInstanceOf(IlluminateCollection::class, $result);
+        static::assertEquals(['id1', 'id2', 'id3'], $result->toArray());
+    }
+
+    public function testParseItemsToExportWithArray()
+    {
+        $inputArray = ['id1', 'id2', 'id3'];
+        $result = $this->sut->parseItemsToExport($inputArray);
+        static::assertInstanceOf(IlluminateCollection::class, $result);
+        static::assertEquals($inputArray, $result->toArray());
+    }
+
+    public function testFilterDraftStatementsBySelectedIdsWithNull()
+    {
+        $result = $this->sut->filterDraftStatementsBySelectedIds(self::DRAFT_STATEMENT_LIST_TO_TEST, null);
+        static::assertInstanceOf(IlluminateCollection::class, $result);
+        static::assertEquals(self::DRAFT_STATEMENT_LIST_TO_TEST, $result->toArray());
+    }
+
+    public function testFilterDraftStatementsBySelectedIds()
+    {
+        $selectedIds = collect(['id1', 'id3']);
+        $result = $this->sut->filterDraftStatementsBySelectedIds(self::DRAFT_STATEMENT_LIST_TO_TEST, $selectedIds);
+        static::assertInstanceOf(IlluminateCollection::class, $result);
+        static::assertCount(2, $result);
+
+        // Collection values() resets keys, similar to array_values
+        $resultValues = $result->values();
+        static::assertEquals('id1', $resultValues[0]['ident']);
+        static::assertEquals('id3', $resultValues[1]['ident']);
+    }
+
+    private function featureCollection(string $geometryType, array $coordinates): string
+    {
+        return json_encode([
+            'type'     => 'FeatureCollection',
+            'features' => [['type' => 'Feature', 'geometry' => ['type' => $geometryType, 'coordinates' => $coordinates], 'properties' => (object) []]],
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    public function testExtractGeoDataStoresOnlyPointWithoutPermission(): void
+    {
+        $this->loginTestUser();
+        $point = $this->featureCollection('Point', [1, 2]);
+
+        $statement = $this->sut->extractGeoData([
+            'r_location'                                            => 'point',
+            LocationReferenceSplitService::POINT_FIELD              => $point,
+            LocationReferenceSplitService::LOCATION_REFERENCE_FIELD => $this->featureCollection('Polygon', [[[0, 0], [4, 0], [4, 4], [0, 0]]]),
+        ], []);
+
+        static::assertSame($point, $statement['polygon']);
+    }
+
+    public function testExtractGeoDataJoinsPointAndLocationReferenceWithPermission(): void
+    {
+        $this->loginTestUser();
+        $this->enablePermissions(['feature_diplankarte_split_location_reference']);
+
+        $statement = $this->sut->extractGeoData([
+            'r_location'                                            => 'point',
+            LocationReferenceSplitService::POINT_FIELD              => $this->featureCollection('Point', [1, 2]),
+            LocationReferenceSplitService::LOCATION_REFERENCE_FIELD => $this->featureCollection('Polygon', [[[0, 0], [4, 0], [4, 4], [0, 0]]]),
+        ], []);
+
+        $features = json_decode($statement['polygon'], false, 512, JSON_THROW_ON_ERROR)->features;
+        static::assertSame(['point', 'locationReference'], array_map(static fn (object $feature): string => $feature->properties->locationType, $features));
+    }
+
+    public function testExtractGeoDataIgnoresBothGeometriesWhenLocationIsNotPoint(): void
+    {
+        $this->loginTestUser();
+        $this->enablePermissions(['feature_diplankarte_split_location_reference']);
+
+        $statement = $this->sut->extractGeoData([
+            'r_location'                                            => 'notLocated',
+            LocationReferenceSplitService::POINT_FIELD              => $this->featureCollection('Point', [1, 2]),
+            LocationReferenceSplitService::LOCATION_REFERENCE_FIELD => $this->featureCollection('Polygon', [[[0, 0], [4, 0], [4, 4], [0, 0]]]),
+        ], []);
+
+        static::assertSame('', $statement['polygon']);
+    }
+
+    public function testExtractCustomFieldsClearsValuesOfNegativeReport(): void
+    {
+        $this->loginTestUser();
+        $this->enablePermissions(['feature_statements_custom_fields']);
+
+        $statement = $this->sut->extractCustomFields(
+            ['r_isNegativeReport' => '1'],
+            [],
+            $this->testDraftStatement->getProcedureId()
+        );
+
+        static::assertInstanceOf(CustomFieldValuesList::class, $statement['custom_fields']);
+        static::assertTrue($statement['custom_fields']->isEmpty());
+    }
+
+    public function testExtractCustomFieldsDoesNotValidateSentValuesOfNegativeReport(): void
+    {
+        $this->loginTestUser();
+        $this->enablePermissions(['feature_statements_custom_fields']);
+
+        // An unknown field id would make the value validation throw
+        $statement = $this->sut->extractCustomFields(
+            [
+                'r_isNegativeReport' => '1',
+                'customFields'       => json_encode([['id' => 'unknown-field', 'value' => null]]),
+            ],
+            [],
+            $this->testDraftStatement->getProcedureId()
+        );
+
+        static::assertTrue($statement['custom_fields']->isEmpty());
     }
 }

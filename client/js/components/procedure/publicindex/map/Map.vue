@@ -8,128 +8,81 @@
 </license>
 
 <template>
-  <l-map
+  <div
+    v-if="hasPermission('feature_public_index_map')"
+    ref="mapEl"
     class="c-publicindex__map isolate"
-    ref="map"
-    :zoom="initialZoom"
-    :center="initialLocation"
-    :min-zoom="7"
-    :max-zoom="18"
-    :options="mapOptions"
-    :crs="mapCRS"
-    v-if="hasPermission('feature_public_index_map')">
-    <l-icon-default />
-
-    <l-wms-tile-layer
-      v-for="layer in wmsLayers"
-      :key="layer.name"
-      :base-url="layer.url"
-      :layers="layer.layers"
-      :visible="layer.visible"
-      :name="layer.name"
-      :format="layer.format"
-      :transparent="layer.transparent"
-      :crs="layer.crs"
-      :bound="layer.bounds"
-      :min-zoom="layer.minZoom"
-
-      layer-type="base" />
-
-    <template v-if="procedures.length">
-      <l-marker-cluster
-        ref="clusters"
-        :options="clusterOptions">
-        <l-marker
-          v-for="procedure in procedures"
-          :key="procedure.id"
-          :icon="customMarker(procedure)"
-          :lat-lng="coordinate(procedure.coordinate)"
-          :options="{ id: procedure.id }"
-          @click="activateMarker(procedure.id)">
-          <l-tooltip :options="{direction: 'top', offset: tooltipOffset}">
-            {{ tooltipContent(procedure) }}
-          </l-tooltip>
-        </l-marker>
-      </l-marker-cluster>
-    </template>
-  </l-map>
+    :aria-label="Translator.trans('map')"
+  />
 </template>
 
 <script>
-import { LIconDefault, LMap, LMarker, LTooltip, LWMSTileLayer } from 'vue2-leaflet'
+import './leafletGlobal'
+import 'leaflet.markercluster'
 import { mapActions, mapGetters, mapState } from 'vuex'
 import { getCssVariable } from '@demos-europe/demosplan-ui'
 import L from 'leaflet'
-import LMarkerCluster from 'vue2-leaflet-markercluster'
 import proj4 from 'proj4'
 
 export default {
   name: 'DpMap',
 
-  components: {
-    LMap,
-    LIconDefault,
-    LMarker,
-    LMarkerCluster,
-    LTooltip,
-    'l-wms-tile-layer': LWMSTileLayer
-  },
-
   props: {
     mapData: {
       type: Object,
-      required: true
+      required: true,
     },
 
     initialMapSettings: {
       type: Object,
       required: false,
-      default: () => ({})
+      default: () => ({}),
     },
 
     isPublicAgency: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
     },
 
     isPublicUser: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
     },
 
     projectionName: {
       type: String,
       required: false,
-      default: window.dplan.defaultProjectionLabel
+      default: window.dplan.defaultProjectionLabel,
     },
 
     projectionString: {
       type: String,
       required: false,
-      default: window.dplan.defaultProjectionString
+      default: window.dplan.defaultProjectionString,
     },
 
     projectVersion: {
       required: false,
       type: String,
-      default: ''
-    }
+      default: '',
+    },
   },
 
   data () {
     return {
       map: null,
-      markersLayer: null,
+      clusterGroup: null,
+      markers: new Map(),
       clusterOptions: {
         iconCreateFunction: function (cluster) {
           return L.divIcon({
             html: '<div><span>' + cluster.getChildCount() + '</span></div>',
             className: 'c-publicindex__marker-cluster',
-            iconSize: new L.Point(40, 40)
+            iconSize: new L.Point(40, 40),
           })
-        }
+        },
       },
       /*
        * Get color to fill the markers from css custom property, fallback to platform style.
@@ -139,19 +92,19 @@ export default {
        */
       markersColor: getCssVariable('--dp-token-color-brand-highlight') ? getCssVariable('--dp-token-color-brand-highlight').replace(' ', '').replace('#', '') : 'a4004c',
 
-      mapCRS: L.CRS[window.dplan.defaultProjectionLabel.replace(':', '')]
+      mapCRS: L.CRS[window.dplan.defaultProjectionLabel.replace(':', '')],
     }
   },
 
   computed: {
-    ...mapGetters('procedure', [
+    ...mapGetters('Procedure', [
       'currentProcedureId',
       'currentView',
-      'shouldMapZoomBeSet'
+      'shouldMapZoomBeSet',
     ]),
 
-    ...mapState('procedure', {
-      proceduresFromStore: 'procedures'
+    ...mapState('Procedure', {
+      proceduresFromStore: 'procedures',
     }),
 
     bbox () {
@@ -171,6 +124,7 @@ export default {
 
     initialLocation () {
       const settings = this.initialMapSettings
+
       return new L.LatLng(settings.initialLat, settings.initialLon)
     },
 
@@ -182,12 +136,23 @@ export default {
       return {
         maxBounds: this.bbox,
         attributionControl: false,
-        zoomControl: false
+        zoomControl: false,
+        minZoom: 7,
+        maxZoom: 18,
+        crs: this.mapCRS,
       }
     },
 
     procedures () {
       return this.proceduresFromStore.filter(procedure => procedure.coordinate !== '')
+    },
+
+    /*
+     * Watching `procedures` directly would watch an array, which the app-wide `WATCH_ARRAY` @vue/compat flag silently
+     * forces into a deep watch - firing the handler many times per change instead of once. Watch this primitive instead.
+     */
+    procedureIds () {
+      return this.procedures.map(procedure => procedure.id).join(',')
     },
 
     tooltipOffset () {
@@ -207,31 +172,46 @@ export default {
         // MaxZoom: 14,
         minZoom: settings.minZoom,
         bounds: this.bbox,
-        transparent: true
+        transparent: true,
       }]
-    }
+    },
   },
 
   watch: {
-    currentView (newVal) {
-      if (newVal === 'DpDetailView') {
-        this.zoomToMarker(this.currentProcedureId)
-      }
-      if (newVal === 'DpList') {
-        this.setZoom()
-      }
+    procedureIds: {
+      handler () {
+        this.syncMarkers()
+      },
+      deep: false,
     },
 
-    shouldMapZoomBeSet (newVal) {
-      if (newVal === true) {
-        this.$nextTick(() => this.setZoom())
-      }
-    }
+    currentView: {
+      handler (newVal) {
+        if (newVal === 'DpDetailView') {
+          this.zoomToMarker(this.currentProcedureId)
+        }
+
+        if (newVal === 'DpList') {
+          this.setZoom()
+        }
+      },
+      deep: false, // Set default for migrating purpose. To know this occurrence is checked
+
+    },
+
+    shouldMapZoomBeSet: {
+      handler (newVal) {
+        if (newVal) {
+          this.$nextTick(() => this.setZoom())
+        }
+      },
+      deep: false, // Set default for migrating purpose. To know this occurrence is checked
+    },
   },
 
   methods: {
-    ...mapActions('procedure', [
-      'showDetailView'
+    ...mapActions('Procedure', [
+      'showDetailView',
     ]),
 
     activateMarker (id) {
@@ -253,24 +233,25 @@ export default {
       const attributionHtml = dataProtectionLink + imprintLink + termsLink + attribution
 
       L.control.attribution({
-        prefix: `<div class="c-publicindex__footer">${attributionHtml}</div>`
-      }).addTo(this.$refs.map.mapObject)
+        prefix: `<div class="c-publicindex__footer">${attributionHtml}</div>`,
+      }).addTo(this.map)
     },
 
     addZoomControl () {
-      this.$refs.map.mapObject.addControl(L.control.zoom({ position: 'topright' }))
+      this.map.addControl(L.control.zoom({ position: 'topright' }))
     },
 
     coordinate (coordinate) {
       const latLng = coordinate.split(',')
+
       return this.proj(latLng)
     },
 
     customMarker (procedure) {
       const accessType = this.determineAccessType(procedure)
 
-      return accessType === 'write'
-        ? L.icon({
+      return accessType === 'write' ?
+        L.icon({
           iconUrl: `data:image/svg+xml,%3Csvg
             xmlns='http://www.w3.org/2000/svg'
             width='30'
@@ -280,9 +261,9 @@ export default {
             d='M15.2915 6.66699c-4.764 0-8.625 3.11719-8.625 6.96431 0 1.6607.721 3.1808 1.92041 4.3761-.42114 1.6875-1.82944 3.1908-1.84628 3.2076-.07413.077-.09434.1908-.05054.2913.0438.1004.13813.1607.24595.1607 2.23374 0 3.90816-1.0647 4.73696-1.721 1.1018.4118 2.3248.6496 3.6185.6496 4.764 0 8.625-3.1172 8.625-6.9643 0-3.84712-3.861-6.96431-8.625-6.96431Z'
             fill='%23fff'
             /%3E%3C/svg%3E`,
-          iconSize: [30, 40]
-        })
-        : L.icon({
+          iconSize: [30, 40],
+        }) :
+        L.icon({
           iconUrl: `data:image/svg+xml,%3Csvg
             xmlns='http://www.w3.org/2000/svg'
             width='30'
@@ -290,7 +271,7 @@ export default {
             d='M13.4584 39.193C2.10703 22.7368 0 21.0479 0 15 0 6.7157 6.7157 0 15 0s15 6.7157 15 15c0 6.0479-2.107 7.7368-13.4584 24.193-.745 1.0761-2.3383 1.076-3.0832 0Z'
             fill='%23${this.markersColor}'
             /%3E%3C/svg%3E`,
-          iconSize: [30, 40]
+          iconSize: [30, 40],
         })
     },
 
@@ -324,6 +305,7 @@ export default {
     proj (coords) {
       // Shouldn't be needed but otherwise proj4 cries about infinitive numbers
       coords = [Math.round(coords[0]), Math.round(coords[1])]
+
       return proj4(this.projectionName, 'WGS84', coords).reverse()
     },
 
@@ -333,50 +315,80 @@ export default {
 
     setZoom () {
       if (this.procedures.length) {
-        /*
-         *  IE 11 does not executes mounted() on mounting of child components,
-         *  so the script runs in an error when this.$refs.clusters is undefined in IE 11.
-         *  For the workaround see https://github.com/vuejs/vue/issues/2918#issuecomment-408669914
-         */
         setTimeout(() => {
-          const map = this.$refs.map.mapObject
-          const clusters = this.$refs.clusters
+          if (this.clusterGroup && this.clusterGroup.getLayers().length) {
+            const bounds = this.clusterGroup.getBounds().pad(0.1)
 
-          const clusterBounds = clusters.mapObject.getBounds().pad(0.1)
-          const bounds = []
+            this.map.fitBounds(bounds)
 
-          if (clusters.$children.length) {
-            for (const b in clusterBounds) {
-              bounds.push(clusterBounds[b])
-            }
-            map.fitBounds(bounds)
-
-            if (map.getZoom() > 16) {
-              map.setZoom(12)
+            if (this.map.getZoom() > 16) {
+              this.map.setZoom(12)
             }
           }
         }, 0)
       }
     },
 
+    syncMarkers () {
+      if (!this.clusterGroup) {
+        return
+      }
+
+      this.clusterGroup.clearLayers()
+      this.markers.clear()
+
+      this.procedures.forEach(procedure => {
+        const marker = L.marker(this.coordinate(procedure.coordinate), { icon: this.customMarker(procedure) })
+
+        marker.bindTooltip(this.tooltipContent(procedure), { direction: 'top', offset: this.tooltipOffset })
+        marker.on('click', () => this.activateMarker(procedure.id))
+
+        this.markers.set(procedure.id, marker)
+        this.clusterGroup.addLayer(marker)
+      })
+    },
+
     tooltipContent (procedure) {
       const accessType = this.determineAccessType(procedure)
+
       return Translator.trans(accessType === 'write' ? 'phase.writable' : 'phase.readable')
     },
 
     zoomToMarker (id) {
-      const markers = this.$refs.clusters.$children
-      const latLng = markers.find(el => el.options.id === id)?.latLng
+      const latLng = this.markers.get(id)?.getLatLng()
 
       if (latLng) {
-        this.$refs.map.mapObject.fitBounds([latLng, latLng])
+        this.map.fitBounds([latLng, latLng])
       }
-    }
+    },
   },
 
   mounted () {
+    if (!this.$refs.mapEl) {
+      return
+    }
+
+    this.map = L.map(this.$refs.mapEl, this.mapOptions).setView(this.initialLocation, this.initialZoom)
+
+    this.wmsLayers.forEach(({ url, layers, format, transparent, crs, minZoom }) => {
+      L.tileLayer.wms(url, {
+        layers,
+        format,
+        transparent,
+        crs,
+        minZoom,
+      }).addTo(this.map)
+    })
+
+    this.clusterGroup = L.markerClusterGroup(this.clusterOptions).addTo(this.map)
+    this.syncMarkers()
+
     this.addZoomControl()
     this.addFooter()
-  }
+  },
+
+  beforeUnmount () {
+    this.map?.remove()
+  },
 }
 </script>

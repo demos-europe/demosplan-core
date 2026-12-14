@@ -26,8 +26,8 @@
     },
     {
         "license": "MIT",
-        "package": "composer/package-versions-deprecated",
-        "website": "https://github.com/composer/package-versions-deprecated"
+        "package": "composer/composer",
+        "website": "https://github.com/composer/composer"
     },
     {
         "license": "MIT",
@@ -43,6 +43,16 @@
         "license": "MIT",
         "package": "doctrine/common",
         "website": "https://github.com/doctrine/common"
+    },
+    {
+        "license": "MIT",
+        "package": "doctrine/data-fixtures",
+        "website": "https://github.com/doctrine/data-fixtures"
+    },
+    {
+        "license": "MIT",
+        "package": "doctrine/dbal",
+        "website": "https://github.com/doctrine/dbal"
     },
     {
         "license": "MIT",
@@ -76,6 +86,11 @@
     },
     {
         "license": "MIT",
+        "package": "dragonmantank/cron-expression",
+        "website": "https://github.com/dragonmantank/cron-expression"
+    },
+    {
+        "license": "MIT",
         "package": "efrane/console-additions",
         "website": "https://github.com/eFrane/ConsoleAdditions"
     },
@@ -88,6 +103,11 @@
         "license": "MIT",
         "package": "egulias/email-validator",
         "website": "https://github.com/egulias/EmailValidator"
+    },
+    {
+        "license": "MIT",
+        "package": "endroid/qr-code-bundle",
+        "website": "https://github.com/endroid/qr-code-bundle"
     },
     {
         "license": "MIT",
@@ -108,11 +128,6 @@
         "license": "MIT",
         "package": "erusev/parsedown",
         "website": "https://github.com/erusev/parsedown"
-    },
-    {
-        "license": "MIT",
-        "package": "escapestudios/symfony2-coding-standard",
-        "website": "https://github.com/djoos/Symfony-coding-standard"
     },
     {
         "license": "MIT",
@@ -146,33 +161,18 @@
     },
     {
         "license": "MIT",
-        "package": "goetas-webservices/xsd2php",
-        "website": "https://github.com/goetas-webservices/xsd2php"
-    },
-    {
-        "license": "MIT",
-        "package": "goetas-webservices/xsd2php-runtime",
-        "website": "https://github.com/goetas-webservices/xsd2php-runtime"
-    },
-    {
-        "license": "MIT",
         "package": "guzzlehttp/guzzle",
         "website": "https://github.com/guzzle/guzzle"
     },
     {
         "license": "MIT",
-        "package": "hslavich/oneloginsaml-bundle",
-        "website": "https://github.com/hslavich/OneloginSamlBundle"
+        "package": "illuminate/collections",
+        "website": "https://github.com/illuminate/collections"
     },
     {
         "license": "MIT",
         "package": "intervention/image",
         "website": "https://github.com/Intervention/image"
-    },
-    {
-        "license": "MIT",
-        "package": "intriro/csv-bundle",
-        "website": "https://github.com/intriro/csv-bundle"
     },
     {
         "license": "BSD-3-Clause",
@@ -191,6 +191,11 @@
     },
     {
         "license": "MIT",
+        "package": "khanamiryan/qrcode-detector-decoder",
+        "website": "https://github.com/khanamiryan/php-qrcode-detector-decoder"
+    },
+    {
+        "license": "MIT",
         "package": "knplabs/knp-menu-bundle",
         "website": "https://github.com/KnpLabs/KnpMenuBundle"
     },
@@ -198,6 +203,26 @@
         "license": "MIT",
         "package": "knpuniversity/oauth2-client-bundle",
         "website": "https://github.com/knpuniversity/oauth2-client-bundle"
+    },
+    {
+        "license": "MIT",
+        "package": "league/csv",
+        "website": "https://github.com/thephpleague/csv"
+    },
+    {
+        "license": "MIT",
+        "package": "league/flysystem-aws-s3-v3",
+        "website": "https://github.com/thephpleague/flysystem-aws-s3-v3"
+    },
+    {
+        "license": "MIT",
+        "package": "league/flysystem-bundle",
+        "website": "https://github.com/thephpleague/flysystem-bundle"
+    },
+    {
+        "license": "MIT",
+        "package": "league/flysystem-memory",
+        "website": "https://github.com/thephpleague/flysystem-memory"
     },
     {
         "license": "MIT",
@@ -236,8 +261,8 @@
     },
     {
         "license": "MIT",
-        "package": "myclabs/php-enum",
-        "website": "https://github.com/myclabs/php-enum"
+        "package": "nelmio/cors-bundle",
+        "website": "https://github.com/nelmio/NelmioCorsBundle"
     },
     {
         "license": "MIT",
@@ -247,17 +272,22 @@
     {
         "license": "MIT",
         "package": "nesbot/carbon",
-        "website": "https://github.com/briannesbitt/Carbon"
+        "website": "https://github.com/CarbonPHP/carbon"
+    },
+    {
+        "license": "Apache-2.0",
+        "package": "open-telemetry/exporter-otlp",
+        "website": "https://github.com/opentelemetry-php/exporter-otlp"
+    },
+    {
+        "license": "Apache-2.0",
+        "package": "open-telemetry/sdk",
+        "website": "https://github.com/opentelemetry-php/sdk"
     },
     {
         "license": "Apache-2.0",
         "package": "openlss/lib-array2xml",
         "website": "https://github.com/nullivex/lib-array2xml"
-    },
-    {
-        "license": "(Apache-2.0 or GPL-2.0)",
-        "package": "patchwork/utf8",
-        "website": "https://github.com/tchwork/utf8"
     },
     {
         "license": "MIT",
@@ -275,19 +305,14 @@
         "website": "https://github.com/phpDocumentor/ReflectionDocBlock"
     },
     {
-        "license": "LGPL-3.0",
+        "license": "MIT",
+        "package": "phpoffice/phpspreadsheet",
+        "website": "https://github.com/PHPOffice/PhpSpreadsheet"
+    },
+    {
+        "license": "LGPL-3.0-only",
         "package": "phpoffice/phpword",
         "website": "https://github.com/PHPOffice/PHPWord"
-    },
-    {
-        "license": "MIT",
-        "package": "phpspec/prophecy",
-        "website": "https://github.com/phpspec/prophecy"
-    },
-    {
-        "license": "MIT",
-        "package": "phpspec/prophecy-phpunit",
-        "website": "https://github.com/phpspec/prophecy-phpunit"
     },
     {
         "license": "MIT",
@@ -303,6 +328,11 @@
         "license": "BSD-3-Clause",
         "package": "phpunit/phpunit",
         "website": "https://github.com/sebastianbergmann/phpunit"
+    },
+    {
+        "license": "MIT",
+        "package": "predis/predis",
+        "website": "https://github.com/predis/predis"
     },
     {
         "license": "LGPL-2.1",
@@ -331,18 +361,28 @@
     },
     {
         "license": "MIT",
-        "package": "sensio/framework-extra-bundle",
-        "website": "https://github.com/sensiolabs/SensioFrameworkExtraBundle"
+        "package": "ruflin/elastica",
+        "website": "https://github.com/ruflin/Elastica"
+    },
+    {
+        "license": "MIT",
+        "package": "scheb/2fa-bundle",
+        "website": "https://github.com/scheb/2fa-bundle"
+    },
+    {
+        "license": "MIT",
+        "package": "scheb/2fa-email",
+        "website": "https://github.com/scheb/2fa-email"
+    },
+    {
+        "license": "MIT",
+        "package": "scheb/2fa-totp",
+        "website": "https://github.com/scheb/2fa-totp"
     },
     {
         "license": "MIT",
         "package": "sentry/sentry-symfony",
         "website": "https://github.com/getsentry/sentry-symfony"
-    },
-    {
-        "license": "BSD-3-Clause",
-        "package": "squizlabs/php_codesniffer",
-        "website": "https://github.com/PHPCSStandards/PHP_CodeSniffer"
     },
     {
         "license": "MIT",
@@ -383,6 +423,11 @@
         "license": "MIT",
         "package": "symfony/dependency-injection",
         "website": "https://github.com/symfony/dependency-injection"
+    },
+    {
+        "license": "MIT",
+        "package": "symfony/doctrine-messenger",
+        "website": "https://github.com/symfony/doctrine-messenger"
     },
     {
         "license": "MIT",
@@ -436,13 +481,13 @@
     },
     {
         "license": "MIT",
-        "package": "symfony/inflector",
-        "website": "https://github.com/symfony/inflector"
+        "package": "symfony/intl",
+        "website": "https://github.com/symfony/intl"
     },
     {
         "license": "MIT",
-        "package": "symfony/intl",
-        "website": "https://github.com/symfony/intl"
+        "package": "symfony/lock",
+        "website": "https://github.com/symfony/lock"
     },
     {
         "license": "MIT",
@@ -453,6 +498,11 @@
         "license": "MIT",
         "package": "symfony/maker-bundle",
         "website": "https://github.com/symfony/maker-bundle"
+    },
+    {
+        "license": "MIT",
+        "package": "symfony/messenger",
+        "website": "https://github.com/symfony/messenger"
     },
     {
         "license": "MIT",
@@ -491,11 +541,6 @@
     },
     {
         "license": "MIT",
-        "package": "symfony/polyfill-php80",
-        "website": "https://github.com/symfony/polyfill-php80"
-    },
-    {
-        "license": "MIT",
         "package": "symfony/process",
         "website": "https://github.com/symfony/process"
     },
@@ -521,6 +566,16 @@
     },
     {
         "license": "MIT",
+        "package": "symfony/runtime",
+        "website": "https://github.com/symfony/runtime"
+    },
+    {
+        "license": "MIT",
+        "package": "symfony/scheduler",
+        "website": "https://github.com/symfony/scheduler"
+    },
+    {
+        "license": "MIT",
         "package": "symfony/security-bundle",
         "website": "https://github.com/symfony/security-bundle"
     },
@@ -543,11 +598,6 @@
         "license": "MIT",
         "package": "symfony/string",
         "website": "https://github.com/symfony/string"
-    },
-    {
-        "license": "MIT",
-        "package": "symfony/templating",
-        "website": "https://github.com/symfony/templating"
     },
     {
         "license": "MIT",
@@ -591,8 +641,8 @@
     },
     {
         "license": "MIT",
-        "package": "tightenco/collect",
-        "website": "https://github.com/tighten/collect"
+        "package": "thenetworg/oauth2-azure",
+        "website": "https://github.com/TheNetworg/oauth2-azure"
     },
     {
         "license": "MIT",
@@ -623,21 +673,6 @@
         "license": "MIT",
         "package": "willdurand/js-translation-bundle",
         "website": "https://github.com/willdurand/BazingaJsTranslationBundle"
-    },
-    {
-        "license": "MIT",
-        "package": "wrep/daemonizable-command",
-        "website": "https://github.com/mac-cain13/daemonizable-command"
-    },
-    {
-        "license": "MIT",
-        "package": "wsdltophp/packagegenerator",
-        "website": "https://github.com/WsdlToPhp/PackageGenerator"
-    },
-    {
-        "license": "MIT",
-        "package": "yectep/phpspreadsheet-bundle",
-        "website": "https://github.com/eightyknots/phpspreadsheet-bundle"
     },
     {
         "license": "MIT",

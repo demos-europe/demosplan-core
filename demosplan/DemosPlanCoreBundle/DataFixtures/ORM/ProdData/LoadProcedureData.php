@@ -44,7 +44,7 @@ class LoadProcedureData extends ProdFixture implements DependentFixtureInterface
         GlobalConfigInterface $globalConfig,
         PermissionsInterface $permissions,
         ProcedureHandler $procedureHandler,
-        TranslatorInterface $translator
+        TranslatorInterface $translator,
     ) {
         parent::__construct($entityManager);
         $this->translator = $translator;
@@ -55,16 +55,16 @@ class LoadProcedureData extends ProdFixture implements DependentFixtureInterface
 
     public function load(ObjectManager $manager): void
     {
-        $masterProcedurePhase = 'configuration';
         $anonymousUser = new AnonymousUser();
         $this->permissions->initPermissions($anonymousUser);
 
-        $procedureMaster = new Procedure();
+        $procedureMaster = new Procedure(
+            $this->getReference(LoadProcedurePhaseDefinitionData::INTERNAL_CONFIGURATION_PHASE_DEFINITION),
+            $this->getReference(LoadProcedurePhaseDefinitionData::EXTERNAL_CONFIGURATION_PHASE_DEFINITION),
+        );
         $procedureMaster->setName('Master');
         $procedureMaster->setOrga($this->getReference('orga_demos'));
-        $procedureMaster->setOrgaName('DEMOS E-Partizipation GmbH');
-        $procedureMaster->setPhase($masterProcedurePhase);
-        $procedureMaster->setPublicParticipationPhase($masterProcedurePhase);
+        $procedureMaster->setOrgaName('DEMOS plan GmbH');
         $procedureMaster->setMaster(true);
         $procedureMaster->setMasterTemplate(true);
         $procedureMaster->setAgencyMainEmailAddress('ihre@emailadresse.de');
@@ -149,9 +149,10 @@ class LoadProcedureData extends ProdFixture implements DependentFixtureInterface
         $manager->flush();
     }
 
-    public function getDependencies()
+    public function getDependencies(): array
     {
         return [
+            LoadProcedurePhaseDefinitionData::class,
             LoadUserData::class,
         ];
     }

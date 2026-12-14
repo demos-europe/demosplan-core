@@ -13,8 +13,10 @@ declare(strict_types=1);
 namespace Tests\Base;
 
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\EventListener\SetHttpTestPermissionsListener;
 use Lexik\Bundle\JWTAuthenticationBundle\Security\Authentication\Token\JWTUserToken;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -41,10 +43,10 @@ abstract class AbstractApiTest extends FunctionalTestCase
     protected function setUp(): void
     {
         parent::setUp();
-
+        static::ensureKernelShutdown();
+        // the createClient() method cannot be used when kernel is booted
+        $this->client = static::createClient();
         $serverParameters = $this->getServerParameters();
-
-        $this->client = $this->getContainer()->get('test.client');
         $this->client->setServerParameters($serverParameters);
 
         $this->router = $this->getContainer()->get(RouterInterface::class);
@@ -54,6 +56,22 @@ abstract class AbstractApiTest extends FunctionalTestCase
     /**
      * @return string the JWT token to authenticate in API requests as the given user
      */
+    /**
+     * Creates a persisted user that is able to authenticate and is not redirected to the welcome page.
+     *
+     * @param array<string, mixed> $attributes overrides for the factory defaults
+     */
+    protected function createApiUser(array $attributes = []): User
+    {
+        return UserFactory::new(array_merge([
+            'login' => 'api-test-user-'.uniqid('', true).'@example.com',
+        ], $attributes))
+            ->afterInstantiate(static function (User $user): void {
+                $user->setProfileCompleted(true);
+            })
+            ->create();
+    }
+
     protected function initializeUser(User $user): string
     {
         $token = $this->tokenManager->create($user);
@@ -89,6 +107,15 @@ abstract class AbstractApiTest extends FunctionalTestCase
         }
 
         return $headers;
+    }
+
+    /**
+     * Override method to enable permissions via HTTP server param that
+     * evaluated in {@see SetHttpTestPermissionsListener}.
+     */
+    protected function enablePermissions(array $permissionsToEnable): void
+    {
+        $this->client->setServerParameter(SetHttpTestPermissionsListener::X_DPLAN_TEST_PERMISSIONS, implode(',', $permissionsToEnable));
     }
 
     abstract protected function getServerParameters(): array;

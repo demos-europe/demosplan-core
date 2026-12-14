@@ -11,17 +11,23 @@
  * This is the entrypoint for fragment_statement.html.twig
  */
 
-import { dpValidate } from '@demos-europe/demosplan-ui'
+import { DpButton, DpEditor, DpMultiselect, dpValidate, VPopover } from '@demos-europe/demosplan-ui'
 import AssessmentTableStore from '@DpJs/store/statement/AssessmentTable'
 import DeleteFragmentButton from '@DpJs/lib/statement/DeleteFragmentButton'
-import DpCreateStatementFragment from '@DpJs/components/statement/statement/DpCreateStatementFragment'
+import DpCreateStatementFragment from '@DpJs/components/statement/statement/DpCreateStatementFragment.vue'
+import DpSelectDocument from '@DpJs/components/statement/fragment/SelectDocument.vue'
 import { initialize } from '@DpJs/InitVue'
 
 const stores = {
-  assessmentTable: AssessmentTableStore
+  assessmentTable: AssessmentTableStore,
 }
 const components = {
-  DpCreateStatementFragment
+  DpButton,
+  DpCreateStatementFragment,
+  DpEditor,
+  DpMultiselect,
+  DpSelectDocument,
+  VPopover,
 }
 
 initialize(components, stores).then(() => {
@@ -30,6 +36,7 @@ initialize(components, stores).then(() => {
   // To Disable Submit Button after Form Validate
   dpValidate()
   const fragmentSubmitButton = document.getElementById('fragmentSubmitButton')
+
   document.addEventListener('customValidationPassed', function (e) {
     fragmentSubmitButton.disabled = true
   })

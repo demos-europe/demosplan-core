@@ -11,14 +11,14 @@
  * This is the entrypoint for citizen_register_form.html.twig
  */
 
+import CitizenRegisterForm from '@DpJs/components/user/citizenRegisterForm/CitizenRegisterForm.vue'
 import { dpValidate } from '@demos-europe/demosplan-ui'
-import CitizenRegisterForm from '@DpJs/components/user/citizenRegisterForm/CitizenRegisterForm'
 import { initialize } from '@DpJs/InitVue'
-import RegisterFlyout from '@DpJs/components/user/RegisterFlyout'
+import RegisterFlyout from '@DpJs/components/user/RegisterFlyout.vue'
 
 const components = {
   CitizenRegisterForm,
-  RegisterFlyout
+  RegisterFlyout,
 }
 
 initialize(components).then(() => {

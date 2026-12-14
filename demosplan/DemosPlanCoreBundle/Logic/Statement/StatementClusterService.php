@@ -14,27 +14,27 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
-use demosplan\DemosPlanCoreBundle\ResourceTypes\ClusterStatementResourceType;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
-use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
+use Doctrine\Persistence\ManagerRegistry;
 use Exception;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
 
-class StatementClusterService extends CoreService
+class StatementClusterService
 {
     /** @var StatementService */
     protected $statementService;
 
     public function __construct(
-        private readonly ClusterStatementResourceType $clusterStatementResourceType,
-        private readonly DqlConditionFactory $conditionFactory,
+        private readonly StatementClusterConditions $clusterConditions,
         private readonly StatementCopier $statementCopier,
         private readonly StatementRepository $statementRepository,
-        StatementService $statementService
+        private readonly ManagerRegistry $doctrine,
+        private readonly LoggerInterface $logger,
+        StatementService $statementService,
     ) {
         $this->statementService = $statementService;
     }
@@ -52,7 +52,7 @@ class StatementClusterService extends CoreService
     public function newStatementCluster(Statement $representativeStatement, array $statementIdsToCluster)
     {
         /** @var Connection $doctrineConnection */
-        $doctrineConnection = $this->getDoctrine()->getConnection();
+        $doctrineConnection = $this->doctrine->getConnection();
 
         try {
             $doctrineConnection->beginTransaction();
@@ -109,15 +109,11 @@ class StatementClusterService extends CoreService
         return $this->statementService->updateStatementFromObject($copiedHeadStatement, true, true, true);
     }
 
-    public function getClustersOfProcedure(string $procedureId)
+    public function getClustersOfProcedure(string $procedureId): array
     {
-        $sortMethods = $this->clusterStatementResourceType->getDefaultSortMethods();
-        $conditions = $this->clusterStatementResourceType->getAccessConditions();
-        $conditions[] = $this->conditionFactory->propertyHasValue(
-            $procedureId,
-            $this->clusterStatementResourceType->procedure->id
+        return $this->statementRepository->getEntities(
+            $this->clusterConditions->forProcedure($procedureId),
+            $this->clusterConditions->defaultSortMethods()
         );
-
-        return $this->statementRepository->getEntities($conditions, $sortMethods);
     }
 }

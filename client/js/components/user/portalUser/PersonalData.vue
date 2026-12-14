@@ -60,11 +60,13 @@
     <input
       type="hidden"
       name="email"
-      :value="user.email">
+      :value="user.email"
+    >
     <input
       type="hidden"
       name="lastname"
-      :value="user.lastName">
+      :value="user.lastName"
+    >
 
     <template v-if="hasPermission('feature_send_assigned_task_notification_email_setting')">
       <dp-checkbox
@@ -73,13 +75,27 @@
         class="u-mb-0_25"
         :label="{
           bold: true,
+          hint: Translator.trans('email.daily.assigned.tasks.explanation'),
           text: Translator.trans('email.daily.subscribe')
         }"
         name="assignedTaskNotification"
-        value-to-send="on" />
-      <p>
-        {{ Translator.trans('email.daily.assigned.tasks.explanation') }}
-      </p>
+        value-to-send="on"
+      />
+    </template>
+
+    <template v-if="hasPermission('feature_statement_deadline_mail_setting')">
+      <dp-checkbox
+        id="segmentDeadlineReminderEnabled"
+        v-model="isSegmentDeadlineReminderChecked"
+        class="mb-1"
+        :label="{
+          bold: true,
+          hint: Translator.trans('email.segment.deadline.reminder.explanation'),
+          text: Translator.trans('email.segment.deadline.reminder.subscribe')
+        }"
+        name="segmentDeadlineReminderEnabled"
+        value-to-send="on"
+      />
     </template>
 
     <template v-if="hasPermission('feature_statement_gdpr_consent')">
@@ -100,18 +116,18 @@ const userProperties = [
   'lastName',
   'firstName',
   'userName',
-  'email'
+  'email',
 ]
 
 export default {
   name: 'PersonalData',
 
   components: {
-    DpCheckbox
+    DpCheckbox,
   },
 
   directives: {
-    cleanhtml: CleanHtml
+    cleanhtml: CleanHtml,
   },
 
   props: {
@@ -122,12 +138,17 @@ export default {
     hasIdentityProvider: {
       type: Boolean,
       required: false,
-      default: false
+      default: false,
     },
 
     isDailyDigestEnabled: {
       type: Boolean,
-      default: true
+      default: true,
+    },
+
+    isSegmentDeadlineReminderEnabled: {
+      type: Boolean,
+      default: true,
     },
 
     user: {
@@ -135,24 +156,26 @@ export default {
       required: true,
       validator: (prop) => {
         return Object.keys(prop).every(key => userProperties.includes(key))
-      }
-    }
+      },
+    },
   },
 
   data () {
     return {
       isDailyDigestChecked: this.isDailyDigestEnabled,
-      userData: this.setUserData()
+      isSegmentDeadlineReminderChecked: this.isSegmentDeadlineReminderEnabled,
+      userData: this.setUserData(),
     }
   },
 
   computed: {
     explanation () {
-      const transkey = hasPermission('feature_statement_gdpr_consent_may_revoke')
-        ? 'statements.yours.list.description.short.gdpr_consent_may_revoke'
-        : 'statements.yours.list.description.short'
+      const transkey = hasPermission('feature_statement_gdpr_consent_may_revoke') ?
+        'statements.yours.list.description.short.gdpr_consent_may_revoke' :
+        'statements.yours.list.description.short'
+
       return Translator.trans(transkey, { href: Routing.generate('DemosPlan_user_statements') })
-    }
+    },
   },
 
   methods: {
@@ -170,7 +193,7 @@ export default {
       }
 
       return user
-    }
-  }
+    },
+  },
 }
 </script>

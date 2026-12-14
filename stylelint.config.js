@@ -7,49 +7,46 @@
  * All rights reserved
  */
 
-/* eslint-disable quote-props */
 module.exports = {
   extends: 'stylelint-config-standard-scss',
   ignoreFiles: [
-    'demosplan/DemosPlanCoreBundle/Resources/client/scss/inuit-5/*.scss'
+    'demosplan/DemosPlanCoreBundle/Resources/client/scss/inuit-5/*.scss',
   ],
   rules: {
     'at-rule-empty-line-before': null,
     'block-no-empty': true,
     'declaration-empty-line-before': null,
-    'indentation': 4,
-    'max-empty-lines': 2,
     'no-descending-specificity': null,
-    'number-leading-zero': 'never',
+    'no-invalid-position-at-import-rule': null, // Sass @import is nested in @layer blocks for cascade ordering and resolved at compile time
     'scss/at-extend-no-missing-placeholder': null, // Fontawesome does not provide placeholders for individual icons
-    'scss/at-import-no-partial-leading-underscore': null,
+    'scss/load-no-partial-leading-underscore': null,
     'scss/at-rule-conditional-no-parentheses': null,
     'scss/at-rule-no-unknown': [
       true, // Allow @tailwind expression while keeping the rest of the rule
       {
         'ignoreAtRules': [
           'extends',
-          'tailwind'
-        ]
-      }
+          'tailwind',
+        ],
+      },
     ],
     'scss/comment-no-empty': null,
     'scss/dollar-variable-colon-space-after': null,
     'scss/dollar-variable-empty-line-before': null,
     'scss/dollar-variable-pattern': null,
     'scss/double-slash-comment-empty-line-before': null,
+    'scss/no-global-function-names': null,
     'scss/percent-placeholder-pattern': null,
     'selector-class-pattern': null,
     'selector-id-pattern': null,
-    'string-quotes': 'single',
     'value-keyword-case': [
       'lower',
       {
         ignoreKeywords: [
           'Roboto',
-          'Arial'
-        ]
-      }
-    ]
-  }
+          'Arial',
+        ],
+      },
+    ],
+  },
 }

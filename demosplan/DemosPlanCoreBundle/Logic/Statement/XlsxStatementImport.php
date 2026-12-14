@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Logic\Statement;
 
+use DemosEurope\DemosplanAddon\Contracts\Events\ManualOriginalStatementCreatedEventInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Event\Statement\ManualOriginalStatementCreatedEvent;
 use demosplan\DemosPlanCoreBundle\Event\Statement\StatementCreatedEvent;
@@ -53,8 +54,6 @@ class XlsxStatementImport
      * invalid cases and therefore allow to return collection of errors.
      * The generated Statements will only be persisted, if the document was processed without an error.
      *
-     * @param FileInfo $file Hands over basic information about the file
-     *
      * @throws RowAwareViolationsException
      * @throws ConnectionException
      * @throws \Doctrine\DBAL\Driver\Exception
@@ -75,6 +74,14 @@ class XlsxStatementImport
             $generatedStatements = $this->xlsxStatementImporter->getGeneratedStatements();
             if ($this->hasErrors()) {
                 $doctrineConnection->rollBack();
+                $this->logger->warning(
+                    'Statement xlsx import aborted: validation errors, no statements were created.',
+                    [
+                        'errorCount' => count($this->xlsxStatementImporter->getErrors()),
+                        'errors'     => $this->xlsxStatementImporter->getErrorsAsArray(),
+                        'skipped'    => $this->xlsxStatementImporter->getSkippedStatements(),
+                    ]
+                );
 
                 return;
             }
@@ -91,14 +98,19 @@ class XlsxStatementImport
                 }
 
                 /** @var StatementCreatedEvent $statementCreatedEvent */
-                $statementCreatedEvent = $this->eventDispatcher->post(new ManualOriginalStatementCreatedEvent($statement));
+                $statementCreatedEvent = $this->eventDispatcher->dispatch(
+                    new ManualOriginalStatementCreatedEvent($statement),
+                    ManualOriginalStatementCreatedEventInterface::class,
+                );
 
                 // inform user about statement similarities is not necessary
 
                 $this->createdStatements[] = $statementCreatedEvent->getStatement();
             }
         } catch (Exception $exception) {
-            $doctrineConnection->rollBack();
+            if ($doctrineConnection->isConnected() && $doctrineConnection->isTransactionActive()) {
+                $doctrineConnection->rollBack();
+            }
             throw $exception;
         }
         $doctrineConnection->commit();

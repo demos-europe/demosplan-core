@@ -23,15 +23,17 @@ use demosplan\DemosPlanCoreBundle\Exception\GisLayerCategoryNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\NotYetImplementedException;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ObjectInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Exception;
 use Faker\Provider\Uuid;
 use InvalidArgumentException;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 
 /**
  * @template-extends FluentRepository<GisLayerCategory>
  */
+#[AsAlias(GisLayerCategoryRepositoryInterface::class)]
 class GisLayerCategoryRepository extends FluentRepository implements ArrayInterface, ObjectInterface, GisLayerCategoryRepositoryInterface
 {
     /**

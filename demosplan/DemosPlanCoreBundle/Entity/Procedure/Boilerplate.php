@@ -17,41 +17,37 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\BoilerplateInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UuidEntityInterface;
+use demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\BoilerplateDeletionService;
+use demosplan\DemosPlanCoreBundle\MessageHandler\PurgePendingBoilerplateDeletionsMessageHandler;
+use demosplan\DemosPlanCoreBundle\Repository\BoilerplateRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
 
-/**
- * @ORM\Table(name="_predefined_texts")
- *
- * @ORM\Entity(repositoryClass="demosplan\DemosPlanCoreBundle\Repository\BoilerplateRepository")
- */
+#[ORM\Table(name: '_predefined_texts')]
+#[ORM\Entity(repositoryClass: BoilerplateRepository::class)]
 class Boilerplate extends CoreEntity implements UuidEntityInterface, BoilerplateInterface
 {
     /**
      * Unique identification of the boilerplate entry.
      *
      * @var string|null
-     *
-     * @ORM\Column(name="_pt_id", type="string", length=36, options={"fixed":true})
-     *
-     * @ORM\Id
-     *
-     * @ORM\GeneratedValue(strategy="CUSTOM")
-     *
-     * @ORM\CustomIdGenerator(class="\demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator")
      */
+    #[ORM\Column(name: '_pt_id', type: 'string', length: 36, options: ['fixed' => true])]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'CUSTOM')]
+    #[ORM\CustomIdGenerator(class: UuidV4Generator::class)]
     protected $ident;
 
     /**
      * @var ProcedureInterface
-     *
-     * @ORM\ManyToOne(targetEntity="\demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure")
-     *
-     * @ORM\JoinColumn(name="_p_id", referencedColumnName="_p_id", nullable=false, onDelete="CASCADE")
      */
+    #[ORM\JoinColumn(name: '_p_id', referencedColumnName: '_p_id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Procedure::class)]
     protected $procedure;
 
     /**
@@ -59,15 +55,8 @@ class Boilerplate extends CoreEntity implements UuidEntityInterface, Boilerplate
      * Means in which area this Boilerplate will be used/loaded.
      *
      * @var Collection<int,BoilerplateCategoryInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateCategory", mappedBy="boilerplates")
-     *
-     * @ORM\JoinTable(
-     *     name="predefined_texts_categories",
-     *     joinColumns={@ORM\JoinColumn(name="_pt_id", referencedColumnName="_pt_id")},
-     *     inverseJoinColumns={@ORM\JoinColumn(name="_ptc_id", referencedColumnName="ptc_id")}
-     * )
      */
+    #[ORM\ManyToMany(targetEntity: BoilerplateCategory::class, mappedBy: 'boilerplates', cascade: ['persist'])]
     protected $categories;
 
     /**
@@ -76,56 +65,83 @@ class Boilerplate extends CoreEntity implements UuidEntityInterface, Boilerplate
      * @var BoilerplateGroupInterface
      *
      * This Class/Entity is the owning side
-     *
-     * @ORM\ManyToOne(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateGroup", inversedBy="boilerplates")
-     *
-     * @ORM\JoinColumn(referencedColumnName="id", nullable = true)
      */
+    #[ORM\JoinColumn(referencedColumnName: 'id', nullable: true)]
+    #[ORM\ManyToOne(targetEntity: BoilerplateGroup::class, inversedBy: 'boilerplates')]
     protected $group;
 
     /**
      * @var Collection<int, TagInterface>
-     *
-     * @ORM\OneToMany(targetEntity = "\demosplan\DemosPlanCoreBundle\Entity\Statement\Tag", mappedBy = "boilerplate")
      */
+    #[ORM\OneToMany(targetEntity: Tag::class, mappedBy: 'boilerplate')]
     protected $tags;
 
     /**
-     * @var string
+     * Segments whose recommendation this boilerplate was inserted into.
      *
-     * @ORM\Column(name="_pt_title", type="string", length=255, nullable=true)
+     * @var Collection<int, BoilerplateUsage>
      */
+    #[ORM\OneToMany(targetEntity: BoilerplateUsage::class, mappedBy: 'boilerplate')]
+    protected $usages;
+
+    /**
+     * @var string
+     */
+    #[ORM\Column(name: '_pt_title', type: 'string', length: 255, nullable: true)]
     protected $title;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_pt_text", type="text", nullable=true)
      */
+    #[ORM\Column(name: '_pt_text', type: 'text', nullable: true)]
     protected $text;
 
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="create")
-     *
-     * @ORM\Column(name="_pt_create_date", type="datetime", nullable=false)
      */
+    #[ORM\Column(name: '_pt_create_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'create')]
     protected $createDate;
 
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="update")
-     *
-     * @ORM\Column(name="_pt_modify_date",type="datetime", nullable=false)
      */
+    #[ORM\Column(name: '_pt_modify_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'update')]
     protected $modifyDate;
+
+    /**
+     * True when this boilerplate was copied from a blueprint procedure and has not been edited since.
+     */
+    #[ORM\Column(name: 'verified', type: 'boolean', nullable: false, options: ['default' => false])]
+    protected bool $verified = false;
+
+    /**
+     * True once a delete has been requested (DPLAN-18271): the row itself is not removed
+     * synchronously, since materializing this boilerplate's content into every one of its
+     * usages could be slow for a heavily-used boilerplate. A recurring background job
+     * ({@see PurgePendingBoilerplateDeletionsMessageHandler})
+     * picks up rows with this flag set, materializes and deletes them. {@see $modifyDate}
+     * (Gedmo-managed) doubles as the flagged-at timestamp for oldest-first processing order.
+     */
+    #[ORM\Column(name: 'pending_deletion', type: 'boolean', nullable: false, options: ['default' => false])]
+    protected bool $pendingDeletion = false;
+
+    /**
+     * Counts consecutive failed {@see BoilerplateDeletionService::materializeAndDelete}
+     * attempts for this boilerplate. Updated via DQL, not the setter, by
+     * {@see BoilerplateRepository::handleDeletionFailure} — a failed attempt closes the
+     * EntityManager for the rest of that request, so this bookkeeping deliberately
+     * bypasses the UnitOfWork rather than relying on it.
+     */
+    #[ORM\Column(name: 'deletion_failure_count', type: 'integer', nullable: false, options: ['default' => 0])]
+    protected int $deletionFailureCount = 0;
 
     public function __construct()
     {
         $this->categories = new ArrayCollection();
         $this->tags = new ArrayCollection();
+        $this->usages = new ArrayCollection();
     }
 
     public function getId(): ?string
@@ -254,8 +270,33 @@ class Boilerplate extends CoreEntity implements UuidEntityInterface, Boilerplate
         $this->modifyDate = $modifyDate;
     }
 
+    public function isVerified(): bool
+    {
+        return $this->verified;
+    }
+
+    public function setVerified(bool $verified): void
+    {
+        $this->verified = $verified;
+    }
+
+    public function isPendingDeletion(): bool
+    {
+        return $this->pendingDeletion;
+    }
+
+    public function setPendingDeletion(bool $pendingDeletion): void
+    {
+        $this->pendingDeletion = $pendingDeletion;
+    }
+
+    public function getDeletionFailureCount(): int
+    {
+        return $this->deletionFailureCount;
+    }
+
     /**
-     * @return ArrayCollection;
+     * @return ArrayCollection
      */
     public function getTags()
     {
@@ -445,5 +486,13 @@ class Boilerplate extends CoreEntity implements UuidEntityInterface, Boilerplate
     public function hasGroup(): bool
     {
         return null !== $this->getGroup();
+    }
+
+    /**
+     * @return Collection<int, BoilerplateUsage>
+     */
+    public function getUsages(): Collection
+    {
+        return $this->usages;
     }
 }

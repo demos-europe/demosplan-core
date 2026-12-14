@@ -13,7 +13,6 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Report;
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\Export\PhpWordConfigurator;
 use demosplan\DemosPlanCoreBundle\Repository\ReportRepository;
 use PhpOffice\PhpWord\Element\Section;
@@ -25,20 +24,25 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 use function Symfony\Component\String\u;
 
-class ExportReportService extends CoreService
+class ExportReportService
 {
     /** @var array */
     private $styles;
 
-    public function __construct(private readonly GlobalConfigInterface $globalConfig, private readonly ReportMessageConverter $messageConverter, private readonly ReportRepository $reportRepository, private readonly TranslatorInterface $translator, private readonly UrlGeneratorInterface $urlGenerator)
-    {
+    public function __construct(
+        private readonly GlobalConfigInterface $globalConfig,
+        private readonly ReportMessageConverter $messageConverter,
+        private readonly ReportRepository $reportRepository,
+        private readonly TranslatorInterface $translator,
+        private readonly UrlGeneratorInterface $urlGenerator,
+    ) {
         $this->initializeStyles();
     }
 
     /**
      * Returns an array with the necessary info to generate the procedure report.
      */
-    public function getReportInfo(string $procedureId, PermissionsInterface $permissions): array
+    public function getReportInfo(string $procedureId, PermissionsInterface $permissions, string $customerId): array
     {
         $report = [];
 
@@ -47,7 +51,7 @@ class ExportReportService extends CoreService
         }
 
         if ($permissions->hasPermission('feature_procedure_report_public_phase')) {
-            $report['public'] = $this->getPublicReportInfo($procedureId);
+            $report['public'] = $this->getPublicReportInfo($procedureId, $customerId);
         }
 
         if ($permissions->hasPermission('feature_procedure_report_invitations')) {
@@ -64,6 +68,22 @@ class ExportReportService extends CoreService
 
         if ($permissions->hasPermission('feature_procedure_report_statements')) {
             $report['statements'] = $this->getStatementsReportInfo($procedureId);
+        }
+
+        if ($permissions->hasPermission('feature_procedure_report_elements')) {
+            $report['elements'] = $this->getElementsReportInfo($procedureId);
+        }
+
+        if ($permissions->hasPermission('feature_procedure_report_single_documents')) {
+            $report['singleDocuments'] = $this->getSingleDocumentsReportInfo($procedureId);
+        }
+
+        if ($permissions->hasPermission('feature_procedure_report_paragraphs')) {
+            $report['paragraphs'] = $this->getParagraphsReportInfo($procedureId);
+        }
+
+        if ($permissions->hasPermission('feature_procedure_report_drawings')) {
+            $report['mapDrawings'] = $this->getMapDrawingsReportInfo($procedureId);
         }
 
         return $report;
@@ -96,6 +116,7 @@ class ExportReportService extends CoreService
             $this->translator->trans('protocol'),
         );
 
+        $phpWord->getDocInfo()->setTitle($docTitle);
         $section->addTitle($docTitle, 1);
 
         $dateText = $this->translator->trans('exported.on', ['date' => $reportMeta['exportDate'], 'time' => $reportMeta['exportTime']]);
@@ -213,15 +234,22 @@ class ExportReportService extends CoreService
         ];
     }
 
-    protected function getPublicReportInfo(string $procedureId): array
+    protected function getPublicReportInfo(string $procedureId, string $customerId): array
     {
-        $publicActions = $this->reportRepository->getProcedureReportEntries(
+        $phaseChangeEntries = $this->reportRepository->getProcedureReportEntries(
             $procedureId, [ReportEntry::GROUP_PROCEDURE], [ReportEntry::CATEGORY_CHANGE_PHASES]
         );
 
+        $phaseDefinitionEntries = $this->reportRepository->getCustomerReportEntries(
+            $customerId, [ReportEntry::GROUP_PROCEDURE_PHASE_DEFINITION], [ReportEntry::CATEGORY_UPDATE]
+        );
+
+        $merged = array_merge($phaseChangeEntries, $phaseDefinitionEntries);
+        usort($merged, static fn (ReportEntry $a, ReportEntry $b) => $b->getCreateDate() <=> $a->getCreateDate());
+
         return [
             'titleMessage'  => 'procedure.public.phase',
-            'reportEntries' => $publicActions,
+            'reportEntries' => $merged,
         ];
     }
 
@@ -290,5 +318,51 @@ class ExportReportService extends CoreService
     private function getMessageParts(ReportEntry $reportEntry)
     {
         return explode('<br />', $this->messageConverter->convertMessage($reportEntry));
+    }
+
+    private function getElementsReportInfo(string $procedureId): array
+    {
+        return [
+            'titleMessage'  => 'plandocument.and.drawing.categories',
+            'reportEntries' => $this->reportRepository->getProcedureReportEntries(
+                $procedureId, [ReportEntry::GROUP_ELEMENT],
+                [ReportEntry::CATEGORY_ADD, ReportEntry::CATEGORY_UPDATE, ReportEntry::CATEGORY_DELETE]
+            ),
+        ];
+    }
+
+    private function getSingleDocumentsReportInfo(string $procedureId): array
+    {
+        return [
+            'titleMessage'  => 'plandocument.and.drawing.documents',
+            'reportEntries' => $this->reportRepository->getProcedureReportEntries(
+                $procedureId, [ReportEntry::GROUP_SINGLE_DOCUMENT],
+                [ReportEntry::CATEGORY_ADD, ReportEntry::CATEGORY_UPDATE, ReportEntry::CATEGORY_DELETE]
+            ),
+        ];
+    }
+
+    private function getParagraphsReportInfo(string $procedureId): array
+    {
+        return [
+            'titleMessage'  => 'plandocument.and.drawing.paragraphs',
+            'reportEntries' => $this->reportRepository->getProcedureReportEntries(
+                $procedureId,
+                [ReportEntry::GROUP_PARAGRAPH],
+                [ReportEntry::CATEGORY_ADD, ReportEntry::CATEGORY_UPDATE, ReportEntry::CATEGORY_DELETE]
+            ),
+        ];
+    }
+
+    private function getMapDrawingsReportInfo(string $procedureId)
+    {
+        return [
+            'titleMessage'  => 'plandocument.and.drawing.drawings',
+            'reportEntries' => $this->reportRepository->getProcedureReportEntries(
+                $procedureId,
+                [ReportEntry::GROUP_PLAN_DRAW],
+                [ReportEntry::CATEGORY_CHANGE]
+            ),
+        ];
     }
 }

@@ -7,64 +7,70 @@
   All rights reserved
 </license>
 
+<template>
+  <div>
+    <slot
+      :counties="counties"
+      :department="department"
+      :fragment-text="fragmentText"
+      :municipalities="municipalities"
+      :priority-areas="priorityAreas"
+      :reset-select-menu="resetSelectMenu"
+      :set-fragment-text="setFragmentText"
+      :tags="tags"
+      :update-field="updateField"
+    />
+  </div>
+</template>
+
 <script>
-import { DpButton, DpEditor, DpMultiselect, VPopover } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters } from 'vuex'
-import DpSelectDocument from './../fragment/SelectDocument'
 
 export default {
 
   name: 'DpCreateStatementFragment',
 
-  components: {
-    DpButton,
-    DpEditor,
-    DpMultiselect,
-    DpSelectDocument,
-    VPopover
-  },
-
   props: {
     initTags: {
       required: false,
       type: Array,
-      default: () => []
+      default: () => [],
     },
 
     initCounties: {
       required: false,
       type: Array,
-      default: () => []
+      default: () => [],
     },
 
     initMunicipalities: {
       required: false,
       type: Array,
-      default: () => []
+      default: () => [],
     },
 
     initPriorityAreas: {
       required: false,
       type: Array,
-      default: () => []
+      default: () => [],
     },
 
     initFragmentText: {
       required: false,
       type: String,
-      default: ''
+      default: '',
     },
 
     procedureId: {
       required: true,
-      type: String
+      type: String,
     },
 
     statementText: {
       required: false,
       type: String,
-      default: ''
-    }
+      default: '',
+    },
   },
 
   data () {
@@ -74,16 +80,16 @@ export default {
       priorityAreas: [],
       tags: [],
       department: '',
-      fragmentText: ''
+      fragmentText: '',
     }
   },
 
   computed: {
-    ...mapGetters('assessmentTable', ['assessmentBaseLoaded'])
+    ...mapGetters('AssessmentTable', ['assessmentBaseLoaded']),
   },
 
   methods: {
-    ...mapActions('assessmentTable', ['applyBaseData']),
+    ...mapActions('AssessmentTable', ['applyBaseData']),
 
     resetSelectMenu (field) {
       this[field] = []
@@ -91,17 +97,23 @@ export default {
 
     setFragmentText () {
       this.fragmentText = this.statementText
-    }
+    },
+
+    updateField (field, value) {
+      this[field] = value
+    },
   },
 
   mounted () {
     this.applyBaseData([this.procedureId])
       .then(() => {
-        const tagsFromStore = this.$store.getters['assessmentTable/tags']
+        const tagsFromStore = this.$store.getters['AssessmentTable/tags']
         const selectedTags = []
+
         Object.values(tagsFromStore).forEach(group => {
           this.initTags.forEach(tag => {
             const foundTag = group.tags.find(tagInGroup => tagInGroup.id === tag)
+
             if (foundTag) {
               selectedTags.push({ id: foundTag.id, title: foundTag.name })
             }
@@ -114,6 +126,6 @@ export default {
     this.municipalities = this.initMunicipalities
     this.priorityAreas = this.initPriorityAreas
     this.fragmentText = this.initFragmentText
-  }
+  },
 }
 </script>

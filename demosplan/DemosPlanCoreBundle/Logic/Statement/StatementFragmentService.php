@@ -13,6 +13,8 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Statement;
 use DateTime;
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Utilities\Json;
@@ -36,13 +38,13 @@ use demosplan\DemosPlanCoreBundle\Exception\NullPointerException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementElementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementFragmentNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ElementsService;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ParagraphService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityContentChangeService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
+use demosplan\DemosPlanCoreBundle\Logic\Workflow\ProfilerService;
 use demosplan\DemosPlanCoreBundle\Repository\FragmentElasticsearchRepository;
 use demosplan\DemosPlanCoreBundle\Repository\StatementFragmentRepository;
 use demosplan\DemosPlanCoreBundle\Repository\StatementFragmentVersionRepository;
@@ -60,9 +62,9 @@ use Doctrine\Common\Collections\Criteria;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ConnectionException;
 use Doctrine\ORM\EntityNotFoundException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
-use Doctrine\ORM\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
@@ -75,11 +77,14 @@ use Elastica\Query\MatchAll;
 use Elastica\Query\Terms;
 use Elastica\ResultSet;
 use Exception;
+use FOS\ElasticaBundle\Persister\ObjectPersisterInterface;
 use Pagerfanta\Elastica\ElasticaAdapter;
 use Pagerfanta\Exception\NotValidCurrentPageException;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-class StatementFragmentService extends CoreService
+class StatementFragmentService
 {
     use RefreshElasticsearchIndexTrait;
 
@@ -139,7 +144,15 @@ class StatementFragmentService extends CoreService
         private readonly StatementService $statementService,
         TranslatorInterface $translator,
         private readonly UserRepository $userRepository,
-        UserService $userService
+        UserService $userService,
+        private readonly LoggerInterface $logger,
+        private readonly ManagerRegistry $doctrine,
+        private readonly ProfilerService $profilerService,
+        #[Autowire(param: 'elasticsearch_max_result_window')]
+        private readonly int $elasticsearchMaxResultWindow,
+        #[Autowire(param: 'elasticsearch_search_after_batch_size')]
+        private readonly int $searchAfterBatchSize,
+        private readonly ObjectPersisterInterface $esStatementPersister,
     ) {
         $this->assignService = $assignService;
         $this->elementService = $elementService;
@@ -149,6 +162,24 @@ class StatementFragmentService extends CoreService
         $this->procedureService = $procedureService;
         $this->translator = $translator;
         $this->userService = $userService;
+    }
+
+    /**
+     * Statement documents in Elasticsearch embed their fragments as a nested field. Creating,
+     * updating or deleting a StatementFragment does not, by itself, trigger a reindex of the
+     * parent Statement (they are separate entities/indexes), so the Statement's ES document has
+     * to be refreshed explicitly here to keep fragment-dependent features (e.g. the assessment
+     * table / procedure export) in sync without requiring a manual reindex.
+     */
+    private function refreshStatementInElasticsearch(StatementInterface $statement): void
+    {
+        // A fragment's database row must not depend on Elasticsearch being reachable; the
+        // nested ES document is a best-effort sync that the next full reindex reconciles.
+        try {
+            $this->esStatementPersister->replaceOne($statement);
+        } catch (Exception $e) {
+            $this->logger->warning('Could not refresh statement in Elasticsearch; index stays stale until next reindex.', ['exception' => $e]);
+        }
     }
 
     public function setEsStatementFragmentType(Index $esStatementFragmentType)
@@ -166,7 +197,7 @@ class StatementFragmentService extends CoreService
         try {
             return $this->statementFragmentRepository->get($fragmentId);
         } catch (Exception $e) {
-            $this->logger->error('Could not find StatementFragment with id '.DemosPlanTools::varExport($fragmentId, true).': ', [$e]);
+            $this->logger->error('Could not find StatementFragment with id {fragmentId}', ['fragmentId' => $fragmentId, 'exception' => $e]);
 
             return null;
         }
@@ -237,7 +268,7 @@ class StatementFragmentService extends CoreService
         $fragmentToDelete = $this->statementFragmentRepository->get($statementFragmentId);
 
         if (null === $fragmentToDelete) {
-            $this->getLogger()->warning('Fehler beim Löschen eines Fragments: Fragment '.$statementFragmentId.' nicht gefunden.');
+            $this->logger->warning('Fehler beim Löschen eines Fragments: Fragment '.$statementFragmentId.' nicht gefunden.');
             throw new EntityIdNotFoundException(sprintf('Fragment-ID not found: %s', $statementFragmentId));
         }
 
@@ -252,14 +283,17 @@ class StatementFragmentService extends CoreService
             throw new LockedByAssignmentException(sprintf('Fragment is locked by assignment: %s', $statementFragmentId));
         }
 
+        $statement = $fragmentToDelete->getStatement();
+
         try {
-            $fragmentToDelete->getStatement()->removeFragment($fragmentToDelete);
+            $statement->removeFragment($fragmentToDelete);
             // T12692: version/entityContentChange on createFragment? -> take a look in the history of this method
             $this->statementFragmentRepository->delete($fragmentToDelete);
+            $this->refreshStatementInElasticsearch($statement);
 
             $success = true;
         } catch (Exception $e) {
-            $this->getLogger()->error('Fehler beim Löschen eines StatementFragments: ', [$e]);
+            $this->logger->error('Fehler beim Löschen eines StatementFragments: ', [$e]);
             $success = false;
         }
 
@@ -404,7 +438,7 @@ class StatementFragmentService extends CoreService
         try {
             foreach ($fragmentsToCopy as $fragmentToCopy) {
                 if (!$fragmentToCopy instanceof StatementFragment) {
-                    $this->getLogger()->error('Fragment to copy should be a fragment');
+                    $this->logger->error('Fragment to copy should be a fragment');
                 }
 
                 $permissionEnabled = $this->permissions->hasPermission('feature_statement_assignment');
@@ -413,7 +447,7 @@ class StatementFragmentService extends CoreService
                 // T5140: unable to create Fragment if permission is enabled and Statement is not assigned to current user
                 $statementAssignedToCurrentUser = $this->assignService->isStatementObjectAssignedToCurrentUser($statement);
                 if ($permissionEnabled && !$statementAssignedToCurrentUser) {
-                    $this->getLogger()->error(
+                    $this->logger->error(
                         'Tried to copy fragments of an unassigned Statement.'
                     );
                     throw NotAssignedException::mustBeAssignedException();
@@ -421,7 +455,7 @@ class StatementFragmentService extends CoreService
 
                 // T5505 do not copy fragment if assigned ro reviewer
                 if (!$ignoreReviewer && $permissionEnabled && null !== $fragmentToCopy->getDepartmentId()) {
-                    $this->getLogger()->error('Tried to copy an fragment that is assigned to a reviewer.');
+                    $this->logger->error('Tried to copy an fragment that is assigned to a reviewer.');
                     $this->messageBag->add(
                         'warning',
                         'warning.statement.copy.fragment.assigned.to.reviewer',
@@ -442,12 +476,12 @@ class StatementFragmentService extends CoreService
                 }
 
                 $this->statementFragmentRepository->addObject($newFragment);
-                $this->getLogger()->debug('Cluster single fragment copied');
+                $this->logger->debug('Cluster single fragment copied');
             }
         } catch (NotAssignedException) {
             throw NotAssignedException::mustBeAssignedException();
         } catch (Exception $e) {
-            $this->getLogger()->error('Could not copy StatementFragment', [$e]);
+            $this->logger->error('Could not copy StatementFragment', [$e]);
 
             return null;
         }
@@ -539,7 +573,7 @@ class StatementFragmentService extends CoreService
         // get variables
         $assignee = $fragmentObject->getAssignee();
         $currentUserLayerObject = $this->currentUser->getUser();
-        if (null === $currentUserLayerObject) {
+        if (!$currentUserLayerObject instanceof UserInterface) {
             throw new NullPointerException('Current user is null.');
         }
         $currentUserUserObject = $this->userRepository->get($currentUserLayerObject->getId());
@@ -607,9 +641,9 @@ class StatementFragmentService extends CoreService
                     }
                 }
             }
-            $this->profilerStart('ES');
+            $this->profilerService->profilerStart(ProfilerService::ELASTICSEARCH_PROFILER);
             $fragmentList = $repos->searchFragments($esQuery);
-            $this->profilerStop('ES');
+            $this->profilerService->profilerStop(ProfilerService::ELASTICSEARCH_PROFILER);
             $resultList = [];
             foreach ($fragmentList['hits']['hits'] as $fragment) {
                 $resultList[] = $fragment['_source'];
@@ -641,7 +675,7 @@ class StatementFragmentService extends CoreService
             }
             $filters['includeVersions'] = true;
             $esResult = $this->getElasticsearchStatementFragmentResult($filters);
-            $esResult = $this->searchService->simplifyEsStructure($esResult, '', [], null, 'result');
+            $esResult = $this->searchService->simplifyEsStructure($esResult, '', [], null);
             $fieldVersions = [];
             // compute versioned Fields
             foreach ($esResult->getResult() as $fragment) {
@@ -684,7 +718,7 @@ class StatementFragmentService extends CoreService
         try {
             $filters['procedureId'] = $procedureId;
             $esResult = $this->getElasticsearchStatementFragmentResult($filters, '', null, $limit, $page);
-            $esResult = $this->searchService->simplifyEsStructure($esResult, '', [], null, 'result');
+            $esResult = $this->searchService->simplifyEsStructure($esResult, '', [], null);
         } catch (Exception $e) {
             $this->logger->error('Could not get StatementFragment Procedure List', [$e]);
 
@@ -756,7 +790,7 @@ class StatementFragmentService extends CoreService
             }
 
             $esResult = $this->getElasticsearchStatementFragmentResult($userFilters, $search, null, $limit, $page, [], false);
-            $esResult = $this->searchService->simplifyEsStructure($esResult, '', [], null, 'result');
+            $esResult = $this->searchService->simplifyEsStructure($esResult, '', [], null);
         } catch (Exception $e) {
             $this->logger->error('Could not get StatementFragment Statement List', [$e]);
 
@@ -844,6 +878,8 @@ class StatementFragmentService extends CoreService
         $version = new StatementFragmentVersion($statementFragment);
         $this->statementFragmentVersionRepository->addObject($version);
 
+        $this->refreshStatementInElasticsearch($statementFragment->getStatement());
+
         return $statementFragment;
     }
 
@@ -857,7 +893,7 @@ class StatementFragmentService extends CoreService
     public function updateStatementFragmentObject(StatementFragment $fragment)
     {
         try {
-            $em = $this->getDoctrine()->getManager();
+            $em = $this->doctrine->getManager();
             $user = $this->currentUser->getUser();
 
             if ($user instanceof User) {
@@ -869,7 +905,7 @@ class StatementFragmentService extends CoreService
                 );
 
                 if (null === $user->getDepartmentId()) {
-                    $this->getLogger()->error('Current User does not have a department!');
+                    $this->logger->error('Current User does not have a department!');
                 }
             }
 
@@ -881,17 +917,18 @@ class StatementFragmentService extends CoreService
                 $version = new StatementFragmentVersion($result);
 
                 if (null === $version->getModifiedByDepartment()) {
-                    $this->getLogger()->error('A StatementFragmentVersion was created without a modifiedByDepartment');
+                    $this->logger->error('A StatementFragmentVersion was created without a modifiedByDepartment');
                 }
 
                 if (null === $version->getModifiedByUser()) {
-                    $this->getLogger()->error('A StatementFragmentVersion was created without a modifiedByUser');
+                    $this->logger->error('A StatementFragmentVersion was created without a modifiedByUser');
                 }
 
                 $this->createStatementFragmentVersion($version);
+                $this->refreshStatementInElasticsearch($result->getStatement());
             }
         } catch (Exception $e) {
-            $this->getLogger()->error('Could not update StatementFragment', [$e]);
+            $this->logger->error('Could not update StatementFragment', [$e]);
 
             return null;
         }
@@ -906,7 +943,7 @@ class StatementFragmentService extends CoreService
      */
     public function getParagraphVersionsForFragmentArray(array $fragmentArray)
     {
-        $em = $this->getDoctrine()->getManager();
+        $em = $this->doctrine->getManager();
         $fragmentId = $this->entityHelper->extractId($fragmentArray);
         $currentFragment = $this->getStatementFragment($fragmentId);
 
@@ -918,7 +955,7 @@ class StatementFragmentService extends CoreService
 
         // Wenn das Fragment einen Absatz hat lege eine Version an, wenn sich der Absatz verändert hat
         if (array_key_exists('paragraphId', $fragmentArray)
-            && 0 < \strlen((string) $fragmentArray['paragraphId'])
+            && '' !== (string) $fragmentArray['paragraphId']
             && $fragmentArray['paragraphId'] != $currentFragment->getParagraphId()) {
             $paragraphVersion = $em->find(
                 Paragraph::class,
@@ -972,17 +1009,18 @@ class StatementFragmentService extends CoreService
                 $version = new StatementFragmentVersion($result);
 
                 if (null === $version->getModifiedByDepartment()) {
-                    $this->getLogger()->error('A StatementFragmentVersion was created without a modifiedByDepartment');
+                    $this->logger->error('A StatementFragmentVersion was created without a modifiedByDepartment');
                 }
 
                 if (null === $version->getModifiedByUser()) {
-                    $this->getLogger()->error('A StatementFragmentVersion was created without a modifiedByUser');
+                    $this->logger->error('A StatementFragmentVersion was created without a modifiedByUser');
                 }
 
                 $this->createStatementFragmentVersion($version);
+                $this->refreshStatementInElasticsearch($result->getStatement());
             }
         } catch (Exception $e) {
-            $this->getLogger()->error('Could not update StatementFragment', [$e]);
+            $this->logger->error('Could not update StatementFragment', [$e]);
 
             return null;
         }
@@ -1011,7 +1049,7 @@ class StatementFragmentService extends CoreService
             }
             $fragmentList = $this->getStatementFragmentsDepartment($esQuery, $requestValues);
 
-            if (0 === count((array) $fragmentList)) {
+            if ([] === (array) $fragmentList) {
                 return $result;
             }
 
@@ -1129,29 +1167,29 @@ class StatementFragmentService extends CoreService
         $limit = 0,
         $page = 1,
         $searchFields = [],
-        $addAllAggregations = true
+        $addAllAggregations = true,
     ): ElasticsearchResult {
         $elasticsearchResultStatement = new ElasticsearchResult();
         $boolQuery = new BoolQuery();
         $aggregation = [];
         $result = [];
         try {
-            $this->profilerStart('ES');
+            $this->profilerService->profilerStart(ProfilerService::ELASTICSEARCH_PROFILER);
 
             // if a Searchterm is set use it
-            if (is_string($search) && 0 < \strlen($search)) {
+            if (is_string($search) && '' !== $search) {
                 $availableSearchfields = [
-                    'fragment_text'           => 'text.text',
+                    'fragment_text'           => 'text',
                     'municipalityNames'       => 'municipalityNames.raw',
                     'displayId'               => 'displayId',
                     'statement.externId'      => 'statement.externId',
                     'priorityAreaKeys'        => 'priorityAreaKeys',
                     'countyNames'             => 'countyNames.raw',
-                    'tagNames'                => 'tagNames.text',
-                    'consideration'           => 'consideration.text',
-                    'fragments_consideration' => 'consideration.text',
-                    'elementTitle'            => 'elementTitle.text',
-                    'paragraphTitle'          => 'paragraphTitle.text',
+                    'tagNames'                => 'tagNames',
+                    'consideration'           => 'consideration',
+                    'fragments_consideration' => 'consideration',
+                    'elementTitle'            => 'elementTitle',
+                    'paragraphTitle'          => 'paragraphTitle',
                 ];
                 $usedSearchfields = [];
                 if ([] === $searchFields) {
@@ -1163,7 +1201,7 @@ class StatementFragmentService extends CoreService
                         }
                     }
                     // if no searchfields match User does not want to search in fragments
-                    if (0 === count($usedSearchfields)) {
+                    if ([] === $usedSearchfields) {
                         return $this->searchService->getESEmptyResult()->lock();
                     }
                 }
@@ -1237,7 +1275,7 @@ class StatementFragmentService extends CoreService
                     if ('statementId' === $filterName) {
                         // special handling for the statement IDs to avoid errors regarding max clause count
                         // and query length problems for many statement
-                        $boolMustFilter[] = new Terms($filterName, $filterKeys);
+                        $boolMustFilter[] = new Terms($filterName, \array_values($filterKeys));
                     } else {
                         // for each filter with multiple options we need a distinct should
                         // query as filters should only be ORed within one field
@@ -1260,7 +1298,7 @@ class StatementFragmentService extends CoreService
                             }
                         }
                         // user wants to see not existent query as well as some filter
-                        if (0 < count($shouldNotFilter)) {
+                        if ([] !== $shouldNotFilter) {
                             $shouldNotBool = new BoolQuery();
                             array_map($shouldNotBool->addMustNot(...), $shouldNotFilter);
                             $shouldQuery->addShould($shouldNotBool);
@@ -1397,7 +1435,7 @@ class StatementFragmentService extends CoreService
                 $limit = 25;
             }
 
-            $paginator->setMaxPerPage($limit);
+            $paginator->setMaxPerPage((int) $limit);
             // try to paginate Result, check for validity
             try {
                 $paginator->setCurrentPage($page);
@@ -1405,17 +1443,25 @@ class StatementFragmentService extends CoreService
                 $paginator->setCurrentPage(1);
             }
             try {
-                // When we click on a dropdown filter (just to open it) we come here and get statement ids
-                /** @var ResultSet $resultSet */
-                $resultSet = $paginator->getCurrentPageResults();
-                $result = $resultSet->getResponse()->getData();
-                $elasticsearchResultStatement->setHits($result['hits']);
+                if ((int) $limit > $this->elasticsearchMaxResultWindow) {
+                    // "Fetch everything" path (e.g. all fragment assignments): a single from+size
+                    // query would exceed index.max_result_window, so page via search_after.
+                    $batch = $this->searchService->fetchAllHitsViaSearchAfter($search, $query, $this->searchAfterBatchSize);
+                    $result = $batch['result'];
+                    $elasticsearchResultStatement->setHits($result['hits']);
+                    $aggregations = $batch['aggregations'];
+                } else {
+                    // When we click on a dropdown filter (just to open it) we come here and get statement ids
+                    /** @var ResultSet $resultSet */
+                    $resultSet = $paginator->getCurrentPageResults();
+                    $result = $resultSet->getResponse()->getData();
+                    $elasticsearchResultStatement->setHits($result['hits']);
+                    $aggregations = $resultSet->getAggregations();
+                }
             } catch (ClientException $e) {
                 $this->logger->warning('Elasticsearch probably hit a timeout: ', [$e]);
                 throw $e;
             }
-
-            $aggregations = $resultSet->getAggregations();
 
             $voteAdviceLabelMap = $this->getVoteLabelMap();
 
@@ -1520,7 +1566,7 @@ class StatementFragmentService extends CoreService
             $elasticsearchResultStatement->setAggregations($aggregation);
             $elasticsearchResultStatement->setPager($paginator);
 
-            $this->profilerStop('ES');
+            $this->profilerService->profilerStop(ProfilerService::ELASTICSEARCH_PROFILER);
         } catch (Exception $e) {
             $this->logger->error('Elasticsearch getStatementAggregation failed. ', [$e]);
             $elasticsearchResultStatement = $this->searchService->getESEmptyResult();
@@ -1545,14 +1591,14 @@ class StatementFragmentService extends CoreService
             $permissionEnabled = $this->permissions->hasPermission('feature_statement_assignment');
             $statement = $this->statementService->getStatement($data['statementId']);
 
-            if (null === $statement) {
-                $this->getLogger()->error('Create StatementFragment failed: Related Statement not found.', ['id' => $data['statementId']]);
+            if (!$statement instanceof Statement) {
+                $this->logger->error('Create StatementFragment failed: Related Statement not found.', ['id' => $data['statementId']]);
                 throw new EntityNotFoundException('Create StatementFragment failed: Statement not found.');
             }
 
             // T5140: unable to creating Fragment if permission is enabled and Statement is not assigned to current user
             if ($permissionEnabled && false === $this->assignService->isStatementObjectAssignedToCurrentUser($statement)) {
-                $this->getLogger()->error('Tried to fragment an unassigned Statement.');
+                $this->logger->error('Tried to fragment an unassigned Statement.');
                 throw NotAssignedException::mustBeAssignedException();
             }
 
@@ -1573,7 +1619,7 @@ class StatementFragmentService extends CoreService
             $this->esStatementFragmentType,
             $this->managerRegistry,
             $this->globalConfig,
-            $this->getLogger(),
+            $this->logger,
             $this->reindexer,
             $this->translator,
             $this->sortMethodFactory,
@@ -1621,7 +1667,7 @@ class StatementFragmentService extends CoreService
                 return $updatedFragment;
             }
         } catch (InvalidArgumentException $e) {
-            $this->getLogger()->error('Update StatementFragment failed:', [$e]);
+            $this->logger->error('Update StatementFragment failed:', [$e]);
 
             return false;
         }
@@ -1644,7 +1690,7 @@ class StatementFragmentService extends CoreService
         // transaction is needed here, because we want both the StatementFragment changes and the
         // ContentChange creations inside a single transaction
         /** @var Connection $connection */
-        $connection = $this->getDoctrine()->getConnection();
+        $connection = $this->doctrine->getConnection();
 
         try {
             $connection->beginTransaction();
@@ -1671,7 +1717,7 @@ class StatementFragmentService extends CoreService
                 );
 
                 $updateResult = $this->updateStatementFragment($statementFragment);
-                if (!($updateResult instanceof StatementFragment)) {
+                if (!$updateResult instanceof StatementFragment) {
                     throw new InvalidArgumentException(sprintf('could not update statementFragment wtih ID %s', $statementFragment->getId()));
                 }
 
@@ -1682,13 +1728,13 @@ class StatementFragmentService extends CoreService
                 );
 
                 $updateResult = $this->updateStatementFragment($updateResult, true);
-                if (!($updateResult instanceof StatementFragment)) {
+                if (!$updateResult instanceof StatementFragment) {
                     throw new InvalidArgumentException(sprintf('could not update statementFragment wtih ID %s', $statementFragment->getId()));
                 }
             }
             $connection->commit();
         } catch (Exception $e) {
-            $this->getLogger()->log('warning', 'Could not complete transaction; rolling back the relational database; be aware about the possible danger of desynchronizations to Elasticsearch', [$e]);
+            $this->logger->log('warning', 'Could not complete transaction; rolling back the relational database; be aware about the possible danger of desynchronizations to Elasticsearch', [$e]);
             $connection->rollBack();
             $this->refreshElasticsearchIndexes();
             // The Elasticsearch and relational database may be desynchronized at this point, because
@@ -1700,7 +1746,7 @@ class StatementFragmentService extends CoreService
             // state we need to throw away the cached statement fragments first. This could lead to problems
             // if any previous StatementFragment instances are used with doctrine afterwards during this HTTP
             // request, even implicitly, eg. when persisting a Statement referencing StatementFragments.
-            $this->doctrine->getManager()->clear(StatementFragment::class);
+            $this->doctrine->getManager()->clear();
             $statementFragments = $this->statementFragmentRepository->findBy(
                 ['id' => $statementFragmentIds, 'procedure' => $procedureId]
             );
@@ -1740,7 +1786,7 @@ class StatementFragmentService extends CoreService
      */
     public function updateClaimingForStatementFragmentFromStatementFragmentUpdate(
         StatementFragment $statementFragment,
-        StatementFragmentUpdate $statementFragmentUpdate
+        StatementFragmentUpdate $statementFragmentUpdate,
     ) {
         if (in_array('assigneeId', $statementFragmentUpdate->getPropertiesSet(), true)) {
             $newAssigneeId = $statementFragmentUpdate->getAssigneeId();

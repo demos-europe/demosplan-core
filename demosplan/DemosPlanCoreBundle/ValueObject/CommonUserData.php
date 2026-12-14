@@ -12,19 +12,13 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\ValueObject;
 
+use Stringable;
 use Symfony\Component\Security\Core\Exception\AuthenticationCredentialsNotFoundException;
 
 /**
- * @method array  getCustomerRoleRelations()
- * @method string getEmailAddress()
- * @method string getUserName()
- * @method string getUserId()
- * @method string getOrganisationName()
- * @method string getOrganisationId()
- * @method string getFirstName()
- * @method string getLastName()
+ * @method string getCompanyDepartment()
  */
-class CommonUserData extends ValueObject
+class CommonUserData extends ValueObject implements Stringable
 {
     protected string $firstName = '';
     protected string $lastName = '';
@@ -53,6 +47,68 @@ class CommonUserData extends ValueObject
      */
     protected string $userId = '';
 
+    protected string $street = '';
+    protected string $houseNumber = '';
+    protected string $postalCode = '';
+
+    /**
+     * @return array<int, array<int,string>>
+     */
+    public function getCustomerRoleRelations(): array
+    {
+        return $this->getProperty('customerRoleRelations');
+    }
+
+    public function getEmailAddress(): string
+    {
+        return $this->getProperty('emailAddress');
+    }
+
+    public function getUserName(): string
+    {
+        return $this->getProperty('userName');
+    }
+
+    public function getUserId(): string
+    {
+        return $this->getProperty('userId');
+    }
+
+    public function getOrganisationName(): string
+    {
+        return $this->getProperty('organisationName');
+    }
+
+    public function getOrganisationId(): string
+    {
+        return $this->getProperty('organisationId');
+    }
+
+    public function getFirstName(): string
+    {
+        return $this->getProperty('firstName');
+    }
+
+    public function getLastName(): string
+    {
+        return $this->getProperty('lastName');
+    }
+
+    public function getPostalCode(): string
+    {
+        return $this->getProperty('postalCode');
+    }
+
+    public function getStreet(): string
+    {
+        return $this->getProperty('street');
+    }
+
+    public function getHouseNumber(): string
+    {
+        return $this->getProperty('houseNumber');
+    }
+
     public function __toString(): string
     {
         $customerRoleRelationString = '';
@@ -71,13 +127,20 @@ class CommonUserData extends ValueObject
             ', organisationId: '.$this->organisationId.
             ', organisationName: '.$this->organisationName.
             ', emailAddress: '.$this->emailAddress.
-            ', roles: '.$customerRoleRelationString;
+            ', roles: '.$customerRoleRelationString.
+            ', street: '.$this->street.
+            ', houseNumber: '.$this->houseNumber.
+            ', postalCode: '.$this->postalCode;
     }
 
     /**
-     * Checks for existing mandatory data.
+     * Checks common mandatory values (userId, userName, email, organisationId, name).
+     * This method is extracted to allow child classes to validate only common fields
+     * without requiring role validation.
+     *
+     * @return array<int, string> Array of missing mandatory field names
      */
-    public function checkMandatoryValuesExist(): void
+    protected function checkCommonMandatoryValues(): array
     {
         $missingMandatoryValues = [];
         if ('' === $this->userId) {
@@ -100,12 +163,34 @@ class CommonUserData extends ValueObject
             $missingMandatoryValues[] = 'name';
         }
 
+        return $missingMandatoryValues;
+    }
+
+    /**
+     * Throws an exception if any mandatory values are missing.
+     *
+     * @param array<int, string> $missingMandatoryValues Array of missing field names
+     *
+     * @throws AuthenticationCredentialsNotFoundException if any values are missing
+     */
+    protected function throwIfMandatoryValuesMissing(array $missingMandatoryValues): void
+    {
+        if ([] !== $missingMandatoryValues) {
+            throw new AuthenticationCredentialsNotFoundException(implode(', ', $missingMandatoryValues).' are missing in requestValues');
+        }
+    }
+
+    /**
+     * Checks for existing mandatory data including roles.
+     */
+    public function checkMandatoryValuesExist(): void
+    {
+        $missingMandatoryValues = $this->checkCommonMandatoryValues();
+
         if ([] === $this->customerRoleRelations) {
             $missingMandatoryValues[] = 'roles';
         }
 
-        if ([] !== $missingMandatoryValues) {
-            throw new AuthenticationCredentialsNotFoundException(implode(', ', $missingMandatoryValues).'are missing in requestValues');
-        }
+        $this->throwIfMandatoryValuesMissing($missingMandatoryValues);
     }
 }

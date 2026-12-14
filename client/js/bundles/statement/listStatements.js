@@ -11,12 +11,24 @@
  * This is the entrypoint for list_statements.html.twig
  */
 
+import AssessmentTableStore from '@DpJs/store/statement/AssessmentTable'
+import FilterFlyoutStore from '@DpJs/store/procedure/FilterFlyout'
+import FragmentStore from '@DpJs/store/statement/Fragment'
 import { initialize } from '@DpJs/InitVue'
-import ListStatements from '@DpJs/components/statement/listStatements/ListStatements'
+import ListOriginalStatements from '@DpJs/components/statement/listOriginalStatements/ListOriginalStatements.vue'
+import ListStatements from '@DpJs/components/statement/listStatements/ListStatements.vue'
+import VersionHistorySlidebarStore from '@DpJs/store/statement/VersionHistorySlidebar'
 
 const components = {
-  ListStatements
+  ListStatements,
+  ListOriginalStatements,
 }
-const apiStores = ['assignableUser', 'statement']
+const apiStores = ['AssignableUser', 'Statement', 'OriginalStatement', 'ScheduledExport']
+const stores = {
+  AssessmentTable: AssessmentTableStore,
+  FilterFlyout: FilterFlyoutStore,
+  Fragment: FragmentStore,
+  VersionHistorySlidebar: VersionHistorySlidebarStore,
+}
 
-initialize(components, {}, apiStores)
+initialize(components, stores, apiStores)

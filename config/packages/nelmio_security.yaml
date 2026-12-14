@@ -5,10 +5,6 @@ nelmio_security:
         enforce:
             # see full description below
             level1_fallback: true
-            # only send directives supported by the browser, defaults to false
-            # this is a port of https://github.com/twitter/secureheaders/blob/83a564a235c8be1a8a3901373dbc769da32f6ed7/lib/secure_headers/headers/policy_management.rb#L97
-            browser_adaptive:
-                enabled: true
             report-uri: "%router.request_context.base_url%/nelmio/csp/report"
             default-src: [ 'self' ]
             frame-src: '%demosplan_csp_frame_src%'
@@ -20,9 +16,9 @@ nelmio_security:
             style-src: '%demosplan_csp_style_src%'
             img-src:
                 - 'self'
-                - 'unsafe-inline' # needed for map layers
-                - '*'
+                - '*' # needed for map layers
                 - 'data:'
+                - 'blob:'
             # needs to be set to * as gislayer getCapabilities are called via ajax
             connect-src:
                 - '*'
@@ -31,21 +27,16 @@ nelmio_security:
             base-uri: '%demosplan_csp_base_uri%'
             form-action: '%demosplan_csp_form_action%'
             worker-src:
-                - 'none'
+                - 'blob:'
             upgrade-insecure-requests: '%https_only%' # upgrades HTTP requests to HTTPS transport
 
         compat_headers: false #Disable compat_headers to avoid sending X-Content-Security-Policy (IE10, IE11, Firefox < 23). This will mean those browsers get no CSP instructions.
     clickjacking:
-        paths:
-            '^/.*': DENY
+        paths: '%demosplan_clickjacking_paths%'
         content_types: []
 
     content_type:
         nosniff: true
-
-    xss_protection:
-        enabled: true
-        mode_block: true
 
     # Send a full URL in the `Referer` header when performing a same-origin request,
     # only send the origin of the document to secure destination (HTTPS->HTTPS),
@@ -57,3 +48,32 @@ nelmio_security:
         policies:
             - 'no-referrer'
             - 'strict-origin-when-cross-origin'
+
+    cross_origin_isolation:
+        enabled: true
+        paths:
+            '^/.*':
+                corp: '%demosplan_corp_policy%'
+                coep: unsafe-none
+                coop: same-origin
+
+    permissions_policy:
+        enabled: true
+        policies:
+            camera: []
+            microphone: []
+            geolocation: []
+            payment: []
+            usb: []
+            magnetometer: []
+            gyroscope: []
+            accelerometer: []
+
+when@dev:
+    # Development-specific CSP overrides for webpack source maps
+    nelmio_security:
+        csp:
+            enforce:
+                # Allow webpack:// scheme for source maps in development
+                connect-src:
+                    - 'webpack:'

@@ -15,86 +15,72 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\BoilerplateCategoryInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\BoilerplateInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UuidEntityInterface;
+use demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
+use demosplan\DemosPlanCoreBundle\Repository\BoilerplateCategoryRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
 
-/**
- * @ORM\Table(name="_predefined_texts_category")
- *
- * @ORM\Entity(repositoryClass="demosplan\DemosPlanCoreBundle\Repository\BoilerplateCategoryRepository")
- */
+#[ORM\Table(name: '_predefined_texts_category')]
+#[ORM\Entity(repositoryClass: BoilerplateCategoryRepository::class)]
 class BoilerplateCategory extends CoreEntity implements UuidEntityInterface, BoilerplateCategoryInterface
 {
     /**
      * Unique identification of the boilerplate entry.
      *
      * @var string|null
-     *
-     * @ORM\Column(name="ptc_id", type="string", length=36, options={"fixed":true})
-     *
-     * @ORM\Id
-     *
-     * @ORM\GeneratedValue(strategy="CUSTOM")
-     *
-     * @ORM\CustomIdGenerator(class="\demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator")
      */
+    #[ORM\Column(name: 'ptc_id', type: 'string', length: 36, options: ['fixed' => true])]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'CUSTOM')]
+    #[ORM\CustomIdGenerator(class: UuidV4Generator::class)]
     protected $id;
 
     /**
      * @var ProcedureInterface
-     *
-     * @ORM\ManyToOne(targetEntity="\demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure")
-     *
-     * @ORM\JoinColumn(name="_p_id", referencedColumnName="_p_id", nullable=false, onDelete="CASCADE")
      */
+    #[ORM\JoinColumn(name: '_p_id', referencedColumnName: '_p_id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\ManyToOne(targetEntity: Procedure::class)]
     protected $procedure;
 
     /**
      * @var Collection<int, BoilerplateInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate", inversedBy="categories")
-     *
-     * @ORM\JoinTable(
-     *     name="predefined_texts_categories",
-     *     joinColumns={@ORM\JoinColumn(name="_ptc_id", referencedColumnName="ptc_id")},
-     *     inverseJoinColumns={@ORM\JoinColumn(name="_pt_id", referencedColumnName="_pt_id")}
-     * )
      */
+    #[ORM\JoinTable(
+        name: 'predefined_texts_categories',
+        joinColumns: [new ORM\JoinColumn(name: '_ptc_id', referencedColumnName: 'ptc_id')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: '_pt_id', referencedColumnName: '_pt_id')]
+    )]
+    #[ORM\ManyToMany(targetEntity: Boilerplate::class, inversedBy: 'categories', cascade: ['persist'])]
     protected $boilerplates;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="ptc_title", type="string", length=255, nullable=true)
      */
+    #[ORM\Column(name: 'ptc_title', type: 'string', length: 255, nullable: true)]
     protected $title;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="ptc_text", type="text", nullable=true)
      */
+    #[ORM\Column(name: 'ptc_text', type: 'text', nullable: true)]
     protected $description;
 
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="create")
-     *
-     * @ORM\Column(name="ptc_create_date", type="datetime", nullable=false)
      */
+    #[ORM\Column(name: 'ptc_create_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'create')]
     protected $createDate;
 
     /**
      * @var DateTime
-     *
-     * @Gedmo\Timestampable(on="update")
-     *
-     * @ORM\Column(name="ptc_modify_date",type="datetime", nullable=false)
      */
+    #[ORM\Column(name: 'ptc_modify_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'update')]
     protected $modifyDate;
 
     public function __construct()
@@ -237,6 +223,23 @@ class BoilerplateCategory extends CoreEntity implements UuidEntityInterface, Boi
     public function getBoilerplates()
     {
         return $this->boilerplates;
+    }
+
+    /**
+     * Boilerplates awaiting async deletion (DPLAN-18271) are, conceptually, already gone —
+     * excluded here for display consumers (e.g. the email/news-notes boilerplate pickers
+     * fed by {@see ProcedureService::getBoilerplatesOfCategory})
+     * so they don't keep offering a boilerplate the user just deleted until the background
+     * purge job actually removes it.
+     *
+     * @return Boilerplate[]
+     */
+    public function getBoilerplatesExcludingPendingDeletion(): array
+    {
+        return array_values(array_filter(
+            $this->getBoilerplates()->toArray(),
+            static fn (Boilerplate $boilerplate): bool => !$boilerplate->isPendingDeletion()
+        ));
     }
 
     /**

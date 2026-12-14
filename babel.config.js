@@ -13,29 +13,28 @@ const config = {
     ['@babel/preset-env', {
       modules: false,
       debug: false,
-      corejs: '3.9',
-      useBuiltIns: 'usage'
-    }]
+    }],
   ],
   plugins: [
     '@babel/transform-runtime',
-    '@babel/proposal-object-rest-spread',
-    '@babel/syntax-dynamic-import'
+    ['polyfill-corejs3', { method: 'usage-global', version: '3.9' }],
   ],
-  overrides: [{
-    plugins: [
-      '@babel/transform-runtime',
-      '@babel/proposal-object-rest-spread',
-      '@babel/syntax-dynamic-import',
-      '@babel/transform-object-assign',
-      '@babel/transform-modules-commonjs'
-    ]
-  }]
-}
-
-if (process.NODE_ENV === 'testing') {
-  // This only enables dynamic imports for testing in js files, vue is configured in jest config
-  config.plugins.push(['dynamic-import-node', { noInterop: true }])
+  overrides: [
+    {
+      test: /\.vue$/,
+      presets: [['@babel/preset-typescript', { ignoreExtensions: true }]],
+    },
+    {
+      test: /\.[mc]?tsx?$/,
+      presets: ['@babel/preset-typescript'],
+    },
+    {
+      plugins: [
+        '@babel/transform-runtime',
+        '@babel/transform-modules-commonjs',
+      ],
+    },
+  ],
 }
 
 module.exports = config

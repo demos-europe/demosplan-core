@@ -28,6 +28,7 @@ use EDT\Querying\Utilities\Iterables;
 use EDT\Querying\Utilities\Sorter;
 use EDT\Wrapping\Contracts\TypeProviderInterface;
 use EDT\Wrapping\Utilities\SchemaPathProcessor;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -36,6 +37,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  *
  * Do not use this class or its method in any non-resource-type class.
  */
+#[AsAlias(JsonApiResourceTypeServiceInterface::class)]
 class JsonApiResourceTypeService implements JsonApiResourceTypeServiceInterface
 {
     public function __construct(
@@ -46,7 +48,7 @@ class JsonApiResourceTypeService implements JsonApiResourceTypeServiceInterface
         protected readonly Sorter $sorter,
         protected readonly DqlConditionFactory $conditionFactory,
         protected readonly MessageBagInterface $messageBag,
-        protected readonly EntityManagerInterface $entityManager
+        protected readonly EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -61,7 +63,7 @@ class JsonApiResourceTypeService implements JsonApiResourceTypeServiceInterface
 
     public function formatDate(?DateTime $date): ?string
     {
-        if (null === $date) {
+        if (!$date instanceof DateTime) {
             return null;
         }
 
@@ -81,6 +83,6 @@ class JsonApiResourceTypeService implements JsonApiResourceTypeServiceInterface
      */
     public function addCreationErrorMessage(array $parameters): void
     {
-        $this->messageBag->add('error', 'generic.error');
+        $this->messageBag->add('error', 'error.api.generic');
     }
 }

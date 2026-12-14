@@ -11,13 +11,11 @@
  * This is the entrypoint for news_admin_list.html.twig
  */
 
-import DpNewsAdminList from '@DpJs/components/news/DpNewsAdminList'
-import { DpTooltipIcon } from '@demos-europe/demosplan-ui'
+import DpNewsAdminList from '@DpJs/components/news/DpNewsAdminList.vue'
 import { initialize } from '@DpJs/InitVue'
 
 const components = {
   DpNewsAdminList,
-  DpTooltipIcon
 }
 
 initialize(components)

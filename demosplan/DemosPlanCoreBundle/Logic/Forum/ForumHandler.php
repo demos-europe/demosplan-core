@@ -10,6 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\Logic\Forum;
 
+use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
@@ -17,7 +18,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\CoreHandler;
 use demosplan\DemosPlanCoreBundle\Logic\FlashMessageHandler;
 use demosplan\DemosPlanCoreBundle\Logic\MailService;
-use demosplan\DemosPlanCoreBundle\Logic\MessageBag;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use Exception;
@@ -51,10 +51,10 @@ class ForumHandler extends CoreHandler
         private readonly FlashMessageHandler $flashMessageHandler,
         ForumService $forumService,
         MailService $mailService,
-        MessageBag $messageBag,
+        MessageBagInterface $messageBag,
         private readonly OrgaService $orgaService,
         private readonly TranslatorInterface $translator,
-        UserService $userService
+        UserService $userService,
     ) {
         parent::__construct($messageBag);
         $this->forumService = $forumService;
@@ -208,13 +208,8 @@ class ForumHandler extends CoreHandler
         $data = [];
         $data['anonymise'] = true;
 
-        if (true == $threadEntry['editableByUser']) {
-            // falls Autor, dann gebe Platzhaltertext für Autor aus
-            $data['text'] = 'Verfasser';
-        } else {
-            // ansonsten  Platzhaltertext für Moderation
-            $data['text'] = 'Moderator';
-        }
+        $data['text'] = true == $threadEntry['editableByUser'] ? 'Verfasser' : 'Moderator';
+
         // die Beiträge  werden mit leeren Variablen überschrieben um einen Platzhalter zu generieren
         return $this->forumService->updateThreadEntry($threadEntry['ident'], $data);
     }
@@ -277,31 +272,27 @@ class ForumHandler extends CoreHandler
                 ]),
             ];
         }
-        if (0 < count($mandatoryErrors)) {
+        if ([] !== $mandatoryErrors) {
             return [
                 'mandatoryfieldwarning' => $mandatoryErrors,
             ];
         }
 
-        if (array_key_exists('r_title', $data) && 0 < strlen((string) $data['r_title'])) {
+        if (array_key_exists('r_title', $data) && '' !== (string) $data['r_title']) {
             $release['title'] = $data['r_title'];
         }
-        if (array_key_exists('r_phase', $data) && 0 < strlen((string) $data['r_phase'])) {
+        if (array_key_exists('r_phase', $data) && '' !== (string) $data['r_phase']) {
             $release['phase'] = $data['r_phase'];
         }
 
-        if (array_key_exists('r_description', $data) && 0 < strlen((string) $data['r_description'])) {
+        if (array_key_exists('r_description', $data) && '' !== (string) $data['r_description']) {
             $release['description'] = $data['r_description'];
         }
-        if (array_key_exists('r_startdate', $data)) {
-            if ('' != $data['r_startdate']) {
-                $release['startDate'] = strtotime((string) $data['r_startdate']);
-            }
+        if (array_key_exists('r_startdate', $data) && '' != $data['r_startdate']) {
+            $release['startDate'] = strtotime((string) $data['r_startdate']);
         }
-        if (array_key_exists('r_enddate', $data)) {
-            if ('' != $data['r_enddate']) {
-                $release['endDate'] = strtotime((string) $data['r_enddate']);
-            }
+        if (array_key_exists('r_enddate', $data) && '' != $data['r_enddate']) {
+            $release['endDate'] = strtotime((string) $data['r_enddate']);
         }
 
         return $this->forumService->newRelease($release);
@@ -336,31 +327,27 @@ class ForumHandler extends CoreHandler
                 ]),
             ];
         }
-        if (0 < count($mandatoryErrors)) {
+        if ([] !== $mandatoryErrors) {
             return [
                 'mandatoryfieldwarning' => $mandatoryErrors,
             ];
         }
 
-        if (array_key_exists('r_title', $data) && 0 < strlen((string) $data['r_title'])) {
+        if (array_key_exists('r_title', $data) && '' !== (string) $data['r_title']) {
             $release['title'] = $data['r_title'];
         }
-        if (array_key_exists('r_phase', $data) && 0 < strlen((string) $data['r_phase'])) {
+        if (array_key_exists('r_phase', $data) && '' !== (string) $data['r_phase']) {
             $release['phase'] = $data['r_phase'];
         }
 
-        if (array_key_exists('r_description', $data) && 0 < strlen((string) $data['r_description'])) {
+        if (array_key_exists('r_description', $data) && '' !== (string) $data['r_description']) {
             $release['description'] = $data['r_description'];
         }
-        if (array_key_exists('r_startdate', $data)) {
-            if ('' != $data['r_startdate']) {
-                $release['startDate'] = strtotime((string) $data['r_startdate']);
-            }
+        if (array_key_exists('r_startdate', $data) && '' != $data['r_startdate']) {
+            $release['startDate'] = strtotime((string) $data['r_startdate']);
         }
-        if (array_key_exists('r_enddate', $data)) {
-            if ('' != $data['r_enddate']) {
-                $release['endDate'] = strtotime((string) $data['r_enddate']);
-            }
+        if (array_key_exists('r_enddate', $data) && '' != $data['r_enddate']) {
+            $release['endDate'] = strtotime((string) $data['r_enddate']);
         }
 
         return $this->forumService->updateRelease($releaseId, $release);
@@ -382,8 +369,6 @@ class ForumHandler extends CoreHandler
      * @param string $releaseId
      * @param array  $data
      * @param int    $limitForVotes
-     *
-     * @return mixed
      */
     public function saveOnlineVotesOfUserStories($releaseId, $data, $limitForVotes)
     {
@@ -431,7 +416,7 @@ class ForumHandler extends CoreHandler
                 ];
                 $this->logger->warning(sprintf('Fehler beim Speichern der offlineVotes für eine Usertory. EntryId: %s Exceptionmessage: %s', $key, $e->getMessage()));
             }
-            if (0 < count($errorMessages)) {
+            if ([] !== $errorMessages) {
                 return [
                     'errorMessages' => $errorMessages,
                 ];
@@ -443,8 +428,6 @@ class ForumHandler extends CoreHandler
 
     /**
      * Get a list of all releases.
-     *
-     * @return mixed
      */
     public function getReleases()
     {
@@ -455,8 +438,6 @@ class ForumHandler extends CoreHandler
      * Get all info of one release.
      *
      * @param string $releaseId
-     *
-     * @return mixed
      */
     public function getSingleRelease($releaseId)
     {
@@ -489,11 +470,11 @@ class ForumHandler extends CoreHandler
             ];
         }
 
-        if (array_key_exists('r_title', $data) && 0 < strlen((string) $data['r_title'])) {
+        if (array_key_exists('r_title', $data) && '' !== (string) $data['r_title']) {
             $userStory['title'] = $data['r_title'];
         }
 
-        if (array_key_exists('r_description', $data) && 0 < strlen((string) $data['r_description'])) {
+        if (array_key_exists('r_description', $data) && '' !== (string) $data['r_description']) {
             $userStory['description'] = $data['r_description'];
         }
         if (array_key_exists('r_onlineVotes', $data)) {
@@ -532,11 +513,11 @@ class ForumHandler extends CoreHandler
             ];
         }
 
-        if (array_key_exists('r_title', $data) && 0 < strlen((string) $data['r_title'])) {
+        if (array_key_exists('r_title', $data) && '' !== (string) $data['r_title']) {
             $userStory['title'] = $data['r_title'];
         }
 
-        if (array_key_exists('r_description', $data) && 0 < strlen((string) $data['r_description'])) {
+        if (array_key_exists('r_description', $data) && '' !== (string) $data['r_description']) {
             $userStory['description'] = $data['r_description'];
         }
 
@@ -563,8 +544,6 @@ class ForumHandler extends CoreHandler
      * Get all info and user stories of one release.
      *
      * @param string $releaseId
-     *
-     * @return mixed
      */
     public function getUserStoriesForRelease($releaseId)
     {
@@ -575,8 +554,6 @@ class ForumHandler extends CoreHandler
      * Get all info about one user story.
      *
      * @param string $storyId
-     *
-     * @return mixed
      */
     public function getUserStory($storyId)
     {
@@ -614,7 +591,7 @@ class ForumHandler extends CoreHandler
             // Generiere eine Teaser vom ersten Beitragstext
             // bereinige die Textvariable von Tags
             $entryTextNoTags = strip_tags((string) $firstEntry['text']);
-            if (0 < strlen($entryTextNoTags)) {
+            if ('' !== $entryTextNoTags) {
                 // Kürze den Text und speicher das Ergebnis in der MailVariable
                 $shortText = substr($entryTextNoTags, 0, 150).'...';
                 $data['firstEntryText'] = $shortText;
@@ -629,7 +606,7 @@ class ForumHandler extends CoreHandler
         // generiere eine Teaser vom Beitragstext
         // bereinige die Textvariable von Tags
         $entryTextNoTags = strip_tags((string) $data['text']);
-        if (0 < strlen($entryTextNoTags)) {
+        if ('' !== $entryTextNoTags) {
             // Kürze den Text und speicher das Ergebnis in der MailVariable
             $shortText = substr($entryTextNoTags, 0, 150).'...';
             $data['text'] = $shortText;
@@ -647,7 +624,7 @@ class ForumHandler extends CoreHandler
         );
 
         // Schicke eine Email an den Autor des StarterEntry, wenn er Benachrichtigungen aktiviert hat und wenn Beitrag nicht zu einer UserStory geschrieben wurde
-        if (isset($data['starterEntryAuthor']) && true == $notificationForAuthor && !isset($data['userStory'])) {
+        if (isset($data['starterEntryAuthor']) && $notificationForAuthor && !isset($data['userStory'])) {
             $this->sendNotificationEmailToAuthor($data, $mailTemplateVars, $vars);
         }
     }
@@ -674,7 +651,7 @@ class ForumHandler extends CoreHandler
     protected function sendNotificationEmailToModerator(
         $mailTemplateVars,
         $vars,
-        $allUsersWithRole
+        $allUsersWithRole,
     ) {
         // Wenn ein Bezug zur User Story übergeben wird,  hole dieses template
         if (isset($mailTemplateVars['userStory'])) {
@@ -731,7 +708,7 @@ class ForumHandler extends CoreHandler
     protected function sendNotificationEmailToAuthor(
         $data,
         $mailTemplateVars,
-        $vars
+        $vars,
     ) {
         // Besorge dir auch die Flags des Users
         /** @var User $starterEntryAuthor */

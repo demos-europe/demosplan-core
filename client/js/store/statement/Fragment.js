@@ -7,12 +7,12 @@
  * All rights reserved
  */
 
-import { checkResponse, dpApi, hasOwnProp } from '@demos-europe/demosplan-ui'
-import { del, set } from 'vue'
+import { dpApi, hasOwnProp } from '@demos-europe/demosplan-ui'
 
 export default {
   namespaced: true,
-  name: 'fragment',
+
+  name: 'Fragment',
 
   state: {
     /**
@@ -32,7 +32,7 @@ export default {
      *    fragmentId: { fragment with id and statementId }
      * }
      */
-    selectedFragments: {}
+    selectedFragments: {},
   },
 
   mutations: {
@@ -49,10 +49,12 @@ export default {
       if (hasOwnProp(state.fragments, statementId) && hasOwnProp(state.fragments[statementId], fragment.id)) {
         return
       }
+
       // If we don't have any fragments for the statement, we have to create an Object for the statement right now
       if (hasOwnProp(state.fragments, statementId) === false) {
         state.fragments[statementId] = { fragments: [] }
       }
+
       state.fragments[statementId].fragments.push(fragment)
     },
 
@@ -61,7 +63,7 @@ export default {
      * @param {Object} fragment
      */
     addFragmentToSelection (state, fragment) {
-      set(state.selectedFragments, [fragment.id], fragment)
+      state.selectedFragments[fragment.id] = fragment
     },
 
     /**
@@ -72,34 +74,40 @@ export default {
       const statementObj = JSON.parse(JSON.stringify(state.fragments[ids.statementId]))
       const statementFragments = statementObj.fragments
       const fragmentToDelete = statementFragments.findIndex(fragment => fragment.id === ids.fragmentId)
+
       statementFragments.splice(fragmentToDelete, 1)
       statementObj.fragments = statementFragments
 
       if (hasOwnProp(state.fragments[ids.statementId], 'filteredFragments')) {
         const filteredFragments = statementObj.filteredFragments
         const filteredFragmentToDelete = filteredFragments.findIndex(fragment => fragment.id === ids.fragmentId)
+
         if (filteredFragmentToDelete !== -1) {
           filteredFragments.splice(filteredFragmentToDelete, 1)
         } else {
           return undefined
         }
+
         statementObj.filteredFragments = filteredFragments
       }
 
       const fragments = { ...state.fragments }
+
       fragments[ids.statementId] = statementObj
-      set(state, 'fragments', fragments)
+      state.fragments = fragments
 
       if (hasOwnProp(state.selectedFragments, ids.fragmentId)) {
-        del(state.selectedFragments, ids.fragmentId)
+        delete state.selectedFragments[ids.fragmentId]
         state.selectedFragments = { ...state.selectedFragments }
       }
 
       const selectedEntries = JSON.parse(sessionStorage.getItem('selectedFragments')) || {}
+
       if (selectedEntries && hasOwnProp(selectedEntries, state.procedureId) && hasOwnProp(selectedEntries[state.procedureId], ids.fragmentId)) {
         delete selectedEntries[state.procedureId][ids.fragmentId]
         sessionStorage.setItem('selectedFragments', JSON.stringify(selectedEntries))
       }
+
       return Promise.resolve(true)
     },
 
@@ -117,7 +125,8 @@ export default {
           }
         }
       }
-      set(state.fragments, statementId, fragments)
+
+      state.fragments[statementId] = fragments
     },
 
     /**
@@ -125,7 +134,7 @@ export default {
      * @param {String} fragmentId
      */
     removeFragmentFromSelection (state, fragmentId) {
-      del(state.selectedFragments, fragmentId)
+      delete state.selectedFragments[fragmentId]
     },
 
     /**
@@ -133,7 +142,7 @@ export default {
      * @param {Array} initFragments
      */
     setInitFragments (state, initFragments) {
-      set(state, 'initFragments', initFragments)
+      state.initFragments = initFragments
     },
 
     /**
@@ -142,6 +151,7 @@ export default {
      */
     setProcedureId (state, procedureId) {
       state.procedureId = procedureId
+
       return Promise.resolve(true)
     },
 
@@ -163,10 +173,11 @@ export default {
 
       // If fragment to update is selected and assignee or editableState is changed, we have to set it also in session storage
       if (hasOwnProp(data, 'assignee') && hasOwnProp(state.selectedFragments, data.fragmentId)) {
-        set(state.selectedFragments[data.fragmentId], 'assignee', data.assignee)
+        state.selectedFragments[data.fragmentId].assignee = data.assignee
         state.selectedFragments = { ...state.selectedFragments }
 
         const selectedEntries = JSON.parse(sessionStorage.getItem('selectedFragments')) || {}
+
         selectedEntries[state.procedureId][data.fragmentId].assignee = data.assignee
         sessionStorage.setItem('selectedFragments', JSON.stringify(selectedEntries))
       }
@@ -176,14 +187,16 @@ export default {
        */
       const fragmentId = data.fragmentId
       const statementId = data.statementId
+
       delete data.fragmentId
       delete data.statementId
 
       const fragmentInStore = state.fragments[statementId].fragments.find(frag => frag.id === fragmentId)
       const fragmentIndex = state.fragments[statementId].fragments.findIndex(frag => frag.id === fragmentId)
+
       state.fragments[statementId].fragments[fragmentIndex] = { ...fragmentInStore, ...data }
       state.fragments = { ...state.fragments }
-    }
+    },
   },
 
   actions: {
@@ -193,6 +206,7 @@ export default {
      */
     addFragmentToSelectionAction ({ state, commit }, fragment) {
       const selectedFragments = JSON.parse(sessionStorage.getItem('selectedFragments')) || {}
+
       if (hasOwnProp(selectedFragments, state.procedureId) === false) {
         selectedFragments[state.procedureId] = {}
       }
@@ -201,6 +215,7 @@ export default {
 
       sessionStorage.setItem('selectedFragments', JSON.stringify(selectedFragments))
       commit('addFragmentToSelection', fragment)
+
       return Promise.resolve(true)
     },
 
@@ -214,22 +229,23 @@ export default {
       const url = Routing.generate(
         'DemosPlan_statement_fragment_delete_ajax',
         {
-          procedureId: procedureId,
-          statementId: statementId,
-          fragmentId: fragmentId
-        }
+          procedureId,
+          statementId,
+          fragmentId,
+        },
       )
 
       // We have to use params.append because params.set does not work in IE11
       const params = new FormData()
+
       params.append('delete', 'delete')
 
       return dpApi.post(url, params)
-        .then(checkResponse)
-        .then(response => {
-          if (response.code === 200 && response.success === true) {
+        .then(({ data }) => {
+          if (data.code === 200 && data.success === true) {
             commit('deleteFragment', { statementId, fragmentId })
             dplan.notify.notify('confirm', Translator.trans('confirm.fragment.deleted'))
+
             return Promise.resolve(true)
           } else {
             dplan.notify.notify('error', Translator.trans('error.delete'))
@@ -250,8 +266,7 @@ export default {
       }
 
       return dpApi.get(url)
-        .then(checkResponse)
-        .then((response) => commit('loadFragmentsToStore', { fragments: response.data, statementId: data.statementId }))
+        .then(response => commit('loadFragmentsToStore', { fragments: response.data.data, statementId: data.statementId }))
     },
 
     /**
@@ -267,6 +282,7 @@ export default {
       }
 
       commit('removeFragmentFromSelection', fragmentId)
+
       return Promise.resolve(true)
     },
 
@@ -277,7 +293,9 @@ export default {
       for (const itemId in state.selectedFragments) {
         commit('removeFragmentFromSelection', itemId)
       }
+
       const sessionStore = JSON.parse(sessionStorage.getItem('selectedFragments'))
+
       if (sessionStore) {
         delete sessionStore[state.procedureId]
         sessionStorage.setItem('selectedFragments', JSON.stringify(sessionStore))
@@ -301,26 +319,28 @@ export default {
           data: {
             type: 'user',
             id: assigneeId,
-            ignoreLastClaimed: ignoreLastClaimed,
-            ...((ignoreLastClaimed === false && typeof lastClaimed !== 'undefined') && { relationships: { lastClaimed: { data: { id: lastClaimed, type: 'user' } } } })
-          }
+            ignoreLastClaimed,
+            ...((ignoreLastClaimed === false && typeof lastClaimed !== 'undefined') && { relationships: { lastClaimed: { data: { id: lastClaimed, type: 'user' } } } }),
+          },
         },
         headers: {
           'Content-type': 'application/vnd.api+json',
-          Accept: 'application/vnd.api+json'
-        }
+          Accept: 'application/vnd.api+json',
+        },
       })
-        .then(this.api.checkResponse)
-        .then(response => {
-          let updateObject = {}
+        .then(({ data }) => {
+          let updateObject
+
           if (assigneeId === '' || assigneeId == null) {
             updateObject = { fragmentId, statementId, assignee: { id: '', name: '', orgaName: '', uId: '' } }
             commit('updateFragment', { ...updateObject, lastClaimedUserId: ignoreLastClaimed ? null : lastClaimed })
           } else {
-            const assignee = { id: response.data.id, uId: response.data.id, name: response.data.attributes.name, orgaName: response.data.attributes.orgaName }
+            const assignee = { id: data.data.id, uId: data.data.id, name: data.data.attributes.name, orgaName: data.data.attributes.orgaName }
+
             updateObject = { fragmentId, statementId, assignee }
             commit('updateFragment', { ...updateObject, lastClaimedUserId: ignoreLastClaimed ? null : lastClaimed })
           }
+
           return updateObject
         })
     },
@@ -331,11 +351,13 @@ export default {
      */
     setProcedureIdAction ({ commit }, procedureId) {
       commit('setProcedureId', procedureId)
+
       return Promise.resolve(true)
     },
 
     setSelectedFragmentsAction ({ state, dispatch }) {
       const selectedFrags = JSON.parse(sessionStorage.getItem('selectedFragments')) || {}
+
       // We dont have to do it if there are no items for this procedure
       if (hasOwnProp(selectedFrags, state.procedureId)) {
         for (const itemId in selectedFrags[state.procedureId]) {
@@ -350,11 +372,14 @@ export default {
             if (initFragment && hasOwnProp(initFragment, 'assigneeId')) {
               item.assignee = { id: initFragment.assigneeId ? initFragment.assigneeId : '' }
             }
+
             dispatch('addFragmentToSelectionAction', item)
           }
         }
       }
+
       sessionStorage.setItem('selectedFragments', JSON.stringify(selectedFrags))
+
       return Promise.resolve(true)
     },
 
@@ -369,18 +394,22 @@ export default {
       }
 
       const payload = JSON.parse(JSON.stringify(data))
+
       // Because BE need paragraphId and not paragraphParentId (same for documents) we have to change it here
       if (hasOwnProp(payload, 'paragraphParentId')) {
         payload.paragraphId = payload.paragraphParentId
         delete payload.paragraphParentId
       }
+
       if (hasOwnProp(payload, 'documentParentId')) {
         payload.documentId = payload.documentParentId
         delete payload.documentParentId
       }
+
       delete payload.id
 
       const params = {}
+
       if (data.notifyReviewer === true) {
         params.notify_reviewer = true
       }
@@ -404,35 +433,36 @@ export default {
             'paragraph',
             'document',
             'assignee',
-            'lastClaimedUser'
+            'lastClaimedUser',
           ].join(),
-          ...params
+          ...params,
         }),
         data: {
           data: {
             type: 'StatementFragment',
             id: data.id,
-            attributes: payload
-          }
+            attributes: payload,
+          },
         },
         headers: {
           'Content-type': 'application/vnd.api+json',
-          Accept: 'application/vnd.api+json'
-        }
+          Accept: 'application/vnd.api+json',
+        },
       })
-        .then(this.api.checkResponse)
         .then(response => {
           const dataToUpdate = {}
-          const responseAttributes = response.data.attributes
-          const responseRelationships = response.data.relationships
+          const responseAttributes = response.data.data.attributes
+          const responseRelationships = response.data.data.relationships
 
           // If we update element/paragraph/document we have only id in data and we want to update title too so we set it as data field to get the value from response in the loop below
           if (hasOwnProp(data, 'elementId')) {
             data.elementTitle = ''
           }
+
           if (hasOwnProp(data, 'paragraphParentId')) {
             data.paragraphParentTitle = ''
           }
+
           if (hasOwnProp(data, 'documentParentId')) {
             data.documentParentTitle = ''
           }
@@ -468,6 +498,7 @@ export default {
             dataToUpdate.paragraphParentId = ''
             dataToUpdate.paragraphParentTitle = ''
           }
+
           // The same with files
           if (dataToUpdate.elementId && data.documentParentId === '') {
             dataToUpdate.documentParentId = ''
@@ -481,11 +512,11 @@ export default {
 
           // If the reviewer has been set, update fragment assignment
           if (hasOwnProp(data, 'departmentId')) {
-            if (hasOwnProp(data, 'lastClaimed') && hasOwnProp(responseRelationships, 'lastClaimedUser')) {
+            if (hasOwnProp(data, 'lastClaimed') && responseRelationships.lastClaimedUser?.data) {
               dataToUpdate.lastClaimedUserId = responseRelationships.lastClaimedUser.data.id
             }
 
-            dataToUpdate.departmentId = hasOwnProp(responseRelationships, 'department') ? responseRelationships.department.data.id : ''
+            dataToUpdate.departmentId = responseRelationships.department?.data ? responseRelationships.department.data.id : ''
 
             if (dataToUpdate.departmentId) { // If departmentId is in response and is not null
               // we reset the assignee with the values from BE
@@ -498,7 +529,7 @@ export default {
                   id: newAssigneeId,
                   uId: newAssigneeId,
                   name: newAssignee.attributes.fullName,
-                  orgaName: response.included(elem => elem.type === 'Orga' && elem.id === orgaId).attributes.name
+                  orgaName: response.included(elem => elem.type === 'Orga' && elem.id === orgaId).attributes.name,
                 }
                 // If assignee is not sent from BE assignee is probably null, so we reset the assignment with empty object
               } else {
@@ -515,7 +546,7 @@ export default {
           }
 
           //  Keep id to find fragment in mutation
-          dataToUpdate.fragmentId = response.data.id
+          dataToUpdate.fragmentId = response.data.data.id
           dataToUpdate.statementId = responseRelationships.statement.data.id
 
           //  Update store
@@ -527,9 +558,10 @@ export default {
         .catch(e => {
           console.log('Something happened', e)
           dplan.notify.error(Translator.trans('error.api.generic'))
+
           return e
         })
-    }
+    },
   },
 
   getters: {
@@ -552,6 +584,6 @@ export default {
 
     selectedFragments: state => state.selectedFragments,
 
-    selectedFragmentsLength: state => Object.keys(state.selectedFragments).length
-  }
+    selectedFragmentsLength: state => Object.keys(state.selectedFragments).length,
+  },
 }

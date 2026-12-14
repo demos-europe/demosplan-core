@@ -19,38 +19,42 @@ use demosplan\DemosPlanCoreBundle\Entity\Document\Paragraph;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureBehaviorDefinition;
+use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
+use demosplan\DemosPlanCoreBundle\Event\CreateReportEntryEvent;
 use demosplan\DemosPlanCoreBundle\Exception\HiddenElementUpdateException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
 use demosplan\DemosPlanCoreBundle\Exception\OrgaNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementElementNotFoundException;
-use demosplan\DemosPlanCoreBundle\Logic\CoreService;
 use demosplan\DemosPlanCoreBundle\Logic\DateHelper;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
+use demosplan\DemosPlanCoreBundle\Logic\Report\ElementReportEntryFactory;
+use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Repository\ElementsRepository;
 use demosplan\DemosPlanCoreBundle\Repository\ParagraphRepository;
 use demosplan\DemosPlanCoreBundle\Repository\SingleDocumentRepository;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\PlanningDocumentCategoryResourceType;
-use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
 use EDT\Querying\Contracts\PathException;
 use Exception;
+use Psr\Log\LoggerInterface;
 use ReflectionException;
 use Symfony\Component\Validator\Constraints\Blank;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Throwable;
 
-class ElementsService extends CoreService implements ElementsServiceInterface
+class ElementsService implements ElementsServiceInterface
 {
     /**
      * @var SingleDocumentService
@@ -76,6 +80,10 @@ class ElementsService extends CoreService implements ElementsServiceInterface
         SingleDocumentService $singleDocumentService,
         private readonly SortMethodFactory $sortMethodFactory,
         protected readonly ValidatorInterface $validator,
+        private readonly ElementReportEntryFactory $reportEntryFactory,
+        private readonly ReportService $reportService,
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly LoggerInterface $logger,
     ) {
         $this->paragraphService = $paragraphService;
         $this->singleDocumentService = $singleDocumentService;
@@ -191,7 +199,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
 
         // return IDs only:
         return collect(array_merge($mapCategories, $hiddenByConfigCategories))
-            ->sort(fn ($elementA, $elementB) => strcasecmp($elementA->getTitle(), $elementB->getTitle()))
+            ->sort(fn ($elementA, $elementB) => strcasecmp((string) $elementA->getTitle(), (string) $elementB->getTitle()))
             ->map(
                 fn ($element) =>
                     /* @var Elements $element */
@@ -311,8 +319,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
      */
     public function getMapElements(string $procedureId)
     {
-        return $this->getElementsRepository()
-            ->getOneBy(['pId' => $procedureId, 'category' => 'map']);
+        return $this->getElementsRepository()->getOneBy(['pId' => $procedureId, 'category' => 'map']);
     }
 
     /**
@@ -411,9 +418,12 @@ class ElementsService extends CoreService implements ElementsServiceInterface
     {
         try {
             $this->validateParentsCount($data);
-            $result = $this->getElementsRepository()->add($data);
+            $element = $this->getElementsRepository()->add($data);
 
-            return $this->convertElementToArray($result);
+            $reportEntryEvent = new CreateReportEntryEvent($element, ReportEntry::CATEGORY_ADD);
+            $this->eventDispatcher->dispatch($reportEntryEvent);
+
+            return $this->convertElementToArray($element);
         } catch (Exception $e) {
             $this->logger->warning('addElement failed. ', [$e]);
             throw $e;
@@ -425,7 +435,12 @@ class ElementsService extends CoreService implements ElementsServiceInterface
      */
     public function addEntity(Elements $element): Elements
     {
-        return $this->getElementsRepository()->updateObject($element);
+        $element = $this->getElementsRepository()->updateObject($element);
+
+        $reportEntryEvent = new CreateReportEntryEvent($element, ReportEntry::CATEGORY_ADD);
+        $this->eventDispatcher->dispatch($reportEntryEvent);
+
+        return $element;
     }
 
     public function getNextFreeOrderIndex(Procedure $procedure): int
@@ -455,7 +470,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
                         foreach ($elementEntity->getDocuments() as $singleDocument) {
                             $deletedDocument = $this->singleDocumentService->deleteSingleDocument($singleDocument->getId());
                             if (false === $deletedDocument) {
-                                $this->getLogger()->error(sprintf(
+                                $this->logger->error(sprintf(
                                     'deleteElement: Single Document %s. could not be deleted.',
                                     $singleDocument->getTitle()
                                 ));
@@ -464,12 +479,11 @@ class ElementsService extends CoreService implements ElementsServiceInterface
                     }
 
                     // lösche ggf paragraphs
-                    $paragraphIds = $this->getElementsRepository()
-                        ->getParagraphIds($elementId);
+                    $paragraphIds = $this->getElementsRepository()->getParagraphIds($elementId);
 
                     $paragraphDeleted = $this->paragraphService->deleteParaDocument($paragraphIds);
                     if (false === $paragraphDeleted) {
-                        $this->getLogger()->error(sprintf(
+                        $this->logger->error(sprintf(
                             'deleteElement: Error while deleting a Kapitel of the element with ID: %s',
                             $elementId
                         ));
@@ -480,13 +494,17 @@ class ElementsService extends CoreService implements ElementsServiceInterface
                         foreach ($elementEntity->getChildren() as $child) {
                             $deleted = $this->deleteElement($child->getId());
                             if (false === $deleted) {
-                                $this->getLogger()->error(sprintf(
+                                $this->logger->error(sprintf(
                                     'deleteElement: Element %s could not be deleted',
                                     $child->getTitle()
                                 ));
                             }
                         }
                     }
+
+                    $elementToDelete = $this->getElementObject($elementId);
+                    $reportEntryEvent = new CreateReportEntryEvent($elementToDelete, ReportEntry::CATEGORY_DELETE);
+                    $this->eventDispatcher->dispatch($reportEntryEvent);
                     $this->getElementsRepository()->delete($elementId);
                 } catch (Exception $e) {
                     $this->logger->error('An error occurred while deleting an element: ', [$e]);
@@ -535,9 +553,12 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             $element['title'] = $defaultStatementElementTitle;
         }
 
-        $result = $repository->update($element['ident'], $element);
+        $element = $repository->update($element['ident'], $element);
 
-        return $this->convertElementToArray($result);
+        $reportEntryEvent = new CreateReportEntryEvent($element, ReportEntry::CATEGORY_UPDATE);
+        $this->eventDispatcher->dispatch($reportEntryEvent);
+
+        return $this->convertElementToArray($element);
     }
 
     /**
@@ -570,7 +591,13 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             $element->setTitle($defaultStatementElementTitle);
         }
 
-        return $repository->updateObject($element);
+        /** @var Elements $element */
+        $element = $repository->updateObject($element);
+
+        $reportEntryEvent = new CreateReportEntryEvent($element, ReportEntry::CATEGORY_UPDATE);
+        $this->eventDispatcher->dispatch($reportEntryEvent);
+
+        return $element;
     }
 
     /**
@@ -585,7 +612,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             if (!is_array($orgaIds)) {
                 $orgaIds = [$orgaIds];
             }
-            $em = $this->getDoctrine()->getManager();
+            $em = $this->entityManager;
             $elementEntity = $this->getElementsRepository()
                 ->get($elementId);
 
@@ -603,11 +630,11 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             $em->persist($elementEntity);
             $em->flush();
 
-            $this->getLogger()->info('Organisationen '.DemosPlanTools::varExport($orgaIds, true).' wurden für die Kategorie '.$elementId.' berechtigt');
+            $this->logger->info('Organisationen {orgaIds} wurden für die Kategorie {elementId} berechtigt', ['orgaIds' => $orgaIds, 'elementId' => $elementId]);
 
             return true;
         } catch (Exception $e) {
-            $this->getLogger()->error('Organisation konnte nicht für die Kategorie '.$elementId.' berechtigt werden ', [$e]);
+            $this->logger->error('Organisation konnte nicht für die Kategorie '.$elementId.' berechtigt werden ', [$e]);
 
             return false;
         }
@@ -625,7 +652,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             if (!is_array($orgaIds)) {
                 $orgaIds = [$orgaIds];
             }
-            $em = $this->getDoctrine()->getManager();
+            $em = $this->entityManager;
             $elementEntity = $this->getElementsRepository()
                 ->get($elementId);
 
@@ -639,11 +666,11 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             $em->persist($elementEntity);
             $em->flush();
 
-            $this->getLogger()->info('Berechtigungen der Organisationen '.DemosPlanTools::varExport($orgaIds, true).' wurden von der Kategorie '.$elementId.' entfernt');
+            $this->logger->info('Berechtigungen der Organisationen {orgaIds} wurden von der Kategorie {elementId} entfernt', ['orgaIds' => $orgaIds, 'elementId' => $elementId]);
 
             return true;
         } catch (Exception $e) {
-            $this->getLogger()->error('Berechtigungen der Organisation konnten nicht von der Kategorie '.$elementId.' entfernt werden ', [$e]);
+            $this->logger->error('Berechtigungen der Organisation konnten nicht von der Kategorie '.$elementId.' entfernt werden ', [$e]);
 
             return false;
         }
@@ -673,7 +700,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             'search'     => $paragraphList['search'],
         ];
         unset($result['result']['search'], $paragraphList['search']);
-        $result['total'] = sizeof($paragraphList);
+        $result['total'] = count($paragraphList);
 
         return $result;
     }
@@ -772,12 +799,14 @@ class ElementsService extends CoreService implements ElementsServiceInterface
         array $elementIdsToSwitch,
         DateTime $designatedSwitchDateTime,
         bool $designatedState,
-        string $procedureId
+        string $procedureId,
     ): array {
         $condition = $this->conditionFactory
             ->allConditionsApply(
                 $this->conditionFactory->propertyHasValue($procedureId, $this->elementResourceType->procedure->id),
-                $this->conditionFactory->propertyHasAnyOfValues($elementIdsToSwitch, $this->elementResourceType->id),
+                [] === $elementIdsToSwitch
+                    ? $this->conditionFactory->false()
+                    : $this->conditionFactory->propertyHasAnyOfValues($elementIdsToSwitch, $this->elementResourceType->id),
                 $this->conditionFactory->propertyHasValue(!$designatedState, $this->elementResourceType->enabled),
             );
 
@@ -794,11 +823,9 @@ class ElementsService extends CoreService implements ElementsServiceInterface
     /**
      * Kopiert alle Elements (Planunterlagenkategorien) von einem Verfahren in ein anderes.
      *
-     * @return array<string, string>
-     *
-     * @throws Exception
+     * @throws Exception|Throwable
      */
-    public function copy(string $sourceProcedureId, Procedure $destinationProcedure): array
+    public function copy(string $sourceProcedureId, Procedure $destinationProcedure): void
     {
         $entityManager = $this->entityManager;
 
@@ -847,8 +874,6 @@ class ElementsService extends CoreService implements ElementsServiceInterface
                 $elementIds[$elementToCopy->getId()] = $copiedElement->getId();
             }
             $entityManager->flush();
-
-            return $elementIds;
         } catch (Exception $e) {
             $this->logger->warning('Copy elements failed. Message: ', [$e]);
             throw $e;
@@ -869,7 +894,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
                 $fileString = $singleDocument->getDocument();
 
                 $newFile = $this->fileService->createCopyOfFile($fileString, $newProcedure->getId());
-                if (null !== $newFile) {
+                if ($newFile instanceof File) {
                     $singleDocument->setDocument($newFile->getFileString());
                     $this->singleDocumentRepository->updateObjects([$singleDocument]);
                 }
@@ -885,7 +910,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
         foreach ($newProcedure->getElements() as $element) {
             if ('' !== $element->getFile()) {
                 $newFile = $this->fileService->createCopyOfFile($element->getFile(), $newProcedure->getId());
-                if (null !== $newFile) {
+                if ($newFile instanceof File) {
                     $element->setFile($newFile->getFileString());
                 }
             }
@@ -908,7 +933,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
         if (isset($data['r_parent'])) {
             $parentId = $data['r_parent'];
             $parent = $this->getElementObject($parentId);
-            if (null === $parent) {
+            if (!$parent instanceof Elements) {
                 throw StatementElementNotFoundException::missingParent($parentId);
             }
             $parentsCount = $this->countParents($parent) + 1;
@@ -928,7 +953,7 @@ class ElementsService extends CoreService implements ElementsServiceInterface
     private function countParents(Elements $element): int
     {
         $parent = $element->getParent();
-        if (null === $parent) {
+        if (!$parent instanceof Elements) {
             return 0;
         }
 
@@ -960,8 +985,8 @@ class ElementsService extends CoreService implements ElementsServiceInterface
     public function guessSystemCategoryType(
         string $elementTitle,
         string $documentTitle,
-        string $paragraphTitle
-    ): null|string|ConstraintViolationListInterface {
+        string $paragraphTitle,
+    ): string|ConstraintViolationListInterface|null {
         if ('' !== $documentTitle) {
             $violations = $this->validator->validate($paragraphTitle, new Blank(
                 ['message' => 'statement.categoryType.already.defined.by.give.document']
@@ -997,8 +1022,8 @@ class ElementsService extends CoreService implements ElementsServiceInterface
      *                                                      ConstraintViolationListInterface if given title is empty.
      *                                                      System-category-title if appropriate one was found, otherwise null.
      */
-    private function findSystemCategoryTypeTitleBasedOfTitle(string $title
-    ): null|string|ConstraintViolationListInterface {
+    private function findSystemCategoryTypeTitleBasedOfTitle(string $title,
+    ): string|ConstraintViolationListInterface|null {
         $violations = $this->validator->validate(
             $title,
             new NotBlank(['message' => 'element.title.not.blank'])
@@ -1050,14 +1075,14 @@ class ElementsService extends CoreService implements ElementsServiceInterface
             ElementsInterface::ELEMENT_TITLES['protokolle_und_niederschriften'],
             ElementsInterface::ELEMENT_TITLES['landschaftsplan_aenderung'] => ElementsInterface::ELEMENT_CATEGORIES['file'],
 
-            default => null
+            default => null,
         };
     }
 
     public function getPlanningDocumentCategoryByTitleAndCategoryType(
         string $procedureId,
         string $title,
-        string $category
+        string $category,
     ): ?Elements {
         return $this->elementsRepository->findOneBy([
             'title'     => $title,

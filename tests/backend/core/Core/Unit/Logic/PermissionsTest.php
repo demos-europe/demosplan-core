@@ -15,16 +15,21 @@ use demosplan\DemosPlanCoreBundle\Addon\AddonRegistry;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadCustomerData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhase;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaType;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Entity\User\UserRoleInCustomer;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Permissions\CachingYamlPermissionCollection;
 use demosplan\DemosPlanCoreBundle\Permissions\PermissionResolver;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
+use demosplan\DemosPlanCoreBundle\Permissions\ResolvablePermission;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -78,14 +83,14 @@ class PermissionsTest extends FunctionalTestCase
         $procedure = [
             'orgaId'            => $this->userOrgaId,
             'organisation'      => [$this->userOrgaId],
-            'phase'             => 'participation',
+            'phase'             => 'write',
             'authorizedUsers'   => new ArrayCollection([$testUser]),
             'authorizedUserIds' => [$testUser->getId()],
         ];
 
         $this->procedure = $procedure;
 
-        self::$rolesAllowed = self::$container->get(GlobalConfigInterface::class)->getRolesAllowed();
+        self::$rolesAllowed = self::getContainer()->get(GlobalConfigInterface::class)->getRolesAllowed();
     }
 
     /**
@@ -123,15 +128,17 @@ class PermissionsTest extends FunctionalTestCase
 
         // generiere ein Stub vom GlobalConfig
         /** @var MockObject|GlobalConfigInterface $globalConfig */
-        $globalConfig = self::$container->get(GlobalConfigInterface::class);
-        $corePermissions = self::$container->get(CachingYamlPermissionCollection::class);
-        $permissionsResolver = self::$container->get(PermissionResolver::class);
-        $validator = self::$container->get(ValidatorInterface::class);
+        $globalConfig = self::getContainer()->get(GlobalConfigInterface::class);
+        $corePermissions = self::getContainer()->get(CachingYamlPermissionCollection::class);
+        $permissionsResolver = self::getContainer()->get(PermissionResolver::class);
+        $validator = self::getContainer()->get(ValidatorInterface::class);
         $procedureRepository = $this->getProcedureRepositoryMock();
         $permissionsClass = $this->getPermissionsClass();
+        $accessControlService = self::getContainer()->get(AccessControlService::class);
+        $userAccessControlService = self::getContainer()->get(UserAccessControlService::class);
 
-        $customerService = static::$container->get(CustomerService::class);
-        $addonRegistry = static::$container->get(AddonRegistry::class);
+        $customerService = self::getContainer()->get(CustomerService::class);
+        $addonRegistry = self::getContainer()->get(AddonRegistry::class);
 
         $tokenMockMethods = [
             new MockMethodDefinition('isOwningProcedure', $ownsProcedure),
@@ -149,7 +156,9 @@ class PermissionsTest extends FunctionalTestCase
                 $permissionsResolver,
                 $procedureAccessEvaluator,
                 $procedureRepository,
-                $validator
+                $validator,
+                $accessControlService,
+                $userAccessControlService
             );
 
         return $permissions;
@@ -173,7 +182,7 @@ class PermissionsTest extends FunctionalTestCase
             'ai api user #1'                    => [
                 'roles'                             => [Role::API_AI_COMMUNICATOR],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -197,7 +206,7 @@ class PermissionsTest extends FunctionalTestCase
             'ai api user #2'                    => [
                 'roles'                             => [Role::API_AI_COMMUNICATOR],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
@@ -219,7 +228,7 @@ class PermissionsTest extends FunctionalTestCase
             'ai api user #3'                    => [
                 'roles'                             => [Role::API_AI_COMMUNICATOR],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => 'participation',
+                'procedurePublicParticipationPhase' => 'write',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => true,
                 'isMember'                          => false,
@@ -242,14 +251,17 @@ class PermissionsTest extends FunctionalTestCase
             'customer master user #1'           => [
                 'roles'                             => [Role::CUSTOMER_MASTER_USER],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
+                    'area_preferences',
                     'feature_orga_edit_all_fields',
                     'feature_procedure_report_public_phase',
                     'field_statement_recommendation',
+                    'feature_orga_edit',
+                    'feature_organisation_user_list',
                 ],
                 'featuresDenied'                    => [
                     'area_accessibility_explanation',
@@ -264,17 +276,17 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_orga_registration_status_edit',
                     'feature_show_free_disk_space',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
-                    // 'area_preferences', #fixme 10.12.2019
+                    'field_organisation_customer',
                 ],
             ],
             // ############### Fachplaner Admin ######################
             'planning agency admin #1'          => [
                 'roles'                             => [Role::PLANNING_AGENCY_ADMIN],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
@@ -283,22 +295,18 @@ class PermissionsTest extends FunctionalTestCase
                     'area_admin_procedures',
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
-                    'area_mydata_password',
                     'area_portal_user',
                     'area_preferences',
                     'feature_admin_export_procedure',
                     'feature_assessmenttable_export',
-                    'feature_assessmenttable_use_pager',
                     'feature_documents_category_use_file',
                     'feature_documents_category_use_paragraph',
                     'feature_json_api_get',
                     'feature_json_rpc_post',
+                    'feature_list_restricted_external_links',
                     'feature_map_search_location',
                     'feature_original_statements_export',
-                    'feature_original_statements_use_pager',
                     'feature_procedure_change_phase',
-                    'feature_procedure_export_include_public_interest_bodies_member_list',
                     'feature_procedure_filter_external_orga_name',
                     'feature_procedure_get_base_data',
                     'feature_procedure_single_document_upload_zip',
@@ -309,7 +317,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_meta_house_number_export',
                     'field_procedure_name',
                     'field_statement_feedback',
-                    'field_statement_phase',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
@@ -332,7 +339,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'area_use_mastertoeblist',
                     'feature_admin_assessmenttable_export_docx_condensed',
                     'feature_admin_element_edit',
@@ -406,13 +412,10 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_tag',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'feature_switchorga',
                     'feature_toggle_public_participation_publication',
                     'feature_user_add',
-                    'feature_user_add',
                     'feature_user_delete',
-                    'feature_user_edit',
                     'feature_user_edit',
                     'feature_user_get',
                     'feature_user_list',
@@ -422,6 +425,7 @@ class PermissionsTest extends FunctionalTestCase
                     'field_organisation_email_reviewer_admin',
                     'field_procedure_linkbox',
                     'field_procedure_pictogram',
+                    'field_procedure_pictogram_view',
                     'field_required_procedure_end_date',
                     'field_statement_county',
                     'field_statement_intern_id',
@@ -438,7 +442,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency admin #2'          => [
                 'roles'                             => [Role::PLANNING_AGENCY_ADMIN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
@@ -448,6 +452,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'feature_admin_export_procedure',
                     'feature_json_api_get',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_get_base_data',
                     'feature_procedure_single_document_upload_zip',
                     'feature_statement_data_input_orga',
@@ -467,7 +472,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_admin_element_edit',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -504,7 +508,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -514,7 +517,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency admin #3'          => [
                 'roles'                             => [Role::PLANNING_AGENCY_ADMIN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => false,
@@ -525,6 +528,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_admin_export_procedure',
                     'feature_export_protocol',
                     'feature_json_rpc_post',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -540,7 +544,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -569,7 +572,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -579,7 +581,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency admin #4'          => [
                 'roles'                             => [Role::PLANNING_AGENCY_ADMIN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -587,6 +589,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -604,7 +607,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -632,7 +634,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -642,7 +643,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency admin #5'          => [
                 'roles'                             => [Role::PLANNING_AGENCY_ADMIN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -651,6 +652,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_demosplan',
                     'feature_admin_export_procedure',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                     'field_statement_recommendation',
                 ],
@@ -669,7 +671,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -696,7 +697,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -706,7 +706,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency admin #6'          => [
                 'roles'                             => [Role::PLANNING_AGENCY_ADMIN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
@@ -714,6 +714,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -730,7 +731,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -755,7 +755,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_send_email_on_procedure_ending_phase',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -766,31 +765,28 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency master user #1'    => [
                 'roles'                             => [Role::ORGANISATION_ADMINISTRATION],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
+                    'area_admin',
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
-                    'area_manage_users',
                     'area_mydata',
-                    'area_mydata_password',
                     'area_portal_user',
                     'area_preferences',
-                    'feature_orga_edit',
+                    'feature_orga_registration_status_edit',
+                    'feature_organisation_user_list',
+                    'field_organisation_customer',
                     'feature_procedure_single_document_upload_zip',
-                    'feature_user_add', // fixme: this permission was both here and in featuresDenied. Please check.
-                    'feature_user_delete',
-                    'feature_user_edit', // fixme: this permission was both here and in featuresDenied. Please check.
-                    'feature_user_get',
-                    'feature_user_list',
+                    'feature_procedure_get_base_data',
+                    'feature_statement_data_input_orga',
                     'field_statement_file',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
-                    'area_admin',
                     'area_admin_analysis',
                     'area_admin_faq',
                     'area_admin_procedures',
@@ -808,7 +804,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_admin_assessmenttable_export_docx',
                     'feature_admin_delete_procedure',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
@@ -845,7 +840,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_plain_language',
                     'feature_procedure_all_orgas_invited',
                     'feature_procedure_export_include_public_interest_bodies_member_list',
-                    'feature_procedure_get_base_data',
                     'feature_procedure_legal_notice_read',
                     'feature_procedure_legal_notice_write',
                     'feature_procedure_planning_area_match',
@@ -854,13 +848,12 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_send_email_on_procedure_ending_phase',
                     'feature_statement_content_changes_save',
                     'feature_statement_content_changes_view',
-                    'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
+                    'feature_user_edit',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -872,14 +865,12 @@ class PermissionsTest extends FunctionalTestCase
                     'field_statement_user_position',
                     'field_statement_user_state',
                     'role_participant',
-                    //                    'feature_user_add', //fixme: this permission was both here and in featuresAllowed. Please check.
-                    //                    'feature_user_edit', //fixme: this permission was both here and in featuresAllowed. Please check.
                 ],
             ],
             'planning agency master user #2'    => [
                 'roles'                             => [Role::ORGANISATION_ADMINISTRATION],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -909,7 +900,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_assign_procedure_fachplaner_roles',
                     'feature_assign_procedure_invitable_institution_roles',
                     'feature_assign_system_roles',
@@ -935,7 +925,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_send_email_on_procedure_ending_phase',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -944,7 +933,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency master user #3'    => [
                 'roles'                             => [Role::ORGANISATION_ADMINISTRATION],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
@@ -965,7 +954,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency master user #4'    => [
                 'roles'                             => [Role::ORGANISATION_ADMINISTRATION],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => false,
@@ -987,7 +976,7 @@ class PermissionsTest extends FunctionalTestCase
             'private planning agency #1'        => [
                 'roles'                             => [Role::PRIVATE_PLANNING_AGENCY],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -997,11 +986,10 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_demosplan',
                     'area_manage_orgadata',
-                    'area_mydata_password',
                     'area_portal_user',
                     'area_preferences',
                     'feature_admin_export_procedure',
-                    'feature_procedure_export_include_public_interest_bodies_member_list',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                     'feature_procedure_sort_location',
                     'feature_procedure_sort_orga_name',
@@ -1027,7 +1015,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_admin_element_edit',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
@@ -1065,7 +1052,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -1078,7 +1064,7 @@ class PermissionsTest extends FunctionalTestCase
             'private planning agency #2'        => [
                 'roles'                             => [Role::PRIVATE_PLANNING_AGENCY],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => true,
                 'isMember'                          => false,
@@ -1089,6 +1075,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_manage_orgadata',
                     'feature_admin_export_procedure',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -1105,7 +1092,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -1125,7 +1111,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_new_statement',
                     'feature_optional_tag_propagation',
                     'feature_orga_registration',
-                    'feature_procedure_get_base_data',
                     'feature_procedure_legal_notice_read',
                     'feature_procedure_legal_notice_write',
                     'feature_procedure_planning_area_match',
@@ -1137,7 +1122,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -1150,7 +1134,7 @@ class PermissionsTest extends FunctionalTestCase
             'private planning agency #3'        => [
                 'roles'                             => [Role::PRIVATE_PLANNING_AGENCY],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -1161,6 +1145,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_manage_orgadata',
                     'feature_admin_export_procedure',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -1178,7 +1163,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -1206,7 +1190,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -1219,7 +1202,7 @@ class PermissionsTest extends FunctionalTestCase
             'private planning agency #4'        => [
                 'roles'                             => [Role::PRIVATE_PLANNING_AGENCY],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => true,
                 'isMember'                          => false,
@@ -1230,7 +1213,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_manage_orgadata',
                     'feature_admin_export_procedure',
-                    'feature_assessmenttable_use_pager',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -1248,7 +1231,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -1275,7 +1257,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -1288,7 +1269,7 @@ class PermissionsTest extends FunctionalTestCase
             'private planning agency #5'        => [
                 'roles'                             => [Role::PRIVATE_PLANNING_AGENCY],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
@@ -1297,9 +1278,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_admin_procedures',
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
                     'area_manage_orgadata',
                     'feature_admin_export_procedure',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_change_phase',
                     'feature_procedure_get_base_data',
                     'feature_procedure_single_document_upload_zip',
@@ -1321,7 +1302,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -1349,7 +1329,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -1363,7 +1342,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency worker #1'         => [
                 'roles'                             => [Role::PLANNING_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -1371,14 +1350,12 @@ class PermissionsTest extends FunctionalTestCase
                     'area_admin_procedures',
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
                     'area_mydata_organisation',
-                    'area_mydata_password',
                     'area_portal_user',
                     'area_preferences',
                     'feature_admin_export_procedure',
                     'feature_json_api_get',
-                    'feature_procedure_export_include_public_interest_bodies_member_list',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                     'feature_procedure_sort_location',
                     'feature_procedure_sort_orga_name',
@@ -1404,7 +1381,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_admin_element_edit',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
@@ -1447,7 +1423,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1457,7 +1432,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency worker #2'         => [
                 'roles'                             => [Role::PLANNING_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -1466,9 +1441,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_combined_participation_area',
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
                     'feature_admin_export_procedure',
                     'feature_json_api_get',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                     'field_statement_recommendation',
                 ],
@@ -1485,7 +1460,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_admin_element_edit',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -1513,7 +1487,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1522,7 +1495,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency worker #3'         => [
                 'roles'                             => [Role::PLANNING_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => true,
                 'isMember'                          => false,
@@ -1530,9 +1503,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_admin_procedures',
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
                     'feature_admin_export_procedure',
                     'feature_json_api_get',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -1549,7 +1522,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_procedure_send_submitter_email',
                     'area_search_submitter_in_procedures',
                     'area_statements',
-                    'area_survey_management',
                     'feature_admin_assessmenttable_export_docx',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
@@ -1579,7 +1551,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1589,7 +1560,7 @@ class PermissionsTest extends FunctionalTestCase
             'planning agency worker #4'         => [
                 'roles'                             => [Role::PLANNING_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
@@ -1597,9 +1568,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_admin_procedures',
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
                     'feature_admin_export_procedure',
                     'feature_json_api_get',
+                    'feature_list_restricted_external_links',
                     'feature_procedure_single_document_upload_zip',
                 ],
                 'featuresDenied'                    => [
@@ -1620,7 +1591,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
                     'feature_citizen_registration',
@@ -1650,7 +1620,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1661,7 +1630,7 @@ class PermissionsTest extends FunctionalTestCase
             'public agency coordinator #1'      => [
                 'roles'                             => [Role::PUBLIC_AGENCY_COORDINATION],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -1669,7 +1638,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
-                    'area_mydata_password',
                     'area_portal_user',
                     'feature_admin_export_procedure',
                     'feature_map_use_drawing_tools',
@@ -1681,7 +1649,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_procedure_single_document_upload_zip',
                     'feature_procedure_sort_location',
                     'feature_procedure_sort_orga_name',
-                    'feature_statements_vote_may_vote',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
@@ -1702,7 +1669,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statements',
                     'area_statements_public',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -1742,7 +1708,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_participation_area_always_citizen',
                     'feature_statements_represent_orga',
-                    'feature_surveyvote_may_vote',
+                    'feature_statements_vote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_organisation_agreement_showname',
                     'field_required_procedure_end_date',
@@ -1757,7 +1723,7 @@ class PermissionsTest extends FunctionalTestCase
             'public agency coordinator #2'      => [
                 'roles'                             => [Role::PUBLIC_AGENCY_COORDINATION],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
@@ -1767,6 +1733,7 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_statements',
                     'feature_procedure_single_document_upload_zip',
+                    'feature_statement_data_input_orga',
                     'feature_statements_public',
                 ],
                 'featuresDenied'                    => [
@@ -1801,10 +1768,8 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_procedure_preview',
                     'feature_require_locality_confirmation',
                     'feature_send_email_on_procedure_ending_phase',
-                    'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1814,7 +1779,7 @@ class PermissionsTest extends FunctionalTestCase
             'public agency coordinator #3'      => [
                 'roles'                             => [Role::PUBLIC_AGENCY_COORDINATION],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
@@ -1827,6 +1792,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_map_new_statement',
                     'feature_new_statement',
                     'feature_procedure_single_document_upload_zip',
+                    'feature_statement_data_input_orga',
                     'feature_statements_public',
                 ],
                 'featuresDenied'                    => [
@@ -1843,7 +1809,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_procedure_send_submitter_email',
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -1864,12 +1829,10 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_procedure_preview',
                     'feature_require_locality_confirmation',
                     'feature_send_email_on_procedure_ending_phase',
-                    'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_public_allowed_needs_verification',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1880,16 +1843,17 @@ class PermissionsTest extends FunctionalTestCase
             'public agency worker #1'           => [
                 'roles'                             => [Role::PUBLIC_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
+                    'area_admin',
+                    'area_admin_dashboard',
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
                     'area_mydata_organisation',
-                    'area_mydata_password',
                     'area_portal_user',
                     'area_statements',
                     'area_statements_public',
@@ -1903,11 +1867,10 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_procedure_single_document_upload_zip',
                     'feature_procedure_sort_location',
                     'feature_procedure_sort_orga_name',
+                    'feature_statement_data_input_orga',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
-                    'area_admin',
-                    'area_admin_dashboard',
                     'area_admin_faq',
                     'area_admin_statement_list',
                     'area_admin_statements_tag',
@@ -1922,7 +1885,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements_public_published',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -1955,7 +1917,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_procedure_preview',
                     'feature_require_locality_confirmation',
                     'feature_send_email_on_procedure_ending_phase',
-                    'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_public_allowed_needs_verification',
@@ -1963,7 +1924,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_participation_area_always_citizen',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -1977,7 +1937,7 @@ class PermissionsTest extends FunctionalTestCase
             'public agency worker #2'           => [
                 'roles'                             => [Role::PUBLIC_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2004,7 +1964,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_released_group',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -2029,7 +1988,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statements_public',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2039,11 +1997,12 @@ class PermissionsTest extends FunctionalTestCase
             'public agency worker #3'           => [
                 'roles'                             => [Role::PUBLIC_AGENCY_WORKER],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
+                    'area_admin',
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
@@ -2051,9 +2010,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statements_public',
                     'feature_new_statement',
                     'feature_procedure_single_document_upload_zip',
+                    'feature_statement_data_input_orga',
                 ],
                 'featuresDenied'                    => [
-                    'area_admin',
                     'area_admin_faq',
                     'area_admin_gislayer_global_edit',
                     'area_admin_procedures',
@@ -2068,7 +2027,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements_released_group',
-                    'area_survey_management',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -2088,13 +2046,11 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_procedure_preview',
                     'feature_require_locality_confirmation',
                     'feature_send_email_on_procedure_ending_phase',
-                    'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
                     'feature_statements_public',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2105,7 +2061,7 @@ class PermissionsTest extends FunctionalTestCase
             'editor #1'                         => [
                 'roles'                             => [Role::CONTENT_EDITOR],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2115,7 +2071,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_demosplan',
                     'area_demosplan',
                     'area_mydata',
-                    'area_mydata_password',
                     'area_portal_user',
                     'feature_map_use_location_relation',
                     'feature_procedure_single_document_upload_zip',
@@ -2140,7 +2095,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements_public_published',
                     'area_statements_released_group',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -2168,7 +2122,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_public',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2179,13 +2132,12 @@ class PermissionsTest extends FunctionalTestCase
             'guest #1'                          => [
                 'roles'                             => [Role::GUEST],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
                 'featuresAllowed'                   => [
-                    // 'area_data_protection_text', #fixme see @improve T15495
-                    'area_demosplan',
+                    'area_data_protection_text',
                     'area_demosplan',
                     'feature_map_search_location',
                     'feature_map_use_location_relation',
@@ -2224,7 +2176,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_data_input_orga',
                     'area_statement_segmentation',
                     'area_statements',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_admin_export_procedure',
                     'feature_auto_switch_element_state',
@@ -2238,6 +2189,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_list_restricted_external_links',
                     'feature_map_use_drawing_tools',
                     'feature_new_statement',
                     'feature_optional_tag_propagation',
@@ -2275,7 +2227,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statements_like_may_like',
                     'feature_statements_represent_orga',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_file',
@@ -2285,21 +2236,20 @@ class PermissionsTest extends FunctionalTestCase
                     'field_statement_user_position',
                     'field_statement_user_state',
                     'role_participant',
+                    'field_organisation_technical_name',
                 ],
             ],
             // ################### Bürger ###################
             'citizen #1'                        => [
                 'roles'                             => [Role::CITIZEN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => 'participation',
+                'procedurePublicParticipationPhase' => 'write',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
                 'featuresAllowed'                   => [
                     'area_data_protection_text',
                     'area_demosplan',
-                    'area_demosplan',
-                    'area_mydata_password',
                     'area_portal_user',
                     'feature_admin_export_procedure',
                     'feature_draft_statement_citizen_immediate_submit',
@@ -2334,7 +2284,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_subscriptions',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -2345,6 +2294,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_list_restricted_external_links',
                     'feature_map_hint',
                     'feature_map_layer_get_legend',
                     'feature_optional_tag_propagation',
@@ -2373,17 +2323,17 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
                     'role_participant',
+                    'field_organisation_technical_name',
                 ],
             ],
             'citizen #2'                        => [
                 'roles'                             => [Role::CITIZEN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => 'participation',
+                'procedurePublicParticipationPhase' => 'write',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2391,7 +2341,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_main_procedures',
-                    'area_demosplan',
                     'area_mydata',
                     'feature_admin_export_procedure',
                     'feature_draft_statement_citizen_immediate_submit',
@@ -2406,7 +2355,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_accessibility_explanation',
                     'area_admin',
                     'area_admin_analysis',
-                    'area_admin_assessmenttable',
                     'area_admin_consultations',
                     'area_admin_faq',
                     'area_admin_preferences',
@@ -2425,7 +2373,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_final',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_procedure_news',
                     'feature_auto_switch_to_procedure_end_phase',
@@ -2436,6 +2383,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_list_restricted_external_links',
                     'feature_map_layer_legend_file',
                     'feature_new_statement', // Bürger werden nicht eingeladen
                     'feature_optional_tag_propagation',
@@ -2453,7 +2401,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2463,13 +2410,12 @@ class PermissionsTest extends FunctionalTestCase
             'citizen #3'                        => [
                 'roles'                             => [Role::CITIZEN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => 'participation',
+                'procedurePublicParticipationPhase' => 'write',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
                     'area_data_protection_text',
-                    'area_demosplan',
                     'area_demosplan',
                     'area_mydata',
                     'area_statements_draft',
@@ -2503,7 +2449,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements_released',
                     'area_statements_released_group',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_admin_new_procedure',
                     'feature_auto_switch_procedure_news',
@@ -2515,6 +2460,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_list_restricted_external_links',
                     'feature_optional_tag_propagation',
                     'feature_orga_registration',
                     'feature_procedure_legal_notice_read',
@@ -2528,7 +2474,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2538,13 +2483,12 @@ class PermissionsTest extends FunctionalTestCase
             'citizen #4'                        => [
                 'roles'                             => [Role::CITIZEN],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => 'closed',
+                'procedurePublicParticipationPhase' => 'read',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
                     'area_data_protection_text',
-                    'area_demosplan',
                     'area_demosplan',
                     'area_mydata',
                     'area_statements_draft',
@@ -2575,7 +2519,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements_released',
                     'area_statements_released_group',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_admin_new_procedure',
                     'feature_auto_switch_procedure_news',
@@ -2588,6 +2531,7 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_list_restricted_external_links',
                     'feature_map_new_statement',
                     'feature_new_statement',
                     'feature_optional_tag_propagation',
@@ -2602,7 +2546,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statements_draft_relocate',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2613,7 +2556,7 @@ class PermissionsTest extends FunctionalTestCase
             'support #1'                        => [
                 'roles'                             => [Role::PLATFORM_SUPPORT],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2621,19 +2564,16 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
-                    'area_mydata_password',
                     'area_portal_user',
                     'feature_orga_get',
+                    'feature_organisation_user_list',
+                    'field_organisation_customer',
                     'feature_procedure_report_public_phase',
                     'feature_procedure_single_document_upload_zip',
-                    'feature_user_add', // fixme: this permission was both here and in featuresDenied. Please check.
-                    'feature_user_delete',
-                    'feature_user_edit', // fixme: this permission was both here and in featuresDenied. Please check.
-                    'feature_user_get',
-                    'feature_user_list',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
+                    'feature_orga_registration_status_edit',
                     'area_admin',
                     'area_admin_analysis',
                     'area_admin_faq',
@@ -2645,14 +2585,12 @@ class PermissionsTest extends FunctionalTestCase
                     'area_manage_departments',
                     'area_manage_orgas',
                     'area_manage_orgas_all',
-                    'area_manage_users',
                     'area_organisations_applications_manage',
                     'area_participation_alternative_prompt',
                     'area_procedure_adjustments_general_location',
                     'area_procedure_send_submitter_email',
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_assign_procedure_fachplaner_roles',
                     'feature_assign_procedure_invitable_institution_roles',
@@ -2690,20 +2628,18 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
+                    'feature_user_edit',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
                     'role_participant',
-                    //                    'feature_user_add', //fixme: this permission was both here and in featuresAllowed. Please check.
-                    //                    'feature_user_edit', //fixme: this permission was both here and in featuresAllowed. Please check.
                 ],
             ],
             // ################### Moderator###################
             'forum moderator #1'                => [
                 'roles'                             => [Role::BOARD_MODERATOR],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2711,7 +2647,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_demosplan',
-                    'area_mydata_password',
                     'area_portal_user',
                     'feature_forum_dev_release_edit',
                     'feature_forum_thread_edit',
@@ -2733,7 +2668,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
                     'area_statements_released',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -2760,7 +2694,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
@@ -2771,22 +2704,24 @@ class PermissionsTest extends FunctionalTestCase
             'planning supporting department #1' => [
                 'roles'                             => [Role::PLANNING_SUPPORTING_DEPARTMENT],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => true,
                 'isMember'                          => true,
                 'featuresAllowed'                   => [
+                    'area_admin',
+                    'area_admin_dashboard',
                     'area_data_protection_text',
                     'area_demosplan',
                     'feature_procedure_single_document_upload_zip',
+                    'feature_procedure_get_base_data',
+                    'feature_statement_data_input_orga',
                     'feature_statement_meta_house_number_export',
                     'field_organisation_email_reviewer_admin',
+                    'feature_statement_bulk_edit',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
-                    'area_admin',
-                    'area_admin_assessmenttable',
-                    'area_admin_dashboard',
                     'area_admin_faq',
                     'area_admin_procedures',
                     'area_admin_statement_list',
@@ -2800,7 +2735,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_search_submitter_in_procedures',
                     'area_statement_data_input_orga',
                     'area_statement_segmentation',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -2816,21 +2750,17 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_orga_registration',
                     'feature_organisation_email_reviewer_admin',
                     'feature_plain_language',
-                    'feature_procedure_get_base_data',
                     'feature_procedure_legal_notice_read',
                     'feature_procedure_legal_notice_write',
                     'feature_procedure_planning_area_match',
                     'feature_procedure_preview',
                     'feature_require_locality_confirmation',
                     'feature_send_email_on_procedure_ending_phase',
-                    'feature_statement_bulk_edit',
-                    'feature_statement_data_input_orga',
                     'feature_statement_gdpr_consent',
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_required_procedure_end_date',
                     'field_statement_county',
@@ -2848,7 +2778,7 @@ class PermissionsTest extends FunctionalTestCase
             'data input #1'                     => [
                 'roles'                             => [Role::PROCEDURE_DATA_INPUT],
                 'procedurePhase'                    => $this->getNonParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2858,11 +2788,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_data_input_orga',
                     'feature_procedure_get_base_data',
                     'feature_procedure_single_document_upload_zip',
-                    //                  'feature_statement_data_input_orga', //fixme: permission is not set and it is unclear why this line is here - area_statement_data_input_orga instead is set - might be a mismatch
                 ],
                 'featuresDenied'                    => [
                     'area_admin',
-                    'area_admin_assessmenttable',
                     'area_admin_faq',
                     'area_admin_procedures',
                     'area_admin_statement_list',
@@ -2875,7 +2803,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_procedure_send_submitter_email',
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -2902,7 +2829,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_publish_name',
                     'feature_statements_tag',
                     'feature_statements_vote_may_vote',
-                    'feature_surveyvote_may_vote',
                     'feature_use_data_input_orga',
                     'field_customer_accessibility_explanation_edit',
                     'field_procedure_recommendation_version',
@@ -2924,7 +2850,7 @@ class PermissionsTest extends FunctionalTestCase
             'data input #2'                     => [
                 'roles'                             => [Role::PROCEDURE_DATA_INPUT],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => '',
+                'procedurePublicParticipationPhase' => 'hidden',
                 'isInProcedure'                     => false,
                 'ownsProcedure'                     => false,
                 'isMember'                          => false,
@@ -2932,11 +2858,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'feature_procedure_single_document_upload_zip',
-                    //                  'feature_statement_data_input_orga', //fixme: permission is not set and it is unclear why this line is here - area_statement_data_input_orga instead is set - might be a mismatch
                 ],
                 'featuresDenied'                    => [
                     'area_admin',
-                    'area_admin_assessmenttable',
                     'area_admin_faq',
                     'area_admin_procedures',
                     'area_admin_statement_list',
@@ -2949,7 +2873,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_procedure_send_submitter_email',
                     'area_search_submitter_in_procedures',
                     'area_statement_segmentation',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_auto_switch_element_state',
                     'feature_auto_switch_procedure_news',
@@ -2974,7 +2897,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_to_entire_document',
                     'feature_statements_tag',
-                    'feature_surveyvote_may_vote',
                     'field_customer_accessibility_explanation_edit',
                     'field_procedure_recommendation_version',
                     'field_required_procedure_end_date',
@@ -3002,7 +2924,7 @@ class PermissionsTest extends FunctionalTestCase
             [
                 'roles'                             => [Role::CITIZEN],
                 'procedurePhase'                    => $this->getParticipationPhases(),
-                'procedurePublicParticipationPhase' => 'participation',
+                'procedurePublicParticipationPhase' => 'write',
                 'isInProcedure'                     => true,
                 'ownsProcedure'                     => false,
                 'isMember'                          => true,
@@ -3010,7 +2932,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_data_protection_text',
                     'area_demosplan',
                     'area_globalnews',
-                    'area_demosplan',
                     'area_mydata',
                     'area_statements_draft',
                     'area_statements_final',
@@ -3037,11 +2958,11 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements_released',
                     'area_statements_released_group',
-                    'area_survey_management',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
                     'feature_admin_new_procedure',
                     'feature_citizen_registration',
                     'feature_has_logout_landing_page',
+                    'feature_list_restricted_external_links',
                     'feature_orga_registration',
                     'feature_procedure_legal_notice_read',
                     'feature_procedure_legal_notice_write',
@@ -3053,7 +2974,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_gdpr_consent_submit',
                     'feature_statement_publish_name',
                     'feature_statement_to_entire_document',
-                    'feature_surveyvote_may_vote',
                     'field_statement_submitter_email_address',
                     'role_participant',
                 ],
@@ -3111,7 +3031,8 @@ class PermissionsTest extends FunctionalTestCase
         bool $ownsProcedure,
         bool $isMember,
         array $allowedPermissions,
-        array $disallowedPermissions
+        array $disallowedPermissions,
+        bool $isProcedureTemplate = false,
     ): void {
         // do debug a specific permission enable debugging and paste dataset name
         $debugPermission = false;
@@ -3124,13 +3045,14 @@ class PermissionsTest extends FunctionalTestCase
         if (__CLASS__ !== static::class) {
             foreach ($roles as $role) {
                 if (!in_array($role, self::$rolesAllowed, true)) {
-                    $this->addWarning('Project does not support role '.$role.'. Testcase may be deleted');
+                    self::fail('Project does not support role '.$role.'. Testcase may be deleted');
                 }
                 self::$testedRoles[] = $role;
             }
         }
 
         $inviteOrgaForDataInput = in_array(Role::PROCEDURE_DATA_INPUT, $roles);
+        $this->procedure['master'] = $isProcedureTemplate;
 
         $this->setUpSessionForTestCase($isInProcedure, $ownsProcedure, $isMember);
 
@@ -3170,7 +3092,8 @@ class PermissionsTest extends FunctionalTestCase
                 'procedurePublicParticipationPhase',
                 'isInProcedure',
                 'ownsProcedure',
-                'isMember'
+                'isMember',
+                'isProcedureTemplate'
             );
 
             foreach ($allowedPermissions as $permission) {
@@ -3373,6 +3296,32 @@ class PermissionsTest extends FunctionalTestCase
     }
 
     /**
+     * Creates a ProcedurePhase mock from a permissionSet descriptor.
+     *
+     * Format: "{permissionSet}" or "{permissionSet}:{participationState}"
+     * Examples: "write", "read", "read:finished", "hidden"
+     */
+    private function createProcedurePhaseMock(string $phaseDescriptor): ProcedurePhase
+    {
+        $parts = explode(':', $phaseDescriptor, 2);
+        $permissionSet = $parts[0];
+        $participationState = $parts[1] ?? null;
+
+        $phaseDefinitionMock = $this->getMockBuilder(ProcedurePhaseDefinition::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $phaseDefinitionMock->method('getPermissionSet')->willReturn($permissionSet);
+        $phaseDefinitionMock->method('getParticipationState')->willReturn($participationState);
+
+        $phaseMock = $this->getMockBuilder(ProcedurePhase::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $phaseMock->method('getPhaseDefinition')->willReturn($phaseDefinitionMock);
+
+        return $phaseMock;
+    }
+
+    /**
      * @param string $procedurePhase
      * @param array  $testCase
      * @param User   $user
@@ -3393,14 +3342,16 @@ class PermissionsTest extends FunctionalTestCase
             ->willReturn($this->procedure['id'] ?? '');
         $stub->method('getPlanningOfficesIds')
             ->willReturn($this->procedure['planningOfficesIds'] ?? []);
-        $stub->method('getPhase')
-            ->willReturn($procedurePhase);
-        $stub->method('getPublicParticipationPhase')
-            ->willReturn($this->procedure['publicParticipationPhase']);
+        $stub->method('getPhaseObject')
+            ->willReturn($this->createProcedurePhaseMock($procedurePhase));
+        $stub->method('getPublicParticipationPhaseObject')
+            ->willReturn($this->createProcedurePhaseMock($this->procedure['publicParticipationPhase'] ?? 'hidden'));
         $stub->method('getOrgaId')
             ->willReturn($this->procedure['orgaId']);
         $stub->method('isDeleted')
             ->willReturn(false);
+        $stub->method('getMaster')
+            ->willReturn($this->procedure['master'] ?? false);
 
         if ($testCase['isMember']) {
             $stub->method('getOrganisation')
@@ -3445,7 +3396,7 @@ class PermissionsTest extends FunctionalTestCase
      */
     protected function getParticipationPhases(): string
     {
-        return 'participation';
+        return 'write';
     }
 
     /**
@@ -3453,7 +3404,7 @@ class PermissionsTest extends FunctionalTestCase
      */
     protected function getNonParticipationPhases(): string
     {
-        return 'evaluating||closed';
+        return 'read:finished||read';
     }
 
     protected function setUpSessionForTestCase(bool $isInProcedure, bool $ownsProcedure, bool $isMember): void
@@ -3488,6 +3439,7 @@ class PermissionsTest extends FunctionalTestCase
             sprintf('[%s] ownsProcedure', $failureMetaData['ownsProcedure'] ? 'x' : ' '),
             sprintf('[%s] isInProcedure', $failureMetaData['isInProcedure'] ? 'x' : ' '),
             sprintf('[%s] isMember', $failureMetaData['isMember'] ? 'x' : ' '),
+            sprintf('[%s] isProcedureTemplate', ($failureMetaData['isProcedureTemplate'] ?? false) ? 'x' : ' '),
         ];
 
         $roleClassReflection = new ReflectionClass(Role::class);
@@ -3556,5 +3508,201 @@ class PermissionsTest extends FunctionalTestCase
             ->willReturn($invitedOrgas);
 
         return $procedureRepositoryMock;
+    }
+
+    /**
+     * A read-only procedure grants the read set instead of the owner's normal procedure
+     * permissions, so writes are never enabled in the first place.
+     */
+    public function testReadOnlyProcedureGrantsOnlyReadPermissions(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PLANNING_AGENCY_ADMIN],
+            ownsProcedure: true,
+            readOnly: true
+        );
+
+        // the core read set, available in every project
+        foreach (Permissions::READ_ONLY_PROCEDURE_PERMISSIONS as $permission) {
+            self::assertTrue(
+                $permissions->hasPermission($permission),
+                sprintf('"%s" belongs to the read-only set', $permission)
+            );
+        }
+        // never granted, because setFullProcedurePermissions() does not run
+        self::assertFalse($permissions->hasPermission('feature_json_api_create'));
+        self::assertFalse($permissions->hasPermission('feature_procedure_change_phase'));
+        self::assertFalse($permissions->hasPermission('area_admin_dashboard'));
+        // permissions granted outside any procedure are unaffected
+        self::assertTrue($permissions->hasPermission('area_admin_procedures'));
+    }
+
+    public function testNormalProcedureGrantsFullPermissions(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PLANNING_AGENCY_ADMIN],
+            ownsProcedure: true,
+            readOnly: false
+        );
+
+        self::assertTrue($permissions->hasPermission('feature_json_api_create'));
+        self::assertTrue($permissions->hasPermission('area_admin_dashboard'));
+        self::assertTrue($permissions->hasPermission('area_admin_protocol'));
+    }
+
+    /**
+     * The read set is for procedure owners. A member entering through the phase permissionset
+     * must not be handed the planner reference views.
+     */
+    public function testReadOnlyProcedureDoesNotGrantPlannerViewsToMembers(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PUBLIC_AGENCY_COORDINATION],
+            ownsProcedure: false,
+            readOnly: true,
+            phase: Permissions::PROCEDURE_PERMISSIONSET_READ
+        );
+
+        self::assertFalse($permissions->hasPermission('area_admin_statement_list'));
+        self::assertFalse($permissions->hasPermission('area_admin_submitters'));
+        self::assertFalse($permissions->hasPermission('area_statement_segmentation'));
+        self::assertFalse($permissions->hasPermission('feature_json_api_statement'));
+        self::assertFalse($permissions->hasPermission('feature_segments_of_statement_list'));
+    }
+
+    /**
+     * A member whose phase would grant write must only get the read permissionset, so the
+     * write half is never applied inside a read-only procedure.
+     */
+    public function testReadOnlyProcedureDeniesWritePermissionsetToMembers(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PUBLIC_AGENCY_COORDINATION],
+            ownsProcedure: false,
+            readOnly: true,
+            phase: Permissions::PROCEDURE_PERMISSIONSET_WRITE
+        );
+
+        self::assertTrue($permissions->hasPermission('area_statements_draft'));
+        self::assertFalse($permissions->hasPermission('feature_new_statement'));
+        self::assertFalse($permissions->hasPermission('feature_statements_draft_edit'));
+    }
+
+    public function testNormalProcedureGrantsWritePermissionsetToMembers(): void
+    {
+        if (__CLASS__ !== static::class) {
+            // projects may override the member branch of setFullProcedurePermissions() entirely
+            self::markTestSkipped('control case for the core member branch');
+        }
+
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PUBLIC_AGENCY_COORDINATION],
+            ownsProcedure: false,
+            readOnly: false,
+            phase: Permissions::PROCEDURE_PERMISSIONSET_WRITE
+        );
+
+        self::assertTrue($permissions->hasPermission('feature_new_statement'));
+        self::assertTrue($permissions->hasPermission('feature_statements_draft_edit'));
+    }
+
+    /**
+     * Projects may only add to the read set.
+     */
+    public function testProjectReadOnlyProcedurePermissionsAreAdditive(): void
+    {
+        $permissions = $this->getPermissionsInstance(true, false);
+
+        $method = (new ReflectionClass(Permissions::class))->getMethod('readOnlyProcedurePermissions');
+        $method->setAccessible(true);
+        $readSet = $method->invoke($permissions);
+
+        foreach (Permissions::READ_ONLY_PROCEDURE_PERMISSIONS as $permission) {
+            self::assertContains($permission, $readSet);
+        }
+
+        $projectMethod = (new ReflectionClass($permissions))->getMethod('projectReadOnlyProcedurePermissions');
+        $projectMethod->setAccessible(true);
+        foreach ($projectMethod->invoke($permissions) as $permission) {
+            self::assertContains($permission, $readSet);
+        }
+    }
+
+    public function testAddonPermissionIsNotGrantedInReadOnlyProcedure(): void
+    {
+        self::assertFalse($this->resolveAddonPermission(readOnlyProcedure: true));
+    }
+
+    public function testAddonPermissionIsResolvedNormallyOutsideReadOnlyProcedure(): void
+    {
+        self::assertTrue($this->resolveAddonPermission(readOnlyProcedure: false));
+    }
+
+    protected function initPermissionsForProcedure(
+        array $roles,
+        bool $ownsProcedure,
+        bool $readOnly,
+        string $phase = 'participation',
+    ): Permissions {
+        $user = $this->getTestUser(compact('roles', 'ownsProcedure'));
+
+        $procedureMock = $this->getProcedureMock($phase, ['isMember' => true], $user);
+        $procedureMock->method('isReadOnly')->willReturn($readOnly);
+
+        $permissions = $this->getPermissionsInstance($ownsProcedure, false);
+        $permissions->setProcedure($procedureMock);
+        $permissions->setProcedureRepository(
+            $this->getProcedureRepositoryMock($procedureMock->getOrganisationIds())
+        );
+        $permissions->initPermissions($user);
+        $permissions->checkProcedurePermission();
+
+        return $permissions;
+    }
+
+    /**
+     * Resolve an addon permission that the stubbed resolver always grants, so only the
+     * read-only gate can change the outcome.
+     */
+    private function resolveAddonPermission(bool $readOnlyProcedure): bool
+    {
+        $resolver = $this->createMock(PermissionResolver::class);
+        $resolver->method('isPermissionEnabled')->willReturn(true);
+
+        $procedureMock = $this->getMockBuilder(Procedure::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $procedureMock->method('isReadOnly')->willReturn($readOnlyProcedure);
+
+        $permissions = $this->getPermissionsInstanceWithResolver($resolver);
+        $permissions->setProcedure($procedureMock);
+
+        $method = (new ReflectionClass($permissions))->getMethod('isResolvablePermissionEnabled');
+        $method->setAccessible(true);
+
+        return $method->invoke(
+            $permissions,
+            new ResolvablePermission('feature_addon_test', 'label', 'description', true)
+        );
+    }
+
+    private function getPermissionsInstanceWithResolver(PermissionResolver $resolver): Permissions
+    {
+        $logger = new Logger('UnitTest');
+        $logger->pushHandler(new StreamHandler('php://stderr', Logger::WARNING));
+
+        return (new ReflectionClass($this->getPermissionsClass()))->newInstance(
+            self::getContainer()->get(AddonRegistry::class),
+            self::getContainer()->get(CustomerService::class),
+            $logger,
+            self::getContainer()->get(GlobalConfigInterface::class),
+            self::getContainer()->get(CachingYamlPermissionCollection::class),
+            $resolver,
+            $this->getMock(ProcedureAccessEvaluator::class, []),
+            $this->getProcedureRepositoryMock(),
+            self::getContainer()->get(ValidatorInterface::class),
+            self::getContainer()->get(AccessControlService::class),
+            self::getContainer()->get(UserAccessControlService::class)
+        );
     }
 }

@@ -136,7 +136,22 @@
 
 <span class="{{ 'layout__item u-1-of-6 u-1-of-1-palm u-pl-palm u-pb-0_5-lap-up u-pb-0_25-palm weight--bold'|prefixClass }}{{ statement.text|default()|isNot(' color--grey')|prefixClass }}">
         {{ "statementtext"|trans }}:
-</span><span class="{{ 'layout__item u-5-of-6 u-1-of-1-palm u-pl-palm u-pr-0_25-palm break-words u-pr'|prefixClass }}{{ statement.text|default()|isNot(' color--grey')|prefixClass }}">
+</span><span class="{{ 'layout__item u-5-of-6 u-1-of-1-palm u-pl-palm u-pr-0_25-palm break-words u-pr c-styled-html'|prefixClass }}{{ statement.text|default()|isNot(' color--grey')|prefixClass }}">
     {{ statement.text|default( "<p>" ~ "notspecified"|trans ~ "</p>" )|dpObscure|wysiwyg }}
 </span>
+
+{% if hasPermission('feature_statements_custom_fields') %}
+    <custom-fields-list
+        :list-title="Translator.trans('statement.data')"
+        :show-empty="false"
+        class="{{ 'w-full mt-4 px-4'|prefixClass }}"
+        definition-source-id="{{ procedure }}"
+        mode="readonly"
+        resource-id="{{ statement.ident }}"
+        resource-type="DraftStatement"
+        source-entity="PROCEDURE"
+        target-entity="STATEMENT"
+        expandable
+    />
+{% endif %}
 

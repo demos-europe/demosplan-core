@@ -20,6 +20,7 @@ use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\FileContainer;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\NotificationReceiver;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\County;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\GdprConsent;
@@ -38,20 +39,24 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\Statement\AdditionalStatementDataEvent;
 use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
+use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
+use demosplan\DemosPlanCoreBundle\Exception\DuplicateInternIdException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementAlreadyConnectedToGdprConsentRevokeTokenException;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\FluentStatementQuery;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
+use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ObjectInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityNotFoundException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
@@ -60,10 +65,11 @@ use EDT\Querying\FluentQueries\FluentQuery;
 use EDT\Querying\Pagination\PagePagination;
 use EDT\Querying\Utilities\Reindexer;
 use Exception;
+use Illuminate\Support\Collection;
 use Pagerfanta\Pagerfanta;
 use ReflectionException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Tightenco\Collect\Support\Collection;
+use Webmozart\Assert\Assert;
 
 use function array_combine;
 
@@ -78,7 +84,8 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         private readonly EventDispatcherInterface $eventDispatcher,
         ManagerRegistry $registry,
         SortMethodFactory $sortMethodFactory,
-        string $entityClass
+        string $entityClass,
+        private readonly CustomerService $customerService,
     ) {
         parent::__construct($dqlConditionFactory, $registry, $reindexer, $sortMethodFactory, $entityClass);
     }
@@ -157,7 +164,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             }
 
             // only if there statements left to generate a cluster, create the headStatement
-            if (0 < count($statements)) {
+            if ([] !== $statements) {
                 $headStatement = $this->addObject($headStatement);
                 $headStatement->setCluster($statements);
                 $manager->persist($headStatement);
@@ -190,6 +197,11 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             $manager->flush();
 
             return $statement;
+        } catch (UniqueConstraintViolationException $e) {
+            if (str_contains($e->getMessage(), 'internId_procedure')) {
+                throw DuplicateInternIdException::create('Eingangsnummer', $statement->getProcedureId());
+            }
+            throw $e;
         } catch (Exception $e) {
             $this->getLogger()->warning('Add StatementObject failed Message: ', [$e]);
             throw $e;
@@ -249,6 +261,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             $statement->setPublicStatement($draftStatement->getPublicDraftStatement());
             // In der Regel müssen Stellungnahmen nicht überprüft werden
             $statement->setPublicVerified(Statement::PUBLICATION_NO_CHECK_SINCE_NOT_ALLOWED);
+            $statement->setCustomFields($draftStatement->getCustomFields());
             // Hinweis für den Fachplaner, dass die SN überprüft werden muss
             if ($draftStatement->isPublicAllowed()) {
                 $statement->setPublicVerified(Statement::PUBLICATION_PENDING);
@@ -319,10 +332,9 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
                 $gdprConsent->setConsentReceivedDate($statement->getSubmitObject());
                 $gdprConsent->setConsentReceived(true);
             }
-            try {
+            $submitConsentee = null;
+            if (null !== $consenteeIds['submitter'] && '' !== $consenteeIds['submitter']) {
                 $submitConsentee = $em->getRepository(User::class)->find($consenteeIds['submitter']);
-            } catch (ORMException) {
-                $submitConsentee = null;
             }
 
             $gdprConsent->setConsentee($submitConsentee);
@@ -532,6 +544,26 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
     }
 
     /**
+     * @param non-empty-string $procedureId
+     *
+     * @return array<non-empty-string, non-empty-string>
+     */
+    public function getSourceStatementIdsInUse(string $procedureId): array
+    {
+        $query = $this->getEntityManager()
+            ->createQueryBuilder()
+            ->select('statement.sourceStatementId')
+            ->from(Statement::class, 'statement')
+            ->where('statement.procedure = :procedureId')
+            ->andWhere('statement.sourceStatementId IS NOT NULL')
+            ->setParameter('procedureId', $procedureId)
+            ->getQuery();
+        $sourceStatementIds = array_column($query->getScalarResult(), 'sourceStatementId');
+
+        return array_combine($sourceStatementIds, $sourceStatementIds);
+    }
+
+    /**
      * Some Statements does not have any StatementMeta. Whysoever.
      */
     protected function ensureHasMeta(Statement $statement): Statement
@@ -686,7 +718,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         if (array_key_exists('author_feedback', $data)) {
             $statement->getMeta()->setAuthorFeedback($data['author_feedback']);
         }
-        if (array_key_exists('author_name', $data) && 0 < strlen((string) $data['author_name'])) {
+        if (array_key_exists('author_name', $data) && '' !== (string) $data['author_name']) {
             $statement->getMeta()->setAuthorName($data['author_name']);
         }
 
@@ -694,7 +726,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             $statement->setManual(true);
         }
 
-        if (array_key_exists('case_worker', $data) && 0 < strlen((string) $data['case_worker'])) {
+        if (array_key_exists('case_worker', $data) && '' !== (string) $data['case_worker']) {
             $statement->getMeta()->setCaseWorkerName($data['case_worker']);
         }
 
@@ -772,22 +804,22 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         if (array_key_exists('oId', $data) && 36 === strlen((string) $data['oId'])) {
             $statement->setOrganisation($em->getReference(Orga::class, $data['oId']));
         }
-        if (array_key_exists('orga_city', $data) && 0 < strlen((string) $data['orga_city'])) {
+        if (array_key_exists('orga_city', $data) && '' !== (string) $data['orga_city']) {
             $statement->getMeta()->setOrgaCity($data['orga_city']);
         }
-        if (array_key_exists('orga_department_name', $data) && 0 < strlen((string) $data['orga_department_name'])) {
+        if (array_key_exists('orga_department_name', $data) && '' !== (string) $data['orga_department_name']) {
             $statement->getMeta()->setOrgaDepartmentName($data['orga_department_name']);
         }
-        if (array_key_exists('orga_email', $data) && 0 < strlen((string) $data['orga_email'])) {
+        if (array_key_exists('orga_email', $data) && '' !== (string) $data['orga_email']) {
             $statement->getMeta()->setOrgaEmail($data['orga_email']);
         }
-        if (array_key_exists('orga_name', $data) && 0 < strlen((string) $data['orga_name'])) {
+        if (array_key_exists('orga_name', $data) && '' !== (string) $data['orga_name']) {
             $statement->getMeta()->setOrgaName($data['orga_name']);
         }
-        if (array_key_exists('orga_postalcode', $data) && 0 < strlen((string) $data['orga_postalcode'])) {
+        if (array_key_exists('orga_postalcode', $data) && '' !== (string) $data['orga_postalcode']) {
             $statement->getMeta()->setOrgaPostalCode($data['orga_postalcode']);
         }
-        if (array_key_exists('orga_street', $data) && 0 < strlen((string) $data['orga_street'])) {
+        if (array_key_exists('orga_street', $data) && '' !== (string) $data['orga_street']) {
             $statement->getMeta()->setOrgaStreet($data['orga_street']);
         }
 
@@ -808,9 +840,6 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             $statement->setParagraph(null);
         }
 
-        if (array_key_exists('phase', $data)) {
-            $statement->setPhase($data['phase']);
-        }
         if (array_key_exists('pId', $data) && 36 === strlen((string) $data['pId'])) {
             $statement->setProcedure($em->getReference(Procedure::class, $data['pId']));
         }
@@ -840,7 +869,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         if (array_key_exists('status', $data)) {
             $statement->setStatus($data['status']);
         }
-        if (array_key_exists('submit_name', $data) && 0 < strlen((string) $data['submit_name'])) {
+        if (array_key_exists('submit_name', $data) && '' !== (string) $data['submit_name']) {
             $statement->getMeta()->setSubmitName($data['submit_name']);
         }
         if (array_key_exists('submitUId', $data) && 36 === strlen((string) $data['submitUId'])) {
@@ -934,7 +963,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         if (array_key_exists('sentAssessment', $data)) {
             $statement->setSentAssessment($data['sentAssessment']);
         }
-        if (array_key_exists('authoredDate', $data) && 0 < strlen((string) $data['authoredDate'])) {
+        if (array_key_exists('authoredDate', $data) && '' !== (string) $data['authoredDate']) {
             $dateTime = new DateTime();
             $date = $dateTime->createFromFormat('d.m.Y', $data['authoredDate']);
             if ($date instanceof DateTime) {
@@ -980,8 +1009,13 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             $statement->getMeta()->setOrgaDepartmentName($data['departmentName']);
         }
 
-        if (array_key_exists('phase', $data)) {
-            $statement->setPhase($data['phase']);
+        if (array_key_exists('phaseDefinitionId', $data)) {
+            /** @var ProcedurePhaseDefinition $phaseDefinition */
+            $phaseDefinition = $em->getReference(ProcedurePhaseDefinition::class, $data['phaseDefinitionId']);
+            $statement->setPhaseDefinition($phaseDefinition);
+        } else {
+            $procedure = $statement->getProcedure();
+            $statement->setPhaseDefinition($procedure->getPhaseObject()->getPhaseDefinition());
         }
 
         if (array_key_exists('replied', $data)) {
@@ -1145,11 +1179,13 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
     }
 
     /**
+     * Gets statements created or imported by the procedure-owning organisation
+     * including statements created on behalf of a specified organisation by the owning organisation.
+     *
      * @return array<int, Statement>
      */
     public function getStatementsOfProcedureAndOrganisation(string $procedureId, string $organisationId): array
     {
-        // get all original statements from statements
         return $this->getEntityManager()->createQueryBuilder()
             ->select('original.id, original.created, original.externId')
             ->from(Statement::class, 'statement')
@@ -1168,6 +1204,39 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             ->orderBy('original.created', 'DESC')
             ->getQuery()
             ->getArrayResult();
+    }
+
+    /**
+     * Counts statements submitted by an organisation via the draft-to-statement workflow.
+     * This method counts statements where the organisation is set directly on the statement
+     * (indicating they were submitted via the draft-to-statement workflow) rather than through statement.meta.
+     *
+     * @throws NonUniqueResultException
+     * @throws NoResultException
+     * @throws InvalidArgumentException
+     */
+    public function countDraftToStatementSubmissionsByOrganisation(string $procedureId, string $organisationId): int
+    {
+        $singleScalarResult = $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(original.id)')
+            ->from(Statement::class, 'statement')
+            ->leftJoin('statement.original', 'original')
+            ->andWhere('original.original IS NULL')
+            ->andWhere('statement.deleted = false')
+            ->andWhere('original.deleted = false')
+            ->andWhere('statement.movedStatement IS NULL') // isPlaceholder === false
+            ->andWhere('statement.procedure = :procedureId')
+            ->andWhere('original.procedure = :procedureId')
+            ->setParameter('procedureId', $procedureId)
+            ->andWhere('statement.original IS NOT NULL')
+            ->andWhere('original.organisation = :orgaId')
+            ->setParameter('orgaId', $organisationId)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        Assert::integer($singleScalarResult);
+
+        return $singleScalarResult;
     }
 
     /**
@@ -1287,7 +1356,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         foreach ($statementArrays as $entityArray) {
             $externId = $entityArray['externId'];
             if (false === is_numeric($externId)) {
-                preg_match('/([0-9]).*/', (string) $externId, $matches);
+                preg_match('/(\d).*/', (string) $externId, $matches);
                 $externId = array_key_exists(0, $matches) ? $matches[0] : 0;
             }
             // with is_numeric we exclude external ids from segments which have a
@@ -1784,20 +1853,20 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         Statement $originalToCopy,
         Procedure $targetProcedure,
         ?GdprConsent $gdprConsentToSet = null,
-        $internIdToSet = null
+        $internIdToSet = null,
     ): Statement {
         if (!$originalToCopy->isOriginal()) {
             throw new InvalidArgumentException('Given Statement is not an OriginalStatement.');
         }
 
-        if (null !== $gdprConsentToSet && null !== $gdprConsentToSet->getStatement()) {
+        if ($gdprConsentToSet instanceof GdprConsent && null !== $gdprConsentToSet->getStatement()) {
             throw new InvalidArgumentException('Given GdprConsent is already in use.');
         }
 
         $newOriginalStatement = clone $originalToCopy;
 
         // create new gdprConsent for copied original statement
-        if (null === $gdprConsentToSet && null !== $originalToCopy->getGdprConsent()) {
+        if (!$gdprConsentToSet instanceof GdprConsent && null !== $originalToCopy->getGdprConsent()) {
             $gdprConsentToSet = clone $originalToCopy->getGdprConsent();
             $gdprConsentToSet->setStatement($newOriginalStatement);
         }
@@ -1820,7 +1889,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         $newOriginalStatement->setSubmit($originalToCopy->getSubmitObject()->add(new DateInterval('PT1S')));
         $newStatementMeta = clone $originalToCopy->getMeta();
         $newOriginalStatement->setMeta($newStatementMeta);
-
+        $newOriginalStatement->setProcedure($targetProcedure);
         $newOriginalStatement->setChildren(null);
 
         /**
@@ -1869,7 +1938,6 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         }
 
         $newOriginalStatement->setExternId($newExternId);
-        $newOriginalStatement->setProcedure($targetProcedure);
 
         if ($originalToCopy->getProcedureId() !== $targetProcedure->getId()) {
             // remove all tags, because procedure specific -> impossible to keep:
@@ -1980,7 +2048,9 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
     /**
      * Returns only original statements and these whose related procedure is not deleted.
      *
-     * @return Statement[]
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws CustomerNotFoundException
      */
     public function getOriginalStatements(): array
     {
@@ -1993,14 +2063,17 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
             ->addSelect('procedure.id as procedureId')
             ->from(Statement::class, 'statement')
             ->leftJoin('statement.procedure', 'procedure')
+            ->leftJoin('procedure.customer', 'customer')
             ->leftJoin('statement.meta', 'meta')
             ->leftJoin('statement.user', 'user')
             ->andWhere('statement.deleted = :deleted')
             ->andWhere('statement.original IS NULL')
             ->andWhere('procedure.deleted = :deleted')
             ->andWhere('procedure.master = :master')
+            ->andWhere('customer.id = :customerId')
             ->setParameter('deleted', false)
             ->setParameter('master', false)
+            ->setParameter('customerId', $this->customerService->getCurrentCustomer())
             ->getQuery()
             ->getResult();
     }
@@ -2057,7 +2130,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         return $statementFileContainer;
     }
 
-    private function copyFile(File $sourceFile, Statement $targetStatement): File
+    public function copyFile(File $sourceFile, Statement $targetStatement): File
     {
         $fileCopy = $this->getFileRepository()->copyFile($sourceFile);
         $fileCopy->setProcedure($targetStatement->getProcedure());
@@ -2074,5 +2147,76 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
     private function getFileRepository(): FileRepository
     {
         return $this->getEntityManager()->getRepository(File::class);
+    }
+
+    /**
+     * Get segmentation processing statistics for a procedure using a single DQL query
+     * instead of loading all statements and their segments into memory.
+     *
+     * A non-original statement is:
+     * - 'new' if it has no segments
+     * - 'completed' if all its segments have place.solved = true
+     * - 'processing' otherwise
+     *
+     * @return array{new: int, processing: int, completed: int}
+     */
+    public function getSegmentationStatistics(string $procedureId): array
+    {
+        $em = $this->getEntityManager();
+
+        // Step 1: Count total non-original statements in this procedure
+        $totalDql = 'SELECT COUNT(s.id) FROM '.Statement::class.' s
+            WHERE s.procedure = :procedureId
+              AND s.original IS NOT NULL
+              AND s INSTANCE OF '.Statement::class;
+
+        $total = (int) $em->createQuery($totalDql)
+            ->setParameter('procedureId', $procedureId)
+            ->getSingleScalarResult();
+
+        // Step 2: For each non-original statement, get segment count and solved count
+        // We use a subquery approach: first get statements that have segments,
+        // then among those, find which are completed (all segments solved)
+        $segmentStatsDql = 'SELECT IDENTITY(seg.parentStatementOfSegment) AS stmtId,
+                COUNT(seg.id) AS segmentCount,
+                SUM(CASE WHEN p.solved = true THEN 1 ELSE 0 END) AS solvedCount
+            FROM '.Segment::class.' seg
+            JOIN seg.place p
+            JOIN seg.parentStatementOfSegment stmt
+            WHERE stmt.procedure = :procedureId
+              AND stmt.original IS NOT NULL
+            GROUP BY seg.parentStatementOfSegment';
+
+        $rows = $em->createQuery($segmentStatsDql)
+            ->setParameter('procedureId', $procedureId)
+            ->getArrayResult();
+
+        $statementsWithSegments = count($rows);
+        $completed = 0;
+        foreach ($rows as $row) {
+            if ((int) $row['solvedCount'] === (int) $row['segmentCount']) {
+                ++$completed;
+            }
+        }
+
+        return [
+            'new'        => $total - $statementsWithSegments,
+            'processing' => $statementsWithSegments - $completed,
+            'completed'  => $completed,
+        ];
+    }
+
+    public function findStatementsWithCustomField(string $customFieldId): array
+    {
+        $searchPattern = '%"id":"'.$customFieldId.'"%';
+
+        return $this->getEntityManager()->createQueryBuilder()
+            ->select('statement')
+            ->from(Statement::class, 'statement')
+            ->where('statement.customFields IS NOT NULL')
+            ->andWhere('statement.customFields LIKE :customFieldSearch')
+            ->setParameter('customFieldSearch', $searchPattern)
+            ->getQuery()
+            ->getResult();
     }
 }

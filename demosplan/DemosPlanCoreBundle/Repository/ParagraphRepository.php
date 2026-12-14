@@ -11,6 +11,7 @@
 namespace demosplan\DemosPlanCoreBundle\Repository;
 
 use DateTime;
+use DemosEurope\DemosplanAddon\Contracts\Entities\ParagraphInterface;
 use DemosEurope\DemosplanAddon\Logic\ApiRequest\FluentRepository;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Paragraph;
@@ -21,10 +22,9 @@ use demosplan\DemosPlanCoreBundle\Exception\ProcedureNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementElementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ObjectInterface;
-use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
-use Doctrine\ORM\ORMException;
 use Exception;
 
 use function array_key_exists;
@@ -91,42 +91,17 @@ class ParagraphRepository extends FluentRepository implements ArrayInterface, Ob
     }
 
     /**
-     * Get a the maximum order value of all paragraphs of one element.
-     *
-     * @param string $elementId
-     *
-     * @return int
-     *
-     * @throws Exception
+     * Highest paragraph order within the element, 0 if it has no paragraphs.
      */
-    public function getMaxOrderFromElement($elementId)
+    public function getMaxOrderFromElement(string $elementId): int
     {
-        try {
-            $em = $this->getEntityManager();
-            $queryBuilder = $em->createQueryBuilder()
-                ->select('p.order')
-                ->from(Paragraph::class, 'p')
-                ->where('p.element = :elementId')
-                ->setParameter('elementId', $elementId)
-                ->orderBy('p.order', 'desc')
-                ->setMaxResults(1);
-
-            $query = $queryBuilder->getQuery();
-
-            $result = $query->getResult();
-
-            $maxOrder = 0;
-            if (is_array($result) && array_key_exists(0, $result)) {
-                $maxOrder = $result[0]['order'];
-            } else {
-                $this->getLogger()->warning('could not get max paragraph order. Result '.DemosPlanTools::varExport($result, true));
-            }
-
-            return $maxOrder;
-        } catch (Exception $e) {
-            $this->logger->warning('getOrderFromElement failed Message: ', [$e]);
-            throw $e;
-        }
+        return (int) $this->getEntityManager()->createQueryBuilder()
+            ->select('MAX(p.order)')
+            ->from(Paragraph::class, 'p')
+            ->where('p.element = :elementId')
+            ->setParameter('elementId', $elementId)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     /**
@@ -290,6 +265,25 @@ class ParagraphRepository extends FluentRepository implements ArrayInterface, Ob
         }
     }
 
+    public function deleteByProcedureIdAndElementId($procedureId, $elementId)
+    {
+        try {
+            $query = $this->getEntityManager()->createQueryBuilder()
+                ->delete(Paragraph::class, 'p')
+                ->andWhere('p.procedure = :procedureId')
+                ->andWhere('p.element = :elementId')
+                ->setParameter('procedureId', $procedureId)
+                ->setParameter('elementId', $elementId)
+                ->getQuery();
+            $query->execute();
+
+            return true;
+        } catch (Exception $e) {
+            $this->logger->warning('Delete Paragraphs of a procedure failed ', [$e]);
+            throw $e;
+        }
+    }
+
     /**
      * Kopiert alle Paragraph (Begründung und textliche Festsetzung) von einem Verfahren in ein anderes.
      *
@@ -343,7 +337,7 @@ class ParagraphRepository extends FluentRepository implements ArrayInterface, Ob
     protected function getParentParagraph(Paragraph $paragraph, array $parentMapping)
     {
         $parentParagraph = $paragraph->getParent();
-        if (null !== $parentParagraph && isset($parentMapping[$parentParagraph->getId()])) {
+        if ($parentParagraph instanceof ParagraphInterface && isset($parentMapping[$parentParagraph->getId()])) {
             return $parentMapping[$parentParagraph->getId()];
         }
 
@@ -470,6 +464,7 @@ class ParagraphRepository extends FluentRepository implements ArrayInterface, Ob
     {
         $paragraphIdMapping = [];
         $paragraphsToCopy = $this->getParagraphOfElement($elementToCopy);
+        $copiedParagraphs = [];
         foreach ($paragraphsToCopy as $paragraphToCopy) {
             $copiedParagraph = new Paragraph();
             $copiedParagraph->setCategory($paragraphToCopy->getCategory());
@@ -488,23 +483,17 @@ class ParagraphRepository extends FluentRepository implements ArrayInterface, Ob
             $copiedParagraph->setProcedure($copiedElement->getProcedure());
 
             $this->getEntityManager()->persist($copiedParagraph);
-            $paragraphIdMapping[$paragraphToCopy->getId()] = $copiedParagraph->getId();
+            $paragraphIdMapping[$paragraphToCopy->getId()] = $copiedParagraph;
+            $copiedParagraphs[] = $copiedParagraph;
         }
-        $this->getEntityManager()->persist($copiedElement);
-        $this->getEntityManager()->flush();
 
-        $copiedParagraphs = $this->getParagraphOfElement($copiedElement);
         foreach ($copiedParagraphs as $copiedParagraph) {
             if ($copiedParagraph->getParent() instanceof Paragraph) {
                 $oldParentId = $copiedParagraph->getParent()->getId();
-                $relatedCopiedParagraph = $this->getEntityManager()->getReference(
-                    Paragraph::class, $paragraphIdMapping[$oldParentId]
-                );
+                $relatedCopiedParagraph = $paragraphIdMapping[$oldParentId];
                 $copiedParagraph->setParent($relatedCopiedParagraph);
             }
-            $this->getEntityManager()->persist($copiedParagraph);
         }
-        $this->getEntityManager()->flush();
     }
 
     /**

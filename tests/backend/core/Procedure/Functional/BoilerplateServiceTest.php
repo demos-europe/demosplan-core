@@ -11,9 +11,17 @@
 namespace Tests\Core\Procedure\Functional;
 
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateCategory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateGroup;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Logic\DateHelper;
+use demosplan\DemosPlanCoreBundle\Logic\EntityContentChangeService;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\BoilerplateDeletionService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\BoilerplateTagSubstitutionService;
+use demosplan\DemosPlanCoreBundle\Logic\TransactionService;
+use demosplan\DemosPlanCoreBundle\Repository\BoilerplateRepository;
+use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\BoilerplateVO;
 use Exception;
 use Tests\Base\FunctionalTestCase;
 
@@ -33,7 +41,7 @@ class BoilerplateServiceTest extends FunctionalTestCase
         parent::setUp();
 
         $this->dateHelper = new DateHelper();
-        $this->sut = self::$container->get(ProcedureService::class);
+        $this->sut = self::getContainer()->get(ProcedureService::class);
     }
 
     public function testGetBoilerplate()
@@ -179,28 +187,142 @@ class BoilerplateServiceTest extends FunctionalTestCase
         static::assertEquals($toUpdate->getTitle(), $updatedBoilerplate->getTitle());
     }
 
+    public function testUpdateBoilerplateVOResetsVerifiedOnContentChange()
+    {
+        /** @var Boilerplate $boilerplate */
+        $boilerplate = $this->fixtures->getReference('testBoilerplate1');
+        $boilerplate->setVerified(true);
+        $this->getEntityManager()->flush();
+
+        $boilerplateVO = new BoilerplateVO($boilerplate);
+        $boilerplateVO->setText('this text differs from the blueprint original');
+
+        $updatedBoilerplate = $this->sut->updateBoilerplateVO($boilerplateVO);
+
+        static::assertFalse($updatedBoilerplate->isVerified());
+    }
+
+    public function testUpdateBoilerplateVOKeepsVerifiedWithoutContentChange()
+    {
+        /** @var Boilerplate $boilerplate */
+        $boilerplate = $this->fixtures->getReference('testBoilerplate1');
+        $boilerplate->setVerified(true);
+        $this->getEntityManager()->flush();
+
+        $boilerplateVO = new BoilerplateVO($boilerplate);
+
+        $updatedBoilerplate = $this->sut->updateBoilerplateVO($boilerplateVO);
+
+        static::assertTrue($updatedBoilerplate->isVerified());
+    }
+
+    public function testUpdateBoilerplateVOExplicitVerifiedWinsOverContentChange()
+    {
+        /** @var Boilerplate $boilerplate */
+        $boilerplate = $this->fixtures->getReference('testBoilerplate1');
+        $boilerplate->setVerified(true);
+        $this->getEntityManager()->flush();
+
+        $boilerplateVO = new BoilerplateVO($boilerplate);
+        $boilerplateVO->setText('this text differs from the blueprint original');
+        $boilerplateVO->setVerified(true);
+
+        $updatedBoilerplate = $this->sut->updateBoilerplateVO($boilerplateVO);
+
+        static::assertTrue($updatedBoilerplate->isVerified());
+    }
+
+    public function testUpdateBoilerplateVOExplicitVerifiedUnsetsVerified()
+    {
+        /** @var Boilerplate $boilerplate */
+        $boilerplate = $this->fixtures->getReference('testBoilerplate1');
+        $boilerplate->setVerified(true);
+        $this->getEntityManager()->flush();
+
+        $boilerplateVO = new BoilerplateVO($boilerplate);
+        $boilerplateVO->setVerified(false);
+
+        $updatedBoilerplate = $this->sut->updateBoilerplateVO($boilerplateVO);
+
+        static::assertFalse($updatedBoilerplate->isVerified());
+    }
+
+    public function testUpdateBoilerplateVOExplicitVerifiedSetsVerified()
+    {
+        /** @var Boilerplate $boilerplate */
+        $boilerplate = $this->fixtures->getReference('testBoilerplate1');
+        static::assertFalse($boilerplate->isVerified());
+
+        $boilerplateVO = new BoilerplateVO($boilerplate);
+        $boilerplateVO->setVerified(true);
+
+        $updatedBoilerplate = $this->sut->updateBoilerplateVO($boilerplateVO);
+
+        static::assertTrue($updatedBoilerplate->isVerified());
+    }
+
+    public function testAddBoilerplateVOSetsVerifiedWhenExplicit()
+    {
+        $procedureId = $this->fixtures->getReference('testProcedure')->getId();
+
+        $boilerplateVO = new BoilerplateVO();
+        $boilerplateVO->setTitle('verified on create');
+        $boilerplateVO->setText('some text');
+        $boilerplateVO->setVerified(true);
+
+        $createdBoilerplate = $this->sut->addBoilerplateVO($procedureId, $boilerplateVO);
+
+        static::assertInstanceOf(Boilerplate::class, $createdBoilerplate);
+        static::assertTrue($createdBoilerplate->isVerified());
+    }
+
+    public function testAddBoilerplateVODefaultsToUnverified()
+    {
+        $procedureId = $this->fixtures->getReference('testProcedure')->getId();
+
+        $boilerplateVO = new BoilerplateVO();
+        $boilerplateVO->setTitle('unverified on create');
+        $boilerplateVO->setText('some text');
+
+        $createdBoilerplate = $this->sut->addBoilerplateVO($procedureId, $boilerplateVO);
+
+        static::assertInstanceOf(Boilerplate::class, $createdBoilerplate);
+        static::assertFalse($createdBoilerplate->isVerified());
+    }
+
     /**
+     * DPLAN-18271: prepareBoilerplateDeletion() only flags the row for asynchronous
+     * materialize-and-delete ({@see BoilerplateDeletionService}) —
+     * it does not remove it. The former testDeleteBoilerplate asserted an immediate row
+     * removal, which is no longer this method's behavior.
+     *
      * @throws Exception
      */
-    public function testDeleteBoilerplate()
+    public function testPrepareBoilerplateDeletionFlagsWithoutRemovingRow()
     {
         $numberOfEntriesBefore = $this->countEntries(Boilerplate::class);
 
-        $doNotDelete = $this->fixtures->getReference('testBoilerplate1');
-        $toDelete = $this->fixtures->getReference('testBoilerplate2');
-        $this->sut->deleteBoilerplate($toDelete->getIdent());
+        $doNotFlag = $this->fixtures->getReference('testBoilerplate1');
+        $toFlag = $this->fixtures->getReference('testBoilerplate2');
+        $result = $this->sut->prepareBoilerplateDeletion($toFlag->getIdent());
 
-        $numberOfEntriesAfter = $this->countEntries(Boilerplate::class);
+        static::assertTrue($result);
+        static::assertEquals($numberOfEntriesBefore, $this->countEntries(Boilerplate::class));
 
-        static::assertEquals($numberOfEntriesBefore - 1, $numberOfEntriesAfter);
-        static::assertNotNull($this->sut->getBoilerplate($doNotDelete->getIdent()));
-        // getBoilerplate wirft exception bei abfrage eines nicht existenten
-        try {
-            $this->sut->getBoilerplate($toDelete->getIdent());
-            $this->fail('Expected Exception');
-        } catch (Exception $e) {
-            static::assertEquals(0, $e->getCode());
-        }
+        $untouched = $this->sut->getBoilerplate($doNotFlag->getIdent());
+        static::assertNotNull($untouched);
+        static::assertFalse($untouched->isPendingDeletion());
+
+        $flagged = $this->sut->getBoilerplate($toFlag->getIdent());
+        static::assertNotNull($flagged);
+        static::assertTrue($flagged->isPendingDeletion());
+    }
+
+    public function testPrepareBoilerplateDeletionReturnsFalseForNonExistentBoilerplate()
+    {
+        $result = $this->sut->prepareBoilerplateDeletion('does-not-exist');
+
+        static::assertFalse($result);
     }
 
     public function testAddBoilerplateToCategory()
@@ -277,7 +399,7 @@ class BoilerplateServiceTest extends FunctionalTestCase
 
         $group->setBoilerplates([$boilerplate1, $boilerplate2]);
 
-        $em = static::$container->get('doctrine');
+        $em = self::getContainer()->get('doctrine');
         $boilerplateRepository = $em->getRepository(Boilerplate::class);
         $boilerplateRepository->updateObject($boilerplate1);
 
@@ -322,5 +444,51 @@ class BoilerplateServiceTest extends FunctionalTestCase
             $boilerplates = $this->getEntries(Boilerplate::class, ['ident' => $id]);
             static::assertCount(1, $boilerplates);
         }
+    }
+
+    public function testBoilerplateCategoryCascade()
+    {
+        /** @var BoilerplateCategory $category */
+        $category = $this->fixtures->getReference('testBoilerplateEmptyCategory');
+
+        /** @var Procedure $blueprintWithBoilerplates */
+        $blueprintWithBoilerplates = $this->getReference('testmasterProcedureWithBoilerplates');
+
+        $boilerplate = new Boilerplate();
+        $boilerplate->setTitle('Cascade Test');
+        $boilerplate->setText('This is a test for cascade delete.');
+        $boilerplate->setProcedure($blueprintWithBoilerplates);
+        $boilerplate->addBoilerplateCategory($category);
+
+        $this->getEntityManager()->persist($boilerplate);
+        $this->getEntityManager()->flush();
+
+        // Ensure the boilerplate is associated with the category
+        static::assertContains($boilerplate, $category->getBoilerplates());
+
+        // DPLAN-18271: the row is only physically removed by BoilerplateDeletionService
+        // (the async materialize-and-delete job), not by prepareBoilerplateDeletion()
+        // (which only flags it) — this test is specifically about cascade behavior on
+        // physical row removal, so it drives the deletion service directly.
+        //
+        // Instantiated directly rather than fetched from the container: it has no
+        // consumers yet at this point in the implementation, so the DI container's
+        // dead-code elimination removes it as an unused private service (same reasoning
+        // as BoilerplateTagSubstitutionServiceTest).
+        $boilerplateDeletionService = new BoilerplateDeletionService(
+            self::getContainer()->get(BoilerplateTagSubstitutionService::class),
+            self::getContainer()->get(BoilerplateRepository::class),
+            self::getContainer()->get(TransactionService::class),
+            self::getContainer()->get(EntityContentChangeService::class),
+        );
+        $boilerplateDeletionService->materializeAndDelete($boilerplate);
+
+        $deletedBoilerplate = $this->getEntries(Boilerplate::class, ['ident' => $boilerplate->getId()]);
+        static::assertCount(0, $deletedBoilerplate);
+
+        // Category must still exist — it's a ManyToMany relation, deleting one
+        // boilerplate must not cascade-delete the category
+        $remainingCategory = $this->getEntries(BoilerplateCategory::class, ['id' => $category->getId()]);
+        static::assertCount(1, $remainingCategory);
     }
 }

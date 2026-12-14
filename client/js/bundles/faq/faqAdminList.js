@@ -11,15 +11,15 @@
  * This is the entrypoint for faq_admin_list.html.twig
  */
 
-import DpFaqList from '@DpJs/components/faq/DpFaqList'
+import DpFaqList from '@DpJs/components/faq/DpFaqList.vue'
 import { initialize } from '@DpJs/InitVue'
 
 const components = {
-  DpFaqList
+  DpFaqList,
 }
 
 const stores = {}
 
-const apiStores = ['faq', 'faqCategory']
+const apiStores = ['Faq', 'FaqCategory']
 
 initialize(components, stores, apiStores)

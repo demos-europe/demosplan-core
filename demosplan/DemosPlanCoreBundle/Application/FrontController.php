@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Application;
 
+use Closure;
 use demosplan\DemosPlanCoreBundle\Addon\AddonAutoloading;
 use demosplan\DemosPlanCoreBundle\Logic\HttpCache;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
@@ -93,6 +94,51 @@ final class FrontController
         return $input;
     }
 
+    /**
+     * Runtime-component entry point for `public/index.php`.
+     *
+     * Symfony runtime handles Dotenv, `Debug::enable()` and trusted-proxy
+     * setup; we only need to register addon autoloading and hand back a
+     * closure that builds the kernel from the resolved context (APP_ENV,
+     * APP_DEBUG, ACTIVE_PROJECT). `HttpCache` wrapping is handled by
+     * `framework.http_cache` in prod, not here.
+     */
+    public static function webRuntime(): Closure
+    {
+        return static function (array $context): DemosPlanKernel {
+            AddonAutoloading::register();
+
+            return new DemosPlanKernel(
+                $context['ACTIVE_PROJECT'],
+                $context['APP_ENV'],
+                (bool) $context['APP_DEBUG'],
+            );
+        };
+    }
+
+    /**
+     * Runtime-component entry point for `bin/console` (and `bin/<project>`).
+     *
+     * Symfony runtime handles Dotenv, `Debug::enable()`, `set_time_limit(0)`
+     * and argv parsing of `--env` / `--no-debug`; we only need to register
+     * addon autoloading and hand back a closure that wires the kernel into
+     * our `ConsoleApplication`.
+     */
+    public static function consoleRuntime(): Closure
+    {
+        return static function (array $context): ConsoleApplication {
+            AddonAutoloading::register();
+
+            $kernel = new DemosPlanKernel(
+                $context['ACTIVE_PROJECT'],
+                $context['APP_ENV'],
+                (bool) $context['APP_DEBUG'],
+            );
+
+            return new ConsoleApplication($kernel, false);
+        };
+    }
+
     public static function console(string $activeProject, bool $deprecatedFrontcontroller = false): void
     {
         $input = self::bootstrapConsole();
@@ -122,7 +168,6 @@ final class FrontController
             Debug::enable();
         }
 
-        /** @var DemosPlanKernel|HttpCache $kernel */
         $kernel = new DemosPlanKernel($activeProject, $environment, $debug);
         $kernel = new HttpCache($kernel);
 
@@ -130,13 +175,6 @@ final class FrontController
         // method in your front controller instead of relying
         // on the configuration parameter `Request::enableHttpMethodParameterOverride()`;
         $request = Request::createFromGlobals();
-
-        // local and Dataport proxy
-        Request::setTrustedProxies(
-            ['172.24.116.3', '10.61.16.6'],
-            Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO
-        );
-
         $response = $kernel->handle($request);
         $response->send();
         $kernel->terminate($request, $response);

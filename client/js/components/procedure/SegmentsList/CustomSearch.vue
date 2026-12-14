@@ -8,86 +8,97 @@
 </license>
 
 <template>
-  <div class="flex space-inline-s">
+  <div
+    class="flex space-inline-s"
+    @focusin="$emit('searchFocus') /* Discard unapplied changes in the filter slidebar on searchbar focus */"
+  >
     <div class="relative">
-      <dp-input
-        has-icon
-        :id="id"
-        v-model="currentSearchTerm"
-        @enter="$emit('search', currentSearchTerm)" />
-      <dp-flyout
-        align="left"
-        data-cy="customSearch:searchCustomLimitFields"
-        class="u-top-0 u-right-0 absolute p-0.5"
-        :has-menu="false"
-        :padded="false">
-        <template v-slot:trigger>
-          <dp-icon
-            :class="{ 'color-message-severe-fill': selectedFields.length > 0 }"
-            icon="settings" />
-        </template>
-        <!-- Checkboxes to specify in which fields to search -->
-        <div class="space-stack-s space-inset-s w-14">
-          <div class="flex">
-            <span
-              class="weight--bold"
-              v-text="Translator.trans('search.custom.limit_fields')" />
-            <button
-              class="btn--blank o-link--default ml-auto"
-              data-cy="customSearch:searchCustomToggleAll"
-              v-text="Translator.trans('search.custom.toggle_all')"
-              @click="toggleAllFields(selectedFields.length < fields.length)" />
+      <dp-search-field
+        :key="searchFieldKey"
+        data-cy="customSearch:currentSearchTerm"
+        :init-search-term="currentSearchTerm"
+        :placeholder="Translator.trans('searchterm')"
+        @search="term => handleSearch(term)"
+        @reset="$emit('reset')"
+      >
+        <dp-flyout
+          align="left"
+          button-classes="pr-1 pl-0.5 py-0.5"
+          class="pt-0.5"
+          data-cy="customSearch:searchCustomLimitFields"
+          :padded="false"
+        >
+          <template v-slot:trigger>
+            <dp-icon
+              :class="{ 'color-message-severe-fill': selectedFields.length > 0 }"
+              icon="settings"
+            />
+          </template>
+          <!-- Checkboxes to specify in which fields to search -->
+          <div class="space-stack-s space-inset-s w-14">
+            <div class="flex">
+              <span
+                class="weight--bold"
+                v-text="Translator.trans('search.custom.limit_fields')"
+              />
+              <button
+                class="btn--blank o-link--default ml-auto"
+                data-cy="customSearch:searchCustomToggleAll"
+                @click="toggleAllFields(selectedFields.length < fields.length)"
+                v-text="Translator.trans('toggle_all')"
+              />
+            </div>
+            <div
+              v-if="isLoading === false"
+              class="o-list--col-3"
+            >
+              <dp-checkbox
+                v-for="({label, value}, i) in fields"
+                :id="value"
+                :key="i"
+                :data-cy="'customSearch:' + value"
+                :checked="selectedFields.includes(value)"
+                :label="{
+                  text: Translator.trans(label)
+                }"
+                @change="handleChange(value, !selectedFields.includes(value))"
+              />
+            </div>
+            <div
+              class="font-size-small"
+              v-text="Translator.trans('search.custom.explanation')"
+            />
           </div>
+          <hr class="border--top u-m-0">
+          <!-- Explanation of search options and special characters -->
           <div
-            class="o-list--col-3"
-            v-if="isLoading === false">
-            <dp-checkbox
-              v-for="({label, value}, i) in fields"
-              :data-cy="'customSearch:' + value"
-              :id="value"
-              :key="i"
-              :checked="selectedFields.includes(value)"
-              :label="{
-                text: Translator.trans(label)
-              }"
-              @change="handleChange(value, !selectedFields.includes(value))" />
+            class="space-stack-xs space-inset-s w-14 overflow-y-auto"
+            :style="maxHeight"
+          >
+            <dp-details
+              v-for="explanation in explanations"
+              :key="explanation.title"
+              :summary="explanation.title"
+              :data-cy="explanation.dataCy"
+            >
+              <span v-html="explanation.description" />
+            </dp-details>
           </div>
-          <div
-            class="font-size-small"
-            v-text="Translator.trans('search.custom.explanation')" />
-        </div>
-        <hr class="border--top u-m-0">
-        <!-- Explanation of search options and special characters -->
-        <div
-          class="space-stack-xs space-inset-s w-14 overflow-y-auto"
-          :style="maxHeight">
-          <dp-details
-            v-for="explanation in explanations"
-            :key="explanation.title"
-            :summary="explanation.title">
-            <span v-html="explanation.description" />
-          </dp-details>
-        </div>
-      </dp-flyout>
+        </dp-flyout>
+      </dp-search-field>
     </div>
-    <dp-button
-      :text="Translator.trans('searching')"
-      data-cy="customSearch:searching"
-      @click="$emit('search', currentSearchTerm)" />
   </div>
 </template>
 
 <script>
 import {
-  checkResponse,
-  DpButton,
   DpCheckbox,
   DpDetails,
   DpFlyout,
   DpIcon,
-  DpInput,
   dpRpc,
-  hasOwnProp
+  DpSearchField,
+  hasOwnProp,
 } from '@demos-europe/demosplan-ui'
 import lscache from 'lscache'
 
@@ -95,12 +106,11 @@ export default {
   name: 'CustomSearch',
 
   components: {
-    DpButton,
     DpCheckbox,
     DpDetails,
     DpFlyout,
     DpIcon,
-    DpInput
+    DpSearchField,
   },
 
   props: {
@@ -115,7 +125,7 @@ export default {
         return ['entity', 'function', 'accessGroup'].every((prop) => {
           return hasOwnProp(obj, prop) && obj[prop] !== ''
         })
-      }
+      },
     },
 
     /**
@@ -123,7 +133,7 @@ export default {
      */
     id: {
       type: String,
-      required: true
+      required: true,
     },
 
     /**
@@ -133,55 +143,80 @@ export default {
     localStorageKey: {
       type: String,
       required: false,
-      default: ''
+      default: '',
     },
 
     searchTerm: {
       type: String,
       required: false,
-      default: ''
-    }
+      default: '',
+    },
   },
+
+  emits: [
+    'changeFields',
+    'reset',
+    'search',
+    'searchFocus',
+  ],
 
   data () {
     return {
       currentSearchTerm: this.searchTerm,
       fields: [],
       isLoading: true,
+      searchFieldKey: 0,
       explanations: [
         {
           title: Translator.trans('search.options'),
-          description: Translator.trans('search.options.description')
+          dataCy: 'searchOptions',
+          description: Translator.trans('search.options.description'),
         },
         {
           title: Translator.trans('search.special.characters'),
-          description: Translator.trans('search.special.characters.description')
-        }
+          dataCy: 'searchSpecialCharacters',
+          description: Translator.trans('search.special.characters.description'),
+        },
       ],
       maxHeight: null,
-      selectedFields: []
+      selectedFields: [],
     }
   },
 
   computed: {
     storeSelection () {
       return this.localStorageKey !== ''
-    }
+    },
+  },
+
+  watch: {
+    searchTerm (newValue) {
+      if (this.currentSearchTerm !== newValue) {
+        this.currentSearchTerm = newValue
+        this.searchFieldKey++
+      }
+    },
   },
 
   methods: {
     broadcastChanges () {
       this.storeSelection && lscache.set(this.localStorageKey, this.selectedFields)
-      this.$emit('change-fields', this.selectedFields)
-    },
-
-    initializeStoredSelection () {
-      this.selectedFields = lscache.get(this.localStorageKey)
+      this.$emit('changeFields', this.selectedFields)
     },
 
     handleChange (field, selected = null) {
       this.toggleField(field, selected)
       this.broadcastChanges()
+      this.handleSearch(this.currentSearchTerm)
+    },
+
+    handleSearch (term) {
+      this.currentSearchTerm = term
+      this.$emit('search', this.currentSearchTerm)
+    },
+
+    initializeStoredSelection () {
+      this.selectedFields = lscache.get(this.localStorageKey)
     },
 
     reset () {
@@ -194,14 +229,14 @@ export default {
      */
     setFields () {
       dpRpc('elasticsearchFieldDefinition.provide', this.elasticsearchFieldDefinition)
-        .then(checkResponse)
-        .then((response) => {
-          const fields = response[0].result
+        .then(response => {
+          const fields = response.data[0].result
+
           // The response has to be transformed as the rpc sends the ids as keys.
           this.fields = Object.keys(fields).map((field) => {
             return {
               label: fields[field],
-              value: field
+              value: field,
             }
           })
           this.isLoading = false
@@ -213,6 +248,7 @@ export default {
 
     setMaxHeight () {
       const offsetTop = this.$el.getBoundingClientRect().top + document.documentElement.scrollTop
+
       this.maxHeight = `max-height: calc(100vh - ${offsetTop + 80}px);`
     },
 
@@ -225,14 +261,16 @@ export default {
     toggleField (field, selectField) {
       if (selectField === true) {
         const set = new Set(this.selectedFields)
+
         set.add(field)
         this.selectedFields = [...set]
       } else if (selectField === false) {
         const set = new Set(this.selectedFields)
+
         set.delete(field)
         this.selectedFields = [...set]
       }
-    }
+    },
   },
 
   mounted () {
@@ -241,7 +279,7 @@ export default {
     this.setFields()
 
     // Emit selection in case there was something stored (if storage is enabled).
-    this.storeSelection && this.$emit('change-fields', this.selectedFields)
-  }
+    this.storeSelection && this.$emit('changeFields', this.selectedFields)
+  },
 }
 </script>

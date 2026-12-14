@@ -11,10 +11,11 @@
  * This is the entrypoint for administration_convert_annotated_pdf.html.twig
  */
 
-import DpConvertAnnotatedPdf from '@DpJs/components/procedure/imageAnnotator/DpConvertAnnotatedPdf'
+import DpConvertAnnotatedPdf from '@DpJs/components/procedure/imageAnnotator/DpConvertAnnotatedPdf.vue'
+import { DpInlineNotification } from '@demos-europe/demosplan-ui'
 import { initialize } from '@DpJs/InitVue'
 
-const components = { DpConvertAnnotatedPdf }
+const components = { DpConvertAnnotatedPdf, DpInlineNotification }
 const stores = {}
 const apiStores = []
 

@@ -12,19 +12,44 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\ResourceTypes;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\AiApiUser;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Entity\User\UserRoleInCustomer;
+use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\JsonApiEsService;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceType;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\ReadableEsResourceTypeInterface;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\UserSecurityHandler;
+use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
+use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\UserResourceConfigBuilder;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\AbstractQuery;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\QueryUser;
+use EDT\JsonApi\ApiDocumentation\DefaultField;
+use EDT\JsonApi\ApiDocumentation\OptionalField;
+use EDT\JsonApi\RequestHandling\ModifiedEntity;
+use EDT\JsonApi\ResourceConfig\Builder\ResourceConfigBuilderInterface;
 use EDT\PathBuilding\End;
+use EDT\Wrapping\CreationDataInterface;
+use EDT\Wrapping\EntityDataInterface;
+use EDT\Wrapping\PropertyBehavior\Attribute\CallbackAttributeSetBehavior;
+use EDT\Wrapping\PropertyBehavior\Attribute\Factory\CallbackAttributeSetBehaviorFactory;
+use EDT\Wrapping\PropertyBehavior\FixedSetBehavior;
+use EDT\Wrapping\PropertyBehavior\Relationship\ToMany\CallbackToManyRelationshipSetBehavior;
+use EDT\Wrapping\PropertyBehavior\Relationship\ToOne\CallbackToOneRelationshipSetBehavior;
 use Elastica\Index;
+use InvalidArgumentException;
 
 /**
  * @template-implements ReadableEsResourceTypeInterface<User>
@@ -35,24 +60,52 @@ use Elastica\Index;
  * administrate the accessed resources. It does **not** mean that the {@link User}s covered by this
  * resource type are the only ones that are technically administratable.
  *
- * @property-read End $firstname
- * @property-read End $lastname
  * @property-read End $login
  * @property-read End $email
  * @property-read End $deleted
- * @property-read End $profileCompleted
- * @property-read End $accessConfirmed
- * @property-read End $invited
- * @property-read End $newsletter
- * @property-read End $noPiwik
- * @property-read DepartmentResourceType $department
+ * @property-read End $canManageProcedures
+ * @property-read End $procedureCreationEnabledForOrga
  * @property-read OrgaResourceType $orga
  * @property-read UserRoleInCustomerResourceType $roleInCustomers
  * @property-read RoleResourceType $roles @deprecated use relation to {@link AdministratableUserResourceType::$roleInCustomers} instead
  */
 final class AdministratableUserResourceType extends DplanResourceType implements ReadableEsResourceTypeInterface
 {
-    public function __construct(private readonly QueryUser $esQuery, private readonly JsonApiEsService $jsonApiEsService)
+    /**
+     * Roles for which the individual procedure-creation permission ($canManageProcedures) is applicable.
+     *
+     * @var list<non-empty-string>
+     */
+    private const PROCEDURE_MANAGEMENT_ROLE_CODES = [
+        RoleInterface::PLANNING_AGENCY_ADMIN,
+        RoleInterface::HEARING_AUTHORITY_ADMIN,
+    ];
+
+    /**
+     * Request-scoped cache keyed by role code, since {@link RoleHandler::getRoleByCode()} hits the
+     * database and is otherwise called once per role code for every row of the user list.
+     *
+     * @var array<string, RoleInterface|null>
+     */
+    private array $roleByCodeCache = [];
+
+    /**
+     * Request-scoped cache keyed by "{orgaId}:{customerId}:{roleCodesKey}", since
+     * {@link AccessControlService::permissionExist()} hits the database and is otherwise called once per
+     * row of the user list even though rows typically share the same orga/customer.
+     *
+     * @var array<string, bool>
+     */
+    private array $orgaGrantExistsCache = [];
+
+    public function __construct(private readonly QueryUser $esQuery,
+        private readonly JsonApiEsService $jsonApiEsService,
+        private readonly UserRepository $userRepository,
+        private readonly UserHandler $userHandler,
+        private readonly AccessControlService $accessControlService,
+        private readonly RoleHandler $roleHandler,
+        private readonly UserAccessControlService $userAccessControlService,
+        private readonly UserSecurityHandler $userSecurityHandler)
     {
     }
 
@@ -69,6 +122,21 @@ final class AdministratableUserResourceType extends DplanResourceType implements
     public function isAvailable(): bool
     {
         return $this->currentUser->hasPermission('feature_user_list');
+    }
+
+    public function isCreateAllowed(): bool
+    {
+        return $this->currentUser->hasPermission('feature_user_add');
+    }
+
+    public function isUpdateAllowed(): bool
+    {
+        return $this->currentUser->hasPermission('feature_user_edit');
+    }
+
+    public function isDeleteAllowed(): bool
+    {
+        return $this->currentUser->hasPermission('area_manage_users');
     }
 
     protected function getAccessConditions(): array
@@ -127,42 +195,455 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         return [];
     }
 
-    protected function getProperties(): array
+    protected function getProperties(): ResourceConfigBuilderInterface
     {
-        return [
-            $this->createIdentifier()->readable()->filterable()->sortable(),
-            $this->createAttribute($this->firstname)->readable(true)->filterable()->sortable(),
-            $this->createAttribute($this->lastname)->readable(true)->filterable()->sortable(),
-            $this->createAttribute($this->login)->readable(true)->filterable()->sortable(),
-            $this->createAttribute($this->email)->readable(true)->filterable()->sortable(),
-            $this->createAttribute($this->profileCompleted)
-                ->readable(true, static fn (User $user): bool => $user->isProfileCompleted()),
-            $this->createAttribute($this->accessConfirmed)
-                ->readable(true, static fn (User $user): bool => $user->isAccessConfirmed()),
-            $this->createAttribute($this->invited)
-                ->readable(true, static fn (User $user): bool => $user->isInvited()),
-            $this->createAttribute($this->newsletter)
-                ->readable(true, static fn (User $user): bool => $user->getNewsletter()),
-            $this->createAttribute($this->noPiwik)
-                ->readable(true, static fn (User $user): bool => $user->getNoPiwik()),
-            $this->createToManyRelationship($this->roles)
-                // Send only the user roles for the current customer.
-                ->readable(true, function (User $user): array {
-                    $currentCustomer = $this->currentCustomerService->getCurrentCustomer();
+        $configBuilder = $this->getConfig(UserResourceConfigBuilder::class);
 
-                    return $user->getRoleInCustomers()
-                        ->filter(
-                            static fn (UserRoleInCustomer $roleInCustomer): bool => $currentCustomer === $roleInCustomer->getCustomer()
-                        )
-                        ->map(
-                            static fn (UserRoleInCustomer $roleInCustomer): Role => $roleInCustomer->getRole()
-                        )
-                        ->getValues();
-                }),
-            $this->createToOneRelationship($this->department)
-                ->readable(true, static fn (User $user): ?Department => $user->getDepartment()),
-            $this->createToOneRelationship($this->orga)
-                ->readable(true, static fn (User $user): ?Orga => $user->getOrga()),
-        ];
+        $configBuilder->id
+            ->setReadableByPath()
+            ->setSortable()
+            ->setFilterable();
+
+        $configBuilder->firstname
+            ->setReadableByPath(DefaultField::YES)
+            ->setSortable()
+            ->addPathUpdateBehavior()
+            ->addPathCreationBehavior()
+            ->setFilterable();
+
+        $configBuilder->lastname
+            ->setReadableByPath(DefaultField::YES)
+            ->setSortable()
+            ->addPathUpdateBehavior()
+            ->addPathCreationBehavior()
+            ->setFilterable();
+
+        $configBuilder->email
+            ->setReadableByPath(DefaultField::YES)
+            ->setSortable()
+            ->addPathUpdateBehavior()
+            ->addPathCreationBehavior()
+            ->setFilterable();
+
+        $configBuilder->profileCompleted
+            ->setReadableByCallable(static fn (User $user): bool => $user->isProfileCompleted(), DefaultField::YES)
+            ->setSortable();
+
+        $configBuilder->accessConfirmed
+            ->setReadableByCallable(static fn (User $user): bool => $user->isAccessConfirmed(), DefaultField::YES)
+            ->setSortable();
+
+        $configBuilder->invited
+            ->setReadableByCallable(static fn (User $user): bool => $user->isInvited(), DefaultField::YES)
+            ->setSortable();
+
+        $configBuilder->newsletter
+            ->setReadableByCallable(static fn (User $user): bool => $user->getNewsletter(), DefaultField::YES)
+            ->setSortable();
+
+        $configBuilder->noPiwik
+            ->setReadableByCallable(static fn (User $user): bool => $user->getNoPiwik(), DefaultField::YES)
+            ->setSortable();
+
+        // Both attributes below are only meaningful to, and only ever rendered for, holders of
+        // feature_manage_user_procedure_creation_permission (see DpUserFormFields.vue); keep the read
+        // side gated the same as the write side below, so the grant state isn't exposed to anyone who
+        // merely has feature_user_list.
+        if ($this->currentUser->hasPermission('feature_manage_user_procedure_creation_permission')) {
+            // Whether this specific user has been individually granted the right to create/manage procedures
+            // (as RMOPSA or RMOPHA), independent of the organisation-wide grant. Only meaningful while the
+            // organisation-wide grant (see $procedureCreationEnabledForOrga) is disabled for that role.
+            $configBuilder->canManageProcedures
+                ->setReadableByCallable(
+                    function (User $user): bool {
+                        $customer = $user->getCurrentCustomer();
+                        if (!$customer instanceof CustomerInterface) {
+                            return false;
+                        }
+
+                        foreach ($this->getUserProcedureManagementRoleCodes($user, $customer) as $roleCode) {
+                            $role = $this->getCachedRoleByCode($roleCode);
+                            if ($role instanceof RoleInterface
+                                && $this->userAccessControlService->userPermissionExists($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role)) {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    },
+                    DefaultField::YES
+                )
+                ->addUpdateBehavior(
+                    CallbackAttributeSetBehavior::createFactory(
+                        [],
+                        // Intentionally a no-op: this attribute must merely be accepted by EDT here so it
+                        // is part of the request payload. The actual grant/removal happens in updateEntity(),
+                        // executed after the roles relationship behavior, so the user's final (post-update)
+                        // role set is what gets evaluated instead of depending on undocumented behavior order.
+                        static fn (User $user, bool $canManageProcedures): array => [],
+                        OptionalField::YES
+                    )
+                )
+                ->addCreationBehavior(
+                    CallbackAttributeSetBehavior::createFactory(
+                        [],
+                        // Same no-op as the update behavior above; the grant is applied in createEntity(),
+                        // executed after the roles relationship behavior so the newly created user's role
+                        // set is what gets evaluated.
+                        static fn (User $user, bool $canManageProcedures): array => [],
+                        OptionalField::YES
+                    )
+                );
+
+            // Whether the organization this user belongs to already grants procedure-creation rights to
+            // every user of this user's RMOPSA/RMOPHA role in it (org-wide `access_control` grant). While
+            // true (for a role this user has), per-user configuration via $canManageProcedures has no
+            // effect for that role and should not be offered as editable in the UI
+            $configBuilder->procedureCreationEnabledForOrga
+                ->setReadableByCallable(
+                    function (User $user): bool {
+                        $orga = $user->getOrga();
+                        $customer = $user->getCurrentCustomer();
+                        if (!$orga instanceof OrgaInterface || !$customer instanceof CustomerInterface) {
+                            return false;
+                        }
+
+                        $roleCodes = $this->getUserProcedureManagementRoleCodes($user, $customer);
+                        if ([] === $roleCodes) {
+                            return false;
+                        }
+
+                        return $this->orgaGrantsProcedureCreation($orga, $customer, $roleCodes);
+                    },
+                    DefaultField::YES
+                );
+        }
+
+        if ($this->currentUser->hasPermission('feature_2fa')) {
+            $configBuilder->twoFactorEnabled
+                ->setReadableByCallable(
+                    static fn (UserInterface $user): bool => $user->isTotpEnabled() || $user->isEmailAuthEnabled(),
+                    DefaultField::YES
+                )
+                ->addUpdateBehavior(
+                    new CallbackAttributeSetBehaviorFactory(
+                        [],
+                        function (UserInterface $user, bool $twoFactorEnabled): array {
+                            if ($twoFactorEnabled) {
+                                throw new BadRequestException('Two factor authentication can only be reset, not enabled, by an administrator.');
+                            }
+                            $this->userSecurityHandler->resetTwoFactorAuthentication($user);
+
+                            return [];
+                        },
+                        OptionalField::YES,
+                    )
+                );
+        }
+
+        $configBuilder->roles
+            ->addUpdateBehavior(
+                CallbackToManyRelationshipSetBehavior::createFactory(function (User $user, array $newRoles): array {
+                    $this->updateRoles($user, $newRoles);
+
+                    return [];
+                },
+                    [],
+                    OptionalField::YES,
+                    [])
+            )
+            ->setRelationshipType($this->getTypes()->getRoleResourceType())
+            ->setReadableByCallable(function (User $user): array {
+                $currentCustomer = $this->currentCustomerService->getCurrentCustomer();
+
+                return $user->getRoleInCustomers()
+                    ->filter(
+                        static fn (UserRoleInCustomer $roleInCustomer): bool => $currentCustomer === $roleInCustomer->getCustomer()
+                    )
+                    ->map(
+                        static fn (UserRoleInCustomer $roleInCustomer): Role => $roleInCustomer->getRole()
+                    )
+                    ->getValues();
+            })
+            ->setSortable()
+            ->addCreationBehavior(
+                CallbackToManyRelationshipSetBehavior::createFactory(function (User $user, array $roles): array {
+                    $user->setDplanroles($roles, $this->currentCustomerService->getCurrentCustomer());
+
+                    return [];
+                }, [], OptionalField::NO, [])
+            );
+
+        $configBuilder->roleInCustomers
+            ->setRelationshipType($this->getTypes()->getUserRoleInCustomerResourceType())
+            ->setReadableByPath();
+
+        $configBuilder->department
+            ->setRelationshipType($this->getTypes()->getDepartmentResourceType())
+            ->setReadableByCallable(static fn (User $user): ?Department => $user->getDepartment(), DefaultField::YES)
+            ->addUpdateBehavior(
+                CallbackToOneRelationshipSetBehavior::createFactory(function (User $user, Department $newDepartment): array {
+                    // Special logic for moving users from one department into another
+                    $originalDepartment = $user->getDepartment();
+                    if ($originalDepartment instanceof Department) {
+                        $originalDepartment->setGwId(null);
+                        $originalDepartment->removeUser($user);
+                    }
+                    $user->setDepartment($newDepartment);
+                    $newDepartment->addUser($user);
+
+                    return [];
+                },
+                    [],
+                    OptionalField::YES,
+                    [])
+            )
+            ->addCreationBehavior(
+                CallbackToOneRelationshipSetBehavior::createFactory(static function (User $user, Department $department): array {
+                    $user->setDepartment($department);
+                    $department->addUser($user);
+
+                    return [];
+                }, [], OptionalField::NO, [])
+            );
+
+        $configBuilder->orga
+            ->setRelationshipType($this->getTypes()->getOrgaResourceType())
+            ->setReadableByCallable(static fn (User $user): ?Orga => $user->getOrga(), DefaultField::YES)
+            ->addUpdateBehavior(
+                CallbackToOneRelationshipSetBehavior::createFactory(function (User $user, Orga $newOrga): array {
+                    // Special logic for moving users from one organization into another
+                    $originalOrga = $user->getOrga();
+                    if ($originalOrga instanceof Orga) {
+                        $originalOrga->setGwId(null);
+                        $originalOrga->removeUser($user);
+                    }
+                    $user->setOrga($newOrga);
+                    $newOrga->addUser($user);
+
+                    return [];
+                },
+                    [],
+                    OptionalField::YES,
+                    [])
+            )
+            ->addCreationBehavior(
+                CallbackToOneRelationshipSetBehavior::createFactory(static function (UserInterface $user, OrgaInterface $orga): array {
+                    $user->setOrga($orga);
+                    $orga->addUser($user);
+
+                    return [];
+                }, [], OptionalField::NO, [])
+            );
+
+        $configBuilder->addCreationBehavior(new FixedSetBehavior(function (User $user, EntityDataInterface $entityData): array {
+            if ($this->currentUser->hasPermission('feature_organisation_own_users_list')) {
+                $orgaToSet = $entityData->getToOneRelationships()[$this->orga->getAsNamesInDotNotation()];
+                if ($this->currentUser->getUser()->getOrga()->getId() !== $orgaToSet['id']) {
+                    $this->messageBag->add('error', 'error.user.administration.limited.to.own.organisation');
+                    throw new InvalidArgumentException('User is only allowed to administrate users of their own organisation.');
+                }
+            }
+            $attributes = $entityData->getAttributes();
+            $user->setLogin($attributes[$this->email->getAsNamesInDotNotation()]);
+            $user->setEmail($attributes[$this->email->getAsNamesInDotNotation()]);
+            $this->userRepository->persistEntities([$user]);
+            $this->userHandler->inviteUser($user);
+
+            return [];
+        }));
+
+        return $configBuilder;
+    }
+
+    private function getAddedRoles(array $currentRoles, array $newRoles): array
+    {
+        return array_filter($newRoles, static fn (Role $newRole): bool => !in_array($newRole, $currentRoles, true));
+    }
+
+    private function getRemovedRoles(array $currentRoles, array $newRoles): array
+    {
+        return array_filter($currentRoles, static fn (Role $currentRole): bool => !in_array($currentRole, $newRoles, true));
+    }
+
+    public function updateEntity(string $entityId, EntityDataInterface $entityData): ModifiedEntity
+    {
+        $userAttributes = $entityData->getAttributes();
+
+        // Executed once, after the roles relationship (if present in the same request) has already
+        // been applied, so the user's final role set is what gets evaluated below.
+        $modifiedEntity = parent::updateEntity($entityId, $entityData);
+
+        // Must not return early here: canManageProcedures below also needs $modifiedEntity and may be
+        // set in the same request as email.
+        if (array_key_exists($this->email->getAsNamesInDotNotation(), $userAttributes)) {
+            $this->userHandler->inviteUser($modifiedEntity->getEntity());
+        }
+
+        if (array_key_exists($this->canManageProcedures->getAsNamesInDotNotation(), $userAttributes)) {
+            $this->updateCanManageProcedures(
+                $modifiedEntity->getEntity(),
+                (bool) $userAttributes[$this->canManageProcedures->getAsNamesInDotNotation()]
+            );
+        }
+
+        return $modifiedEntity;
+    }
+
+    public function createEntity(CreationDataInterface $entityData): ModifiedEntity
+    {
+        $userAttributes = $entityData->getAttributes();
+
+        // Executed once, after the roles relationship has already been applied, so the newly
+        // created user's role set is what gets evaluated below.
+        $modifiedEntity = parent::createEntity($entityData);
+
+        if (array_key_exists($this->canManageProcedures->getAsNamesInDotNotation(), $userAttributes)) {
+            $newUser = $modifiedEntity->getEntity();
+
+            // A freshly created User never goes through Doctrine's postLoad (DoctrineUserListener),
+            // which normally sets these; updateCanManageProcedures()'s role lookup needs both.
+            $newUser->setCurrentCustomer($this->currentCustomerService->getCurrentCustomer());
+            $newUser->setRolesAllowed($this->globalConfig->getRolesAllowed());
+
+            $this->updateCanManageProcedures(
+                $newUser,
+                (bool) $userAttributes[$this->canManageProcedures->getAsNamesInDotNotation()]
+            );
+        }
+
+        return $modifiedEntity;
+    }
+
+    /**
+     * Grants or removes the individual procedure-creation permission for this user, for each of RMOPSA/RMOPHA
+     * the user currently holds.
+     *
+     * Only reachable by holders of feature_manage_user_procedure_creation_permission, since the attribute is
+     * registered as writable only for them.
+     *
+     * Per role, no-ops if the user does not (or no longer) have that role, or if the organisation already
+     * grants procedure-creation org-wide for it — in that case per-user configuration must first be unlocked
+     * by disabling the organisation-wide grant for that role, so a request cannot bypass that precondition.
+     */
+    private function updateCanManageProcedures(UserInterface $user, bool $canManageProcedures): void
+    {
+        $orga = $user->getOrga();
+        $customer = $user->getCurrentCustomer();
+        if (!$orga instanceof OrgaInterface || !$customer instanceof CustomerInterface) {
+            return;
+        }
+
+        foreach ($this->getUserProcedureManagementRoleCodes($user, $customer) as $roleCode) {
+            $role = $this->getCachedRoleByCode($roleCode);
+            if (!$role instanceof RoleInterface) {
+                continue;
+            }
+
+            if ($this->orgaGrantsProcedureCreation($orga, $customer, [$roleCode])) {
+                continue;
+            }
+
+            if ($canManageProcedures) {
+                if (!$this->isOrgaAcceptedForRole($orga, $customer, $roleCode)) {
+                    continue;
+                }
+                $this->userAccessControlService->createUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+            } else {
+                $this->userAccessControlService->removeUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+            }
+        }
+    }
+
+    /**
+     * Whether the organization is accepted for the orga type that {@link OrgaTypeInterface::ORGATYPE_ROLE}
+     * associates with the given role code, e.g. RMOPSA requires an accepted MUNICIPALITY (Kommune) type.
+     * Only gates granting the permission - revoking it is always allowed regardless of orga type.
+     */
+    private function isOrgaAcceptedForRole(OrgaInterface $orga, CustomerInterface $customer, string $roleCode): bool
+    {
+        $acceptedTypes = $orga->getTypes($customer->getSubdomain(), true);
+
+        foreach (OrgaTypeInterface::ORGATYPE_ROLE as $orgaType => $roleCodes) {
+            if (in_array($roleCode, $roleCodes, true)) {
+                return in_array($orgaType, $acceptedTypes, true);
+            }
+        }
+
+        return false;
+    }
+
+    private function getCachedRoleByCode(string $roleCode): ?RoleInterface
+    {
+        if (!array_key_exists($roleCode, $this->roleByCodeCache)) {
+            $this->roleByCodeCache[$roleCode] = $this->roleHandler->getRoleByCode($roleCode);
+        }
+
+        return $this->roleByCodeCache[$roleCode];
+    }
+
+    /**
+     * @param list<non-empty-string> $roleCodes
+     */
+    private function orgaGrantsProcedureCreation(OrgaInterface $orga, CustomerInterface $customer, array $roleCodes): bool
+    {
+        $cacheKey = $orga->getId().':'.$customer->getId().':'.implode(',', $roleCodes);
+
+        if (!array_key_exists($cacheKey, $this->orgaGrantExistsCache)) {
+            $this->orgaGrantExistsCache[$cacheKey] = $this->accessControlService->permissionExist(
+                AccessControlService::CREATE_PROCEDURES_PERMISSION,
+                $orga,
+                $customer,
+                $roleCodes
+            );
+        }
+
+        return $this->orgaGrantExistsCache[$cacheKey];
+    }
+
+    /**
+     * @return list<non-empty-string> the role codes among self::PROCEDURE_MANAGEMENT_ROLE_CODES that this user
+     *                                currently holds for the given customer
+     */
+    private function getUserProcedureManagementRoleCodes(UserInterface $user, CustomerInterface $customer): array
+    {
+        $userRoleCodes = $user->getDplanroles($customer)->map(
+            static fn (RoleInterface $role): string => $role->getCode()
+        )->toArray();
+
+        return array_values(array_intersect(self::PROCEDURE_MANAGEMENT_ROLE_CODES, $userRoleCodes));
+    }
+
+    public function deleteEntity(string $userId): void
+    {
+        $nullEqualsSucceed = $this->userHandler->wipeUsersById([$userId]);
+        if (null !== $nullEqualsSucceed) {
+            // messageBag for errors has been filled already
+            throw new InvalidArgumentException(sprintf('Soft-deleting user with id %s failed via AdministratableUserResourceType', $userId));
+        }
+        // messageBag with confirmation has been filled already
+    }
+
+    private function updateRoles(UserInterface $user, array $newRoles): void
+    {
+        $roles = $user->getDplanroles($this->currentCustomerService->getCurrentCustomer())->toArray();
+
+        // Remove roles that are not in the new roles array
+        $removedRoles = $this->getRemovedRoles($roles, $newRoles);
+        foreach ($removedRoles as $role) {
+            $roleInCustomer = $user->removeRoleInCustomer($role, $this->currentCustomerService->getCurrentCustomer());
+            $role->removeUserRoleInCustomer($roleInCustomer);
+            $this->getTypes()->getUserRoleInCustomerResourceType()->deleteEntity($roleInCustomer->getId());
+
+            // The user no longer has this role, so any individually granted permission tied to it
+            // (e.g. RMOPSA's procedure-creation right) is stale and must not be left behind.
+            $this->userAccessControlService->removeUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+        }
+
+        // Add new roles that the user does not already have
+        $addedRoles = $this->getAddedRoles($roles, $newRoles);
+        foreach ($addedRoles as $role) {
+            $user->addDplanrole($role, $this->currentCustomerService->getCurrentCustomer());
+        }
     }
 }

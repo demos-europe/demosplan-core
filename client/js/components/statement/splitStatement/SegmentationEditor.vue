@@ -8,20 +8,29 @@
 </license>
 
 <template>
-  <div class="segmentation-editor">
-    <div id="editor" />
+  <div
+    class="segmentation-editor"
+    @focus="event => $emit('focus', event)"
+    @focusout="$emit('focusout')"
+    @mouseleave="$emit('mouseleave')"
+    @mouseover="event => $emit('mouseover', event)"
+  >
+    <div
+      id="editor"
+      class="c-styled-html"
+    />
   </div>
 </template>
 
 <script>
+import { buildInlineImageFigure, defaultInlineImageLabel, resolveLinkLabel } from '@DpJs/lib/shared/inlineImageAnchors'
 import { DOMParser, DOMSerializer, Schema } from 'prosemirror-model'
 import { addListNodes } from 'prosemirror-schema-list'
 import { EditorState } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { initRangePlugin } from '@DpJs/lib/prosemirror/plugins'
 import { schema } from 'prosemirror-schema-basic'
-import { setRange } from '@DpJs/lib/prosemirror/commands'
-import { v4 as uuid } from 'uuid'
+import { segmentMark } from '@DpJs/lib/prosemirror/marks'
 
 export default {
   name: 'SegmentationEditor',
@@ -30,64 +39,146 @@ export default {
     editToggleCallback: {
       type: Function,
       required: false,
-      default: () => ({})
+      default: () => ({}),
     },
 
     initStatementText: {
       type: String,
-      required: true
+      required: true,
     },
 
     segments: {
       type: Array,
-      required: true
+      required: true,
     },
 
     rangeChangeCallback: {
       type: Function,
       required: false,
-      default: () => ({})
-    }
+      default: () => ({}),
+    },
   },
+
+  emits: [
+    'focus',
+    'focusout',
+    'mouseleave',
+    'mouseover',
+    'prosemirror:initialized',
+    'prosemirror:maxRange',
+  ],
 
   data () {
     return {
-      maxRange: 0
+      customMarks: {
+        underline: {
+          parseDOM: [{ tag: 'u' }],
+          toDOM () {
+            return ['u']
+          },
+        },
+        link: {
+          attrs: {
+            href: {},
+            class: { default: null },
+          },
+          inclusive: false,
+          parseDOM: [{
+            tag: 'a[href]',
+            getAttrs (dom) {
+              return {
+                href: dom.getAttribute('href'),
+                class: dom.getAttribute('class'),
+              }
+            },
+          }],
+          toDOM (node) {
+            const { href, class: className } = node.attrs
+
+            return ['a', { href, class: className }, 0]
+          },
+        },
+        segmentMark,
+      },
+      maxRange: 0,
     }
   },
 
   methods: {
+    getExtendedMarks () {
+      let extendedMarks = schema.spec.marks
+
+      for (const [key, value] of Object.entries(this.customMarks)) {
+        extendedMarks = extendedMarks.update(key, value)
+      }
+
+      return extendedMarks
+    },
+
     initialize () {
       const proseSchema = new Schema({
         nodes: addListNodes(schema.spec.nodes, 'paragraph block*', 'block'),
-        marks: schema.spec.marks
+        marks: this.getExtendedMarks(),
       })
       const wrapper = document.createElement('div')
+
       wrapper.innerHTML = this.initStatementText ?? ''
       const rangePlugin = initRangePlugin(proseSchema, this.rangeChangeCallback, this.editToggleCallback)
-      this.maxRange = DOMParser.fromSchema(rangePlugin.schema).parse(wrapper).content.size
+      const parsedContent = DOMParser.fromSchema(rangePlugin.schema).parse(wrapper, { preserveWhitespace: true })
+
+      this.maxRange = parsedContent.content.size
 
       const view = new EditorView(document.querySelector('#editor'), {
         editable: () => false,
         state: EditorState.create({
-          doc: DOMParser.fromSchema(rangePlugin.schema).parse(wrapper),
-          plugins: rangePlugin.plugins
-        })
-      })
+          doc: parsedContent,
+          plugins: rangePlugin.plugins,
+        }),
+        markViews: {
+          link: (mark) => {
+            const className = mark.attrs.class || ''
 
-      const transformedSegments = this.transformSegments(this.segments.filter(segment => segment.charEnd <= this.maxRange))
-      transformedSegments.forEach(segment => setRange(view)(segment.from, segment.to, segment.attributes))
+            if (!className.split(/\s+/).includes('pdf_importer_image')) {
+              const anchor = document.createElement('a')
+
+              anchor.setAttribute('href', mark.attrs.href)
+              if (className) {
+                anchor.setAttribute('class', className)
+              }
+
+              return { dom: anchor, contentDOM: anchor }
+            }
+
+            /*
+             * The marked text is document content, so the link is returned as
+             * contentDOM for ProseMirror to fill (label left empty).
+             */
+            const { wrapper, link } = buildInlineImageFigure(document, { src: mark.attrs.href, alt: '', label: null })
+
+            return { dom: wrapper, contentDOM: link }
+          },
+        },
+        nodeViews: {
+          image: (node) => {
+            const label = resolveLinkLabel(node.attrs.alt, node.attrs.src, defaultInlineImageLabel())
+            const { wrapper } = buildInlineImageFigure(document, { src: node.attrs.src, alt: node.attrs.alt || '', label })
+
+            return { dom: wrapper }
+          },
+        },
+      })
 
       const getContent = (schema) => (state) => {
         const container = document.createElement('div')
         const serialized = DOMSerializer.fromSchema(schema).serializeFragment(state.doc.content, { document: window.document }, container)
+
         return serialized.innerHTML
       }
 
       let prosemirrorStateWrapper = {
-        view: view,
+        view,
         keyAccess: rangePlugin.keys,
-        getContent: getContent(proseSchema)
+        getContent: getContent(proseSchema),
       }
 
       /**
@@ -96,28 +187,13 @@ export default {
        */
       prosemirrorStateWrapper = Object.freeze(prosemirrorStateWrapper)
 
-      this.$emit('prosemirror-max-range', this.maxRange)
-      this.$emit('prosemirror-initialized', prosemirrorStateWrapper)
+      this.$emit('prosemirror:maxRange', this.maxRange)
+      this.$emit('prosemirror:initialized', prosemirrorStateWrapper)
     },
-
-    transformSegments (segments) {
-      const segmentsCpy = JSON.parse(JSON.stringify(segments))
-      return segmentsCpy.map(segment => {
-        return {
-          attributes: {
-            rangeId: segment.id,
-            isConfirmed: segment.status === 'confirmed',
-            pmId: uuid()
-          },
-          from: segment.charStart,
-          to: segment.charEnd
-        }
-      })
-    }
   },
 
   mounted () {
     this.initialize()
-  }
+  },
 }
 </script>

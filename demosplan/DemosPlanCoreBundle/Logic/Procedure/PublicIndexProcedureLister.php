@@ -14,8 +14,9 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Procedure;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
-use demosplan\DemosPlanCoreBundle\Entity\User\Role;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,11 +24,30 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class PublicIndexProcedureLister
 {
-    public function __construct(private readonly CurrentUserInterface $currentUser, private readonly GlobalConfigInterface $globalConfig, private readonly OrgaService $orgaService, private readonly PermissionsInterface $permissions, private readonly ProcedureHandler $procedureHandler, private readonly TranslatorInterface $translator)
-    {
+    /**
+     * Mirrors the defaults set in DpSearchProcedureMap.vue.
+     */
+    private const DEFAULT_FILTER_PERMISSIONS = [
+        'phasePermissionset'                    => 'feature_procedure_default_filter_intern',
+        'publicParticipationPhasePermissionset' => 'feature_procedure_default_filter_extern',
+    ];
+
+    public function __construct(
+        private readonly CurrentUserInterface $currentUser,
+        private readonly GlobalConfigInterface $globalConfig,
+        private readonly OrgaService $orgaService,
+        private readonly PermissionsInterface $permissions,
+        private readonly ProcedureHandler $procedureHandler,
+        private readonly ProcedurePhaseDefinitionService $procedurePhaseDefinitionService,
+        private readonly TranslatorInterface $translator,
+    ) {
     }
 
-    public function getPublicIndexProcedureList(Request $request, string $orgaSlug = ''): array
+    /**
+     * @param bool $applyDefaultFilters preselect the phase filters the start page UI shows by default,
+     *                                  unless the request already carries a value for them
+     */
+    public function getPublicIndexProcedureList(Request $request, string $orgaSlug = '', bool $applyDefaultFilters = false): array
     {
         $requestPost = ['search' => '', ...$request->request->all()];
 
@@ -49,6 +69,15 @@ class PublicIndexProcedureLister
 
         $requestPost['subdomain'] = $this->globalConfig->getSubdomain();
 
+        $defaultFilters = [];
+        if ($applyDefaultFilters) {
+            foreach (self::DEFAULT_FILTER_PERMISSIONS as $filterName => $permission) {
+                if (!array_key_exists($filterName, $requestPost) && $this->permissions->hasPermission($permission)) {
+                    $defaultFilters[$filterName] = 'write';
+                }
+            }
+        }
+
         // fetch user from session
         $user = $this->currentUser->getUser();
 
@@ -67,7 +96,7 @@ class PublicIndexProcedureLister
             $requestPost['oId'] = $user->getOrganisationId();
         }
 
-        if (!$user->isGuestOnly() && !$user->isPlanner()) {
+        if (!$user->isGuestOnly() && !$user->isPlanner() && !$user->hasRole(RoleInterface::PROCEDURE_DATA_INPUT)) {
             $requestPost['participationGuestOnly'] = false;
         }
 
@@ -102,12 +131,31 @@ class PublicIndexProcedureLister
             }
         }
 
+        // The filter options are aggregated from the result and the client keeps them,
+        // so they have to be taken from the list without the default filters.
+        $unfilteredFilterValues = [];
+        if ([] !== $defaultFilters) {
+            $this->procedureHandler->setRequestValues($requestPost);
+            $this->procedureHandler->getProcedureList();
+            foreach ($this->procedureHandler->getEsQueryProcedure()->getAvailableFilters() as $filter) {
+                $unfilteredFilterValues[$filter->getName()] = $filter->getValues();
+            }
+            $requestPost = [...$requestPost, ...$defaultFilters];
+        }
+
         $this->procedureHandler->setRequestValues($requestPost);
         $procedures = $this->procedureHandler->getProcedureList();
+
+        foreach ($this->procedureHandler->getEsQueryProcedure()->getAvailableFilters() as $filter) {
+            if (array_key_exists($filter->getName(), $unfilteredFilterValues)) {
+                $filter->setValues($unfilteredFilterValues[$filter->getName()]);
+            }
+        }
 
         // projektspezfische Anpassung der Variablen ermöglichen
         $procedures = $this->procedureHandler->transformVariables($procedures);
         $procedures['definition'] = $this->procedureHandler->getEsQueryProcedure();
+        $procedures['defaultFiltersApplied'] = [] !== $defaultFilters;
         $procedures = $this->procedureHandler->markSelectedElementInSortByField($procedures);
 
         if ('' !== $orgaSlug) {
@@ -130,12 +178,28 @@ class PublicIndexProcedureLister
      */
     public function reformatPhases(bool $isLoggedIn, array $procedures): array
     {
-        $includePreviewed = $this->permissions->hasPermission('feature_procedure_preview');
+        $toPhaseArray = static fn (ProcedurePhaseDefinition $d): array => [
+            'id'                 => $d->getId(),
+            'name'               => $d->getName(),
+            'permissionset'      => $d->getPermissionSet(),
+            'participationstate' => $d->getParticipationState(),
+        ];
 
-        $procedures['externalPhases'] = $this->globalConfig->getExternalPhases('read||write', $includePreviewed);
-        $procedures['internalPhases'] = $this->globalConfig->getInternalPhases('read||write', $includePreviewed);
-        $procedures['useInternalFields'] = $isLoggedIn && !$this->currentUser->getUser()->hasRole(
-            Role::CITIZEN);
+        $procedures['internalPhases'] = array_map(
+            $toPhaseArray,
+            array_filter(
+                $this->procedurePhaseDefinitionService->getInternalPhaseDefinitionsForCurrentCustomer(),
+                static fn (ProcedurePhaseDefinition $d) => in_array($d->getPermissionSet(), ['read', 'write'], true)
+            )
+        );
+        $procedures['externalPhases'] = array_map(
+            $toPhaseArray,
+            array_filter(
+                $this->procedurePhaseDefinitionService->getExternalPhaseDefinitionsForCurrentCustomer(),
+                static fn (ProcedurePhaseDefinition $d) => in_array($d->getPermissionSet(), ['read', 'write'], true)
+            )
+        );
+        $procedures['useInternalFields'] = $isLoggedIn && !$this->currentUser->getUser()->hasRole(RoleInterface::CITIZEN);
 
         // Wenn es Verfahren gibt, dann ersetze die Label der Phasen aus der Config
         $procedures['filterName'] = [
@@ -146,15 +210,7 @@ class PublicIndexProcedureLister
         if (isset($procedures['list']['procedurelist'], $procedures['list']['filters']['filters']['phase'])
             && 0 < (is_countable($procedures['list']['procedurelist']) ? count($procedures['list']['procedurelist']) : 0)) {
             foreach ($procedures['list']['filters']['filters']['phase'] as $key => $filterEntry) {
-                if ($procedures['useInternalFields']) {
-                    $procedures['list']['filters']['filters']['phase'][$key]['label'] = $this->globalConfig->getPhaseNameWithPriorityInternal(
-                        $filterEntry['value']
-                    );
-                    continue;
-                }
-                $procedures['list']['filters']['filters']['phase'][$key]['label'] = $this->globalConfig->getPhaseNameWithPriorityExternal(
-                    $filterEntry['value']
-                );
+                $procedures['list']['filters']['filters']['phase'][$key]['label'] = $filterEntry['value'];
             }
         }
 

@@ -43,7 +43,7 @@ class Router implements RouterInterface, WarmableInterface
 
         $generatedRoute = $this->router->generate($route, $parameters, $referenceType);
         // add pathprefix between host and path if needed
-        if (0 < strlen($this->globalConfig->getUrlPathPrefix())) {
+        if ('' !== $this->globalConfig->getUrlPathPrefix()) {
             $generatedRoute = $this->injectUrlPathPrefix($generatedRoute);
         }
         // replace scheme
@@ -130,6 +130,12 @@ class Router implements RouterInterface, WarmableInterface
      */
     private function convertProcedureIdParameter(array $parameters): array
     {
+        if (array_key_exists('procedure', $parameters) && is_array($parameters['procedure']) && array_key_exists('id', $parameters['procedure']) && null !== $parameters['procedure']['id']) {
+            $parameters['procedure'] = $this->slugifyProcedureIdParam($parameters['procedure']['id']);
+
+            return $parameters;
+        }
+
         if (array_key_exists('procedure', $parameters) && null !== $parameters['procedure']) {
             $parameters['procedure'] = $this->slugifyProcedureIdParam($parameters['procedure']);
         }
@@ -140,20 +146,21 @@ class Router implements RouterInterface, WarmableInterface
         return $parameters;
     }
 
-    private function slugifyProcedureIdParam(string $procedureIdOrSlug): string
+    private function slugifyProcedureIdParam(string $procedureId): string
     {
         // the cache is only useful, when $procedureId is the slug
         // as otherwise doctrine will cache the query result itself
-        if (array_key_exists($procedureIdOrSlug, $this->procedureIdCache)) {
-            return $this->procedureIdCache[$procedureIdOrSlug];
+        if (array_key_exists($procedureId, $this->procedureIdCache)) {
+            return $this->procedureIdCache[$procedureId];
         }
 
-        $this->procedureIdCache[$procedureIdOrSlug] = $procedureIdOrSlug;
-        $slug = $procedureIdOrSlug;
-        $procedure = $this->procedureRepository->find($procedureIdOrSlug);
-        if ($procedure instanceof Procedure && '' !== $procedure->getShortUrl()) {
-            $this->procedureIdCache[$procedureIdOrSlug] = $procedure->getShortUrl();
-            $slug = $procedure->getShortUrl();
+        $this->procedureIdCache[$procedureId] = $procedureId;
+        $slug = $procedureId;
+        $shortUrl = $this->procedureRepository->findShortUrlById($procedureId);
+        // shortUrl must be a slug (no slashes); reject bad data so it cannot break route generation
+        if ('' !== $shortUrl && '0' !== $shortUrl && !str_contains($shortUrl, '/')) {
+            $this->procedureIdCache[$procedureId] = $shortUrl;
+            $slug = $shortUrl;
         }
 
         return $slug;
@@ -188,8 +195,8 @@ class Router implements RouterInterface, WarmableInterface
         return $procedureId;
     }
 
-    public function warmUp(string $cacheDir): array
+    public function warmUp(string $cacheDir, ?string $buildDir = null): array
     {
-        return $this->router->warmUp($cacheDir);
+        return $this->router->warmUp($cacheDir, $buildDir);
     }
 }

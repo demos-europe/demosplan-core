@@ -11,26 +11,60 @@
 namespace demosplan\DemosPlanCoreBundle\Logic\User;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
+use DemosEurope\DemosplanAddon\Contracts\Services\CustomerServiceInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Repository\CustomerRepository;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
-class CustomerService
+#[AsAlias(CustomerServiceInterface::class)]
+class CustomerService implements CustomerServiceInterface, ResetInterface
 {
+    /**
+     * Subdomain lookups go through the entity persister and bypass Doctrine's identity map, so
+     * without this every call - notably getCurrentCustomer() - issues another query. Ids are
+     * cached instead of entities so that the returned customer is always a managed one, even
+     * after the entity manager has been cleared.
+     *
+     * @var array<string, string>
+     */
+    private array $customerIdsBySubdomain = [];
+
     public function __construct(
         private readonly CustomerRepository $customerRepository,
         private readonly GlobalConfigInterface $globalConfig,
-        private readonly ValidatorInterface $validator
+        private readonly ValidatorInterface $validator,
     ) {
     }
 
-    public function findCustomerById(string $id): Customer
+    /**
+     * Drops the cached ids, e.g. between messages handled by a long running worker.
+     */
+    public function reset(): void
+    {
+        $this->customerIdsBySubdomain = [];
+    }
+
+    /**
+     * @throws CustomerNotFoundException
+     */
+    public function findCustomerById(string $id): CustomerInterface
     {
         return $this->customerRepository->findCustomerById($id);
+    }
+
+    /**
+     * @return list<Customer>
+     */
+    public function findAll(): array
+    {
+        return $this->customerRepository->findAll();
     }
 
     public function findCustomersByIds(array $ids): array
@@ -41,15 +75,18 @@ class CustomerService
     /**
      * @throws CustomerNotFoundException
      */
-    public function findCustomerBySubdomain(string $subdomain): Customer
+    public function findCustomerBySubdomain(string $subdomain): CustomerInterface
     {
-        return $this->customerRepository->findCustomerBySubdomain($subdomain);
+        $customerId = $this->customerIdsBySubdomain[$subdomain]
+            ??= $this->customerRepository->findCustomerBySubdomain($subdomain)->getId();
+
+        return $this->customerRepository->findCustomerById($customerId);
     }
 
     /**
      * @throws CustomerNotFoundException
      */
-    public function getCurrentCustomer(): Customer
+    public function getCurrentCustomer(): CustomerInterface
     {
         $subdomain = $this->globalConfig->getSubdomain();
 
@@ -62,8 +99,10 @@ class CustomerService
      * @throws ORMException
      * @throws OptimisticLockException
      */
-    public function updateCustomer(Customer $customer): Customer
+    public function updateCustomer(CustomerInterface $customer): CustomerInterface
     {
+        $this->reset();
+
         return $this->customerRepository->updateObject($customer);
     }
 
@@ -71,7 +110,7 @@ class CustomerService
      * @throws ORMException
      * @throws ViolationsException
      */
-    public function createCustomer(string $name, string $subdomain): Customer
+    public function createCustomer(string $name, string $subdomain): CustomerInterface
     {
         $customer = new Customer($name, $subdomain);
         $violations = $this->validator->validate($customer);

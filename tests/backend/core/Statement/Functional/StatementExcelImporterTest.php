@@ -17,6 +17,9 @@ use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use demosplan\DemosPlanCoreBundle\Constraint\DateStringConstraint;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadProcedureData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFactory;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePerson;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementMeta;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
@@ -25,6 +28,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Import\Statement\ExcelImporter;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use ReflectionClass;
 use Symfony\Component\Finder\SplFileInfo;
 use Tests\Base\FunctionalTestCase;
 
@@ -39,13 +43,13 @@ class StatementExcelImporterTest extends FunctionalTestCase
     {
         parent::setUp();
 
-        $this->sut = self::$container->get(ExcelImporter::class);
+        $this->sut = self::getContainer()->get(ExcelImporter::class);
     }
 
     private function setProcedureAndLogin()
     {
         /** @var CurrentProcedureService $currentProcedureService */
-        $currentProcedureService = self::$container->get(CurrentProcedureService::class);
+        $currentProcedureService = self::getContainer()->get(CurrentProcedureService::class);
         $currentProcedureService->setProcedure($this->getProcedureReference(LoadProcedureData::TESTPROCEDURE));
         $this->logIn($this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY));
     }
@@ -138,6 +142,18 @@ class StatementExcelImporterTest extends FunctionalTestCase
         );
     }
 
+    public function testInvalidStatementText(): void
+    {
+        $this->setProcedureAndLogin();
+        $statementData = [
+            'Stellungnahmetext'   => '',
+            'publicStatement'     => Statement::EXTERNAL,
+        ];
+        $this->sut->createNewOriginalStatement($statementData, 0, 0, 'Öffentlichkeit');
+        // in case of an error an exception would be thrown
+        static::asserttrue(true);
+    }
+
     public function testGenerateStatementsFromExcel(): void
     {
         self::markSkippedForCIElasticsearchUnavailable();
@@ -177,7 +193,7 @@ class StatementExcelImporterTest extends FunctionalTestCase
     public function testMappingOfSubmitType(): void
     {
         /** @var GlobalConfigInterface|GlobalConfig $globalConfig */
-        $globalConfig = self::$container->get(GlobalConfigInterface::class);
+        $globalConfig = self::getContainer()->get(GlobalConfigInterface::class);
         $submitTypes = $globalConfig->getFormOptions()['statement_submit_types']['values'];
         $allowedValues = array_combine(array_keys($submitTypes), array_keys($submitTypes));
 
@@ -189,6 +205,42 @@ class StatementExcelImporterTest extends FunctionalTestCase
         static::assertEquals($allowedValues['system'], $this->sut->mapSubmitType('Beteiligungsplattform'));
         static::assertEquals($allowedValues['unknown'], $this->sut->mapSubmitType('Unbekannt'));
         static::assertEquals($allowedValues['unspecified'], $this->sut->mapSubmitType('Sonstige'));
+    }
+
+    public function testProcessWeitereEinreichendeEntryCreatesProcedurePersonWithContactData(): void
+    {
+        // Arrange
+        $currentProcedure = ProcedureFactory::createOne();
+        $statement = StatementFactory::createOne(['procedure' => $currentProcedure]);
+        $personData = [
+            'ReferenzStatement' => 'excelId1',
+            'Name'              => 'Weitere Einreichende Person',
+            'E-Mail'            => 'weitere-einreichende@example.com',
+            'Straße'            => 'Musterstraße',
+            'Hausnummer'        => '12',
+            'PLZ'               => '12345',
+            'Ort'               => 'Musterstadt',
+        ];
+        $reflectedSut = new ReflectionClass($this->sut);
+        $reflectedSut->getProperty('excelIdToStatementMapping')->setValue($this->sut, ['excelId1' => $statement]);
+
+        // Act
+        $reflectedSut->getMethod('processWeitereEinreichendeEntry')
+            ->invoke($this->sut, $personData, $currentProcedure);
+
+        // Assert
+        $addedSubmitters = $statement->getSimilarStatementSubmitters()->filter(
+            static fn (ProcedurePerson $procedurePerson): bool => 'Weitere Einreichende Person' === $procedurePerson->getFullName()
+        );
+        static::assertCount(1, $addedSubmitters);
+
+        /** @var ProcedurePerson $procedurePerson */
+        $procedurePerson = $addedSubmitters->first();
+        static::assertSame('weitere-einreichende@example.com', $procedurePerson->getEmailAddress());
+        static::assertSame('Musterstraße', $procedurePerson->getStreetName());
+        static::assertSame('12', $procedurePerson->getStreetNumber());
+        static::assertSame('12345', $procedurePerson->getPostalCode());
+        static::assertSame('Musterstadt', $procedurePerson->getCity());
     }
 
     private function extract(SplFileInfo $fileInfo): array

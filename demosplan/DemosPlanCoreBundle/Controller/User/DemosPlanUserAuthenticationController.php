@@ -10,33 +10,43 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
+use DateTime;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\User\AnonymousUser;
+use demosplan\DemosPlanCoreBundle\Entity\User\CustomerOAuthConfig;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
+use demosplan\DemosPlanCoreBundle\Exception\PasswordAlreadyUsedException;
 use demosplan\DemosPlanCoreBundle\Logic\FlashMessageHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
+use demosplan\DemosPlanCoreBundle\Logic\User\OzgKeycloakClientFactory;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHasher;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
+use demosplan\DemosPlanCoreBundle\Repository\CustomerOAuthConfigRepository;
 use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\LoginFormAuthenticator;
+use Doctrine\ORM\EntityManagerInterface;
+use Endroid\QrCode\Builder\BuilderInterface;
+use Endroid\QrCodeBundle\Response\QrCodeResponse;
 use Exception;
 use Psr\Log\LoggerInterface;
+use Scheb\TwoFactorBundle\Security\TwoFactor\Provider\Email\Generator\CodeGeneratorInterface;
+use Scheb\TwoFactorBundle\Security\TwoFactor\Provider\Totp\TotpAuthenticatorInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface;
-use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 use Throwable;
 
 use function in_array;
@@ -62,7 +72,7 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
 
     public function __construct(
         UserHandler $userHandler,
-        UserService $userService
+        UserService $userService,
     ) {
         $this->userHandler = $userHandler;
         $this->userService = $userService;
@@ -71,14 +81,11 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     /**
      * Passwort ändern.
      *
-     * @DplanPermissions("area_mydata_password")
-     *
-     * @return Response
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_change_password', path: '/password/change', options: ['expose' => true])]
-    public function changePasswordAction(Request $request)
+    #[DplanPermissions('area_mydata_password')]
+    #[Route(path: '/password/change', name: 'DemosPlan_user_change_password', options: ['expose' => true])]
+    public function changePassword(Request $request): RedirectResponse
     {
         $requestPostFields = collect($request->request->all())->only(
             [
@@ -98,14 +105,11 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
      * Request change of email.
      * Send Mail to verify change of E-Mail-Address.
      *
-     * @DplanPermissions("feature_change_own_email")
-     *
-     * @return RedirectResponse|Response
-     *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_change_email_request', path: '/email/change')]
-    public function changeEmailRequestAction(Request $request, PasswordHasherFactoryInterface $hasherFactory)
+    #[DplanPermissions('feature_change_own_email')]
+    #[Route(path: '/email/change', name: 'DemosPlan_user_change_email_request')]
+    public function changeEmailRequest(Request $request, PasswordHasherFactoryInterface $hasherFactory): RedirectResponse
     {
         $requestPostFields = collect($request->request->all())->only(
             ['userId', 'password', 'newEmail'])->toArray();
@@ -120,13 +124,68 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
         return $this->redirectToRoute('DemosPlan_user_portal');
     }
 
+    #[Route(path: '/authentication/2fa/qr-code', name: 'DemosPlan_user_qr_code')]
+    #[DplanPermissions('feature_2fa')]
+    public function displayGoogleAuthenticatorQrCode(BuilderInterface $builder, TotpAuthenticatorInterface $totpAuthenticator): QrCodeResponse
+    {
+        $qrCodeContent = $totpAuthenticator->getQRContent($this->getUser());
+        $result = $builder
+            ->size(200)
+            ->margin(20)
+            ->data($qrCodeContent)
+            ->validateResult(true)
+            ->build();
+
+        return new QrCodeResponse($result);
+    }
+
+    #[Route(path: '/authentication/2fa/enable', name: 'DemosPlan_user_2fa_enable')]
+    #[DplanPermissions('feature_2fa')]
+    public function enable2fa(
+        CurrentUserInterface $currentUser,
+        EntityManagerInterface $entityManager,
+        TotpAuthenticatorInterface $totpAuthenticator,
+    ): RedirectResponse {
+        $user = $currentUser->getUser();
+        if (!$user->isTotpEnabled() && null === $user->getTotpSecret()) {
+            $user->setTotpSecret($totpAuthenticator->generateSecret());
+            $entityManager->flush();
+        }
+
+        return $this->redirectToRoute('DemosPlan_user_portal');
+    }
+
+    #[Route(path: '/authentication/2faemail/enable', name: 'DemosPlan_user_2fa_email_enable')]
+    #[DplanPermissions('feature_2fa')]
+    public function enable2faemail(
+        CodeGeneratorInterface $codeGenerator,
+        CurrentUserInterface $currentUser,
+    ): RedirectResponse {
+        $user = $currentUser->getUser();
+        if (!$user->isEmailAuthEnabled()) {
+            $codeGenerator->generateAndSend($user);
+        }
+
+        return $this->redirectToRoute('DemosPlan_user_portal');
+    }
+
+    #[Route(path: '/authentication/2faemail/send', name: 'DemosPlan_user_2fa_email_send')]
+    #[DplanPermissions('feature_2fa')]
+    public function send2faemail(
+        CodeGeneratorInterface $codeGenerator,
+        CurrentUserInterface $currentUser,
+    ): RedirectResponse {
+        $codeGenerator->reSend($currentUser->getUser());
+
+        return $this->redirectToRoute('DemosPlan_user_portal');
+    }
+
     /**
      * Set email address of user. Called via link which was sent to user via email.
-     *
-     * @DplanPermissions("feature_change_own_email")
      */
-    #[Route(name: 'DemosPlan_user_doubleoptin_change_email', path: 'email/change/doubleoptin/{uId}/{key}')]
-    public function changeEmailConfirmationAction(string $uId, string $key): RedirectResponse
+    #[DplanPermissions('feature_change_own_email')]
+    #[Route(path: 'email/change/doubleoptin/{uId}/{key}', name: 'DemosPlan_user_doubleoptin_change_email')]
+    public function changeEmailConfirmation(string $uId, string $key): RedirectResponse
     {
         try {
             // the actual change of the email address:
@@ -137,6 +196,10 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
             $user = $this->userHandler->changeEmailValidate($user, $key);
 
             if ($user instanceof User) {
+                // Invalidate the token to prevent reuse by setting lastLogin to current time
+                $user->setLastLogin(new DateTime());
+                // Save the user through the user service
+                $this->userService->updateUserObject($user);
                 $this->getMessageBag()->add('confirm', 'confirm.email.changed', ['emailAddress' => $user->getEmail()]);
 
                 return $this->redirectToRoute('DemosPlan_user_portal');
@@ -151,19 +214,18 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     }
 
     /**
-     *  @DplanPermissions({"area_demosplan","feature_password_recovery"})
-     *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_user_password_recover', path: '/password/recover', options: ['expose' => true])]
-    public function recoverPasswordAction(RateLimiterFactory $userRegisterLimiter, Request $request)
+    #[DplanPermissions(['area_demosplan', 'feature_password_recovery'])]
+    #[Route(path: '/password/recover', name: 'DemosPlan_user_password_recover', options: ['expose' => true])]
+    public function recoverPassword(RateLimiterFactory $userRegisterLimiter, Request $request)
     {
         $requestPost = $request->request;
 
         if ($requestPost->has('email')) {
-            $email = $requestPost->get('email');
+            $email = $requestPost->get('email', '');
             if (is_string($email)) {
                 // avoid brute force attacks
                 $limiter = $userRegisterLimiter->create($request->getClientIp());
@@ -195,7 +257,7 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
             }
         }
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/password_recover.html.twig',
             [
                 'title'        => 'user.password.recover',
@@ -208,10 +270,10 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
      * This Action is only needed to define the routes.
      * Authentication is handled via guards located in Security/Authentication.
      */
-    #[Route(name: 'DemosPlan_user_login_gateway', path: '/redirect/')]
-    #[Route(name: 'DemosPlan_user_login_osi_legacy', path: '/user/login/osi/legacy')]
-    #[Route(name: 'DemosPlan_user_login', path: '/user/login', options: ['expose' => true])]
-    public function loginAction(CurrentUserInterface $currentUser, LoggerInterface $logger): RedirectResponse
+    #[Route(path: '/redirect/', name: 'DemosPlan_user_login_gateway')]
+    #[Route(path: '/user/login/osi/legacy', name: 'DemosPlan_user_login_osi_legacy')]
+    #[Route(path: '/user/login', name: 'DemosPlan_user_login', options: ['expose' => true])]
+    public function login(CurrentUserInterface $currentUser, LoggerInterface $logger): RedirectResponse
     {
         // this possibly never is never reached, but better safe than sorry
         $this->logger->warning('Something weird happened, is guard authentication up and running?');
@@ -229,21 +291,22 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     /**
      * Alternatives Loginform auf einer ganzen Seite.
      *
-     * @DplanPermissions("area_demosplan")
-     *
      * @return Response
      *
      * @throws AccessDeniedException|Exception
      */
-    #[Route(name: 'DemosPlan_user_login_alternative', path: '/dplan/login', options: ['expose' => true])]
-    public function alternativeLoginAction(
-        CacheInterface $cache,
+    #[DplanPermissions('area_demosplan')]
+    #[Route(path: '/dplan/login', name: 'DemosPlan_user_login_alternative', options: ['expose' => true])]
+    public function alternativeLogin(
+        TagAwareCacheInterface $cache,
         CurrentUserInterface $currentUser,
         CustomerService $customerService,
+        CustomerOAuthConfigRepository $customerOAuthConfigRepository,
+        OzgKeycloakClientFactory $ozgKeycloakClientFactory,
         ParameterBagInterface $parameterBag,
-        Request $request
+        Request $request,
     ) {
-        if (!($currentUser->getUser() instanceof AnonymousUser)) {
+        if (!$currentUser->getUser() instanceof AnonymousUser) {
             return $this->redirectToRoute('core_home_loggedin');
         }
 
@@ -258,13 +321,14 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
         $customers = array_map(static fn (array $availableCustomer): string => $availableCustomer[1], $availableCustomers);
         $usersOsi = [];
         $customerKey = $customerService->getCurrentCustomer()->getSubdomain();
-        $useIdp = false;
+        $useLoginListIdp = false;
 
         if (true === $parameterBag->get('alternative_login_use_testuser')) {
             // collect users for Login as
             $users = $cache->get('login_testuser_list'.$customerKey,
                 function (ItemInterface $item) use ($parameterBag) {
                     $item->expiresAfter(UserRepository::LOGIN_LIST_CACHE_DURATION);
+                    $item->tag([UserRepository::LOGIN_LIST_CACHE_TAG]);
 
                     $testPassword = $parameterBag->get('alternative_login_testuser_defaultpass');
 
@@ -274,34 +338,53 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
             // add access to test external identity provider
             // do not display link when it targets same site
             $gatewayUrl = $parameterBag->get('gateway_url');
-            $useIdp = '' !== $gatewayUrl && !str_contains($gatewayUrl, $request->getPathInfo());
+            $useLoginListIdp = '' !== $gatewayUrl && !str_contains($gatewayUrl, $request->getPathInfo());
         }
 
         if (true === $parameterBag->get('alternative_login_use_testuser_osi')) {
             $usersOsi = $cache->get('login_testuser_list_osi'.$customerKey, function (ItemInterface $item) {
                 $item->expiresAfter(UserRepository::LOGIN_LIST_CACHE_DURATION);
+                $item->tag([UserRepository::LOGIN_LIST_CACHE_TAG]);
 
                 return $this->userService->getTestUsersOsi($this->globalConfig->getProjectFolder());
             });
         }
 
-        $useSaml = false;
-        // this check needs to be reworked once we know better how to save saml parameters by customer
-        if ('' !== $parameterBag->get('saml_idp_entityid')
-            && 'bb' === $customerService->getCurrentCustomer()->getSubdomain()) {
-            $useSaml = true;
+        $currentCustomerEntity = $customerService->getCurrentCustomer();
+        $useIdp = false;
+        // this check needs to be reworked once we know better how to save oauth parameters by customer
+        if ('' !== $parameterBag->get('oauth_client')
+            && 'bb' === $currentCustomerEntity->getSubdomain()) {
+            $useIdp = true;
         }
 
-        return $this->renderTemplate(
+        $hasDynamicOAuthConfig = $customerOAuthConfigRepository->findByCustomer($currentCustomerEntity) instanceof CustomerOAuthConfig;
+        $useAzureSso = $parameterBag->get('azure_sso_enabled');
+        $useAzureCustomers = $parameterBag->get('azure_sso_customers');
+        if ($useAzureSso && is_array($useAzureCustomers)) {
+            $useAzureSso = in_array($currentCustomer, $useAzureCustomers, true);
+        }
+        $useSso = $useAzureSso || $hasDynamicOAuthConfig;
+        if ($hasDynamicOAuthConfig && $ozgKeycloakClientFactory->isCurrentCustomerAzure()) {
+            $ssoRoute = 'connect_azure_start';
+        } elseif ($hasDynamicOAuthConfig) {
+            $ssoRoute = 'connect_keycloak_ozg_start';
+        } else {
+            $ssoRoute = 'connect_azure_start';
+        }
+
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/alternative_login.html.twig',
             [
                 'title'           => 'user.login',
-                'useSaml'         => $useSaml,
+                'useIdp'          => $useIdp,
+                'useSso'          => $useSso,
+                'ssoRoute'        => $ssoRoute,
                 'customers'       => $customers,
                 'currentCustomer' => $currentCustomer,
                 'loginList'       => [
                     'enabled'  => 0 < count($users) || 0 < count($usersOsi),
-                    'useIdp'   => $useIdp,
+                    'useIdp'   => $useLoginListIdp,
                     'users'    => $users,
                     'usersOsi' => $usersOsi,
                 ],
@@ -312,8 +395,8 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     /**
      * Logout via security system.
      */
-    #[Route(name: 'DemosPlan_user_logout', path: '/user/logout')]
-    public function logoutAction(): void
+    #[Route(path: '/user/logout', name: 'DemosPlan_user_logout', options: ['expose' => true])]
+    public function logout(): void
     {
         // special cases are handled by the LogoutSubscriber
     }
@@ -321,35 +404,33 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     /**
      * Dislay logout landing page.
      *
-     * @DplanPermissions("area_demosplan")
-     *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_user_logout_success', path: '/user/logout/success')]
-    public function logoutSuccessAction(PermissionsInterface $permissions)
+    #[DplanPermissions('area_demosplan')]
+    #[Route(path: '/user/logout/success', name: 'DemosPlan_user_logout_success')]
+    public function logoutSuccess(PermissionsInterface $permissions)
     {
         try {
             if (!$permissions->hasPermission('feature_has_logout_landing_page')) {
                 return $this->redirectToRoute('core_home');
             }
 
-            return $this->renderTemplate('@DemosPlanCore/DemosPlanUser/logout_success.html.twig');
+            return $this->render('@DemosPlanCore/DemosPlanUser/logout_success.html.twig');
         } catch (Exception $e) {
             return $this->handleError($e);
         }
     }
 
     /**
-     * @DplanPermissions("area_demosplan")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_doubleoptin_invite_confirmation', path: '/doubleoptin/{uId}/{token}')]
-    public function confirmInvitationAction(UserHasher $userHasher, string $token, string $uId)
+    #[DplanPermissions('area_demosplan')]
+    #[Route(path: '/doubleoptin/{uId}/{token}', name: 'DemosPlan_user_doubleoptin_invite_confirmation')]
+    public function confirmInvitation(UserHasher $userHasher, string $token, string $uId)
     {
         try {
             $user = $this->getUserWithCertainty($uId);
@@ -358,7 +439,7 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
             return $this->redirectToRoute('DemosPlan_user_login_alternative');
         }
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/user_set_password.html.twig',
             [
                 'token' => $token,
@@ -368,26 +449,30 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     }
 
     /**
-     * @DplanPermissions("area_demosplan")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_password_set', path: '/user/{uId}/setpass/{token}', options: ['expose' => true])]
-    public function setPasswordAction(
+    #[DplanPermissions('area_demosplan')]
+    #[Route(path: '/user/{uId}/setpass/{token}', name: 'DemosPlan_user_password_set', options: ['expose' => true])]
+    public function setPassword(
         FlashMessageHandler $flashMessageHandler,
         LoginFormAuthenticator $loginFormAuthenticator,
         Request $request,
+        ParameterBagInterface $parameterBag,
         UserAuthenticatorInterface $userAuthenticator,
         UserHasher $userHasher,
         UserService $userService,
         string $token,
-        string $uId
+        string $uId,
     ) {
         try {
+            // trim like the login form does, otherwise a stored password with
+            // surrounding whitespace can never be matched at login
             $newPassword = $request->request->get('password');
+            $newPassword = is_string($newPassword) ? trim($newPassword) : null;
             $newPassword2 = $request->request->get('password_new_2');
+            $newPassword2 = is_string($newPassword2) ? trim($newPassword2) : null;
 
             if (null === $newPassword || $newPassword !== $newPassword2 || '' === $newPassword) {
                 $this->messageBag->add('warning', 'error.user.password.not.identical');
@@ -408,15 +493,29 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
             $userService->changePassword($uId, '', $newPassword, false);
             $this->userHandler->setAccessConfirmed($user);
 
+            // Invalidate the token to prevent reuse by setting lastLogin to current time
+            $user->setLastLogin(new DateTime());
+            $this->userService->updateUserObject($user);
+
             $this->messageBag->add('confirm', 'user.password.set');
 
             // login user
             return $userAuthenticator->authenticateUser($user, $loginFormAuthenticator, $request);
+        } catch (PasswordAlreadyUsedException $exception) {
+            // the password was not changed and the token is still valid, so let the user retry
+            $this->logger->warning('Set password rejected: password already used', ['uId' => $uId]);
+            $this->messageBag->add('error', 'error.password.already.used', [
+                'passwordHistoryMaxEntries' => $parameterBag->get('password_history_max_entries'),
+            ]);
+
+            return $this->redirectToRoute('DemosPlan_user_doubleoptin_invite_confirmation', ['uId' => $uId, 'token' => $token]);
         } catch (InvalidArgumentException $exception) {
             // set redirect according to exception thrown in this method
             if (in_array($exception->getCode(), [2, 4], true)) {
                 return $this->redirectToRoute('DemosPlan_user_doubleoptin_invite_confirmation', ['uId' => $uId, 'token' => $token]);
             }
+
+            $this->logger->warning('Set password rejected', ['uId' => $uId, 'code' => $exception->getCode(), 'reason' => $exception->getMessage()]);
 
             return $this->redirectToRoute('core_home');
         }

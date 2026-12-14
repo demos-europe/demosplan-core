@@ -11,12 +11,12 @@
  * This is the entrypoint for procedure_proposal.html.twig
  */
 import { DpEditor, dpValidate } from '@demos-europe/demosplan-ui'
-import DpProcedureCoordinate from '@DpJs/components/procedure/basicSettings/DpProcedureCoordinate'
+import DpProcedureCoordinate from '@DpJs/components/procedure/basicSettings/DpProcedureCoordinate.vue'
 import { initialize } from '@DpJs/InitVue'
 
 initialize({
   DpEditor,
-  DpProcedureCoordinate
+  DpProcedureCoordinate,
 }).then(() => {
   dpValidate()
 })

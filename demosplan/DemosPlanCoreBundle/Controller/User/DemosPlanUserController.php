@@ -10,7 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\User\AddressBookEntry;
@@ -31,17 +31,15 @@ use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\LinkMessageSerializable;
 use demosplan\DemosPlanCoreBundle\Logic\MailService;
-use demosplan\DemosPlanCoreBundle\Logic\SessionHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementAnonymizeService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Logic\User\AddressBookEntryService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
-use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
+use demosplan\DemosPlanCoreBundle\Logic\User\TwoFactorSetupEnforcer;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
-use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\AddressBookEntryVO;
 use Exception;
@@ -50,11 +48,12 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\Exception\SessionUnavailableException;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Validator\ConstraintViolationInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -67,19 +66,17 @@ class DemosPlanUserController extends BaseController
     /**
      * Daten vervollständigen.
      *
-     * @DplanPermissions("area_demosplan")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_complete_data', path: '/willkommen')]
-    public function newUserCompleteDataAction(
+    #[DplanPermissions('area_demosplan')]
+    #[Route(path: '/willkommen', name: 'DemosPlan_user_complete_data')]
+    public function newUserCompleteData(
         MailService $mailService,
         OrgaService $orgaService,
         Request $request,
-        SessionHandler $sessionHandler,
-        UserHandler $userHandler
+        UserHandler $userHandler,
     ) {
         $orga = $orgaService->getOrga($this->currentUser->getUser()->getOrganisationId());
         $subdomain = $this->getGlobalConfig()->getSubdomain();
@@ -88,9 +85,10 @@ class DemosPlanUserController extends BaseController
         }
         $roles = $this->currentUser->getUser()->getRoles();
         $this->getLogger()->info(
-            'Welcomepage for Orga '.DemosPlanTools::varExport($orga->getName(), true).' '.DemosPlanTools::varExport($orga->getId(), true)
+            'Welcomepage for Orga {orgaName} {orgaId}',
+            ['orgaName' => $orga->getName(), 'orgaId' => $orga->getId()]
         );
-        $this->getLogger()->info('Welcomepage Roles '.DemosPlanTools::varExport($roles, true));
+        $this->getLogger()->info('Welcomepage Roles {roles}', ['roles' => $roles]);
 
         $templateVars = $this->checkProfileCompleted();
 
@@ -133,14 +131,7 @@ class DemosPlanUserController extends BaseController
             $currentUser = $this->currentUser->getUser();
 
             if (User::ANONYMOUS_USER_ID !== $currentUser->getId()) {
-                $data = [
-                    'email'            => $currentUser->getEmail(), // Pflichtfeld beim Update
-                    'firstname'        => $currentUser->getFirstname(), // Pflichtfeld beim Update
-                    'lastname'         => $currentUser->getLastname(), // Pflichtfeld beim Update
-                    'newUser'          => false,
-                    'profileCompleted' => true,
-                    'access_confirmed' => true,
-                ];
+                $data = $this->createUserProfileCompletionData($currentUser);
 
                 $updatedUser = null;
                 try {
@@ -181,12 +172,34 @@ class DemosPlanUserController extends BaseController
             $isSachbearbeiterOnly = false;
         }
 
-        // Schicke die nicht zuständigen Mitarbeiter auf die öffentlichen Seiten
+        // Allow Sachbearbeiter to proceed with warning instead of logging out
         if ($isSachbearbeiterOnly) {
-            $this->getLogger()->info('Welcomepage logout and redirect to home');
-            $sessionHandler->logoutUser($request);
+            $this->getLogger()->info('Welcomepage Sachbearbeiter with missing orgadata, allowing login with warning');
 
-            return $this->redirectToRoute('core_home', ['status' => 'missingOrgadata']);
+            $currentUser = $this->currentUser->getUser();
+            if (User::ANONYMOUS_USER_ID !== $currentUser->getId()) {
+                $data = $this->createUserProfileCompletionData($currentUser);
+
+                try {
+                    $updatedUser = $userHandler->updateUser($currentUser->getId(), $data);
+                    if ($updatedUser instanceof User) {
+                        $this->messageBag->add('warning', 'warning.organisation.email2.missing');
+                        $this->getLogger()->info('Welcomepage redirect to logged in home with email2 warning');
+
+                        return $this->redirectToRoute('core_home_loggedin');
+                    }
+                } catch (Exception $e) {
+                    $this->getLogger()->warning('Update user failed with exception', [$e]);
+                }
+
+                // Fallback: if update failed, logout to avoid issues
+                $this->getLogger()->warning('Update user failed, perform logout');
+                $this->messageBag->add('warning', 'warning.login.welcomepage.failed');
+
+                return $this->redirectToRoute('DemosPlan_user_logout');
+            }
+
+            return $this->redirectToRoute('core_home_loggedin');
         }
 
         // verarbeite die Nutzereingaben
@@ -251,7 +264,7 @@ class DemosPlanUserController extends BaseController
 
         $this->getLogger()->info('Welcomepage display page');
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/gateway_newUser.html.twig',
             ['templateVars' => $templateVars, 'title' => $title]
         );
@@ -265,13 +278,18 @@ class DemosPlanUserController extends BaseController
     protected function checkProfileCompleted(): array
     {
         $templateVars = [];
-        if (!($this->currentUser->getUser() instanceof User)) {
+        if (!$this->currentUser->getUser() instanceof User) {
             throw new SessionUnavailableException('Session korrupt');
         }
         $templateVars['profileCompleted'] = filter_var($this->currentUser->getUser()->isProfileCompleted(), FILTER_VALIDATE_BOOLEAN);
         $templateVars['newUser'] = filter_var($this->currentUser->getUser()->isNewUser(), FILTER_VALIDATE_BOOLEAN);
-        $this->getLogger()->info('Check Profile completed: '.DemosPlanTools::varExport($templateVars['profileCompleted'], true)
-            .' NewUser: '.DemosPlanTools::varExport($templateVars['newUser'], true));
+        $this->getLogger()->info(
+            'Check Profile completed: {profileCompleted} NewUser: {newUser}',
+            [
+                'profileCompleted' => $templateVars['profileCompleted'],
+                'newUser'          => $templateVars['newUser'],
+            ]
+        );
 
         return $templateVars;
     }
@@ -279,19 +297,18 @@ class DemosPlanUserController extends BaseController
     /**
      * Liste der Änderungen InvitableInstitution-Liste.
      *
-     * @DplanPermissions("area_report_invitable_institutionlistchanges")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_orga_toeblist_changes', path: '/organisations/visibilitylog')]
-    public function showInvitableInstitutionVisibilityChangesAction(UserService $userService)
+    #[DplanPermissions('area_report_invitable_institutionlistchanges')]
+    #[Route(path: '/organisations/visibilitylog', name: 'DemosPlan_orga_toeblist_changes')]
+    public function showInvitableInstitutionVisibilityChanges(UserService $userService)
     {
         $templateVars = [];
         $templateVars['reportEntries'] = $userService->getInvitableInstitutionShowlistChanges();
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/toeb_showlist_changes.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -300,13 +317,9 @@ class DemosPlanUserController extends BaseController
         );
     }
 
-    /**
-     * @DplanPermissions("feature_plain_language")
-     *
-     * @return RedirectResponse
-     */
-    #[Route(name: 'DemosPlan_switch_language', path: '/language')]
-    public function switchLanguageAction(EventDispatcherPostInterface $eventDispatcherPost, Request $request)
+    #[DplanPermissions('feature_plain_language')]
+    #[Route(path: '/language', name: 'DemosPlan_switch_language')]
+    public function switchLanguage(EventDispatcherPostInterface $eventDispatcherPost, Request $request): RedirectResponse
     {
         // change url:
         $event = new LanguageSwitchRequestEvent($request);
@@ -328,24 +341,24 @@ class DemosPlanUserController extends BaseController
     /**
      * Portalseite des Nutzers.
      *
-     * @DplanPermissions("area_portal_user")
-     *
      * @return RedirectResponse|Response
      *
      * @throws Exception
      */
-    #[Route(name: 'DemosPlan_user_portal', path: '/portal/user')]
-    public function portalUserAction(
+    #[DplanPermissions('area_portal_user')]
+    #[Route(path: '/portal/user', name: 'DemosPlan_user_portal')]
+    public function portalUser(
         CurrentUserService $currentUser,
         ContentService $contentService,
-        Request $request,
         UserHandler $userHandler,
-        string $title = 'user.profile'
+        TwoFactorSetupEnforcer $twoFactorSetupEnforcer,
+        string $title = 'user.profile',
     ) {
         $templateVars = [];
         $userId = $currentUser->getUser()->getId();
         $user = $userHandler->getSingleUser($userId);
         $templateVars['user'] = $user;
+        $templateVars['twoFactorSetup'] = $twoFactorSetupEnforcer->getSetupState();
 
         // get User settings
         $templateVars['emailNotificationReleasedStatement'] = false;
@@ -364,7 +377,7 @@ class DemosPlanUserController extends BaseController
             $templateVars['emailNotificationReleasedStatement'] = $settings[0]->getContentBool();
         }
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/portal_user.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -374,12 +387,11 @@ class DemosPlanUserController extends BaseController
     }
 
     /**
-     * @DplanPermissions("area_manage_users")
-     *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_user_add', path: '/user/add')]
-    public function addUserAction(Request $request, UserHandler $userHandler): RedirectResponse
+    #[DplanPermissions('area_manage_users')]
+    #[Route(path: '/user/add', name: 'DemosPlan_user_add')]
+    public function addUser(Request $request, UserHandler $userHandler): RedirectResponse
     {
         try {
             if ($request->isMethod('POST')) {
@@ -403,21 +415,18 @@ class DemosPlanUserController extends BaseController
     }
 
     /**
-     * @DplanPermissions("feature_citizen_registration")
-     *
-     * @return RedirectResponse|Response
-     *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_citizen_register', path: '/user/register', methods: ['POST'], options: ['expose' => true])]
-    public function registerCitizenAction(
+    #[DplanPermissions('feature_citizen_registration')]
+    #[Route(path: '/user/register', name: 'DemosPlan_citizen_register', options: ['expose' => true], methods: ['POST'])]
+    public function registerCitizen(
         CsrfTokenManagerInterface $csrfTokenManager,
         EventDispatcherPostInterface $eventDispatcherPost,
         RateLimiterFactory $userRegisterLimiter,
         Request $request,
         TranslatorInterface $translator,
-        UserHandler $userHandler
-    ) {
+        UserHandler $userHandler,
+    ): RedirectResponse {
         try {
             // check Honeypotfields
 
@@ -478,7 +487,7 @@ class DemosPlanUserController extends BaseController
             $this->logger->warning('Registration failed, email address in use', ['emailAddress' => $emailAddress]);
         } catch (ViolationsException $e) {
             $violations = $e->getViolations();
-            if (null !== $violations) {
+            if ($violations instanceof ConstraintViolationListInterface) {
                 /** @var ConstraintViolationInterface $violation */
                 foreach ($violations as $violation) {
                     $this->getMessageBag()->add('error', $violation->getMessage());
@@ -495,41 +504,46 @@ class DemosPlanUserController extends BaseController
     }
 
     /**
-     * @DplanPermissions("feature_citizen_registration")
-     *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_citizen_registration_form', path: '/user/register', methods: ['GET'], options: ['expose' => true])]
-    public function showRegisterCitizenFormAction(CustomerService $customerService, ParameterBagInterface $parameterBag, Request $request)
+    #[DplanPermissions('feature_citizen_registration')]
+    #[Route(path: '/user/register', name: 'DemosPlan_citizen_registration_form', options: ['expose' => true], methods: ['GET'])]
+    public function showRegisterCitizenForm()
     {
         $title = 'user.register';
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/citizen_register_form.html.twig',
-            ['title' => $title, 'useSaml' => false]
+            ['title' => $title, 'useIdp' => false]
         );
     }
 
     /**
      * Speichere Nutzerdaten.
      *
-     * @DplanPermissions("area_portal_user")
-     *
-     * @return RedirectResponse|Response
-     *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_user_edit', path: '/user/edit')]
-    public function editUserAction(CurrentUserService $currentUser, ContentService $contentService, MailService $mailService, Request $request, UserHandler $userHandler)
+    #[DplanPermissions('area_portal_user')]
+    #[Route(path: '/user/edit', name: 'DemosPlan_user_edit')]
+    public function editUser(CurrentUserService $currentUser, ContentService $contentService, MailService $mailService, Request $request, UserHandler $userHandler, TwoFactorSetupEnforcer $twoFactorSetupEnforcer): RedirectResponse
     {
+        $redirectAfterSetup = false;
         try {
             $userBefore = $currentUser->getUser();
             // Store status before update to compare it to the status after the update
             $newsletterStatusBefore = $userBefore->getNewsletter();
 
-            $user = $userHandler->updateUser($userBefore->getId(), $request->request->all());
+            $requestData = $request->request->all();
+            // Convert the segment deadline reminder checkbox ('on' / absent) into a bool
+            // on this profile-edit path only. Keeping it out of the shared updateUser()
+            // means callers that omit the field leave the flag untouched, so its
+            // default-on value is preserved.
+            $requestData[UserFlagKey::SEGMENT_DEADLINE_REMINDER_ENABLED->value] =
+                'on' === ($requestData[UserFlagKey::SEGMENT_DEADLINE_REMINDER_ENABLED->value] ?? null);
+
+            $user = $userHandler->updateUser($userBefore->getId(), $requestData);
             if ($user instanceof User) {
                 // soll eine Benachrichtigung verschickt werden, dass sich der Newsletterstatus verändert hat?
                 if ($newsletterStatusBefore !== $user->getNewsletter()) {
@@ -547,6 +561,11 @@ class DemosPlanUserController extends BaseController
                 }
 
                 $this->getMessageBag()->add('confirm', 'confirm.user.saved');
+
+                if ($twoFactorSetupEnforcer->completeSetupIfDone()) {
+                    $this->getMessageBag()->add('confirm', 'confirm.2fa.setup.done');
+                    $redirectAfterSetup = true;
+                }
             }
 
             $data = [
@@ -559,14 +578,13 @@ class DemosPlanUserController extends BaseController
             $this->getMessageBag()->add('error', 'error.save');
         }
 
-        return $this->redirectToRoute('DemosPlan_user_portal');
+        // A user who just completed the required two-factor setup is released to the start page
+        return $this->redirectToRoute($redirectAfterSetup ? 'core_home_loggedin' : 'DemosPlan_user_portal');
     }
 
     /**
      * Create a new AddressBookEntry for the given Organisation.
      * Included email-address will be validated.
-     *
-     * @DplanPermissions("area_admin_orga_address_book")
      *
      * @param string $organisationId
      *
@@ -574,8 +592,9 @@ class DemosPlanUserController extends BaseController
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_create_addresses_entry', path: '/organisation/adressen/erstellen/{organisationId}', methods: ['POST'])]
-    public function createAddressBookEntryAction(
+    #[DplanPermissions('area_admin_orga_address_book')]
+    #[Route(path: '/organisation/adressen/erstellen/{organisationId}', name: 'DemosPlan_create_addresses_entry', methods: ['POST'])]
+    public function createAddressBookEntry(
         AddressBookEntryService $addressBookEntryService,
         OrgaService $orgaService,
         Request $request,
@@ -634,16 +653,15 @@ class DemosPlanUserController extends BaseController
      * Deletes a s by IDs.
      * Incoming organisationId is required, to verify action.
      *
-     * @DplanPermissions("area_admin_orga_address_book")
-     *
      * @param string $organisationId
      *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_delete_email_addresses_entry', path: '/organisation/adressen/loeschen/{organisationId}', methods: ['POST'])]
-    public function deleteAddressBookEntriesAction(AddressBookEntryService $addressBookEntryService, Request $request, $organisationId)
+    #[DplanPermissions('area_admin_orga_address_book')]
+    #[Route(path: '/organisation/adressen/loeschen/{organisationId}', name: 'DemosPlan_delete_email_addresses_entry', methods: ['POST'])]
+    public function deleteAddressBookEntries(AddressBookEntryService $addressBookEntryService, Request $request, $organisationId)
     {
         $checkResult = $this->checkUserOrganisation($organisationId, 'DemosPlan_get_address_book_entries');
         if ($request instanceof RedirectResponse) {
@@ -660,7 +678,7 @@ class DemosPlanUserController extends BaseController
             );
         }
 
-        $addressBookEntryIds = $requestPost->get('entry_selected');
+        $addressBookEntryIds = $requestPost->all('entry_selected');
 
         try {
             $addressBookEntryService->deleteAddressBookEntries($addressBookEntryIds);
@@ -677,14 +695,13 @@ class DemosPlanUserController extends BaseController
     }
 
     /**
-     *  @DplanPermissions({"area_portal_user","feature_statement_gdpr_consent"})
-     *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_user_statements', path: '/portal/user/statements', options: ['expose' => true])]
-    public function statementListAction(CurrentUserService $currentUser, StatementService $statementService)
+    #[DplanPermissions(['area_portal_user', 'feature_statement_gdpr_consent'])]
+    #[Route(path: '/portal/user/statements', name: 'DemosPlan_user_statements', options: ['expose' => true])]
+    public function statementList(CurrentUserService $currentUser, StatementService $statementService)
     {
         $templateVars = [];
         $user = $currentUser->getUser();
@@ -694,7 +711,7 @@ class DemosPlanUserController extends BaseController
 
         $templateVars['statements'] = $statementService->getSubmittedOrAuthoredStatements($userId);
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanUser/list_users_statements.html.twig',
             [
                 'templateVars' => $templateVars,
@@ -704,19 +721,18 @@ class DemosPlanUserController extends BaseController
     }
 
     /**
-     *  @DplanPermissions({"area_portal_user","feature_statement_gdpr_consent_may_revoke"})
-     *
      * @return RedirectResponse|Response
      *
      * @throws MessageBagException
      */
-    #[Route(name: 'DemosPlan_revoke_statement', path: '/portal/user/statement/{statementId}/revoke')]
-    public function revokeGDPRConsentForStatementAction(
+    #[DplanPermissions(['area_portal_user', 'feature_statement_gdpr_consent_may_revoke'])]
+    #[Route(path: '/portal/user/statement/{statementId}/revoke', name: 'DemosPlan_revoke_statement')]
+    public function revokeGDPRConsentForStatement(
         CurrentUserService $currentUser,
         StatementAnonymizeService $statementAnonymizeService,
         StatementService $statementService,
         Request $request,
-        string $statementId
+        string $statementId,
     ) {
         $statement = null;
         try {
@@ -804,7 +820,7 @@ class DemosPlanUserController extends BaseController
      * @param string $assertedOrganisationId
      * @param string $redirectRoute
      *
-     * @return RedirectResponse|void
+     * @return RedirectResponse|null
      */
     protected function checkUserOrganisation($assertedOrganisationId, $redirectRoute)
     {
@@ -812,5 +828,26 @@ class DemosPlanUserController extends BaseController
         if (($currentUser instanceof User) && $currentUser->getOrganisationId() !== $assertedOrganisationId) {
             return $this->redirectToRoute($redirectRoute, ['organisationId' => $currentUser->getOrganisationId()]);
         }
+
+        return null;
+    }
+
+    /**
+     * Creates data array for marking user profile as completed.
+     *
+     * @param User $user The user to create profile completion data for
+     *
+     * @return array<string, mixed> Data array for user profile completion
+     */
+    private function createUserProfileCompletionData(User $user): array
+    {
+        return [
+            'email'            => $user->getEmail(),
+            'firstname'        => $user->getFirstname(),
+            'lastname'         => $user->getLastname(),
+            'newUser'          => false,
+            'profileCompleted' => true,
+            'access_confirmed' => true,
+        ];
     }
 }

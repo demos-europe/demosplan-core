@@ -7,7 +7,8 @@
  * All rights reserved
  */
 
-import * as d3 from 'd3'
+import { arc, pie } from 'd3-shape'
+import { scaleOrdinal } from 'd3-scale'
 import { select } from 'd3-selection'
 
 export default class DonutChart {
@@ -28,9 +29,9 @@ export default class DonutChart {
       texts: {
         'no-data-fallback': Translator.trans('statements.none'),
         'data-names': Translator.trans('statements'),
-        'data-name': Translator.trans('statement')
+        'data-name': Translator.trans('statement'),
       },
-      target: 'body'
+      target: 'body',
     }
 
     Object.assign(this, { ...defaults, ...options })
@@ -42,43 +43,46 @@ export default class DonutChart {
     const width = 150
     const height = 140
     const radius = Math.min(width, height) / 2
-    const color = d3.scaleOrdinal()
+    const color = scaleOrdinal()
       .range(this.color)
 
     const svg = select(this.target)
       .append('svg')
       .attr('width', width)
       .attr('height', height)
+      .attr('class', 'inline-block')
       .append('g')
       .attr('transform', 'translate(' + (width / 2) + ',' + (height / 2) + ')')
 
-    const arc = d3.arc()
-      .innerRadius(radius - 12)
-      .outerRadius(radius)
+    const arcGenerator = arc()
+      .innerRadius(radius - 19)
+      .outerRadius(radius - 1)
 
-    const pie = d3.pie()
+    const pieGenerator = pie()
       .value((d) => d.count)
       .sort(null)
 
     // eslint-disable-next-line no-unused-vars
     const path = svg.selectAll('path')
-      .data(pie(data))
+      .data(pieGenerator(data))
       .enter()
       .append('path')
-      .attr('d', arc)
+      .attr('d', arcGenerator)
       .attr('fill', (d, i) => {
         color(d.data.label)
+
         return this.color
       })
       .attr('transform', 'translate(0, 0)')
 
     const percentage = data[0].percentage / 100
+
     svg.append('path')
-      .attr('d', d3.arc()
+      .attr('d', arc()
         .endAngle(Math.PI * 2)
         .startAngle(percentage * Math.PI * 2)
-        .innerRadius(radius - 13)
-        .outerRadius(radius + 1)
+        .innerRadius(radius - 20)
+        .outerRadius(radius),
       )
       .attr('fill', '#ebe9e9')
 
@@ -87,6 +91,7 @@ export default class DonutChart {
     const legendSpacing = 7
 
     const chart = select(this.target)
+
     chart.append('div')
       .data(data)
       .text(d => d.label + ' (' + d.count + ')')
@@ -99,8 +104,9 @@ export default class DonutChart {
       .attr('transform', (d, i) => {
         const height = legendRectSize + legendSpacing
         const offset = height * color.domain().length / 2
-        const horizontal = -2 * legendRectSize - 13
-        const vertical = i * height - offset
+        const horizontal = -2 * legendRectSize - 11
+        const vertical = i * height - offset + 2
+
         return 'translate(' + horizontal + ',' + vertical + ')'
       })
 
@@ -108,11 +114,13 @@ export default class DonutChart {
       .data(data)
       .attr('x', d => {
         const percL = Math.round(d.percentage).toString().length
+
         return percL === 3 ? 10 : percL === 2 ? 15 : 20
       })
       .attr('y', 15)
       .text(d => Math.round(d.percentage) + '%')
-      .attr('font-size', d => d.percentage.toString().length < 3 ? 25 : 23)
+      .attr('font-size', 18)
+      .attr('font-weight', 'bold')
       .attr('fill', '#4d4d4d')
   }
 }

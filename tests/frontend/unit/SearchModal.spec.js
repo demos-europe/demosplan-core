@@ -6,10 +6,10 @@
  *
  * All rights reserved
  */
-
-import SearchModal from '@DpJs/components/statement/assessmentTable/SearchModal/SearchModal'
+import SearchModal from '@DpJs/components/statement/assessmentTable/SearchModal/SearchModal.vue'
 import shallowMountWithGlobalMocks from '@DpJs/VueConfigLocal'
 
+import { vi } from 'vitest'
 import Vuex from 'vuex'
 
 describe('SearchModal', () => {
@@ -18,37 +18,34 @@ describe('SearchModal', () => {
 
   beforeEach(() => {
     mutations = {
-      setCurrentSearch: jest.fn()
+      setCurrentSearch: vi.fn(),
     }
 
     store = new Vuex.Store({
       modules: {
-        filter: {
+        Filter: {
           namespaced: true,
           state: {},
-          mutations
-        }
-      }
+          mutations,
+        },
+      },
     })
-  })
-
-  it('should be an object', () => {
-    expect(typeof SearchModal).toBe('object')
-  })
-
-  it('should be named search-modal', () => {
-    expect(SearchModal.name).toBe('SearchModal')
   })
 
   it('renders the correct markup with deactivated feature_statements_tag and feature_statement_fragments_tag', () => {
     global.dplan.permissions = {
       feature_statements_tag: false,
-      feature_statement_fragments_tag: false
+      feature_statement_fragments_tag: false,
     }
 
     const wrapper = shallowMountWithGlobalMocks(
       SearchModal,
-      { store }
+      {
+        store,
+        global: {
+          renderStubDefaultSlot: true,
+        },
+      },
     )
 
     expect(wrapper.html()).toMatchSnapshot()
@@ -56,12 +53,12 @@ describe('SearchModal', () => {
 
   it('renders the correct markup for activated field_statement_municipality', () => {
     global.dplan.permissions = {
-      field_statement_municipality: true
+      field_statement_municipality: true,
     }
 
     const wrapper = shallowMountWithGlobalMocks(
       SearchModal,
-      { store }
+      { store },
     )
 
     expect(wrapper.html()).toMatchSnapshot()

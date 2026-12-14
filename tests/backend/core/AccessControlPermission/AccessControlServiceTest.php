@@ -29,7 +29,8 @@ use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
 use Tests\Base\UnitTestCase;
-use Zenstruck\Foundry\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class AccessControlServiceTest extends UnitTestCase
 {
@@ -38,19 +39,19 @@ class AccessControlServiceTest extends UnitTestCase
      */
     protected $sut;
 
-    protected RoleHandler|Proxy|null $roleHandler;
+    protected ?RoleHandler $roleHandler;
 
-    protected GlobalConfig|Proxy|null $globalConfig;
+    protected ?GlobalConfig $globalConfig;
 
-    private Orga|Proxy|null $testOrga;
+    private ?Orga $testOrga;
 
-    private Role|Proxy|null $testRole;
+    private ?Role $testRole;
 
-    private Customer|Proxy|null $testCustomer;
+    private ?Customer $testCustomer;
 
-    private OrgaType|Proxy|null $testOrgaType;
+    private ?OrgaType $testOrgaType;
 
-    private OrgaStatusInCustomer|Proxy|null $testOrgaStatusInCustomer;
+    private ?OrgaStatusInCustomer $testOrgaStatusInCustomer;
 
     protected function setUp(): void
     {
@@ -65,29 +66,29 @@ class AccessControlServiceTest extends UnitTestCase
 
         $this->testOrgaType = OrgaTypeFactory::createOne();
         $this->testOrgaType->setName(OrgaTypeInterface::PLANNING_AGENCY);
-        $this->testOrgaType->save();
+        save($this->testOrgaType);
 
         $this->testOrga = OrgaFactory::createOne();
         $this->testCustomer = CustomerFactory::createOne();
-        $this->testCustomer->setSubdomain('bb');
-        $this->testCustomer->save();
+        $this->testCustomer->setSubdomain('access-control-test-customer');
+        save($this->testCustomer);
 
         $this->testOrgaStatusInCustomer = OrgaStatusInCustomerFactory::createOne();
 
-        $this->testOrgaStatusInCustomer->setOrga($this->testOrga->object());
-        $this->testOrgaStatusInCustomer->save();
+        $this->testOrgaStatusInCustomer->setOrga($this->testOrga);
+        save($this->testOrgaStatusInCustomer);
 
-        $this->testOrgaStatusInCustomer->setCustomer($this->testCustomer->object());
-        $this->testOrgaStatusInCustomer->save();
+        $this->testOrgaStatusInCustomer->setCustomer($this->testCustomer);
+        save($this->testOrgaStatusInCustomer);
 
-        $this->testOrgaStatusInCustomer->setOrgaType($this->testOrgaType->object());
-        $this->testOrgaStatusInCustomer->save();
+        $this->testOrgaStatusInCustomer->setOrgaType($this->testOrgaType);
+        save($this->testOrgaStatusInCustomer);
 
         $this->testOrgaStatusInCustomer->setStatus(OrgaStatusInCustomerInterface::STATUS_ACCEPTED);
-        $this->testOrgaStatusInCustomer->save();
+        save($this->testOrgaStatusInCustomer);
 
-        $this->testOrga->addStatusInCustomer($this->testOrgaStatusInCustomer->object());
-        $this->testOrga->save();
+        $this->testOrga->addStatusInCustomer($this->testOrgaStatusInCustomer);
+        save($this->testOrga);
     }
 
     public function testCreatePermission(): void
@@ -96,19 +97,21 @@ class AccessControlServiceTest extends UnitTestCase
         $permissionToCheck = 'my_permission';
 
         // Act
-        $accessControlPermission = $this->sut->createPermission($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
+        $accessControlPermission = $this->sut->createPermission($permissionToCheck, $this->testOrga, $this->testCustomer, $this->testRole);
 
         // Assert
         self::assertInstanceOf(AccessControl::class, $accessControlPermission);
         self::assertSame($permissionToCheck, $accessControlPermission->getPermissionName());
     }
 
-    public function testDuplicatePermissionCreationThrowsException(): void
+    public function testDuplicatePermissionCreationReturnsExistingPermission(): void
     {
         $permissionToCheck = 'my_permission';
-        $this->sut->createPermission($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
-        $createdPermission = $this->sut->createPermission($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
-        $this->assertNull($createdPermission);
+        $firstPermission = $this->sut->createPermission($permissionToCheck, $this->testOrga, $this->testCustomer, $this->testRole);
+        $secondPermission = $this->sut->createPermission($permissionToCheck, $this->testOrga, $this->testCustomer, $this->testRole);
+
+        self::assertInstanceOf(AccessControl::class, $secondPermission);
+        self::assertSame($firstPermission->getId(), $secondPermission->getId());
     }
 
     public function testGetPermissions(): void
@@ -119,17 +122,17 @@ class AccessControlServiceTest extends UnitTestCase
         $roleCodes = [RoleInterface::PRIVATE_PLANNING_AGENCY];
 
         // Act
-        $permissions = $this->sut->getPermissions($this->testOrga->object(), $this->testCustomer->object(), $roleCodes);
+        $permissions = $this->sut->getPermissions($this->testOrga, $this->testCustomer, $roleCodes);
 
         // Assert
         self::assertEmpty($permissions);
 
         // Arrange
-        $this->sut->createPermission($permissionToCheckA, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
-        $this->sut->createPermission($permissionToCheckB, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
+        $this->sut->createPermission($permissionToCheckA, $this->testOrga, $this->testCustomer, $this->testRole);
+        $this->sut->createPermission($permissionToCheckB, $this->testOrga, $this->testCustomer, $this->testRole);
 
         // Act
-        $permissions = $this->sut->getPermissions($this->testOrga->object(), $this->testCustomer->object(), [RoleInterface::PRIVATE_PLANNING_AGENCY]);
+        $permissions = $this->sut->getPermissions($this->testOrga, $this->testCustomer, [RoleInterface::PRIVATE_PLANNING_AGENCY]);
 
         // Assert
         self::assertIsArray($permissions);
@@ -143,16 +146,16 @@ class AccessControlServiceTest extends UnitTestCase
         $roleCodes = [RoleInterface::PRIVATE_PLANNING_AGENCY];
 
         // Act
-        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $roleCodes);
+        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga, $this->testCustomer, $roleCodes);
 
         // Assert
         self::assertFalse($hasPermission);
 
         // Arrange
-        $this->sut->createPermission($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
+        $this->sut->createPermission($permissionToCheck, $this->testOrga, $this->testCustomer, $this->testRole);
 
         // Act
-        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $roleCodes);
+        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga, $this->testCustomer, $roleCodes);
 
         // Assert
         self::assertTrue($hasPermission);
@@ -164,22 +167,22 @@ class AccessControlServiceTest extends UnitTestCase
         $permissionToCheck = AccessControlService::CREATE_PROCEDURES_PERMISSION;
         $roleCodes = [RoleInterface::PRIVATE_PLANNING_AGENCY];
         $this->testOrgaType->setName(OrgaTypeInterface::PUBLIC_AGENCY);
-        $this->testOrgaType->save();
+        save($this->testOrgaType);
 
-        $this->testOrgaStatusInCustomer->setOrgaType($this->testOrgaType->object());
-        $this->testOrgaStatusInCustomer->save();
+        $this->testOrgaStatusInCustomer->setOrgaType($this->testOrgaType);
+        save($this->testOrgaStatusInCustomer);
 
         // Act
-        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $roleCodes);
+        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga, $this->testCustomer, $roleCodes);
 
         // Assert
         self::assertFalse($hasPermission);
 
         // Arrange
-        $this->sut->createPermission($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
+        $this->sut->createPermission($permissionToCheck, $this->testOrga, $this->testCustomer, $this->testRole);
 
         // Act
-        $hasPermission = $this->sut->checkPermissionForOrgaType($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object());
+        $hasPermission = $this->sut->checkPermissionForOrgaType($permissionToCheck, $this->testOrga, $this->testCustomer);
 
         // Assert
         self::assertFalse($hasPermission);
@@ -192,16 +195,16 @@ class AccessControlServiceTest extends UnitTestCase
         $roleCodes = [RoleInterface::PRIVATE_PLANNING_AGENCY];
 
         // Act
-        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $roleCodes);
+        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga, $this->testCustomer, $roleCodes);
 
         // Assert
         self::assertFalse($hasPermission);
 
         // Arrange
-        $this->sut->createPermission($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $this->testRole);
+        $this->sut->createPermission($permissionToCheck, $this->testOrga, $this->testCustomer, $this->testRole);
 
         // Act
-        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga->object(), $this->testCustomer->object(), $roleCodes);
+        $hasPermission = $this->sut->permissionExist($permissionToCheck, $this->testOrga, $this->testCustomer, $roleCodes);
 
         // Assert
         self::assertTrue($hasPermission);

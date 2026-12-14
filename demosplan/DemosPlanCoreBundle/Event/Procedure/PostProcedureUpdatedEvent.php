@@ -17,12 +17,13 @@ use DemosEurope\DemosplanAddon\Contracts\Events\PostProcedureUpdatedEventInterfa
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Event\DPlanEvent;
 use ReflectionClass;
+use Throwable;
 
 class PostProcedureUpdatedEvent extends DPlanEvent implements PostProcedureUpdatedEventInterface
 {
     public function __construct(
-        readonly protected Procedure $procedureBeforeUpdate,
-        readonly protected Procedure $procedureAfterUpdate
+        protected readonly Procedure $procedureBeforeUpdate,
+        protected readonly Procedure $procedureAfterUpdate,
     ) {
     }
 
@@ -45,9 +46,11 @@ class PostProcedureUpdatedEvent extends DPlanEvent implements PostProcedureUpdat
     }
 
     /**
+     * Attention! This method will not discover newly added entities for a ToMany Collection relation.
+     *
      * @return array<string, array<string, mixed>>
      */
-    private function determineModifiedValues(object $oldObject, object $newObject): array
+    private function determineModifiedValues(object $oldObject, object $newObject, int $nestingLimit = 2): array
     {
         $modifiedValues = [];
 
@@ -65,13 +68,32 @@ class PostProcedureUpdatedEvent extends DPlanEvent implements PostProcedureUpdat
 
         foreach ($properties as $property) {
             $propertyName = $property->getName();
+            // skip self references
+            if ('procedure' === $propertyName) {
+                continue;
+            }
 
-            $oldValue = $property->getValue($oldObject);
-            $newValue = $property->getValue($newObject);
+            try {
+                $oldValue = $property->getValue($oldObject);
+                $newValue = $property->getValue($newObject);
+            } catch (Throwable) {
+                // Skip properties that can not be compared: uninitialized typed properties
+                // (e.g. Doctrine lazy proxies backed by Symfony's LazyObjectState, which throw
+                // an Error on access), or properties not declared on both objects when old/new
+                // are of different classes (ReflectionException).
+                continue;
+            }
 
             if ($oldValue !== $newValue) {
                 if (is_object($oldValue) && is_object($newValue)) {
-                    $modifiedSubValues = $this->determineModifiedValues($oldValue, $newValue);
+                    $modifiedSubValues = [];
+                    if (0 < $nestingLimit) {
+                        $modifiedSubValues = $this->determineModifiedValues(
+                            $oldValue,
+                            $newValue,
+                            $nestingLimit - 1
+                        );
+                    }
                     if ([] !== $modifiedSubValues) {
                         $modifiedValues[$propertyName] = $modifiedSubValues;
                     }

@@ -16,6 +16,8 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableServiceOutput;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableViewMode;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportType;
 use Exception;
 use Tests\Base\FunctionalTestCase;
 
@@ -32,7 +34,7 @@ class AssessmentHandlerTest extends FunctionalTestCase
     {
         parent::setUp();
 
-        $this->sut = self::$container->get(AssessmentHandler::class);
+        $this->sut = self::getContainer()->get(AssessmentHandler::class);
         $this->loginTestUser();
     }
 
@@ -84,16 +86,18 @@ class AssessmentHandlerTest extends FunctionalTestCase
         ];
 
         $condensedExport = [
-            'template'   => 'condensed',
-            'anonymous'  => true,
-            'exportType' => 'statementsOnly',
-            'sortType'   => AssessmentTableServiceOutput::EXPORT_SORT_DEFAULT,
+            'template'         => ExportTemplate::CONDENSED->value,
+            'anonymous'        => true,
+            'numberStatements' => true,
+            'exportType'       => ExportType::STATEMENTS_ONLY->value,
+            'sortType'         => AssessmentTableServiceOutput::EXPORT_SORT_DEFAULT,
         ];
         $landscapeExport = [
-            'template'   => 'landscape',
-            'anonymous'  => true,
-            'exportType' => 'statementsOnly',
-            'sortType'   => AssessmentTableServiceOutput::EXPORT_SORT_DEFAULT,
+            'template'         => ExportTemplate::LANDSCAPE->value,
+            'anonymous'        => true,
+            'numberStatements' => true,
+            'exportType'       => ExportType::STATEMENTS_ONLY->value,
+            'sortType'         => AssessmentTableServiceOutput::EXPORT_SORT_DEFAULT,
         ];
 
         $exportChoices = [$condensedExport, $landscapeExport];

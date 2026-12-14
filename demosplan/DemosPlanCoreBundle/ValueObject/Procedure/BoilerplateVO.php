@@ -48,10 +48,17 @@ class BoilerplateVO extends ValueObject
     /** @var Procedure */
     protected $procedure;
 
-    public function __construct(Boilerplate $boilerplate = null)
+    /**
+     * Explicit verified state to apply. Null means no instruction was given
+     * (e.g. the editing user may not change the verified state), leaving the
+     * automatic reset on content change in charge.
+     */
+    protected ?bool $verified = null;
+
+    public function __construct(?Boilerplate $boilerplate = null)
     {
         $this->categories = new ArrayCollection();
-        if (null !== $boilerplate) {
+        if ($boilerplate instanceof Boilerplate) {
             $this->setId($boilerplate->getId());
             $this->setTitle($boilerplate->getTitle());
             $this->setText($boilerplate->getText());
@@ -78,18 +85,12 @@ class BoilerplateVO extends ValueObject
         $this->categories->remove($category);
     }
 
-    /**
-     * @return mixed
-     */
     public function getTitle()
     {
         return $this->title;
     }
 
-    /**
-     * @param mixed $title
-     */
-    public function setTitle($title)
+    public function setTitle(mixed $title)
     {
         $this->title = $title;
     }
@@ -110,18 +111,12 @@ class BoilerplateVO extends ValueObject
         $this->categories = $categories;
     }
 
-    /**
-     * @return mixed
-     */
     public function getText()
     {
         return $this->text;
     }
 
-    /**
-     * @param mixed $text
-     */
-    public function setText($text)
+    public function setText(mixed $text)
     {
         $this->text = $text;
     }
@@ -190,5 +185,15 @@ class BoilerplateVO extends ValueObject
     public function setGroupId($groupId)
     {
         $this->group = $groupId;
+    }
+
+    public function getVerified(): ?bool
+    {
+        return $this->verified;
+    }
+
+    public function setVerified(?bool $verified): void
+    {
+        $this->verified = $verified;
     }
 }

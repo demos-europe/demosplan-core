@@ -15,25 +15,22 @@ namespace demosplan\DemosPlanCoreBundle\Logic\FileResponseGenerator;
 use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Exception\AssessmentTableZipExportException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
-use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\NameGenerator;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\AssessmentTablePdfExporter;
 use demosplan\DemosPlanCoreBundle\Logic\ZipExportService;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Exception;
 use InvalidArgumentException;
+use League\Flysystem\FilesystemException;
 use PhpOffice\PhpSpreadsheet\Writer\Exception as WriterException;
 use PhpOffice\PhpSpreadsheet\Writer\IWriter;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Webmozart\Assert\Assert;
-use ZipStream\Exception\FileNotFoundException;
-use ZipStream\Exception\FileNotReadableException;
 use ZipStream\ZipStream;
-
-use function Symfony\Component\String\u;
 
 class ZipResponseGenerator extends FileResponseGeneratorAbstract
 {
@@ -45,8 +42,11 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
     private const ATTACHMENT_GENERIC = 'error.statements.zip.export.generic.attachment';
     private const XLSX_GENERIC = 'error.statements.zip.export.generic.xlsx';
     private const ZIP_NOT_CREATED = 'error.statements.zip.export';
-    private array $errorMessages;
-    private array $errorCount;
+    private array $errorMessages = [];
+    private array $errorCount = [
+        'attachmentNotAddedCount'    => 0,
+        'attachmentUnkownErrorCount' => 0,
+    ];
 
     public function __construct(
         array $supportedTypes,
@@ -54,16 +54,9 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
         private readonly ZipExportService $zipExportService,
         private readonly LoggerInterface $logger,
         private readonly TranslatorInterface $translator,
-        private readonly AssessmentTablePdfExporter $assessmentTablePdfExporter,
-        private readonly CurrentProcedureService $currentProcedureService
     ) {
         parent::__construct($nameGenerator);
         $this->supportedTypes = $supportedTypes;
-        $this->errorMessages = [];
-        $this->errorCount = [
-            'attachmentNotAddedCount'    => 0,
-            'attachmentUnkownErrorCount' => 0,
-        ];
     }
 
     /**
@@ -72,7 +65,7 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
     public function __invoke(array $file): Response
     {
         try {
-            self::checkIfNeededArrayKeysExist($file);
+            $this->checkIfNeededArrayKeysExist($file);
         } catch (InvalidArgumentException $e) {
             $this->logger->error($e->getMessage(), $file);
             throw new AssessmentTableZipExportException('error', self::ZIP_NOT_CREATED);
@@ -91,6 +84,36 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
 
     private function fillZipWithData(ZipStream $zipStream, array $file): void
     {
+        $exportType = $file['exportType'];
+        if ('statementsWithAttachments' === $exportType) {
+            $this->addXlsFileToZip($zipStream, $file);
+            $this->addAttachmentsToZip($zipStream, $file);
+        }
+        if ('originalStatements' === $exportType) {
+            $this->addOriginalStatementPdfsTopZip($zipStream, $file);
+        }
+        if ('originalStatementsWithAttachments' === $exportType) {
+            $this->addOriginalStatementsWithAttachmentsToZip($zipStream, $file);
+        }
+        $this->addCountedErrorMessages();
+        if ([] !== $this->errorMessages) {
+            $this->addErrorTextFile($zipStream);
+        }
+    }
+
+    private function addOriginalStatementPdfsTopZip(ZipStream $zipStream, array $file): void
+    {
+        foreach ($file['originalStatementsAsPdfs'] as $pdf) {
+            $pdf['name'] = str_replace('Originalstellungnahmen', 'Originalstellungnahme', $pdf['name']);
+            $zipStream->addFile(
+                $this->zipExportService->sanitizeZipPath($file['zipFileName'].'/'.$pdf['externId'].$pdf['name']),
+                $pdf['content']
+            );
+        }
+    }
+
+    private function addXlsFileToZip(ZipStream $zipStream, array $file): void
+    {
         $temporaryFullFilePath = DemosPlanPath::getTemporaryPath($file['xlsx']['filename']);
         /** @var IWriter $writer */
         $writer = $file['xlsx']['writer'];
@@ -101,12 +124,18 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
                 $file['zipFileName'].'/'.$file['xlsx']['filename'],
                 $zipStream
             );
-        } catch (FileNotFoundException|FileNotReadableException $e) {
+            // uses local file, no need for flysystem
+            $fs = new Filesystem();
+            $fs->remove($temporaryFullFilePath);
+        } catch (FilesystemException $e) {
             $this->handleError($e, self::FIILE_NOT_FOUND_OR_READABLE, self::XLSX_GENERIC);
         } catch (WriterException|Exception $e) {
             $this->handleError($e, self::UNKOWN_ERROR, self::XLSX_GENERIC);
         }
+    }
 
+    private function addAttachmentsToZip(ZipStream $zipStream, array $file): void
+    {
         foreach ($file['attachments'] as $attachmentsArray) {
             try {
                 foreach ($attachmentsArray['attachments'] as $attachment) {
@@ -130,15 +159,14 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
                     );
                 }
                 if (is_array($originalAttachment)) {
-                    $content = u(
-                        $file['zipFileName'].'/'.$originalAttachment['fileHash'].'_'.$originalAttachment['name']
-                    )->ascii();
                     $zipStream->addFile(
-                        $content->toString(),
+                        $this->zipExportService->sanitizeZipPath(
+                            $file['zipFileName'].'/'.$originalAttachment['fileHash'].'_'.$originalAttachment['name']
+                        ),
                         $originalAttachment['content']
                     );
                 }
-            } catch (FileNotFoundException|FileNotReadableException $e) {
+            } catch (FilesystemException $e) {
                 $this->handleError($e, self::FIILE_NOT_FOUND_OR_READABLE);
                 ++$this->errorCount['attachmentNotAddedCount'];
             } catch (InvalidDataException $e) {
@@ -149,9 +177,59 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
                 ++$this->errorCount['attachmentUnkownErrorCount'];
             }
         }
-        $this->addCountedErrorMessages();
-        if (0 < count($this->errorMessages)) {
-            $this->addErrorTextFile($zipStream);
+    }
+
+    /**
+     * Add original statements with their attachments to ZIP, organized in folders.
+     *
+     * Each original statement gets its own folder named after the PDF filename.
+     * The folder contains the original statement PDF and all its attachments.
+     *
+     * @param array $file Expected structure:
+     *                    - zipFileName: string
+     *                    - statementsWithAttachments: array [
+     *                    [
+     *                    'folderName' => '2024-001-STN_Originalstellungnahme',
+     *                    'pdf' => ['name' => '_Originalstellungnahme.pdf', 'content' => '...'],
+     *                    'attachments' => File[]
+     *                    ],
+     *                    ...
+     *                    ]
+     */
+    private function addOriginalStatementsWithAttachmentsToZip(ZipStream $zipStream, array $file): void
+    {
+        foreach ($file['statementsWithAttachments'] as $statementData) {
+            $folderName = $statementData['folderName'];
+            $baseZipPath = $file['zipFileName'].'/'.$folderName.'/';
+
+            try {
+                // Add original statement PDF to folder
+                $pdf = $statementData['pdf'];
+                $zipStream->addFile(
+                    $baseZipPath.$pdf['name'],
+                    $pdf['content']
+                );
+
+                // Add all attachments to the same folder
+                foreach ($statementData['attachments'] as $attachment) {
+                    if ($attachment instanceof File) {
+                        $this->zipExportService->addFileToZipStream(
+                            $attachment->getFilePathWithHash(),
+                            $baseZipPath.$attachment->getFilename(),
+                            $zipStream
+                        );
+                    }
+                }
+            } catch (FilesystemException $e) {
+                $this->handleError($e, self::FIILE_NOT_FOUND_OR_READABLE);
+                ++$this->errorCount['attachmentNotAddedCount'];
+            } catch (InvalidDataException $e) {
+                $this->handleError($e, self::FILE_HASH_INVALID);
+                ++$this->errorCount['attachmentNotAddedCount'];
+            } catch (Exception $e) {
+                $this->handleError($e, self::UNKOWN_ERROR);
+                ++$this->errorCount['attachmentUnkownErrorCount'];
+            }
         }
     }
 
@@ -190,21 +268,54 @@ class ZipResponseGenerator extends FileResponseGeneratorAbstract
     /**
      * @throws InvalidArgumentException
      */
-    private static function checkIfNeededArrayKeysExist(array $file): void
+    private function checkIfNeededArrayKeysExist(array $file): void
     {
         $logSuffix = ', in zip response generation.';
         $prefix = 'Array key expected: ';
+        Assert::keyExists($file, 'exportType', $prefix.'exportType'.$logSuffix);
+        Assert::string($file['exportType'], 'String expected under the key exportType'.$logSuffix);
+        $isOriginalStatementsExport = 'originalStatements' === $file['exportType'];
+        $isStatementsWithAttachmentsExport = 'statementsWithAttachments' === $file['exportType'];
+        $isOriginalStatementsWithAttachmentsExport = 'originalStatementsWithAttachments' === $file['exportType'];
+        Assert::true(
+            $isOriginalStatementsExport || $isStatementsWithAttachmentsExport || $isOriginalStatementsWithAttachmentsExport,
+            'The exportType must be either originalStatements, statementsWithAttachments, or originalStatementsWithAttachments'.$logSuffix
+        );
         Assert::keyExists($file, 'zipFileName', $prefix.'zipFileName'.$logSuffix);
-        Assert::keyExists($file, 'xlsx', $prefix.'xlsx'.$logSuffix);
-        Assert::isArray($file['xlsx'], 'Array expected under the key xlsx'.$logSuffix);
-        Assert::keyExists($file['xlsx'], 'filename', $prefix.'filename'.$logSuffix);
-        Assert::keyExists($file['xlsx'], 'writer', $prefix.'writer'.$logSuffix);
-        Assert::keyExists($file['xlsx'], 'statementIds', $prefix.'statementIds'.$logSuffix);
-        Assert::keyExists($file, 'attachments', $prefix.'attachments'.$logSuffix);
-        Assert::isArray($file['attachments']);
-        foreach ($file['attachments'] as $attachment) {
-            Assert::keyExists($attachment, 'attachments');
-            Assert::keyExists($attachment, 'originalAttachment');
+        if ($isOriginalStatementsExport) {
+            Assert::keyExists(
+                $file, 'originalStatementsAsPdfs', $prefix.'originalStatementsAsPdfs'.$logSuffix
+            );
+            Assert::isArray(
+                $file['originalStatementsAsPdfs'],
+                'Array expected under the key originalStatementsAsPdfs'.$logSuffix
+            );
+        }
+        if ($isStatementsWithAttachmentsExport) {
+            Assert::keyExists($file, 'xlsx', $prefix.'xlsx'.$logSuffix);
+            Assert::isArray($file['xlsx'], 'Array expected under the key xlsx'.$logSuffix);
+            Assert::keyExists($file['xlsx'], 'filename', $prefix.'filename'.$logSuffix);
+            Assert::keyExists($file['xlsx'], 'writer', $prefix.'writer'.$logSuffix);
+            Assert::keyExists($file['xlsx'], 'statementIds', $prefix.'statementIds'.$logSuffix);
+            Assert::keyExists($file, 'attachments', $prefix.'attachments'.$logSuffix);
+            Assert::isArray($file['attachments']);
+            foreach ($file['attachments'] as $attachment) {
+                Assert::keyExists($attachment, 'attachments');
+                Assert::keyExists($attachment, 'originalAttachment');
+            }
+        }
+        if ($isOriginalStatementsWithAttachmentsExport) {
+            Assert::keyExists($file, 'statementsWithAttachments', $prefix.'statementsWithAttachments'.$logSuffix);
+            Assert::isArray($file['statementsWithAttachments'], 'Array expected under the key statementsWithAttachments'.$logSuffix);
+            foreach ($file['statementsWithAttachments'] as $statementData) {
+                Assert::keyExists($statementData, 'folderName', $prefix.'folderName in statement data'.$logSuffix);
+                Assert::keyExists($statementData, 'pdf', $prefix.'pdf in statement data'.$logSuffix);
+                Assert::isArray($statementData['pdf'], 'Array expected for pdf in statement data'.$logSuffix);
+                Assert::keyExists($statementData['pdf'], 'name', $prefix.'name in pdf data'.$logSuffix);
+                Assert::keyExists($statementData['pdf'], 'content', $prefix.'content in pdf data'.$logSuffix);
+                Assert::keyExists($statementData, 'attachments', $prefix.'attachments in statement data'.$logSuffix);
+                Assert::isArray($statementData['attachments'], 'Array expected for attachments'.$logSuffix);
+            }
         }
     }
 }

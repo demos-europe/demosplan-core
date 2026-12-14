@@ -26,101 +26,91 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface as AddonUserInte
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserRoleInCustomerInterface;
 use demosplan\DemosPlanCoreBundle\Constraint\RoleAllowedConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\UserWithMatchingDepartmentInOrgaConstraint;
-use demosplan\DemosPlanCoreBundle\Logic\SAML\SamlAttributesParser;
+use demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
-use Hslavich\OneloginSamlBundle\Security\User\SamlUserInterface;
+use Scheb\TwoFactorBundle\Model\Email\TwoFactorInterface as EmailTwoFactorInterface;
+use Scheb\TwoFactorBundle\Model\Totp\TotpConfiguration;
+use Scheb\TwoFactorBundle\Model\Totp\TotpConfigurationInterface;
+use Scheb\TwoFactorBundle\Model\Totp\TwoFactorInterface as TotpTwoFactorInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 use UnexpectedValueException;
 
 use function in_array;
 
 /**
- * @ORM\Table(
- *     name="_user",
- *     uniqueConstraints={@ORM\UniqueConstraint(name="_u_gw_id", columns={"_u_gw_id"}),
- *
- *     @ORM\UniqueConstraint(name="_u_login", columns={"_u_login"})})
- *
- * @ORM\Entity(repositoryClass="demosplan\DemosPlanCoreBundle\Repository\UserRepository")
- *
  * @UserWithMatchingDepartmentInOrgaConstraint()
  */
-class User implements SamlUserInterface, AddonUserInterface
+#[ORM\Table(name: '_user')]
+#[ORM\UniqueConstraint(name: '_u_gw_id', columns: ['_u_gw_id'])]
+#[ORM\UniqueConstraint(name: '_u_login', columns: ['_u_login'])]
+#[ORM\Entity(repositoryClass: UserRepository::class)]
+class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactorInterface
 {
     public const HEARING_AUTHORITY_ROLES = [RoleInterface::HEARING_AUTHORITY_ADMIN, RoleInterface::HEARING_AUTHORITY_WORKER];
     public const PLANNING_AGENCY_ROLES = [RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER];
     public const PUBLIC_AGENCY_ROLES = [RoleInterface::PUBLIC_AGENCY_COORDINATION, RoleInterface::PUBLIC_AGENCY_WORKER];
+    public const CUSTOMER_MASTER_USER_ROLE = [RoleInterface::CUSTOMER_MASTER_USER];
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_u_id", type="string", length=36, options={"fixed":true})
-     *
-     * @ORM\Id
-     *
-     * @ORM\GeneratedValue(strategy="CUSTOM")
-     *
-     * @ORM\CustomIdGenerator(class="\demosplan\DemosPlanCoreBundle\Doctrine\Generator\UuidV4Generator")
      */
+    #[ORM\Column(name: '_u_id', type: 'string', length: 36, options: ['fixed' => true])]
+    #[ORM\Id]
+    #[ORM\GeneratedValue(strategy: 'CUSTOM')]
+    #[ORM\CustomIdGenerator(class: UuidV4Generator::class)]
     protected $id;
 
     /**
      * @var int
-     *
-     * @ORM\Column(name="_u_dm_id", type="integer", nullable=true)
      */
+    #[ORM\Column(name: '_u_dm_id', type: 'integer', nullable: true)]
     protected $dmId;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_gender", type="string", length=6, nullable=true, options={"fixed":true})
      */
+    #[ORM\Column(name: '_u_gender', type: 'string', length: 6, nullable: true, options: ['fixed' => true])]
     protected $gender;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_title", type="string", length=45, nullable=true)
      */
+    #[ORM\Column(name: '_u_title', type: 'string', length: 45, nullable: true)]
     protected $title;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_firstname", type="string", length=255, nullable=true)
      */
+    #[ORM\Column(name: '_u_firstname', type: 'string', length: 255, nullable: true)]
     protected $firstname;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_lastname", type="string", length=255, nullable=true)
      */
+    #[ORM\Column(name: '_u_lastname', type: 'string', length: 255, nullable: true)]
     protected $lastname;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_email", type="string", length=255, nullable=true)
      */
+    #[ORM\Column(name: '_u_email', type: 'string', length: 255, nullable: true)]
     protected $email;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_login", type="string", length=255, nullable=true, options={"fixed":true})
      */
+    #[ORM\Column(name: '_u_login', type: 'string', length: 255, nullable: true, options: ['fixed' => true])]
     protected $login;
 
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_u_password", type="string", length=255, nullable=true, options={"fixed":true})
      */
+    #[ORM\Column(name: '_u_password', type: 'string', length: 255, nullable: true, options: ['fixed' => true])]
     protected $password;
 
     /**
@@ -128,62 +118,52 @@ class User implements SamlUserInterface, AddonUserInterface
      * under which circumstances the $password field is cleared.
      *
      * @var string|null
-     *
-     * @ORM\Column(type="string", length=255, nullable=true, options={"fixed":true})
      */
+    #[ORM\Column(type: 'string', length: 255, nullable: true, options: ['fixed' => true])]
     protected $alternativeLoginPassword;
 
     /**
      * @var string|null
-     *
-     * @ORM\Column(name="_u_salt", type="string", length=255, nullable=true, options={"fixed":true})
      */
+    #[ORM\Column(name: '_u_salt', type: 'string', length: 255, nullable: true, options: ['fixed' => true])]
     protected $salt;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_language", type="string", length=6, nullable=true, options={"fixed":true})
      */
+    #[ORM\Column(name: '_u_language', type: 'string', length: 6, nullable: true, options: ['fixed' => true])]
     protected $language = 'de_DE';
 
     /**
      * @var DateTime
-     *
-     * @ORM\Column(name="_u_created_date", type="datetime", nullable=false)
-     *
-     * @Gedmo\Timestampable(on="create")
      */
+    #[ORM\Column(name: '_u_created_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'create')]
     protected $createdDate;
 
     /**
      * @var DateTime
-     *
-     * @ORM\Column(name="_u_modified_date", type="datetime", nullable=false)
-     *
-     * @Gedmo\Timestampable(on="update")
      */
+    #[ORM\Column(name: '_u_modified_date', type: 'datetime', nullable: false)]
+    #[Gedmo\Timestampable(on: 'update')]
     protected $modifiedDate;
 
     /**
      * @var DateTime|null
-     *
-     * @ORM\Column(type="datetime", nullable=true)
      */
+    #[ORM\Column(type: 'datetime', nullable: true)]
     protected $lastLogin;
 
     /**
      * @var bool
-     *
-     * @ORM\Column(name="_u_deleted", type="boolean", nullable=false, options={"default":false})
      */
+    #[ORM\Column(name: '_u_deleted', type: 'boolean', nullable: false, options: ['default' => false])]
     protected $deleted = false;
 
     /**
      * @var string
-     *
-     * @ORM\Column(name="_u_gw_id", type="string", length=36, options={"fixed":true}, nullable=true)
      */
+    #[ORM\Column(name: '_u_gw_id', type: 'string', length: 36, nullable: true, options: ['fixed' => true])]
     protected $gwId;
 
     /**
@@ -193,10 +173,9 @@ class User implements SamlUserInterface, AddonUserInterface
 
     /**
      * @var array
-     *
-     * @ORM\Column(type="array", nullable=false)
      */
-    protected $flags;
+    #[ORM\Column(type: 'array', nullable: false)]
+    protected $flags = [];
 
     /**
      * Get Newsletter.
@@ -253,19 +232,25 @@ class User implements SamlUserInterface, AddonUserInterface
      * $orga enthält die einzelne Organisation.
      *
      * @var Collection<int,OrgaInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\Orga", mappedBy="users", cascade={"persist"})
      */
+    #[ORM\ManyToMany(targetEntity: Orga::class, mappedBy: 'users', cascade: ['persist'])]
     protected $orga;
+
+    /**
+     * Transient property (not persisted) - holds the session-selected organisation.
+     * Set by CurrentOrganisationService on each request via CurrentOrganisationListener.
+     * Used to support multi-responsibility users where one user can belong to multiple organisations
+     * but only operates in one organisation context per session.
+     */
+    protected ?OrgaInterface $currentOrganisation = null;
 
     /**
      * Diese Eigenschaft ist aus Legacygründen definiert, um das DB-Schema zu erhalten
      * $department enthält die einzelne Abteilung.
      *
      * @var Collection<int, DepartmentInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\Department", mappedBy="users")
      */
+    #[ORM\ManyToMany(targetEntity: Department::class, mappedBy: 'users')]
     protected $departments;
 
     /**
@@ -277,43 +262,32 @@ class User implements SamlUserInterface, AddonUserInterface
 
     /**
      * @var Collection<int, UserRoleInCustomerInterface>
-     *
-     * @ORM\OneToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\UserRoleInCustomer", mappedBy="user", cascade={"persist", "remove"})
      */
     #[Assert\All([new Assert\NotNull(), new RoleAllowedConstraint()])]
     #[Assert\NotNull]
+    #[ORM\OneToMany(targetEntity: UserRoleInCustomer::class, mappedBy: 'user', cascade: ['persist', 'remove'])]
     protected $roleInCustomers;
 
     /**
      * @var Collection<int,AddressInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\Address", cascade={"persist"})
-     *
-     * @ORM\JoinTable(
-     *     name="_user_address_doctrine",
-     *     joinColumns={@ORM\JoinColumn(name="_u_id", referencedColumnName="_u_id", onDelete="RESTRICT")},
-     *     inverseJoinColumns={@ORM\JoinColumn(name="_a_id", referencedColumnName="_a_id", onDelete="RESTRICT")}
-     * )
      */
+    #[ORM\JoinTable(
+        name: '_user_address_doctrine',
+        joinColumns: [new ORM\JoinColumn(name: '_u_id', referencedColumnName: '_u_id', onDelete: 'RESTRICT')],
+        inverseJoinColumns: [new ORM\JoinColumn(name: '_a_id', referencedColumnName: '_a_id', onDelete: 'RESTRICT')]
+    )]
+    #[ORM\ManyToMany(targetEntity: Address::class, cascade: ['persist'])]
     protected $addresses;
 
     /** @var CustomerInterface */
     protected $currentCustomer;
 
     /**
-     * @var Collection<int, SurveyVoteInterface>
-     *
-     * @ORM\OneToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Survey\SurveyVote",
-     *      mappedBy="user", cascade={"persist", "remove"})
-     */
-    protected $surveyVotes;
-
-    /**
      * List of Role codes that are allowed in current project.
      *
      * @var array<int, string>
      */
-    protected $rolesAllowed;
+    protected $rolesAllowed = [];
 
     /**
      * Reference to another User Entity that is combined with this user but represents the same
@@ -323,20 +297,17 @@ class User implements SamlUserInterface, AddonUserInterface
      * this purpose.
      *
      * @var AddonUserInterface|null
-     *
-     * @ORM\OneToOne(targetEntity="demosplan\DemosPlanCoreBundle\Entity\User\User", cascade={"persist"})
-     *
-     * @ORM\JoinColumn(referencedColumnName="_u_id", nullable=true)
      */
+    #[ORM\JoinColumn(referencedColumnName: '_u_id', nullable: true)]
+    #[ORM\OneToOne(targetEntity: User::class, cascade: ['persist'])]
     protected $twinUser;
 
     /**
      * The {@link ProcedureInterface} entities this user was manually authorized for.
      *
      * @var Collection<int, ProcedureInterface>
-     *
-     * @ORM\ManyToMany(targetEntity="demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure", mappedBy="authorizedUsers")
      */
+    #[ORM\ManyToMany(targetEntity: Procedure::class, mappedBy: 'authorizedUsers')]
     protected $authorizedProcedures;
 
     /**
@@ -346,21 +317,34 @@ class User implements SamlUserInterface, AddonUserInterface
 
     /**
      * @var bool
-     *
-     * @ORM\Column(type="boolean", nullable=false,
-     *      options={"comment":"Determines if this user is identified by external provider", "default": false})
      */
+    #[ORM\Column(type: 'boolean', nullable: false, options: ['comment' => 'Determines if this user is identified by external provider', 'default' => false])]
     private $providedByIdentityProvider = false;
+
+    /**
+     * Value used for two factor authentication via totp.
+     */
+    #[ORM\Column(type: 'string', nullable: true)]
+    private ?string $totpSecret = null;
+
+    #[ORM\Column(type: 'boolean', nullable: false, options: ['default' => false])]
+    private bool $totpEnabled = false;
+
+    /**
+     * Value used for two factor authentication via email.
+     */
+    #[ORM\Column(type: 'string', nullable: true)]
+    private ?string $authCode = null;
+
+    #[ORM\Column(type: 'boolean', nullable: false, options: ['default' => false])]
+    private bool $authCodeEmailEnabled = false;
 
     public function __construct()
     {
         $this->addresses = new ArrayCollection();
         $this->departments = new ArrayCollection();
-        $this->flags = [];
         $this->orga = new ArrayCollection();
         $this->roleInCustomers = new ArrayCollection();
-        $this->rolesAllowed = [];
-        $this->surveyVotes = new ArrayCollection();
         $this->authorizedProcedures = new ArrayCollection();
     }
 
@@ -514,7 +498,9 @@ class User implements SamlUserInterface, AddonUserInterface
      */
     public function setEmail($email)
     {
-        $this->email = $email;
+        // Surrounding whitespace must never be persisted: the login column is a fixed-length CHAR that
+        // drops trailing spaces while the email column keeps them, which breaks the password-edit token.
+        $this->email = is_string($email) ? trim($email) : $email;
 
         return $this;
     }
@@ -526,7 +512,8 @@ class User implements SamlUserInterface, AddonUserInterface
 
     public function setLogin(?string $login): void
     {
-        $this->login = $login;
+        // See setEmail(): the login is part of the password-edit token and must equal its stored value.
+        $this->login = null === $login ? null : trim($login);
     }
 
     /**
@@ -540,9 +527,9 @@ class User implements SamlUserInterface, AddonUserInterface
     /**
      * Symfony > 6 needs getUserIdentifier() for auth system.
      */
-    public function getUserIdentifier(): ?string
+    public function getUserIdentifier(): string
     {
-        return $this->getLogin();
+        return $this->getLogin() ?? '';
     }
 
     public function setPassword(?string $password): void
@@ -685,7 +672,7 @@ class User implements SamlUserInterface, AddonUserInterface
      */
     public function isLegacy(): bool
     {
-        return 32 === strlen($this->getPassword());
+        return 32 === strlen((string) $this->getPassword());
     }
 
     /**
@@ -928,20 +915,29 @@ class User implements SamlUserInterface, AddonUserInterface
      *
      * @param string $flagKey
      */
-    protected function getFlagValue($flagKey): bool
+    protected function getFlagValue($flagKey, bool $default = false): bool
     {
         if (is_array($this->flags) && array_key_exists($flagKey, $this->flags)) {
             return (bool) $this->flags[$flagKey];
         }
 
-        return false;
+        return $default;
     }
 
     /**
      * Organisation des Users.
+     *
+     * Returns the current session-selected organisation if set (for multi-responsibility users),
+     * otherwise falls back to the first organisation in the collection (backward compatibility).
      */
     public function getOrga(): ?OrgaInterface
     {
+        // Return session-selected organisation if set (multi-responsibility support)
+        if ($this->currentOrganisation instanceof OrgaInterface) {
+            return $this->currentOrganisation;
+        }
+
+        // Fallback to first organisation in collection (backward compatibility)
         if ($this->orga instanceof Collection && 0 < $this->orga->count()) {
             return $this->orga->first();
         }
@@ -956,7 +952,7 @@ class User implements SamlUserInterface, AddonUserInterface
      */
     public function getOrganisationId()
     {
-        return null === $this->getOrga() ? null : $this->getOrga()->getId();
+        return $this->getOrga() instanceof OrgaInterface ? $this->getOrga()->getId() : null;
     }
 
     /**
@@ -995,6 +991,67 @@ class User implements SamlUserInterface, AddonUserInterface
     public function unsetOrgas()
     {
         $this->orga = new ArrayCollection([]);
+    }
+
+    /**
+     * Set the current session-selected organisation (transient, not persisted).
+     * Used by CurrentOrganisationService to set the active organisation for multi-responsibility users.
+     */
+    public function setCurrentOrganisation(?OrgaInterface $organisation): void
+    {
+        $this->currentOrganisation = $organisation;
+    }
+
+    /**
+     * Get the current session-selected organisation (transient).
+     * Returns null if no organisation has been explicitly selected via session.
+     */
+    public function getCurrentOrganisation(): ?OrgaInterface
+    {
+        return $this->currentOrganisation;
+    }
+
+    /**
+     * Get all organisations this user belongs to.
+     *
+     * @return Collection<int, OrgaInterface>
+     */
+    public function getOrganisations(): Collection
+    {
+        return $this->orga;
+    }
+
+    /**
+     * Check if user belongs to multiple organisations (multi-responsibility user).
+     */
+    public function hasMultipleOrganisations(): bool
+    {
+        return $this->orga instanceof Collection && $this->orga->count() > 1;
+    }
+
+    /**
+     * Add an organisation to this user (for multi-responsibility support).
+     * Does nothing if the organisation is already linked.
+     */
+    public function addOrganisation(OrgaInterface $organisation): void
+    {
+        if (!$this->orga instanceof Collection) {
+            $this->orga = new ArrayCollection();
+        }
+
+        if (!$this->orga->contains($organisation)) {
+            $this->orga->add($organisation);
+        }
+    }
+
+    /**
+     * Remove an organisation from this user.
+     */
+    public function removeOrganisation(OrgaInterface $organisation): void
+    {
+        if ($this->orga instanceof Collection) {
+            $this->orga->removeElement($organisation);
+        }
     }
 
     /**
@@ -1085,6 +1142,17 @@ class User implements SamlUserInterface, AddonUserInterface
         }
     }
 
+    public function removeRoleInCustomer(RoleInterface $role, CustomerInterface $customer): UserRoleInCustomerInterface
+    {
+        $roleInCustomer = $this->getRoleInCustomers()->filter(
+            fn (UserRoleInCustomerInterface $roleInCustomer) => $roleInCustomer->getRole()->getId() === $role->getId() && $roleInCustomer->getCustomer()->getId() === $customer->getId()
+        )->first();
+
+        $this->roleInCustomers->removeElement($roleInCustomer);
+
+        return $roleInCustomer;
+    }
+
     /**
      * Unset Department.
      */
@@ -1147,7 +1215,7 @@ class User implements SamlUserInterface, AddonUserInterface
     {
         $firstAddress = $this->getAddress();
 
-        return null === $firstAddress ? '' : $firstAddress->getPostalcode();
+        return $firstAddress instanceof AddressInterface ? $firstAddress->getPostalcode() : '';
     }
 
     /**
@@ -1169,7 +1237,7 @@ class User implements SamlUserInterface, AddonUserInterface
     {
         $firstAddress = $this->getAddress();
 
-        return null === $firstAddress ? '' : $firstAddress->getCity();
+        return $firstAddress instanceof AddressInterface ? $firstAddress->getCity() : '';
     }
 
     /**
@@ -1191,7 +1259,7 @@ class User implements SamlUserInterface, AddonUserInterface
     {
         $firstAddress = $this->getAddress();
 
-        return null === $firstAddress ? '' : $firstAddress->getStreet();
+        return $firstAddress instanceof AddressInterface ? $firstAddress->getStreet() : '';
     }
 
     /**
@@ -1201,7 +1269,7 @@ class User implements SamlUserInterface, AddonUserInterface
     {
         $firstAddress = $this->getAddress();
 
-        return null === $firstAddress ? '' : $firstAddress->getHouseNumber();
+        return $firstAddress instanceof AddressInterface ? $firstAddress->getHouseNumber() : '';
     }
 
     /**
@@ -1233,7 +1301,7 @@ class User implements SamlUserInterface, AddonUserInterface
     {
         $firstAddress = $this->getAddress();
 
-        return null === $firstAddress ? '' : $firstAddress->getState();
+        return $firstAddress instanceof AddressInterface ? $firstAddress->getState() : '';
     }
 
     /**
@@ -1539,6 +1607,20 @@ class User implements SamlUserInterface, AddonUserInterface
     }
 
     /**
+     * Defaults to enabled: a user receives segment deadline reminders unless
+     * they have explicitly turned the setting off.
+     */
+    public function getSegmentDeadlineReminderEnabled(): bool
+    {
+        return $this->getFlagValue(UserFlagKey::SEGMENT_DEADLINE_REMINDER_ENABLED->value, true);
+    }
+
+    public function setSegmentDeadlineReminderEnabled(bool $segmentDeadlineReminderEnabled)
+    {
+        $this->setFlagValue(UserFlagKey::SEGMENT_DEADLINE_REMINDER_ENABLED->value, $segmentDeadlineReminderEnabled);
+    }
+
+    /**
      * Retrieve all customers that the user is associated with in any way.
      *
      * @return array<int, CustomerInterface>
@@ -1546,7 +1628,7 @@ class User implements SamlUserInterface, AddonUserInterface
     public function getCustomers(): array
     {
         return $this->roleInCustomers
-            ->map(static fn (UserRoleInCustomerInterface $roleInCustomer) => $roleInCustomer->getCustomer())->toArray();
+            ->map(static fn (UserRoleInCustomerInterface $roleInCustomer) => $roleInCustomer->getCustomer())->getValues();
     }
 
     public function isConnectedToCustomerId(string $customerId): bool
@@ -1687,34 +1769,19 @@ class User implements SamlUserInterface, AddonUserInterface
         return '';
     }
 
-    /**
-     * @return Collection<int, SurveyVoteInterface>
-     */
     public function getSurveyVotes(): Collection
     {
-        return $this->surveyVotes;
+        return new ArrayCollection();
     }
 
-    /**
-     * Returns SurveyVote with the given id or null if none exists.
-     *
-     * @param string $surveyVoteId
-     */
     public function getSurveyVote($surveyVoteId): ?SurveyVoteInterface
     {
-        /** @var SurveyVoteInterface $surveyVote */
-        foreach ($this->surveyVotes as $surveyVote) {
-            if ($surveyVote->getId() === $surveyVoteId) {
-                return $surveyVote;
-            }
-        }
-
         return null;
     }
 
     public function addSurveyVote(SurveyVoteInterface $surveyVote): void
     {
-        $this->surveyVotes[] = $surveyVote;
+        // removed
     }
 
     /**
@@ -1723,17 +1790,6 @@ class User implements SamlUserInterface, AddonUserInterface
     public function shouldBeIndexed(): bool
     {
         return !$this->deleted;
-    }
-
-    /**
-     * This method will be used to fill user properties from saml providers.
-     */
-    public function setSamlAttributes(array $attributes): void
-    {
-        // later on this could be a factory e.g to distinguish between akdb and osi
-        // identity provider
-        $parser = new SamlAttributesParser($this, $attributes);
-        $parser->parse();
     }
 
     public function isDefaultGuestUser(): bool
@@ -1754,5 +1810,66 @@ class User implements SamlUserInterface, AddonUserInterface
     private function hasInvalidRoleCache(): bool
     {
         return null === $this->rolesArrayCache || count($this->rolesArrayCache) !== $this->roleInCustomers->count();
+    }
+
+    public function isTotpAuthenticationEnabled(): bool
+    {
+        return $this->isTotpEnabled();
+    }
+
+    public function getTotpAuthenticationUsername(): string
+    {
+        return $this->getUserIdentifier();
+    }
+
+    public function getTotpAuthenticationConfiguration(): ?TotpConfigurationInterface
+    {
+        // period and digits are chosen to be compatible with Google Authenticator
+        return new TotpConfiguration($this->totpSecret, TotpConfiguration::ALGORITHM_SHA1, 30, 6);
+    }
+
+    public function getTotpSecret(): ?string
+    {
+        return $this->totpSecret;
+    }
+
+    public function setTotpSecret(?string $totpSecret): void
+    {
+        $this->totpSecret = $totpSecret;
+    }
+
+    public function isTotpEnabled(): bool
+    {
+        return $this->totpEnabled;
+    }
+
+    public function setTotpEnabled(bool $totpEnabled): void
+    {
+        $this->totpEnabled = $totpEnabled;
+    }
+
+    public function isEmailAuthEnabled(): bool
+    {
+        return $this->authCodeEmailEnabled;
+    }
+
+    public function setAuthCodeEmailEnabled(bool $authCodeEmailEnabled): void
+    {
+        $this->authCodeEmailEnabled = $authCodeEmailEnabled;
+    }
+
+    public function getEmailAuthRecipient(): string
+    {
+        return $this->getEmail();
+    }
+
+    public function getEmailAuthCode(): string
+    {
+        return $this->authCode ?? '';
+    }
+
+    public function setEmailAuthCode(string $authCode): void
+    {
+        $this->authCode = $authCode;
     }
 }

@@ -234,7 +234,7 @@ class StatementSubmissionNotifier
             $this->logger->warning('Could not create PDF for Email ', [$e]);
         }
 
-        if (0 < count($draftStatements)) {
+        if ([] !== $draftStatements) {
             try {
                 $procedureOrga = $draftStatements[0]->getProcedure()->getOrga();
             } catch (Exception $e) {
@@ -255,8 +255,7 @@ class StatementSubmissionNotifier
     /**
      * Send Notification because Statement needs to be checked by Planner.
      *
-     * @param array|Statement $statement
-     * @param string[]        $ccs
+     * @param string[] $ccs
      *
      * @throws Throwable
      * @throws Twig_Error_Loader
@@ -267,7 +266,7 @@ class StatementSubmissionNotifier
         Statement $statement,
         Procedure $procedure,
         array $recipients,
-        $ccs = []
+        $ccs = [],
     ): void {
         $emailText = $this->twig->load(
             '@DemosPlanCore/DemosPlanStatement/send_notification_email_for_new_statement_public_allowed.html.twig'
@@ -369,7 +368,7 @@ class StatementSubmissionNotifier
         $recipient,
         ?Statement $submittedStatement = null,
         $number = null,
-        ?GdprConsentRevokeToken $gdprConsentRevokeToken = null
+        ?GdprConsentRevokeToken $gdprConsentRevokeToken = null,
     ): void {
         $mailTemplateVars = [];
         $vars = [];
@@ -380,7 +379,7 @@ class StatementSubmissionNotifier
         $mailTemplateVars['statement'] = $statementText;
         $consultationToken = null;
 
-        if (null !== $gdprConsentRevokeToken) {
+        if ($gdprConsentRevokeToken instanceof GdprConsentRevokeToken) {
             $mailTemplateVars['token'] = $gdprConsentRevokeToken->getToken();
         }
         if (null !== $number) {
@@ -389,7 +388,7 @@ class StatementSubmissionNotifier
         if ($submittedStatement instanceof Statement) {
             $consultationToken = $this->consultationTokenService->getTokenForStatement($submittedStatement);
             // some phases does not generate Tokens
-            if (null !== $consultationToken) {
+            if ($consultationToken instanceof ConsultationToken) {
                 $mailTemplateVars['consultationTokenString'] = $consultationToken->getToken();
             }
         }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of the package demosplan.
  *
@@ -11,8 +13,9 @@
 namespace demosplan\DemosPlanCoreBundle\Controller\Statement;
 
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
+use DemosEurope\DemosplanAddon\Exception\JsonException;
 use DemosEurope\DemosplanAddon\Utilities\Json;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Exception\AssessmentTableZipExportException;
 use demosplan\DemosPlanCoreBundle\Exception\DemosException;
@@ -20,15 +23,24 @@ use demosplan\DemosPlanCoreBundle\Exception\InvalidPostParameterTypeException;
 use demosplan\DemosPlanCoreBundle\Exception\MissingPostParameterException;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableServiceOutput;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\AssessmentTableViewMode;
+use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobFingerprint;
+use demosplan\DemosPlanCoreBundle\Logic\Export\ProcedureExportJobService;
 use demosplan\DemosPlanCoreBundle\Logic\FileResponseGenerator\FileResponseGeneratorStrategy;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentExportOptions;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\AssessmentTableExporterStrategy;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportType;
+use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
+use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
+use demosplan\DemosPlanCoreBundle\Message\ExportAssessmentTableMessage;
 use demosplan\DemosPlanCoreBundle\ValueObject\ToBy;
 use Exception;
 use Psr\Log\InvalidArgumentException;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 
 use function array_key_exists;
 
@@ -37,18 +49,19 @@ use function array_key_exists;
  */
 class DemosPlanAssessmentExportController extends BaseController
 {
-    public function __construct(private readonly AssessmentHandler $assessmentHandler)
-    {
+    public function __construct(
+        private readonly AssessmentHandler $assessmentHandler,
+        private readonly AssessmentExportOptions $assessmentExportOptions,
+    ) {
     }
 
     /**
      * An Assessment table export Action that can handle all types of exports
      * specified in the export options yml.
      *
-     * @DplanPermissions("area_admin_assessmenttable")
-     *
      * @throws Exception
      */
+    #[DplanPermissions('area_admin_assessmenttable')]
     #[Route(
         path: '/verfahren/abwaegung/export/{procedureId}',
         name: 'DemosPlan_assessment_table_export',
@@ -60,20 +73,16 @@ class DemosPlanAssessmentExportController extends BaseController
         options: ['expose' => true],
         defaults: ['original' => true]
     )]
-    public function exportAction(
+    public function export(
         Request $request,
         AssessmentTableExporterStrategy $assessmentExporter,
         FileResponseGeneratorStrategy $responseGenerator,
         PermissionsInterface $permissions,
         string $procedureId,
-        bool $original = false
+        bool $original = false,
     ): ?Response {
         $exportFormat = $request->request->get('r_export_format');
-        // in case that only docx in elements view mode should be exportable override the view mode
-        if ('docx' === $exportFormat && $permissions->hasPermission('feature_export_docx_elements_view_mode_only')) {
-            $request->request->set('r_view_mode', AssessmentTableViewMode::ELEMENTS_VIEW);
-        }
-        $exportParameters = $this->getExportParameters($request, $procedureId, $original);
+        $exportParameters = $this->resolveExportParameters($request, $permissions, $procedureId, $original);
         try {
             $file = $assessmentExporter->export($exportFormat, $exportParameters);
 
@@ -92,7 +101,134 @@ class DemosPlanAssessmentExportController extends BaseController
     }
 
     /**
+     * Start an asynchronous export. Instead of building the file inside the web request (which
+     * times out on large procedures), this enqueues a background job and returns its id so the
+     * browser can poll for completion and then download the result.
+     *
+     * @throws Exception
+     */
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(
+        path: '/verfahren/abwaegung/export/{procedureId}/async',
+        name: 'DemosPlan_assessment_table_export_async_start',
+        options: ['expose' => true],
+        methods: ['POST']
+    )]
+    #[Route(
+        path: '/verfahren/abwaegung/original/export/{procedureId}/async',
+        name: 'DemosPlan_assessment_table_original_export_async_start',
+        options: ['expose' => true],
+        methods: ['POST'],
+        defaults: ['original' => true]
+    )]
+    public function startAsyncExport(
+        Request $request,
+        CurrentUserService $currentUserService,
+        CustomerService $customerService,
+        PermissionsInterface $permissions,
+        ProcedureExportJobService $exportJobService,
+        string $procedureId,
+        bool $original = false,
+    ): Response {
+        $exportFormat = $request->request->get('r_export_format');
+        $exportParameters = $this->resolveExportParameters($request, $permissions, $procedureId, $original);
+
+        // Capture the session filter hash list; it is the only request-scoped value the exporter
+        // reads that cannot be rebuilt from the database inside the worker.
+        $session = $request->getSession();
+        $hashList = $session->has('hashList') ? $session->get('hashList') : [];
+
+        $userId = $currentUserService->getUser()->getId();
+        $organisationId = $currentUserService->getUser()->getCurrentOrganisation()?->getId();
+        $jobId = $exportJobService->start(
+            $userId,
+            $procedureId,
+            ExportJobFingerprint::forAssessmentTable($exportParameters, $hashList),
+            static fn (string $jobId): ExportAssessmentTableMessage => new ExportAssessmentTableMessage(
+                $jobId,
+                $exportFormat,
+                $exportParameters,
+                $userId,
+                $procedureId,
+                $customerService->getCurrentCustomer()->getId(),
+                $hashList,
+                $organisationId
+            )
+        );
+
+        return new JsonResponse(['jobId' => $jobId]);
+    }
+
+    /**
+     * Poll the status of an asynchronous export.
+     */
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(
+        path: '/verfahren/abwaegung/export/{procedureId}/status/{jobId}',
+        name: 'DemosPlan_assessment_table_export_status',
+        options: ['expose' => true],
+        methods: ['GET']
+    )]
+    public function exportStatus(
+        ProcedureExportJobService $exportJobService,
+        string $procedureId,
+        string $jobId,
+    ): Response {
+        return $exportJobService->createStatusResponse($procedureId, $jobId);
+    }
+
+    /**
+     * Download the result of a finished asynchronous export.
+     */
+    #[DplanPermissions('area_admin_assessmenttable')]
+    #[Route(
+        path: '/verfahren/abwaegung/export/{procedureId}/download/{jobId}',
+        name: 'DemosPlan_assessment_table_export_download',
+        options: ['expose' => true],
+        methods: ['GET']
+    )]
+    public function exportDownload(
+        ProcedureExportJobService $exportJobService,
+        string $procedureId,
+        string $jobId,
+    ): Response {
+        return $exportJobService->createDownloadResponse($procedureId, $jobId);
+    }
+
+    /**
      * @throws InvalidPostParameterTypeException
+     * @throws JsonException
+     */
+    private function resolveExportParameters(
+        Request $request,
+        PermissionsInterface $permissions,
+        string $procedureId,
+        bool $original,
+    ): array {
+        $exportParameters = $this->getExportParameters($request, $procedureId, $original);
+
+        // switch to elements view for the dedicated portraitWithPrioritization template if permission allows:
+        if ('docx' !== $request->request->get('r_export_format')
+            || !$permissions->hasPermission('feature_export_docx_elements_view_mode_only')) {
+            return $exportParameters;
+        }
+
+        $docxTemplates = $this->assessmentExportOptions->get('assessment_table')['docx']['templates'] ?? [];
+        $hasPortraitWithPrioritization = is_array($docxTemplates)
+            && array_key_exists(ExportTemplate::PORTRAIT_WITH_PRIORITIZATION->value, $docxTemplates);
+        $shouldOverride = $hasPortraitWithPrioritization
+            ? ExportTemplate::PORTRAIT_WITH_PRIORITIZATION->value === $exportParameters['template']
+            : ExportTemplate::PORTRAIT->value !== $exportParameters['template'];
+        if ($shouldOverride) {
+            $exportParameters['viewMode'] = AssessmentTableViewMode::ELEMENTS_VIEW;
+        }
+
+        return $exportParameters;
+    }
+
+    /**
+     * @throws InvalidPostParameterTypeException
+     * @throws JsonException
      */
     private function getExportParameters(Request $request, string $procedureId, bool $original): array
     {
@@ -106,12 +242,18 @@ class DemosPlanAssessmentExportController extends BaseController
         $parameters['anonymous'] = array_key_exists('anonymous', $exportChoice)
             ? $exportChoice['anonymous']
             : true;
+        $parameters['newPagePerStn'] = array_key_exists('newPagePerStn', $exportChoice)
+            ? $exportChoice['newPagePerStn']
+            : false;
+        $parameters['numberStatements'] = array_key_exists('numberStatements', $exportChoice)
+            ? $exportChoice['numberStatements']
+            : false;
         $parameters['exportType'] = array_key_exists('exportType', $exportChoice)
             ? $exportChoice['exportType']
-            : 'statementsOnly';
+            : ExportType::STATEMENTS_ONLY->value;
         $parameters['template'] = array_key_exists('template', $exportChoice)
             ? $exportChoice['template']
-            : 'portrait';
+            : ExportTemplate::PORTRAIT->value;
         $parameters['sortType'] = array_key_exists('sortType', $exportChoice)
             ? $exportChoice['sortType']
             : AssessmentTableServiceOutput::EXPORT_SORT_DEFAULT;

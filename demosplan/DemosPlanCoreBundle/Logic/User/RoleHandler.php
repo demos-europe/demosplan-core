@@ -11,15 +11,15 @@
 namespace demosplan\DemosPlanCoreBundle\Logic\User;
 
 use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
+use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Logic\CoreHandler;
-use demosplan\DemosPlanCoreBundle\Logic\MessageBag;
 use Webmozart\Assert\Assert;
 
 class RoleHandler extends CoreHandler
 {
-    public function __construct(private readonly RoleService $roleService, MessageBag $messageBag)
+    public function __construct(private readonly RoleService $roleService, MessageBagInterface $messageBag)
     {
         parent::__construct($messageBag);
     }
@@ -78,13 +78,13 @@ class RoleHandler extends CoreHandler
     {
         $roles = $this->getUserRolesByCodes([$roleCode]);
 
-        if (empty($roles)) {
+        if ([] === $roles) {
             return null;
         }
 
         try {
             Assert::count($roles, 1);
-        } catch (\Webmozart\Assert\InvalidArgumentException $e) {
+        } catch (\Webmozart\Assert\InvalidArgumentException) {
             // Log the warning
             $this->logger->warning('More than one role found for the given role name. Using the first one.', [
                 'roleName' => $roleCode,

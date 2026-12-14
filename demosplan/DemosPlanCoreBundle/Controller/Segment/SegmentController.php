@@ -11,35 +11,45 @@
 namespace demosplan\DemosPlanCoreBundle\Controller\Segment;
 
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
-use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
-use demosplan\DemosPlanCoreBundle\Annotation\DplanPermissions;
+use DemosEurope\DemosplanAddon\Contracts\Events\RecommendationRequestEventInterface;
+use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
+use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
+use demosplan\DemosPlanCoreBundle\Entity\Import\ImportJob;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\HashedQuery;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
+use demosplan\DemosPlanCoreBundle\Event\Statement\RecommendationRequestEvent;
 use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
-use demosplan\DemosPlanCoreBundle\Exception\MissingDataException;
 use demosplan\DemosPlanCoreBundle\Exception\ProcedureNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\AssessmentTable\HashedQueryService;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\FilterUiDataProvider;
+use demosplan\DemosPlanCoreBundle\Logic\Import\ImportJobQueue;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureCoupleTokenFetcher;
+use demosplan\DemosPlanCoreBundle\Logic\Segment\Handler\SegmentHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
-use demosplan\DemosPlanCoreBundle\Logic\Statement\XlsxSegmentImport;
+use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
+use demosplan\DemosPlanCoreBundle\Repository\ImportJobRepository;
+use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
 use demosplan\DemosPlanCoreBundle\StoredQuery\SegmentListQuery;
+use demosplan\DemosPlanCoreBundle\Types\ImportJobType;
 use Exception;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class SegmentController extends BaseController
 {
-    /**
-     * @DplanPermissions("area_statement_segmentation")
-     */
-    #[Route(name: 'dplan_segments_list', methods: 'GET', path: '/verfahren/{procedureId}/abschnitte', options: ['expose' => true])]
-    public function listAction(string $procedureId, HashedQueryService $filterSetService): RedirectResponse
+    #[DplanPermissions('area_statement_segmentation')]
+    #[Route(path: '/verfahren/{procedureId}/abschnitte', name: 'dplan_segments_list', options: ['expose' => true], methods: 'GET')]
+    public function list(string $procedureId, HashedQueryService $filterSetService): RedirectResponse
     {
         $segmentListQuery = new SegmentListQuery();
         $segmentListQuery->setProcedureId($procedureId);
@@ -48,19 +58,18 @@ class SegmentController extends BaseController
 
         return $this->redirectToRoute(
             'dplan_segments_list_by_query_hash',
-            compact('procedureId', 'queryHash')
+            ['procedureId' => $procedureId, 'queryHash' => $queryHash]
         );
     }
 
     /**
-     * @DplanPermissions("feature_segments_of_statement_list")
-     *
      * @throws ProcedureNotFoundException
      * @throws StatementNotFoundException
      * @throws Exception
      */
-    #[Route(name: 'dplan_statement_segments_list', methods: 'GET', path: '/verfahren/{procedureId}/{statementId}/abschnitte', options: ['expose' => true])]
-    public function statementSpecificListAction(
+    #[DplanPermissions('feature_segments_of_statement_list')]
+    #[Route(path: '/verfahren/{procedureId}/{statementId}/abschnitte', name: 'dplan_statement_segments_list', options: ['expose' => true], methods: 'GET')]
+    public function statementSpecificList(
         CurrentUserInterface $currentUser,
         CurrentProcedureService $currentProcedureService,
         ProcedureService $procedureService,
@@ -68,6 +77,7 @@ class SegmentController extends BaseController
         string $procedureId,
         string $statementId,
         ProcedureCoupleTokenFetcher $tokenFetcher,
+        EventDispatcherInterface $eventDispatcher,
     ): Response {
         $procedure = $procedureService->getProcedure($procedureId);
         $sessionProcedureId = $currentProcedureService->getProcedureIdWithCertainty();
@@ -76,7 +86,7 @@ class SegmentController extends BaseController
         }
 
         $statement = $statementHandler->getStatement($statementId);
-        if (null === $statement) {
+        if (!$statement instanceof Statement) {
             throw StatementNotFoundException::createFromId($statementId);
         }
 
@@ -90,115 +100,192 @@ class SegmentController extends BaseController
 
         $recommendationProcedureIds = $procedureService->getRecommendationProcedureIds($currentUser->getUser(), $procedureId);
         $isSourceAndCoupledProcedure = $tokenFetcher->isSourceAndCoupledProcedure($procedure);
+        $statementFormDefinition = $procedure->getStatementFormDefinition();
+        $eventDispatcher->dispatch(
+            new RecommendationRequestEvent($statement, $procedure),
+            RecommendationRequestEventInterface::class
+        );
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanProcedure/administration_statement_segments_list.html.twig',
             [
-                'procedure'                  => $procedureId,
+                'procedure'                  => [
+                    'id'       => $procedureId,
+                    'name'     => $procedure->getName(),
+                    'orgaName' => $procedure->getOrgaName(),
+                ],
                 'recommendationProcedureIds' => $recommendationProcedureIds,
                 'statementId'                => $statementId,
                 'statementExternId'          => $statement->getExternId(),
                 'title'                      => 'segments.recommendations.create',
                 'templateVars'               => [
                     'isSourceAndCoupledProcedure' => $isSourceAndCoupledProcedure,
+                    'statementFormDefinition'     => $statementFormDefinition,
                 ],
             ]
         );
     }
 
     /**
-     * @DplanPermissions("feature_segments_import_excel")
-     *
+     * Get the position of a segment within its parent statement.
+     */
+    #[DplanPermissions('feature_segments_of_statement_list')]
+    #[Route(path: '/api/segment/{segmentId}/position/{statementId}', name: 'dplan_segment_position', options: ['expose' => true], methods: 'GET')]
+    public function getSegmentPosition(
+        string $segmentId,
+        string $statementId,
+        SegmentRepository $segmentRepository,
+    ): JsonResponse {
+        // Explicit ownership verification: ensure segment belongs to the statement
+        $segment = $segmentRepository->find($segmentId);
+
+        if (null === $segment) {
+            return new JsonResponse(['error' => 'Segment not found'], Response::HTTP_NOT_FOUND);
+        }
+
+        // Verify the segment belongs to the specified statement
+        $parentStatement = $segment->getParentStatementOfSegment();
+        if ($parentStatement->getId() !== $statementId) {
+            return new JsonResponse(
+                ['error' => 'Segment does not belong to the specified statement'],
+                Response::HTTP_FORBIDDEN
+            );
+        }
+
+        // Now fetch the position using the repository method
+        $position = $segmentRepository->getSegmentPosition($segmentId, $statementId);
+
+        if (null === $position) {
+            return new JsonResponse(
+                ['error' => 'Unable to calculate segment position'],
+                Response::HTTP_INTERNAL_SERVER_ERROR
+            );
+        }
+
+        return new JsonResponse($position);
+    }
+
+    /**
      * @throws ProcedureNotFoundException
      * @throws Exception
      */
-    #[Route(name: 'dplan_segments_process_import', methods: 'POST', path: '/verfahren/{procedureId}/abschnitte/speichern', options: ['expose' => true])]
+    #[DplanPermissions('feature_segments_import_excel')]
+    #[Route(path: '/verfahren/{procedureId}/abschnitte/speichern', name: 'dplan_segments_process_import', options: ['expose' => true], methods: 'POST')]
     public function importSegmentsFromXlsx(
         CurrentProcedureService $currentProcedureService,
+        CurrentUserService $currentUser,
         FileService $fileService,
-        PermissionsInterface $permissions,
+        ImportJobQueue $importJobQueue,
         Request $request,
-        XlsxSegmentImport $importer,
-        string $procedureId
+        string $procedureId,
     ): Response {
         $requestPost = $request->request->all();
         $procedure = $currentProcedureService->getProcedure();
+        $user = $currentUser->getUser();
 
-        if (null === $procedure) {
+        if (!$procedure instanceof Procedure) {
             throw ProcedureNotFoundException::createFromId($procedureId);
         }
 
         // recreate uploaded array
-        $uploads = explode(',', $requestPost['uploadedFiles']);
+        $uploads = explode(',', (string) $requestPost['uploadedFiles']);
 
         foreach ($uploads as $uploadHash) {
-            $file = $fileService->getFileInfo($uploadHash);
-            $fileName = $file->getFileName();
-            try {
-                $result = $importer->importFromFile($file);
+            $fileName = $fileService->getFileInfo($uploadHash)->getFileName();
 
-                if ($result->hasErrors()) {
-                    return $this->renderTemplate(
-                        '@DemosPlanCore/DemosPlanProcedure/administration_excel_import_errors.html.twig',
-                        [
-                            'procedure'  => $procedureId,
-                            'context'    => 'segments',
-                            'title'      => 'segments.import',
-                            'errors'     => $result->getErrorsAsArray(),
-                        ]
-                    );
-                }
-
-                // on success:
-                $numberOfCreatedStatements = $result->getStatementCount();
-                $numberOfCreatedSegments = $result->getSegmentCount();
-
-                $this->getMessageBag()->add(
-                    'confirm',
-                    'confirm.segments.imported.from.xlsx',
-                    ['%countStatements%' => $numberOfCreatedStatements, '%countSegments%' => $numberOfCreatedSegments, '%fileName%' => $fileName]
-                );
-                $route = 'dplan_segments_list';
-                // Change redirect target if data input user
-                if ($permissions->hasPermission('feature_statement_data_input_orga')) {
-                    $route = 'DemosPlan_statement_orga_list';
-                }
-
-                return $this->redirectToRoute(
-                    $route,
-                    compact('procedureId')
-                );
-            } catch (MissingDataException) {
-                $this->getMessageBag()->add('error', 'error.missing.data',
-                    ['%fileName%' => $fileName]);
-            } catch (Exception) {
-                $this->getMessageBag()->add(
-                    'error',
-                    'statements.import.error.document.unexpected',
-                    ['%doc%' => $fileName]
-                );
-                break;
-            }
+            $importJobQueue->queue(
+                $procedure,
+                $user,
+                $uploadHash,
+                $fileName,
+                ImportJobType::SEGMENTS,
+                'confirm.import.queued',
+                'error.import.queue.failed',
+            );
         }
 
+        // Redirect back to import page to show job list
         return $this->redirectToRoute(
             'DemosPlan_procedure_import',
-            compact('procedureId')
+            ['procedureId' => $procedureId]
         );
     }
 
     /**
-     * @DplanPermissions("area_statement_segmentation")
+     * List all import jobs for a procedure.
      */
-    #[Route(name: 'dplan_segments_list_by_query_hash', methods: 'GET', path: '/verfahren/{procedureId}/abschnitte/{queryHash}', options: ['expose' => true])]
-    public function listFilteredAction(
+    #[DplanPermissions('area_admin_import')]
+    #[Route(path: '/verfahren/{procedureId}/import/jobs', name: 'dplan_import_jobs_list', methods: ['GET'])]
+    public function listImportJobs(
+        CurrentProcedureService $currentProcedureService,
+        string $procedureId,
+    ): Response {
+        $procedure = $currentProcedureService->getProcedure();
+
+        if (!$procedure instanceof Procedure) {
+            throw ProcedureNotFoundException::createFromId($procedureId);
+        }
+
+        return $this->render(
+            '@DemosPlanCore/DemosPlanSegment/import_jobs_list.html.twig',
+            [
+                'procedure' => $procedure,
+                'title'     => 'import.jobs.list',
+            ]
+        );
+    }
+
+    /**
+     * Get import jobs list data (JSON API for Vue component).
+     * Returns last 20 jobs only (no pagination needed).
+     */
+    #[DplanPermissions('area_admin_import')]
+    #[Route(path: '/verfahren/{procedureId}/import/jobs/api', name: 'dplan_import_jobs_api', options: ['expose' => true], methods: ['GET'])]
+    public function getImportJobsApi(
+        CurrentProcedureService $currentProcedureService,
+        CurrentUserInterface $currentUser,
+        ImportJobRepository $importJobRepository,
+        string $procedureId,
+    ): JsonResponse {
+        $procedure = $currentProcedureService->getProcedure();
+
+        if (!$procedure instanceof Procedure) {
+            return $this->json(['error' => 'Procedure not found'], 404);
+        }
+
+        $jobs = $importJobRepository->findJobsForProcedure(
+            $procedure,
+            $currentUser->getUser()
+        );  // Returns last 20 jobs
+
+        $items = array_map(function (ImportJob $job) {
+            return [
+                'id'             => $job->getId(),
+                'fileName'       => $job->getFileName(),
+                'importType'     => $job->getImportType()->value,
+                'status'         => $job->getStatus(),
+                'result'         => $job->getResult(),
+                'error'          => $job->getError(),
+                'createdAt'      => $job->getCreatedAt()->format('Y-m-d H:i:s'),
+                'lastActivityAt' => $job->getLastActivityAt()?->format('Y-m-d H:i:s'),
+            ];
+        }, $jobs);
+
+        return $this->json([
+            'items' => $items,
+        ]);
+    }
+
+    #[DplanPermissions('area_statement_segmentation')]
+    #[Route(path: '/verfahren/{procedureId}/abschnitte/{queryHash}', name: 'dplan_segments_list_by_query_hash', options: ['expose' => true], methods: 'GET')]
+    public function listFiltered(
         string $procedureId,
         string $queryHash,
         HashedQueryService $filterSetService,
-        FilterUiDataProvider $filterUiDataProvider
+        FilterUiDataProvider $filterUiDataProvider,
     ): Response {
         $querySet = $filterSetService->findHashedQueryWithHash($queryHash);
-        $segmentListQuery = null === $querySet ? null : $querySet->getStoredQuery();
+        $segmentListQuery = $querySet instanceof HashedQuery ? $querySet->getStoredQuery() : null;
         if (!$segmentListQuery instanceof SegmentListQuery) {
             throw BadRequestException::unknownQueryHash($queryHash);
         }
@@ -207,7 +294,7 @@ class SegmentController extends BaseController
         $filterNames = $filterUiDataProvider->getFilterNames();
         $filterNames = $filterUiDataProvider->addSelectedField($filterNames, $filter);
 
-        return $this->renderTemplate(
+        return $this->render(
             '@DemosPlanCore/DemosPlanProcedure/administration_segments_list.html.twig',
             [
                 'filterNames'      => $filterNames,
@@ -215,6 +302,28 @@ class SegmentController extends BaseController
                 'segmentListQuery' => $segmentListQuery,
                 'title'            => 'segments',
             ]
+        );
+    }
+
+    #[DplanPermissions('feature_segment_delete')]
+    #[Route(path: '/verfahren/{procedureId}/abschnitt/{segmentId}/delete', name: 'dplan_segment_delete', options: ['expose' => true])]
+    public function deleteSegmentAction(
+        string $procedureId,
+        string $segmentId,
+        SegmentHandler $segmentHandler,
+        MessageBagInterface $messageBag,
+    ): Response {
+        $success = $segmentHandler->delete($segmentId);
+
+        if ($success) {
+            $messageBag->add('confirm', 'confirm.segment.deleted');
+        } else {
+            $messageBag->add('error', 'error.segment.delete.failed');
+        }
+
+        return $this->redirectToRoute(
+            'dplan_procedure_statement_list',
+            ['procedureId' => $procedureId]
         );
     }
 }

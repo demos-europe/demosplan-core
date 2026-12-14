@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\ResourceTypes;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
+use DemosEurope\DemosplanAddon\Contracts\ResourceType\OrgaResourceTypeInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\Address;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
@@ -25,7 +27,7 @@ use demosplan\DemosPlanCoreBundle\Logic\User\RoleService;
 use Doctrine\Common\Collections\Collection;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
 use EDT\PathBuilding\End;
-use Tightenco\Collect\Support\Collection as TightencoCollection;
+use Illuminate\Support\Collection as IlluminateCollection;
 
 /**
  * @template-extends DplanResourceType<Orga>
@@ -33,6 +35,7 @@ use Tightenco\Collect\Support\Collection as TightencoCollection;
  * @property-read End                              $deleted
  * @property-read OrgaStatusInCustomerResourceType $statusInCustomers
  * @property-read End                              $name
+ * @property-read End                              $technicalName Official name from the identity provider, read-only
  * @property-read MasterToebResourceType           $masterToeb
  * @property-read CustomerResourceType             $customers @deprecated Use {@link OrgaResourceType::$statusInCustomers} instead
  * @property-read End                              $ccEmail2 @deprecated Create attribute with better name instead of using this one
@@ -55,7 +58,9 @@ use Tightenco\Collect\Support\Collection as TightencoCollection;
  * @property-read End                              $showname
  * @property-read End                              $state @deprecated Use a {@link Address} relationships instead
  * @property-read End                              $street @deprecated Use a {@link Address} relationships instead
+ * @property-read End                              $street1 @deprecated Use a {@link Address} relationships instead
  * @property-read End                              $houseNumber @deprecated Use a {@link Address} relationships instead
+ * @property-read End                              $addressExtension @deprecated Use a {@link Address} relationships instead
  * @property-read End                              $submissionType
  * @property-read End                              $types @deprecated Use {@link OrgaResourceType::$statusInCustomers} instead
  * @property-read End                              $registrationStatuses @deprecated use {@link OrgaResourceType::$statusInCustomers} instead
@@ -68,8 +73,9 @@ use Tightenco\Collect\Support\Collection as TightencoCollection;
  * @property-read RoleResourceType                 $allowedRoles
  * @property-read InstitutionTagResourceType       $ownInstitutionTags
  * @property-read End                              $canCreateProcedures
+ * @property-read End                              $twoFactorRequired
  */
-final class OrgaResourceType extends DplanResourceType
+final class OrgaResourceType extends DplanResourceType implements OrgaResourceTypeInterface
 {
     /**
      * @deprecated use {@link OrgaResourceType::$statusInCustomers} instead
@@ -107,8 +113,9 @@ final class OrgaResourceType extends DplanResourceType
             'area_manage_orgas',
             'area_manage_orgas_all',
             'area_organisations',
-            'area_report_mastertoeblist'
-        );
+            'area_report_mastertoeblist',
+            'feature_organisation_user_list'
+        ) && !$this->currentUser->hasAnyPermissions('feature_organisation_own_users_list');
 
         $mandatoryConditions = $this->getMandatoryConditions();
 
@@ -172,16 +179,17 @@ final class OrgaResourceType extends DplanResourceType
             $this->createAttribute($this->emailNotificationNewStatement)->readable(true, $this->getEmailNotificationNewStatement(...)),
             $this->createAttribute($this->postalcode)->readable(true, static fn (Orga $orga): string => $orga->getPostalcode()),
             $this->createAttribute($this->reviewerEmail)->aliasedPath($this->emailReviewerAdmin)->readable(true),
-            $this->createAttribute($this->showlist)->readable(true),
+            $this->createAttribute($this->showlist)->readable(true, fn (Orga $orga): bool => $orga->getShowlistForCustomer($this->currentCustomerService->getCurrentCustomer())),
             $this->createAttribute($this->showname)->readable(true),
             $this->createAttribute($this->state)->readable(true, static fn (Orga $orga): string => $orga->getState()),
             $this->createAttribute($this->street)->readable(true, static fn (Orga $orga): string => $orga->getStreet()),
             $this->createAttribute($this->houseNumber)->readable(true, static fn (Orga $orga): string => $orga->getHouseNumber()),
+            $this->createAttribute($this->addressExtension)->aliasedPath($this->street1)->readable(true, static fn (Orga $orga): string => $orga->getAddressExtension()),
             $this->createAttribute($this->submissionType)->readable(true, static fn (Orga $orga): string => $orga->getSubmissionType()),
             $this->createAttribute($this->types)->readable(true, fn (Orga $orga): array => $orga->getTypes($this->globalConfig->getSubdomain())),
             $this->createAttribute($this->registrationStatuses)->readable(true, $this->getRegistrationStatuses(...)),
             $this->createToOneRelationship($this->currentSlug)->readable(true, null, true),
-            $this->createToManyRelationship($this->departments)->readable(false, static fn (Orga $orga): TightencoCollection => $orga->getDepartments()),
+            $this->createToManyRelationship($this->departments)->readable(false, static fn (Orga $orga): IlluminateCollection => $orga->getDepartments()),
             $this->createAttribute($this->isPlanningOrganisation)->readable(true,
                 fn (Orga $orga): bool => $orga->hasType(OrgaType::MUNICIPALITY, $this->globalConfig->getSubdomain())
                     || $orga->hasType(OrgaType::PLANNING_AGENCY, $this->globalConfig->getSubdomain())
@@ -206,8 +214,16 @@ final class OrgaResourceType extends DplanResourceType
             $properties[] = $this->createToOneRelationship($this->masterToeb)->sortable()->filterable()->readable();
         }
 
+        if ($this->currentUser->hasPermission('field_organisation_technical_name')) {
+            $properties[] = $this->createAttribute($this->technicalName)->readable(true);
+        }
+
+        if ($this->currentUser->hasPermission('field_organisation_two_factor_required')) {
+            $properties[] = $this->createAttribute($this->twoFactorRequired)->readable(true)->filterable()->sortable();
+        }
+
         // OrgaStatusInCustomer @organisation-list filtering for orga
-        if ($this->currentUser->hasPermission('area_organisations')) {
+        if ($this->currentUser->hasAnyPermissions('area_organisations', 'feature_organisation_user_list')) {
             $statusInCustomers->sortable()->filterable()->readable();
         } else {
             $statusInCustomers->readable(false, $this->getRegistration(...));
@@ -222,7 +238,42 @@ final class OrgaResourceType extends DplanResourceType
             $properties[] = $this->createAttribute($this->canCreateProcedures)->readable(true, function (Orga $orga): bool {
                 $currentCustomer = $this->currentCustomerService->getCurrentCustomer();
 
-                return $this->accessControlPermissionService->permissionExist(AccessControlService::CREATE_PROCEDURES_PERMISSION, $orga, $currentCustomer);
+                // Get accepted organization types for current customer
+                $acceptedOrgaTypes = $orga->getStatusInCustomers()
+                    ->filter(static fn (OrgaStatusInCustomer $orgaStatus): bool => OrgaStatusInCustomer::STATUS_ACCEPTED === $orgaStatus->getStatus())
+                    ->filter(static fn (OrgaStatusInCustomer $orgaStatus): bool => $orgaStatus->getCustomer() === $currentCustomer)
+                    ->map(static fn (OrgaStatusInCustomer $orgaStatus): OrgaType => $orgaStatus->getOrgaType());
+
+                // Get role codes for the accepted types that can create procedures
+                $procedureCreationTypes = [
+                    OrgaTypeInterface::MUNICIPALITY,
+                    OrgaTypeInterface::PLANNING_AGENCY,
+                    OrgaTypeInterface::HEARING_AUTHORITY_AGENCY,
+                ];
+                $relevantRoleCodes = [];
+                foreach ($acceptedOrgaTypes as $orgaType) {
+                    $orgaTypeName = $orgaType->getName();
+                    if (in_array($orgaTypeName, $procedureCreationTypes, true)) {
+                        $relevantRoleCodes = array_merge(
+                            $relevantRoleCodes,
+                            OrgaTypeInterface::ORGATYPE_ROLE[$orgaTypeName]
+                        );
+                    }
+                }
+
+                // Nothing accepted yet: report the default that applies once a type gets accepted. The form
+                // diffs against this value, so only a true here lets an opt-out during approval reach the server.
+                if ([] === $relevantRoleCodes) {
+                    return true;
+                }
+
+                // Check if permission exists for any of the relevant roles
+                return $this->accessControlPermissionService->permissionExist(
+                    AccessControlService::CREATE_PROCEDURES_PERMISSION,
+                    $orga,
+                    $currentCustomer,
+                    $relevantRoleCodes
+                );
             });
         }
 
@@ -245,14 +296,17 @@ final class OrgaResourceType extends DplanResourceType
 
     public function getRegistrationStatuses(Orga $orga): array
     {
-        return $this->getRegistration($orga)
+        // array_values() reindexes sequentially: getRegistration() may return a collection
+        // filtered down from a larger one, whose keys would otherwise stay non-sequential and
+        // make json_encode() emit a JSON object instead of an array.
+        return array_values($this->getRegistration($orga)
             ->map(
                 static fn (OrgaStatusInCustomer $orgaStatusInCustomer) => [
                     OrgaResourceType::REGISTRATION_STATUSES_STATUS    => $orgaStatusInCustomer->getStatus(),
                     OrgaResourceType::REGISTRATION_STATUSES_TYPE      => $orgaStatusInCustomer->getOrgaType()->getName(),
                     OrgaResourceType::REGISTRATION_STATUSES_SUBDOMAIN => $orgaStatusInCustomer->getCustomer()->getSubdomain(),
                 ]
-            )->toArray();
+            )->toArray());
     }
 
     public function getEmailNotificationNewStatement(Orga $orga): bool

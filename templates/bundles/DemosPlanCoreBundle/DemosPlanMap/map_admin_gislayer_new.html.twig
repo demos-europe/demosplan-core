@@ -11,82 +11,92 @@
         {% block layerType %}
             {%- apply spaceless %}
 
-                <label class="u-mt-0_5 u-mb-0_5">
-                    {{ "map"|trans }}*
-                </label>
-                <ul class="layout__item u-4-of-5 o-list bg-color--grey-light-2 u-p-0_5 u-mb">
-                    <li>
-                        <label class="cursor-pointer u-mb-0_25" title="Mit Grundkarte können Sie weitere Karten anlegen.">
-                            <input
-                                type="radio"
-                                name="r_type"
-                                data-cy="base"
-                                value="base"
-                                required
-                                {% if templateVars.inData.r_layer|default() == "base" %}checked{% endif %}
-                            >
-                            {{ "map.base"|trans }}
-                        </label>
+               {% if hasPermission('feature_map_baselayer') %}
+                   <label class="u-mt-0_5 u-mb-0_5">
+                       {{ "map"|trans }}*
+                   </label>
+                    <ul class="layout__item u-4-of-5 o-list bg-color--grey-light-2 u-p-0_5 u-mb">
+                        <li>
+                            <label class="cursor-pointer u-mb-0_25" title="Mit Grundkarte können Sie weitere Karten anlegen.">
+                                <input
+                                    type="radio"
+                                    name="r_type"
+                                    data-cy="base"
+                                    value="base"
+                                    required
+                                    {% if templateVars.inData.r_layer|default() == "base" %}checked{% endif %}
+                                >
+                                {{ "map.base"|trans }}
+                            </label>
 
-                    </li>
-                    <li>
-                        <label class="cursor-pointer u-mb-0_25" title="Mit Overlay erstellen Sie weitere Ebenen (Layer) ein-/ausblendbar über den Grundkarten.">
-                            <input
-                                type="radio"
-                                name="r_type"
-                                data-cy="overlay"
-                                value="overlay"
-                                required
-                                {% if templateVars.inData.r_layer|default() != "base" %}checked{% endif %}
-                            >
-                            {{ "overlay"|trans }}
-                        </label>
-                        <ul class="u-pl">
-                            {% if hasPermission('area_public_participation') and hasPermission('feature_map_use_territory') %}
-                                <li>
-                                    <label class="cursor-pointer u-mb-0_25" title="Mit Planzeichnung können Sie einen B-Plan anlegen. Dieser wird ein-/ausblendbar über die Grundkarten gelegt.">
-                                        <input
-                                            type="checkbox"
-                                            id="bPlan"
-                                            name="r_bplan"
-                                            data-cy="r_bplan"
-                                            data-requires="[name=r_type][value=overlay]"
-                                            data-to-disable="#scope"
-                                            value="1"
-                                            {% if gislayer.bplan|default(false) == true %}checked="checked"{% endif %}
-                                        >
-                                        {{ "drawing"|trans }}
-                                    </label>
-                                </li>
-                                <li>
-                                    <label class="cursor-pointer u-mb-0_25" title="Geltungsbereich zeigt nur in der Beteiligungsebene die Umrandung des Plans über der Grundkarte an.">
-                                        <input
-                                            type="checkbox"
-                                            id="scope"
-                                            name="r_scope"
-                                            data-cy="r_scope"
-                                            data-requires="[name=r_type][value=overlay]"
-                                            data-to-disable="#bPlan"
-                                            value="1"
-                                            {% if gislayer.scope|default(false) == true %}checked="checked"{% endif %}
-                                        >
-                                        {{ "layer.territory"|trans }}
-                                    </label>
-                                    <p
-                                        id="scopeHint"
-                                        class="lbl__hint{% if gislayer.scope|default(false) != true %} hidden{% endif %}">
-                                        {{ 'gislayer.scope.hint'|trans }}
-                                    </p>
-                                </li>
-                            {% endif %}
-                        </ul>
-                    </li>
-                </ul>
+                        </li>
+                        <li>
+                            <label class="cursor-pointer u-mb-0_25" title="Mit Overlay erstellen Sie weitere Ebenen (Layer) ein-/ausblendbar über den Grundkarten.">
+                                <input
+                                    type="radio"
+                                    name="r_type"
+                                    data-cy="overlay"
+                                    value="overlay"
+                                    required
+                                    {% if templateVars.inData.r_layer|default() != "base" %}checked{% endif %}
+                                >
+                                {{ "overlay"|trans }}
+                            </label>
+                            <ul class="u-pl">
+                                {% if hasPermission('area_public_participation') and hasPermission('feature_map_use_territory') %}
+                                    <li>
+                                        <label class="cursor-pointer u-mb-0_25" title="Mit Planzeichnung können Sie einen B-Plan anlegen. Dieser wird ein-/ausblendbar über die Grundkarten gelegt.">
+                                            <input
+                                                type="checkbox"
+                                                id="bPlan"
+                                                name="r_bplan"
+                                                data-cy="r_bplan"
+                                                data-requires="[name=r_type][value=overlay]"
+                                                data-to-disable="#scope"
+                                                value="1"
+                                                {% if gislayer.bplan|default(false) == true %}checked="checked"{% endif %}
+                                            >
+                                            {{ "drawing"|trans }}
+                                        </label>
+                                    </li>
+                                    <li>
+                                        <label class="cursor-pointer u-mb-0_25" title="Geltungsbereich zeigt nur in der Beteiligungsebene die Umrandung des Plans über der Grundkarte an.">
+                                            <input
+                                                type="checkbox"
+                                                id="scope"
+                                                name="r_scope"
+                                                data-cy="r_scope"
+                                                data-requires="[name=r_type][value=overlay]"
+                                                data-to-disable="#bPlan"
+                                                value="1"
+                                                {% if gislayer.scope|default(false) == true %}checked="checked"{% endif %}
+                                            >
+                                            {{ "layer.territory"|trans }}
+                                        </label>
+                                        <p
+                                            id="scopeHint"
+                                            class="lbl__hint{% if gislayer.scope|default(false) != true %} hidden{% endif %}">
+                                            {{ 'gislayer.scope.hint'|trans }}
+                                        </p>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </li>
+                    </ul>
+                {% else %}
+                    <input
+                        type="hidden"
+                        name="r_type"
+                        data-cy="overlay"
+                        value="overlay"
+                        checked>
+                {% endif %}
                 {% if hasPermission('feature_xplan_defaultlayers') %}
                     <label
                         class="layout__item u-1-of-5 cursor-pointer"
                         title="Mit XPlan können Sie einen XPlanlayer anlegen.">
                         <input
+                            data-cy="mapAdminGislayerNew:xplan"
                             type="checkbox"
                             name="r_xplan"
                             {% if templateVars.inData.r_xplan|default() == "bplan" %}checked{% endif %}
@@ -100,6 +110,7 @@
 
         {% block baseSettings %}
             <layer-settings
+                has-preview
                 init-name="{{ templateVars.inData.r_name|default }}"
                 init-service-type="{{ templateVars.inData.r_serviceType|default }}"
                 init-url="{{ templateVars.inData.r_url|default }}"
@@ -108,16 +119,22 @@
                 xplan-default-layer="{{ mapglobals.xplanDefaultLayers|default }}"
                 init-matrix-set="{{ templateVars.inData.r_tileMatrixSet|default }}"
                 init-projection="{{ templateVars.inData.r_projection|default }}"
+                procedure-id="{{ procedure }}"
                 :available-projections="JSON.parse('{{ templateVars.availableProjections|map(el => { label: el['label'], value: el['label'] })|json_encode|e('js', 'utf-8') }}')"
             ></layer-settings>
         {% endblock baseSettings %}
-
 
         {{ uiComponent('form.row', {
             elements: [
                 {
                     label: { text: 'opacity.percent'|trans },
-                    control: { name: 'r_opacity', value: templateVars.inData.r_opacity|default(100), pattern: "^\\d{1,2}?([\\.,]\\d{1,2})?$|^100$", size: 'tiny' },
+                    control: {
+                        name: 'r_opacity',
+                        value: templateVars.inData.r_opacity|default(100),
+                        pattern: "^\\d{1,2}?([\\.,]\\d{1,2})?$|^100$",
+                        size: 'tiny',
+                        dataCy: 'mapAdminGislayerNew:opacity'
+                    },
                     id: 'r_opacity',
                     type: 'text',
                     required: true
@@ -126,7 +143,9 @@
         }) }}
 
         {% if hasPermission('feature_map_layer_legend_file') %}
-            <div class="u-mb-0_75">
+            <div
+                class="u-mb-0_75"
+                data-cy="mapAdminGislayerNew:uploadFile">
                 {{
                     fileupload(
                         "r_legend",
@@ -213,9 +232,12 @@
                 class="btn btn--primary"
                 type="submit"
                 name="saveLayer"
-                data-cy="saveNewMapLayer"
+                data-cy="saveMapLayer"
                 value="{{ "save"|trans }}">
-            <a class="btn btn--secondary" href="{{ path('DemosPlan_map_administration_gislayer',{'procedureId':procedure}) }}">
+            <a
+                class="btn btn--secondary"
+                data-cy="abortNewMapLayer"
+                href="{{ path('DemosPlan_map_administration_gislayer',{'procedureId':procedure}) }}">
                 {{ "abort"|trans }}
             </a>
         </div>

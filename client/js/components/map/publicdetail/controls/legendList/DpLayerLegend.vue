@@ -11,223 +11,182 @@
   <div>
     <div
       v-if="hasPermission('feature_map_layer_legend_file') || hasPermission('feature_map_use_plan_draw_pdf')"
-      :class="prefixClass('c-map__group')">
+      :class="prefixClass('c-map__group')"
+    >
       <button
-        :class="[unfolded ? prefixClass('is-active') : '', prefixClass('c-map__group-header c-map__group-item c-map__toggle btn--blank o-link--default py-1')]"
+        :class="[unfolded ? prefixClass('is-active') : '', prefixClass('c-map__group-header c-map__group-item c-map__toggle btn--blank o-link--default u-pv-0_25')]"
         data-cy="layerLegend:legend"
-        @click="toggle">
+        :disabled="!hasLegend"
+        :title="buttonTitle"
+        @click="toggle"
+      >
         {{ Translator.trans('legend') }}
       </button>
     </div>
 
-    <template v-if="hasPermission('feature_map_layer_get_legend') || hasPermission('feature_map_use_plan_draw_pdf')">
-      <div
-        :class="prefixClass('js__mapLayerLegends')"
-        v-show="unfolded">
+    <div
+      v-if="hasPermission('feature_map_layer_get_legend') || hasPermission('feature_map_use_plan_draw_pdf')"
+      v-show="unfolded"
+    >
+      <ul
+        v-if="hasPermission('feature_map_use_plan_pdf') && planPdf.hash"
+        :class="prefixClass('c-map__group mt-2 mb-1')"
+      >
+        <li>
+          <a
+            :class="prefixClass('c-map__group-item c-map__layer block h-auto')"
+            target="_blank"
+            :href="Routing.generate('core_file_procedure', { hash: planPdf.hash, procedureId: procedureId})"
+            :title="planPdfTitle"
+          >
+            <i
+              :class="prefixClass('fa fa-download')"
+              aria-hidden="true"
+            />
+            {{ Translator.trans('drawing.explanation.download') }}
+          </a>
+        </li>
+      </ul>
 
-        <!-- Plan PDF Download -->
-        <template v-if="hasPermission('feature_map_use_plan_pdf') && planPdf.hash">
-          <ul :class="prefixClass('c-map__group mt-2 mb-1')">
-            <li>
-              <a
-                :class="prefixClass('c-map__group-item c-map__layer block')"
-                target="_blank"
-                :href="Routing.generate('core_file_procedure', { hash: planPdf.hash, procedureId: procedureId})"
-                :title="planPdfTitle">
-                <i
-                  :class="prefixClass('fa fa-download')"
-                  aria-hidden="true" />
-                {{ Translator.trans('legend.download') }}
-              </a>
-            </li>
-          </ul>
-        </template>
+      <section
+        v-for="section in legendSections"
+        :key="section.layerType"
+        :data-cy="`layerLegend:${section.layerType}`"
+      >
+        <h4
+          v-show="section.files.length > 0 || section.hasLoadedImages"
+          :class="prefixClass('mt-3 mb-1 text-sm')"
+        >
+          {{ section.title }}
+        </h4>
 
-        <!-- Overlay Layer Legends Section -->
-        <template>
-          <h4
-            v-show="legendImagesGroupedByLayerType.overlay.length || legendFilesGroupedByLayerType.overlay.length"
-            :class="prefixClass('mt-3 mb-1 text-sm')">
-            {{ Translator.trans('legend.overlay_layers') }}
-          </h4>
+        <ul
+          v-if="section.files.length > 0"
+          :class="prefixClass('c-map__group mt-0 mb-1')"
+        >
+          <li
+            v-for="file in section.files"
+            :key="file.id"
+          >
+            <a
+              :class="prefixClass('c-map__group-item c-map__layer block h-auto')"
+              target="_blank"
+              :href="Routing.generate('core_file_procedure', { hash: file.legend.hash, procedureId: procedureId })"
+              :title="`${file.name} (${file.legend.mimeType}, ${file.legend.fileSize})`"
+            >
+              <i
+                :class="prefixClass('fa fa-download')"
+                aria-hidden="true"
+              />
+              {{ file.name }} ({{ file.legend.mimeType }}, {{ file.legend.fileSize }})
+            </a>
+          </li>
+        </ul>
 
-          <!-- Legend files for overlay layers -->
-          <ul
-            v-if="hasPermission('feature_map_layer_legend_file') && legendFilesGroupedByLayerType.overlay.length"
-            :class="prefixClass('c-map__group mt-0 mb-1')">
-            <li
-              v-for="layer in legendFilesGroupedByLayerType.overlay"
-              :key="layer.name"
-              :data-layername="layer.name">
-              <a
-                :class="prefixClass('c-map__group-item c-map__layer block')"
-                target="_blank"
-                :href="Routing.generate('core_file_procedure', { hash: layer.legend.hash, procedureId: procedureId })"
-                :title="`${layer.name} (${layer.legend.mimeType}, ${layer.legend.fileSize})`">
-                <i
-                  :class="prefixClass('fa fa-download')"
-                  aria-hidden="true" />
-                {{ layer.name }} ({{ layer.legend.mimeType }}, {{ layer.legend.fileSize }})
-              </a>
-            </li>
-          </ul>
+        <ul
+          v-show="section.hasLoadedImages"
+          :class="prefixClass('c-map__group mt-0')"
+        >
+          <dp-layer-legend-item
+            v-for="legend in section.images"
+            :key="`${legend.layerId}:${legend.url}`"
+            :legend="legend"
+          />
+        </ul>
+      </section>
 
-          <!-- Legend images for overlay layers -->
-          <ul
-            v-show="legendImagesGroupedByLayerType.overlay.length"
-            :class="prefixClass('c-map__group mt-0')">
-            <dp-layer-legend-item
-              v-for="item in allVisibleLegendImagesGroupedByLayerType.overlay"
-              :key="item.url"
-              :legend="item" />
-          </ul>
-        </template>
-
-        <!-- Base Layer Legends Section -->
-        <template>
-          <h4
-            v-show="legendImagesGroupedByLayerType.base.length || legendFilesGroupedByLayerType.base.length"
-            :class="prefixClass('mt-3 mb-1 text-sm')">
-            {{ Translator.trans('map.base') }}
-          </h4>
-
-          <!-- Legend files for base layers -->
-          <ul
-            v-if="hasPermission('feature_map_layer_legend_file') && legendFilesGroupedByLayerType.base.length"
-            :class="prefixClass('c-map__group mt-0 mb-1')">
-            <li
-              v-for="layer in legendFilesGroupedByLayerType.base"
-              :key="layer.name"
-              :data-layername="layer.name">
-              <a
-                :class="prefixClass('c-map__group-item c-map__layer block')"
-                target="_blank"
-                :href="Routing.generate('core_file_procedure', { hash: layer.legend.hash, procedureId: procedureId })"
-                :title="`${layer.name} (${layer.legend.mimeType}, ${layer.legend.fileSize})`">
-                <i
-                  :class="prefixClass('fa fa-download')"
-                  aria-hidden="true" />
-                {{ layer.name }} ({{ layer.legend.mimeType }}, {{ layer.legend.fileSize }})
-              </a>
-            </li>
-          </ul>
-
-          <!-- Legend images for base layers -->
-          <ul
-            v-show="legendImagesGroupedByLayerType.base.length"
-            :class="prefixClass('c-map__group mt-0')">
-            <template v-for="item in allVisibleLegendImagesGroupedByLayerType.base">
-              <dp-layer-legend-item
-                :key="item.url"
-                :legend="item" />
-            </template>
-          </ul>
-        </template>
-      </div>
-    </template>
+      <p
+        v-if="!hasVisibleLayerLegend"
+        :class="prefixClass('mt-2 mb-1 text-sm')"
+        data-cy="layerLegend:empty"
+      >
+        {{ Translator.trans('legend.none_for_visible_layers') }}
+      </p>
+    </div>
   </div>
 </template>
 <script>
 import { mapGetters, mapState } from 'vuex'
-import DpLayerLegendItem from './DpLayerLegendItem'
+import DpLayerLegendItem from './DpLayerLegendItem.vue'
 import { prefixClassMixin } from '@demos-europe/demosplan-ui'
 
 export default {
   name: 'DpLayerLegend',
 
   components: {
-    DpLayerLegendItem
+    DpLayerLegendItem,
   },
 
   mixins: [prefixClassMixin],
 
   props: {
-    /**
-     * All layers that have legend files, both layers that are visible on initial load and layers that aren't
-     */
     layersWithLegendFiles: {
       type: Array,
-      default: () => []
+      default: () => [],
     },
 
     planPdf: {
       type: Object,
-      default: () => ({})
+      default: () => ({}),
     },
 
     procedureId: {
       type: String,
-      required: true
-    }
+      required: true,
+    },
   },
+
+  emits: [
+    'layerLegend:unfolded',
+  ],
 
   data () {
     return {
-      unfolded: false
+      unfolded: false,
     }
   },
 
   computed: {
-    ...mapGetters('layers', {
-      allVisibleLegendImagesGroupedByLayerType: 'allVisibleLegendImagesGroupedByLayerType',
-      legendImagesGroupedByLayerType: 'legendImagesGroupedByLayerType',
-      isLayerVisible: 'isLayerVisible'
+    ...mapGetters('Layers', {
+      element: 'element',
+      isLayerVisible: 'isLayerVisible',
+      legends: 'elementListForLegendSidebar',
+      visibleLegendsByLayerType: 'visibleLegendsByLayerType',
     }),
 
-    ...mapState('layers', {
-      apiData: 'apiData'
-    }),
+    ...mapState('Layers', ['loadedLegendUrls']),
 
-    /**
-     * Show legends for currently visible layers that have legend files
-     * Enriches legend file data with layerType for efficient grouping
-     */
-    visibleLayersWithLegendFiles () {
-      // Get all GisLayers from store
-      const allLayers = this.apiData?.included?.filter(
-        item => item.type === 'GisLayer'
-      ) || []
-
-      // Filter to visible layers that have legend files
-      return allLayers
-        .filter(layer => {
-          const layerId = layer.id.replaceAll('-', '')
-
-          return this.isLayerVisible(layerId)
-        })
-        .map(layer => {
-          const legendFile = this.layersWithLegendFiles.find(
-            file => file.name === layer.attributes.name
-          )
-
-          // Include layerType with legend file data for efficient grouping
-          return legendFile ? {
-            ...legendFile,
-            layerType: layer.attributes.layerType
-          } : null
-        })
-        .filter(legendFile => legendFile !== null)
-    },
-
-    /**
-     * Group legend files by layer type (base/overlay)
-     * @returns {{ base: Array, overlay: Array }}
-     */
-    legendFilesGroupedByLayerType () {
-      const grouped = {
-        base: [],
-        overlay: []
+    buttonTitle () {
+      if (!this.hasLegend) {
+        return Translator.trans('legend.not_available')
       }
 
-      this.visibleLayersWithLegendFiles.forEach(legendFile => {
-        const layerType = legendFile.layerType
+      return ''
+    },
 
-        if (layerType === 'base' || layerType === 'overlay') {
-          grouped[layerType].push(legendFile)
+    // Counts legends of all layers so the button stays usable while layers are toggled
+    hasLegend () {
+      return this.layersWithLegendFiles.length > 0 || this.planPdf.hash || this.legends.length > 0
+    },
+
+    hasVisibleLayerLegend () {
+      return this.legendSections.some(section => section.files.length > 0 || section.hasLoadedImages)
+    },
+
+    legendSections () {
+      return [
+        { layerType: 'overlay', title: Translator.trans('gislayer') },
+        { layerType: 'base', title: Translator.trans('map.base') },
+      ].map(section => {
+        const images = this.visibleLegendsByLayerType[section.layerType]
+
+        return {
+          ...section,
+          files: this.visibleLegendFiles.filter(file => this.layerType(file.id) === section.layerType),
+          hasLoadedImages: images.some(legend => this.loadedLegendUrls.includes(legend.url)),
+          images,
         }
       })
-
-      return grouped
     },
 
     planPdfTitle () {
@@ -237,22 +196,34 @@ export default {
         fileInfo = ` (${this.planPdf.mimeType}, ${this.planPdf.size})`
       }
 
-      return `${Translator.trans('legend.download')}${fileInfo}`
-    }
+      return `${Translator.trans('drawing.explanation.download')}${fileInfo}`
+    },
+
+    visibleLegendFiles () {
+      if (!hasPermission('feature_map_layer_legend_file')) {
+        return []
+      }
+
+      return this.layersWithLegendFiles.filter(file => this.isLayerVisible(file.id))
+    },
   },
 
   methods: {
+    fold () {
+      this.unfolded = false
+    },
+
+    layerType (layerId) {
+      return this.element({ id: layerId, type: 'GisLayer' })?.attributes?.layerType
+    },
+
     toggle () {
       const unfolded = this.unfolded = !this.unfolded
 
       if (unfolded) {
-        this.$root.$emit('layer-legend:unfolded')
+        this.$emit('layerLegend:unfolded')
       }
-    }
+    },
   },
-
-  created () {
-    this.$root.$on('layer-list:unfolded map-tools:unfolded custom-layer:unfolded', () => { this.unfolded = false })
-  }
 }
 </script>
