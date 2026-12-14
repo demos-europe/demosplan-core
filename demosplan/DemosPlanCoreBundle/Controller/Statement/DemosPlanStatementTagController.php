@@ -12,8 +12,8 @@ namespace demosplan\DemosPlanCoreBundle\Controller\Statement;
 
 use Carbon\Carbon;
 use DemosEurope\DemosplanAddon\Contracts\Events\UpdateTagEventInterface;
-use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Contracts\Exceptions\TagImportHeaderExceptionInterface;
+use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\Tag\UpdateTagEvent;
