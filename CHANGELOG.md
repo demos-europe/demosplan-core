@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Logged-in users without access to a page are redirected to the start page with the access denied notice
+  instead of the error page
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
   saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and

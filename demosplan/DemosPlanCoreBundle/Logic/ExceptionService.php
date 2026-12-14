@@ -21,6 +21,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\Exception\SessionUnavailableException;
@@ -59,7 +60,8 @@ class ExceptionService
 
             return $this->redirectWithCurrentRouteState('accessdenied');
         }
-        if ($e instanceof AccessDeniedException) {
+        // the firewall wraps the AccessDeniedException of logged-in users into an AccessDeniedHttpException
+        if ($e instanceof AccessDeniedException || $e instanceof AccessDeniedHttpException) {
             $logger->warning($e);
 
             // do not set redirect LoggedIn Route Cookie as it may lead to
