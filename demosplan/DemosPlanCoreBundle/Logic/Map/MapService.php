@@ -475,70 +475,16 @@ class MapService
         $gisLayers = [];
 
         foreach ($layerResult as $layer) {
-            $defaultValues = [
-                'SERVICE'     => 'WMS',
-                'VERSION'     => '1.1.1',
-                'REQUEST'     => 'GetMap',
-                'STYLES'      => '',
-                'FORMAT'      => 'image/png',
-                'SRS'         => self::PSEUDO_MERCATOR_PROJECTION_LABEL,
-                'TRANSPARENT' => 'true',
-            ];
-
             /** @var GisLayer $gisLayer */
             foreach ($layer as $gisLayer) {
-                $version = '1.1.1';
-                // Die Aufrufe von $gisLayer->getUrl(true) werden mit dem Parameter true übergeben, damit
-                // im Screenshotter (also vom Server aus) immer die externe URL aufgerufen wird, auch
-                // wenn z.B. in Hamburg ein interner Töb den Shreenshot erstellt
-
-                // "?" in URL?
-                if (!str_contains($gisLayer->getUrl(true), '?')) {
-                    $gisLayer->setUrl($gisLayer->getUrl(true).'?LAYERS='.$gisLayer->getLayers());
-                } else {
-                    $urlSplit = explode('?', $gisLayer->getUrl(true));
-                    $urlParameter = explode('&', $urlSplit[1]);
-                    if (count($urlParameter) > 1) {
-                        foreach ($urlParameter as $k) {
-                            $urlParameterSplit = explode('=', $k);
-                            $keyToRemove = strtoupper($urlParameterSplit[0]);
-                            if ('VERSION' === $keyToRemove && isset($urlParameterSplit[1])) {
-                                $version = $urlParameterSplit[1];
-                            }
-                            if (array_key_exists($keyToRemove, $defaultValues) && '' !== $keyToRemove) {
-                                unset($defaultValues[$keyToRemove]);
-                            }
-                        }
-                    }
-                    if (str_ends_with($gisLayer->getUrl(true), '&') || str_ends_with($gisLayer->getUrl(true), '?')
-                    ) {
-                        $gisLayer->setUrl($gisLayer->getUrl(true).'LAYERS='.$gisLayer->getLayers());
-                    } else {
-                        $gisLayer->setUrl($gisLayer->getUrl(true).'&LAYERS='.$gisLayer->getLayers());
-                    }
-                    // Ein overlay muss transparent angefordert werden
-                    if ('overlay' === $gisLayer->getType()) {
-                        $gisLayer->setUrl($gisLayer->getUrl(true).'&TRANSPARENT=true');
-                    }
-                }
-
-                // add default Values to url as paramters
-                foreach ($defaultValues as $k => $v) {
-                    $gisLayer->setUrl($gisLayer->getUrl(true).'&'.$k.'='.$v);
-                }
-                // replace projection key depending on version
-                // version >= 1.3 ? 'crs' : 'srs'
-                $currentLayerUrl = $gisLayer->getUrl(true);
-                $currentLayerUrl = str_replace(' ', '', $currentLayerUrl);
-                $versionGreaterEqual13 = version_compare($version, '1.3', '>=');
-                if ($versionGreaterEqual13) {
-                    $currentLayerUrl = str_replace('SRS', 'CRS', $currentLayerUrl);
-                } else {
-                    $currentLayerUrl = str_replace('CRS', 'SRS', $currentLayerUrl);
-                }
-                $gisLayer->setUrl($currentLayerUrl);
+                // external url: the screenshot is requested by the server, also for internal users
                 $gisLayers[] = [
-                    'url' => $gisLayer->getUrl(true),
+                    'url' => WmsPrintLayerUrlBuilder::build(
+                        $gisLayer->getUrl(true),
+                        $gisLayer->getLayers(),
+                        self::PSEUDO_MERCATOR_PROJECTION_LABEL,
+                        'overlay' === $gisLayer->getType()
+                    ),
                 ];
             }
         }
