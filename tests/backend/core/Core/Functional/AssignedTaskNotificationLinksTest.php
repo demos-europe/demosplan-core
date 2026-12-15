@@ -50,8 +50,8 @@ class AssignedTaskNotificationLinksTest extends FunctionalTestCase
     public function testMailLinksPointToTheCustomerOfTheProcedure(): void
     {
         // Arrange
-        $customerA = CustomerFactory::createOne(['subdomain' => 'customer-a'])->_real();
-        $customerB = CustomerFactory::createOne(['subdomain' => 'customer-b'])->_real();
+        $customerA = CustomerFactory::createOne(['subdomain' => 'customer-a']);
+        $customerB = CustomerFactory::createOne(['subdomain' => 'customer-b']);
         $this->createRecentlyAssignedSegment($customerA, $this->createAssignee('assignee-a@example.org'));
         $this->createRecentlyAssignedSegment($customerB, $this->createAssignee('assignee-b@example.org'));
 
@@ -72,7 +72,7 @@ class AssignedTaskNotificationLinksTest extends FunctionalTestCase
      */
     private function createAssignee(string $email): User
     {
-        $user = UserFactory::createOne(['email' => $email, 'login' => $email])->_real();
+        $user = UserFactory::createOne(['email' => $email, 'login' => $email]);
         $user->setAssignedTaskNotification(true);
         $this->getEntityManager()->flush();
 
@@ -85,7 +85,7 @@ class AssignedTaskNotificationLinksTest extends FunctionalTestCase
     private function createRecentlyAssignedSegment(Customer $customer, User $assignee): void
     {
         SegmentFactory::createOne([
-            'procedure' => ProcedureFactory::createOne(['customer' => $customer])->_real(),
+            'procedure' => ProcedureFactory::createOne(['customer' => $customer]),
             'assignee'  => $assignee,
             'created'   => new DateTime(),
         ]);

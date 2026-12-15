@@ -14,6 +14,7 @@
       :auth-users-options="authUsersOptions"
       :handle-auto-switch-phase-update="handleAutoSwitchPhaseUpdate"
       :interface-char-limits="interfaceCharLimits"
+      :is-interface-addon-loaded="isInterfaceAddonLoaded"
       :select-all-auth-users="selectAllAuthUsers"
       :set-interface-addon-loaded="setInterfaceAddonLoaded"
       :set-interface-warning-modal-ref="setInterfaceWarningModalRef"
@@ -229,15 +230,14 @@ export default {
        */
       extraFieldsPayload: null,
       isInterfaceAddonLoaded: false,
-      isLoadingPlisData: false,
     }
   },
 
   computed: {
     interfaceCharLimits () {
       return this.isInterfaceAddonLoaded ?
-        { externalDesc: 250, externalName: 120 } :
-        { externalDesc: 10000, externalName: 200 }
+        { externalName: 120 } :
+        { externalName: 200 }
     },
 
     // Needed for the addon-modal on submit

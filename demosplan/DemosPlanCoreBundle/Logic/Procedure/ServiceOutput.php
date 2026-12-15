@@ -444,7 +444,7 @@ class ServiceOutput
      *
      * @param array<string, mixed> $templateVars
      *
-     * @return array<string, mixed> the given array, potentially enriched with `plisProcedures`
+     * @return array<string, mixed> the given array, potentially enriched
      *
      * @throws UserNotFoundException
      */

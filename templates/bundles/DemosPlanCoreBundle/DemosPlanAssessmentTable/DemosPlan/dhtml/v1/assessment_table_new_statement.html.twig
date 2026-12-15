@@ -238,7 +238,6 @@
                                     max-date="{{ 'now'|date('d.m.Y') }}"
                                     :min-date="values.authoredDate"
                                     name="r_submitted_date"
-                                    value="{{ app.request.get('r_submitted_date') }}"
                                     v-model="values.submittedDate"></dp-datepicker>
                             </div>
                             <div class="u-1-of-4 layout__item">
@@ -254,7 +253,6 @@
                                     id="r_authored_date"
                                     :max-date="values.submittedDate ? values.submittedDate : '{{ 'now'|date('d.m.Y') }}'"
                                     name="r_authored_date"
-                                    value="{{ app.request.get('r_authored_date') }}"
                                     v-model="values.authoredDate"></dp-datepicker>
                             </div>
                             <div class="u-1-of-4 layout__item">

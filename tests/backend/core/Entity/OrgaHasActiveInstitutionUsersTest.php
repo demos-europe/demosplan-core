@@ -148,12 +148,12 @@ class OrgaHasActiveInstitutionUsersTest extends FunctionalTestCase
 
     private function createCustomer(): Customer
     {
-        return CustomerFactory::createOne(['subdomain' => 'active-users-'.uniqid()])->_real();
+        return CustomerFactory::createOne(['subdomain' => 'active-users-'.uniqid()]);
     }
 
     private function createOrga(): Orga
     {
-        return OrgaFactory::createOne(['deleted' => false, 'showlist' => true])->_real();
+        return OrgaFactory::createOne(['deleted' => false, 'showlist' => true]);
     }
 
     /**
@@ -163,7 +163,7 @@ class OrgaHasActiveInstitutionUsersTest extends FunctionalTestCase
     private function addUser(Orga $orga, string $roleCode, bool $deleted = false, ?Customer $customer = null): void
     {
         $role = $this->getContainer()->get(RoleHandler::class)->getUserRolesByCodes([$roleCode])[0];
-        $user = UserFactory::createOne(['deleted' => $deleted])->_real();
+        $user = UserFactory::createOne(['deleted' => $deleted]);
         $orga->addUser($user);
         $user->addDplanrole($role, $customer ?? $this->currentCustomer);
         $this->getEntityManager()->flush();

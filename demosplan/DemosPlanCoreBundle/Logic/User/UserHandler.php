@@ -34,7 +34,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteAddressesOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteDraftStatementsOfDepartmentException;
-use demosplan\DemosPlanCoreBundle\Exception\CouldNotDetachMasterToebOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotWipeDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\DepartmentNotFoundException;
@@ -78,7 +77,6 @@ use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Regex;
 use Symfony\Component\Validator\ConstraintViolationInterface;
-use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
@@ -156,7 +154,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
         private readonly FileService $fileService,
         private readonly GlobalConfigInterface $globalConfig,
         MailService $mailService,
-        private readonly MasterToebService $masterToebService,
         MessageBagInterface $messageBag,
         OrgaHandler $orgaHandler,
         OrgaService $orgaService,
@@ -1169,7 +1166,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             }
             $data = $this->validateActivationInfo($data);
 
-            return $this->userService->updateOrga($orgaId, $data, true);
+            return $this->userService->updateOrga($orgaId, $data);
         } catch (DuplicateSlugException $e) {
             $this->getMessageBag()->add('error', 'error.organisation.duplicated.slug', ['slug' => $e->getDuplicatedSlug()]);
         } catch (ViolationsException) {
@@ -1828,14 +1825,12 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
                 $successfulDeletedAddresses = $this->orgaService->deleteAddressesOfOrga($organisationId);
                 $successfulDeletedDraftStatements = $this->draftStatementService->deleteDraftStatementsOfOrga($organisationId);
                 $successfulRemovedSettings = $this->contentService->deleteSettingsOfOrga($organisationId);
-                $successfulDeletedMasterToebs = $this->masterToebService->detachMasterToebOfOrga($organisationId);
-                $successfulDeletedMasterToebMail = $this->procedureService->deleteInstitutionMailOfOrga($organisationId);
+                $successfulDeletedInstitutionMail = $this->procedureService->deleteInstitutionMailOfOrga($organisationId);
 
                 if ($successfulRemovedSettings
                     && $successfulDeletedAddresses
                     && $successfulDeletedDraftStatements
-                    && $successfulDeletedMasterToebs
-                    && $successfulDeletedMasterToebMail
+                    && $successfulDeletedInstitutionMail
                     && $successfulDeletedDepartments) {
                     $result = $this->orgaService->wipeOrganisation($organisationId);
                     if ($result instanceof Orga) {
@@ -1901,7 +1896,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             if ($department->getUsers()->isEmpty()) {
                 $this->userService->deleteAddressesOfDepartment($department);
                 $this->userService->deleteDraftStatementsOfDepartment($department);
-                $this->userService->detachMasterToebOfDepartment($department);
 
                 return $this->userService->wipeDepartment($department);
             }
@@ -1911,8 +1905,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             $this->logger->error('Fehler beim Löschen der Adressen: ', [$e]);
         } catch (CouldNotDeleteDraftStatementsOfDepartmentException $e) {
             $this->logger->error('Fehler beim Löschen der draftStatements: ', [$e]);
-        } catch (CouldNotDetachMasterToebOfDepartmentException $e) {
-            $this->logger->error('Fehler beim Lösen des Departments vom masterToeb Eintrage: ', [$e]);
         } catch (CouldNotWipeDepartmentException $e) {
             $this->logger->error('Fehler beim Löschen der Abteilung: ', [$e]);
         } catch (Exception $e) {
@@ -2392,14 +2384,13 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     private function validateEmailAddress(Orga $currentOrga, string $emailAddress, int $mandatoryErrors): int
     {
         $currentSubdomain = $this->customerService->getCurrentCustomer()->getSubdomain();
-        $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
 
-        if ($currentOrga->hasType(OrgaType::PUBLIC_AGENCY, $currentSubdomain) && 0 < $validator->validate($emailAddress, [new NotBlank()])->count()) {
+        if ($currentOrga->hasType(OrgaType::PUBLIC_AGENCY, $currentSubdomain) && 0 < $this->validator->validate($emailAddress, [new NotBlank()])->count()) {
             $this->getMessageBag()->add('error', 'error.missing.emailAddress');
             ++$mandatoryErrors;
         }
 
-        if (0 < $validator->validate($emailAddress, [new Email()])->count()) {
+        if (0 < $this->validator->validate($emailAddress, [new Email()])->count()) {
             $this->getMessageBag()->add('error', 'error.email.invalid');
             ++$mandatoryErrors;
         }
@@ -2412,8 +2403,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
      */
     private function validateSlugName(string $slugName, int $mandatoryErrors): int
     {
-        $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
-        if (0 < $validator->validate($slugName, [new Length(['min' => 0, 'max' => 250])])->count()) {
+        if (0 < $this->validator->validate($slugName, [new Length(['min' => 0, 'max' => 250])])->count()) {
             $this->getMessageBag()->add('error', 'error.length.slugName', ['count' => 250]);
             ++$mandatoryErrors;
         }

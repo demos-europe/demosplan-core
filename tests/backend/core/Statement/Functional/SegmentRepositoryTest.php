@@ -36,9 +36,9 @@ class SegmentRepositoryTest extends FunctionalTestCase
     public function testFindByIdsForProcedureReturnsOnlySegmentsOfGivenProcedure(): void
     {
         // arrange
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segmentInProcedure = SegmentFactory::createOne(['procedure' => $procedure])->_real();
-        $segmentOfOtherProcedure = SegmentFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segmentInProcedure = SegmentFactory::createOne(['procedure' => $procedure]);
+        $segmentOfOtherProcedure = SegmentFactory::createOne();
 
         // act
         $result = $this->sut->findByIdsForProcedure(
@@ -53,7 +53,7 @@ class SegmentRepositoryTest extends FunctionalTestCase
     public function testFindByIdsForProcedureReturnsEmptyArrayForEmptyIds(): void
     {
         // arrange
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
 
         // act
         $result = $this->sut->findByIdsForProcedure([], $procedure->getId());
@@ -65,15 +65,15 @@ class SegmentRepositoryTest extends FunctionalTestCase
     public function testFindUnlockedByIdsForProcedureExcludesLockedSegments(): void
     {
         // arrange
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $unlockedSegment = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::new(['procedure' => $procedure, 'locked' => false]),
-        ])->_real();
+        ]);
         $lockedSegment = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::new(['procedure' => $procedure, 'locked' => true]),
-        ])->_real();
+        ]);
 
         // act
         $result = $this->sut->findUnlockedByIdsForProcedure(
@@ -88,12 +88,12 @@ class SegmentRepositoryTest extends FunctionalTestCase
     public function testFindUnlockedByIdsForProcedureRespectsProcedureScope(): void
     {
         // arrange
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $segmentInProcedure = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::new(['procedure' => $procedure, 'locked' => false]),
-        ])->_real();
-        $segmentOfOtherProcedure = SegmentFactory::createOne()->_real();
+        ]);
+        $segmentOfOtherProcedure = SegmentFactory::createOne();
 
         // act
         $result = $this->sut->findUnlockedByIdsForProcedure(
@@ -213,6 +213,6 @@ class SegmentRepositoryTest extends FunctionalTestCase
             $attributes['assignee'] = $assignee;
         }
 
-        return SegmentFactory::createOne($attributes)->_real();
+        return SegmentFactory::createOne($attributes);
     }
 }

@@ -49,7 +49,7 @@ class CustomFieldDisplayResolverTest extends FunctionalTestCase
     {
         // Arrange
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asRadioButton('Priority', options: ['High', 'Medium', 'Low'])
             ->create();
@@ -75,7 +75,7 @@ class CustomFieldDisplayResolverTest extends FunctionalTestCase
     {
         // Arrange
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asMultiSelect('Topics', options: ['Environment', 'Traffic', 'Housing'])
             ->create();
@@ -120,13 +120,13 @@ class CustomFieldDisplayResolverTest extends FunctionalTestCase
     {
         // Arrange
         $radioField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asRadioButton('Status', options: ['Open', 'Closed'])
             ->create();
 
         $multiField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($this->procedure->_real())
+            ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asMultiSelect('Tags', options: ['Urgent', 'Review', 'Done'])
             ->create();

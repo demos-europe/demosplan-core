@@ -280,11 +280,11 @@ class CustomFieldCreatorTest extends UnitTestCase
     public function testValidationFailsWhenProcedureHasStatements(): void
     {
         // Arrange
-        $statementOriginal = StatementFactory::createOne(['procedure' => $this->procedure->_real()]);
+        $statementOriginal = StatementFactory::createOne(['procedure' => $this->procedure]);
         StatementFactory::createOne(
             [
-                'procedure' => $this->procedure->_real(),
-                'original'  => $statementOriginal->_real(),
+                'procedure' => $this->procedure,
+                'original'  => $statementOriginal,
             ]);
 
         // Arrange: $attributes already populated in contructor
