@@ -522,6 +522,9 @@ class ServiceStorage implements ProcedureServiceStorageInterface
             ];
         }
 
+        if (array_key_exists('r_coordinate', $data)) {
+            $this->assertValidCoordinate($data['r_coordinate']);
+        }
         $procedure['settings'] = $this->arrayHelper->addToArrayIfKeyExists($procedure['settings'], $data, 'coordinate');
         $procedure = $this->arrayHelper->addToArrayIfKeyExists($procedure, $data, 'municipalCode');
         $procedure = $this->arrayHelper->addToArrayIfKeyExists($procedure, $data, 'ars');
@@ -769,6 +772,7 @@ class ServiceStorage implements ProcedureServiceStorageInterface
         }
 
         if (array_key_exists('r_coordinate', $data)) {
+            $this->assertValidCoordinate($data['r_coordinate']);
             $procedure['settings']['coordinate'] = $data['r_coordinate'];
         }
 
@@ -1176,6 +1180,21 @@ class ServiceStorage implements ProcedureServiceStorageInterface
         }
 
         return $token;
+    }
+
+    /**
+     * A coordinate is either empty or two comma-separated numbers.
+     */
+    private function assertValidCoordinate(mixed $coordinate): void
+    {
+        if ('' === $coordinate) {
+            return;
+        }
+
+        $parts = is_string($coordinate) ? explode(',', $coordinate) : [];
+        if (2 !== count($parts) || !is_numeric($parts[0]) || !is_numeric($parts[1])) {
+            throw new InvalidArgumentException('invalid coordinate value');
+        }
     }
 
     private function validatePhaseIteration(array $procedure, string $fieldName, string $errorMessageKey): array
