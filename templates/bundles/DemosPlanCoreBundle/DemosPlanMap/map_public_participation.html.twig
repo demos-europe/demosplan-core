@@ -74,7 +74,7 @@
             });
 
             L.control.attribution({
-                prefix: '{{ map.mapAttribution|default|replace({'{currentYear}': 'now'|date('Y')})|wysiwyg }}' || Translator.trans('map.attribution.default', {
+                prefix: '{{ map.mapAttribution|default|replace({'{currentYear}': 'now'|date('Y')})|wysiwyg|e('js') }}' || Translator.trans('map.attribution.default', {
                     linkImprint: Routing.generate('DemosPlan_misccontent_static_imprint'),
                     currentYear: {{ 'now' | date('Y') }}
                 })
@@ -95,7 +95,7 @@
 
             markersLayer = L.markerClusterGroup();
             {# test for valid procedure coordinates via twig regex #}
-            {% for publicProcedure in publicProcedures|filter(publicProcedure => publicProcedure.settings.coordinate|split(',')[0] matches '/^[-+]?[0-9]*\\.?[0-9]+$/' and publicProcedure.settings.coordinate|split(',')[1] matches '/^[-+]?[0-9]*\\.?[0-9]+$/') %}
+            {% for publicProcedure in publicProcedures|filter(publicProcedure => publicProcedure.settings.coordinate matches '/^[-+]?[0-9]*\\.?[0-9]+,[-+]?[0-9]*\\.?[0-9]+$/') %}
                 popupMarker = {% include '@DemosPlanCore/DemosPlanMap/map_public_participation_popup.html.twig' with {
                     procedureTitle: getProcedureName(publicProcedure),
                     periodStart: getProcedureStartDate(publicProcedure)|dplanDateAnnotated ,

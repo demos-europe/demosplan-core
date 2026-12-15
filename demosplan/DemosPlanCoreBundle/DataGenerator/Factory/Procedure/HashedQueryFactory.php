@@ -14,33 +14,13 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure;
 
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\HashedQuery;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
-use demosplan\DemosPlanCoreBundle\Repository\HashedQueryRepository;
 use demosplan\DemosPlanCoreBundle\StoredQuery\SegmentListQuery;
-use Doctrine\ORM\EntityRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<HashedQuery>
- *
- * @method        HashedQuery|Proxy                              create(array|callable $attributes = [])
- * @method static HashedQuery|Proxy                              createOne(array $attributes = [])
- * @method static HashedQuery|Proxy                              find(object|array|mixed $criteria)
- * @method static HashedQuery|Proxy                              findOrCreate(array $attributes)
- * @method static HashedQueryRepository|ProxyRepositoryDecorator repository()
- * @method static HashedQuery[]|Proxy[]                          all()
- * @method static HashedQuery[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- *
- * @phpstan-method        HashedQuery&Proxy<HashedQuery> create(array|callable $attributes = [])
- * @phpstan-method static HashedQuery&Proxy<HashedQuery> createOne(array $attributes = [])
- * @phpstan-method static HashedQuery&Proxy<HashedQuery> find(object|array|mixed $criteria)
- * @phpstan-method static HashedQuery&Proxy<HashedQuery> findOrCreate(array $attributes)
- * @phpstan-method static ProxyRepositoryDecorator<HashedQuery, EntityRepository> repository()
- * @phpstan-method static list<HashedQuery&Proxy<HashedQuery>> all()
- * @phpstan-method static list<HashedQuery&Proxy<HashedQuery>> createMany(int $number, array|callable $attributes = [])
+ * @extends PersistentObjectFactory<HashedQuery>
  */
-final class HashedQueryFactory extends PersistentProxyObjectFactory
+final class HashedQueryFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

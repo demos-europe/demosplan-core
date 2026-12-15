@@ -35,9 +35,8 @@ class Branding extends CoreEntity implements UuidEntityInterface, BrandingInterf
      * Both mean that there is no set of cssvars.
      *
      * @var ?string
-     *
-     * @ValidCssVarsConstraint()
      */
+    #[ValidCssVarsConstraint]
     #[ORM\Column(type: 'text', nullable: true)]
     protected $cssvars;
 

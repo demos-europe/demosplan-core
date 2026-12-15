@@ -1604,13 +1604,6 @@ class ElasticsearchResultCreator
         if (StatementService::FIELD_STATEMENT_PRIORITY === $sortProperty) {
             $esSort = [StatementService::FIELD_STATEMENT_PRIORITY => $sortDirection];
         }
-        if ('forPoliticians' === $sortProperty) {
-            $esSort = [
-                'prioritySort'      => 'asc',
-                'elementTitle.sort' => 'asc',
-                'paragraphOrder'    => 'asc',
-            ];
-        }
         if ('elementsView' === $sortProperty) {
             $esSort = [
                 'elementOrder'   => 'asc',

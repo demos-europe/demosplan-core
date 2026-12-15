@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\PrePersistUniqueInternIdConstraintValidator;
 use Symfony\Component\Validator\Constraint;
 
@@ -21,9 +22,8 @@ use Symfony\Component\Validator\Constraint;
  * this additional constraint is used.
  * This allows to generate a specific message for user, before trigger the DB error.
  * Furthermore this can be used to improve performance.
- *
- * @Annotation
  */
+#[Attribute]
 class PrePersistUniqueInternIdConstraint extends Constraint
 {
     public $message = 'statement.existing.internId';

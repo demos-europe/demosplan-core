@@ -25,7 +25,8 @@ use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use Tests\Base\UnitTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class UserHandlerEnsureAccessControlTest extends UnitTestCase
 {
@@ -34,11 +35,11 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
 
     private ?AccessControlService $accessControlService = null;
 
-    private Orga|Proxy|null $orga = null;
+    private ?Orga $orga = null;
 
-    private Customer|Proxy|null $customer = null;
+    private ?Customer $customer = null;
 
-    private OrgaStatusInCustomer|Proxy|null $statusInCustomer = null;
+    private ?OrgaStatusInCustomer $statusInCustomer = null;
 
     protected function setUp(): void
     {
@@ -52,18 +53,18 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
         $this->customer = CustomerFactory::createOne(['subdomain' => 'ensure-access-control-test']);
 
         $this->statusInCustomer = OrgaStatusInCustomerFactory::createOne([
-            'orga'     => $this->orga->_real(),
-            'customer' => $this->customer->_real(),
-            'orgaType' => $orgaType->_real(),
+            'orga'     => $this->orga,
+            'customer' => $this->customer,
+            'orgaType' => $orgaType,
             'status'   => OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
         ]);
-        $this->orga->addStatusInCustomer($this->statusInCustomer->_real());
-        $this->orga->_save();
+        $this->orga->addStatusInCustomer($this->statusInCustomer);
+        save($this->orga);
     }
 
     public function testGrantsForAcceptedTypeWithoutSnapshot(): void
     {
-        $this->sut->ensureAccessControl($this->orga->_real(), $this->customer->_real());
+        $this->sut->ensureAccessControl($this->orga, $this->customer);
 
         self::assertTrue($this->hasOrgaWideGrant());
     }
@@ -71,10 +72,10 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
     public function testSkipsCustomerThatWasAlreadyAcceptedBeforeChange(): void
     {
         // Arrange: type was accepted before, admin revoked the grant, then an unrelated save happens
-        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga->_real());
+        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga);
 
         // Act
-        $this->sut->ensureAccessControl($this->orga->_real(), $this->customer->_real(), $acceptedBefore);
+        $this->sut->ensureAccessControl($this->orga, $this->customer, $acceptedBefore);
 
         // Assert
         self::assertFalse($this->hasOrgaWideGrant());
@@ -84,14 +85,14 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
     {
         // Arrange: PENDING → snapshot → ACCEPTED, mirrors the approval flow in updateOrga()
         $this->statusInCustomer->setStatus(OrgaStatusInCustomerInterface::STATUS_PENDING);
-        $this->statusInCustomer->_save();
-        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga->_real());
+        save($this->statusInCustomer);
+        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga);
 
         $this->statusInCustomer->setStatus(OrgaStatusInCustomerInterface::STATUS_ACCEPTED);
-        $this->statusInCustomer->_save();
+        save($this->statusInCustomer);
 
         // Act
-        $this->sut->ensureAccessControl($this->orga->_real(), $this->customer->_real(), $acceptedBefore);
+        $this->sut->ensureAccessControl($this->orga, $this->customer, $acceptedBefore);
 
         // Assert
         self::assertTrue($this->hasOrgaWideGrant());
@@ -100,11 +101,11 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
     public function testSecondTypeInheritsDisabledOrgaWideGrant(): void
     {
         // Arrange: planning agency accepted with the grant revoked, then hearing authority gets accepted
-        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga->_real());
+        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga);
         $this->acceptOrgaAsType(OrgaTypeInterface::HEARING_AUTHORITY_AGENCY);
 
         // Act
-        $this->sut->ensureAccessControl($this->orga->_real(), $this->customer->_real(), $acceptedBefore);
+        $this->sut->ensureAccessControl($this->orga, $this->customer, $acceptedBefore);
 
         // Assert
         self::assertFalse($this->hasOrgaWideGrant());
@@ -114,12 +115,12 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
     public function testSecondTypeInheritsEnabledOrgaWideGrant(): void
     {
         // Arrange: planning agency accepted and granted, then hearing authority gets accepted
-        $this->sut->ensureAccessControl($this->orga->_real(), $this->customer->_real());
-        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga->_real());
+        $this->sut->ensureAccessControl($this->orga, $this->customer);
+        $acceptedBefore = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga);
         $this->acceptOrgaAsType(OrgaTypeInterface::HEARING_AUTHORITY_AGENCY);
 
         // Act
-        $this->sut->ensureAccessControl($this->orga->_real(), $this->customer->_real(), $acceptedBefore);
+        $this->sut->ensureAccessControl($this->orga, $this->customer, $acceptedBefore);
 
         // Assert
         self::assertTrue($this->hasOrgaWideGrant());
@@ -128,7 +129,7 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
 
     public function testSnapshotListsAcceptedCustomersPerProcedureCreationType(): void
     {
-        $snapshot = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga->_real());
+        $snapshot = $this->sut->getAcceptedCustomerIdsByProcedureCreationType($this->orga);
 
         self::assertSame([$this->customer->getId()], $snapshot[OrgaTypeInterface::PLANNING_AGENCY]);
         self::assertSame([], $snapshot[OrgaTypeInterface::MUNICIPALITY]);
@@ -139,21 +140,21 @@ class UserHandlerEnsureAccessControlTest extends UnitTestCase
     {
         $orgaType = OrgaTypeFactory::createOne(['name' => $orgaTypeName]);
         $status = OrgaStatusInCustomerFactory::createOne([
-            'orga'     => $this->orga->_real(),
-            'customer' => $this->customer->_real(),
-            'orgaType' => $orgaType->_real(),
+            'orga'     => $this->orga,
+            'customer' => $this->customer,
+            'orgaType' => $orgaType,
             'status'   => OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
         ]);
-        $this->orga->addStatusInCustomer($status->_real());
-        $this->orga->_save();
+        $this->orga->addStatusInCustomer($status);
+        save($this->orga);
     }
 
     private function hasOrgaWideGrant(string $roleCode = RoleInterface::PRIVATE_PLANNING_AGENCY): bool
     {
         return $this->accessControlService->permissionExist(
             AccessControlService::CREATE_PROCEDURES_PERMISSION,
-            $this->orga->_real(),
-            $this->customer->_real(),
+            $this->orga,
+            $this->customer,
             [$roleCode]
         );
     }

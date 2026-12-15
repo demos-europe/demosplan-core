@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Tests\Core\Statement\Functional;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Exception\JsonException;
 use DemosEurope\DemosplanAddon\Utilities\Json;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
@@ -22,9 +23,12 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\Base\AbstractApiTest;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class DemosPlanClaimAPIControllerTest extends AbstractApiTest
 {
@@ -94,6 +98,34 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         );
     }
 
+    public function testAssignRejectsUserWithoutPlanningRole(): void
+    {
+        // Arrange
+        $user = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
+        $otherUser = $this->createUser(false);
+        $statement = $this->createStatement(null);
+
+        // Act
+        $this->sendAssignment($statement, $user, $otherUser->getId(), Response::HTTP_BAD_REQUEST);
+
+        // Assert
+        self::assertNull($this->reloadStatement($statement)->getAssignee());
+    }
+
+    public function testAssignRejectsStatementOfOtherProcedure(): void
+    {
+        // Arrange
+        $user = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
+        $statement = $this->createStatement(null);
+        $currentProcedure = $this->createStatement(null)->getProcedure();
+
+        // Act
+        $this->sendAssignment($statement, $user, $user->getId(), Response::HTTP_BAD_REQUEST, $currentProcedure);
+
+        // Assert
+        self::assertNull($this->reloadStatement($statement)->getAssignee());
+    }
+
     protected function getServerParameters(): array
     {
         return [
@@ -102,19 +134,24 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         ];
     }
 
-    private function sendAssignment(Statement $statement, User $user, string $assigneeId): Response
-    {
+    private function sendAssignment(
+        Statement $statement,
+        User $user,
+        string $assigneeId,
+        int $expectedStatus = Response::HTTP_OK,
+        ?Procedure $currentProcedure = null,
+    ): Response {
         $this->enablePermissions(['feature_statement_claim']);
 
         $response = $this->sendRequest(
             sprintf('/api/1.0/statement/%s/relationships/assignee', $statement->getId()),
             'PATCH',
             $user,
-            $statement->getProcedure(),
+            $currentProcedure ?? $statement->getProcedure(),
             ['data' => ['type' => 'user', 'id' => $assigneeId]]
         );
 
-        self::assertSame(Response::HTTP_OK, $response->getStatusCode(), $response->getContent());
+        self::assertSame($expectedStatus, $response->getStatusCode(), $response->getContent());
 
         return $response;
     }
@@ -122,7 +159,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
     private function createStatement(?User $assignee): Statement
     {
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
 
         // Original statements are locked against updates; the list works on their copies.
         $original = StatementFactory::createOne(['procedure' => $procedure]);
@@ -132,12 +169,21 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
             'procedure' => $procedure,
             'original'  => $original,
             'assignee'  => $assignee,
-        ])->_real();
+        ]);
 
         return $statement;
     }
 
-    private function createUser(): User
+    private function reloadStatement(Statement $statement): Statement
+    {
+        $this->getEntityManager()->clear();
+        /** @var Statement $reloaded */
+        $reloaded = $this->getEntityManager()->find(Statement::class, $statement->getId());
+
+        return $reloaded;
+    }
+
+    private function createUser(bool $planner = true): User
     {
         $orga = OrgaFactory::createOne(['name' => 'Amt Seewind']);
         $user = UserFactory::createOne([
@@ -146,11 +192,16 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
             'orga'      => $orga,
             'deleted'   => false,
         ]);
-        $orga->_real()->addUser($user->_real());
-        $orga->_save();
+        if ($planner) {
+            $role = $this->getContainer()->get(RoleHandler::class)->getRoleByCode(RoleInterface::PLANNING_AGENCY_ADMIN);
+            $user->addDplanrole($role);
+            save($user);
+        }
+        $orga->addUser($user);
+        save($orga);
 
         /** @var User $realUser */
-        $realUser = $user->_real();
+        $realUser = $user;
 
         return $realUser;
     }

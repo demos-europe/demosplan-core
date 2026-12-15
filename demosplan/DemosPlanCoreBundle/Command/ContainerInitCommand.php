@@ -13,6 +13,7 @@ namespace demosplan\DemosPlanCoreBundle\Command;
 use demosplan\DemosPlanCoreBundle\DependencyInjection\Configuration\CustomerConfiguration;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\MigrationFailedException;
 use demosplan\DemosPlanCoreBundle\Logic\TransactionService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
@@ -226,9 +227,13 @@ EOT
     protected function migrateDatabase(OutputInterface $output): int
     {
         try {
-            Batch::create($this->getApplication(), $output)
+            $exitCode = Batch::create($this->getApplication(), $output)
                 ->add('dplan:migrate -e prod')
                 ->run();
+
+            if (Command::SUCCESS !== $exitCode) {
+                throw MigrationFailedException::nonZeroExitCode($exitCode);
+            }
         } catch (Exception $exception) {
             $output->writeln(
                 "Something went wrong during database migration: {$exception->getMessage()}",

@@ -17,10 +17,10 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFacto
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureSettingsFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\File;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\FileResourceType;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class FileResourceTypeTest extends FunctionalTestCase
 {
@@ -42,9 +42,9 @@ class FileResourceTypeTest extends FunctionalTestCase
         $globalFile = $this->createFile(null);
 
         $user = UserFactory::createOne(['deleted' => false]);
-        $this->logIn($user->_real());
+        $this->logIn($user);
         $this->enablePermissions(['area_admin_assessmenttable']);
-        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure->_real());
+        $this->getContainer()->get(CurrentProcedureService::class)->setProcedure($procedure);
 
         // Act
         $files = $this->sut->getEntities([], []);
@@ -64,7 +64,7 @@ class FileResourceTypeTest extends FunctionalTestCase
         $globalFile = $this->createFile(null);
 
         $user = UserFactory::createOne(['deleted' => false]);
-        $this->logIn($user->_real());
+        $this->logIn($user);
         $this->enablePermissions(['area_admin_assessmenttable']);
 
         // Act
@@ -76,7 +76,7 @@ class FileResourceTypeTest extends FunctionalTestCase
         self::assertNotContains($procedureFile->getIdent(), $fileIds);
     }
 
-    private function createProcedure(): Proxy
+    private function createProcedure(): object
     {
         $procedure = ProcedureFactory::createOne();
         ProcedureSettingsFactory::createOne(['procedure' => $procedure]);
@@ -84,7 +84,7 @@ class FileResourceTypeTest extends FunctionalTestCase
         return $procedure;
     }
 
-    private function createFile(?Proxy $procedure): Proxy
+    private function createFile(?Procedure $procedure): object
     {
         $attributes = [
             'hash'     => bin2hex(random_bytes(16)),
@@ -92,7 +92,7 @@ class FileResourceTypeTest extends FunctionalTestCase
             'mimetype' => 'text/plain',
         ];
         if (null !== $procedure) {
-            $attributes['procedure'] = $procedure->_real();
+            $attributes['procedure'] = $procedure;
         }
 
         return FileFactory::createOne($attributes);

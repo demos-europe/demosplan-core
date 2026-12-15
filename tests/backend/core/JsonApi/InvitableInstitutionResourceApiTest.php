@@ -73,13 +73,13 @@ class InvitableInstitutionResourceApiTest extends AbstractApiTest
         $ownTag = InstitutionTagFactory::createOne([
             'label'    => 'own-tag',
             'category' => InstitutionTagCategoryFactory::new(['customer' => $currentCustomer]),
-        ])->_real();
+        ]);
         $foreignTag = InstitutionTagFactory::createOne([
             'label'    => 'foreign-tag',
             'category' => InstitutionTagCategoryFactory::new([
                 'customer' => CustomerFactory::new(['subdomain' => 'other-customer-'.uniqid()]),
             ]),
-        ])->_real();
+        ]);
         $entityManager = $this->getContainer()->get(EntityManagerInterface::class);
         $managedInstitution = $entityManager->find(Orga::class, $institution->getId());
         $managedInstitution->addAssignedTag($ownTag);
@@ -110,7 +110,7 @@ class InvitableInstitutionResourceApiTest extends AbstractApiTest
         $tag = InstitutionTagFactory::createOne([
             'label'    => 'own-tag',
             'category' => InstitutionTagCategoryFactory::new(['name' => 'own-category', 'customer' => $currentCustomer]),
-        ])->_real();
+        ]);
         $entityManager = $this->getContainer()->get(EntityManagerInterface::class);
         $managedInstitution = $entityManager->find(Orga::class, $institution->getId());
         $managedInstitution->addAssignedTag($tag);
@@ -169,12 +169,12 @@ class InvitableInstitutionResourceApiTest extends AbstractApiTest
         $ownTag = InstitutionTagFactory::createOne([
             'label'    => 'own-tag',
             'category' => InstitutionTagCategoryFactory::new(['name' => 'own-category', 'customer' => $currentCustomer]),
-        ])->_real();
+        ]);
         $foreignTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new([
                 'customer' => CustomerFactory::new(['subdomain' => 'other-customer-'.uniqid()]),
             ]),
-        ])->_real();
+        ]);
         $this->enablePermissions(['feature_institution_tag_read']);
         $this->loginForApiPlatform();
 
@@ -283,7 +283,7 @@ class InvitableInstitutionResourceApiTest extends AbstractApiTest
     public function testListExcludesInstitutionsWithoutUsersThatAreAcceptedInAnotherCustomerOnly(): void
     {
         // Arrange
-        $foreign = $this->createInstitution(acceptedInCustomer: CustomerFactory::createOne(['subdomain' => 'other-'.uniqid()])->_real());
+        $foreign = $this->createInstitution(acceptedInCustomer: CustomerFactory::createOne(['subdomain' => 'other-'.uniqid()]));
         $this->enablePermissions(['feature_institution_tag_read']);
         $this->loginForApiPlatform();
 
@@ -421,19 +421,19 @@ class InvitableInstitutionResourceApiTest extends AbstractApiTest
         $fixtureStatus = $this->getInstitution()->getStatusInCustomers()->first();
         $currentCustomer = $entityManager->find(Customer::class, $fixtureStatus->getCustomer()->getId());
 
-        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true])->_real();
+        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true]);
         $status = OrgaStatusInCustomerFactory::createOne([
             'orga'     => $orga,
             'customer' => $acceptedInCustomer ?? $currentCustomer,
             'orgaType' => $entityManager->find(OrgaType::class, $fixtureStatus->getOrgaType()->getId()),
             'status'   => OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
             'showlist' => true,
-        ])->_real();
+        ]);
         $orga->addStatusInCustomer($status);
 
         if (null !== $roleCode) {
             $role = $this->getContainer()->get(RoleHandler::class)->getUserRolesByCodes([$roleCode])[0];
-            $user = UserFactory::createOne(['deleted' => false])->_real();
+            $user = UserFactory::createOne(['deleted' => false]);
             $orga->addUser($user);
             $user->addDplanrole($role, $currentCustomer);
         }

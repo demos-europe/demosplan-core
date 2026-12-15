@@ -122,6 +122,7 @@
       :current-user-id="currentUserId"
       :inaccessible-procedures="inaccessibleProcedures"
       :procedure-id="procedureId"
+      @statement:move-to-procedure="params => movedStatement = params"
     />
 
     <assign-entity-modal
@@ -286,10 +287,10 @@
 
 <script>
 import { CleanHtml, DpLoading, DpPager, handleResponseMessages, Stickier } from '@demos-europe/demosplan-ui'
+import { computed, defineAsyncComponent } from 'vue'
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import AssessmentTableFilter from '@DpJs/components/statement/assessmentTable/AssessmentTableFilter.vue'
 import changeUrlforPager from './utils/changeUrlforPager'
-import { defineAsyncComponent } from 'vue'
 import DpAssessmentTableCard from '@DpJs/components/statement/assessmentTable/DpAssessmentTableCard.vue'
 import ExportModal from '@DpJs/components/statement/assessmentTable/ExportModal.vue'
 import { scrollTo } from 'vue-scrollto'
@@ -324,6 +325,14 @@ export default {
 
   directives: {
     cleanhtml: CleanHtml,
+  },
+
+  provide () {
+    return {
+      // Cards are also rendered inside the recursive group view, out of reach for props and refs
+      movedStatement: computed(() => this.movedStatement),
+      openMapModal: drawingData => this.$refs.mapModal.toggleModal(drawingData),
+    }
   },
 
   props: {
@@ -453,6 +462,7 @@ export default {
     return {
       filterHash: this.initFilterHash,
       hasChangedStatements: false,
+      movedStatement: null,
       processingData: false,
       processingDataNotConfirmed: false,
     }
@@ -515,18 +525,16 @@ export default {
       const descPrefix = Translator.trans('descending').charAt(0).toUpperCase() + Translator.trans('descending').substring(1)
 
       this.sortingOptions.forEach(option => {
-        const hasSortingDirection = option.value !== 'forPoliticians'
-
-        dropdownOptions.push({
-          value: option.value,
-          label: hasSortingDirection ? ascPrefix + ' nach ' + Translator.trans(option.translation) : Translator.trans(option.translation),
-        })
-        if (hasSortingDirection) {
-          dropdownOptions.push({
+        dropdownOptions.push(
+          {
+            value: option.value,
+            label: ascPrefix + ' nach ' + Translator.trans(option.translation),
+          },
+          {
             value: '-' + option.value,
             label: descPrefix + ' nach ' + Translator.trans(option.translation),
-          })
-        }
+          },
+        )
       })
 
       return dropdownOptions || []
