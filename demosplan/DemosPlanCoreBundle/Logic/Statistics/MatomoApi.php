@@ -47,7 +47,7 @@ class MatomoApi
         private readonly LoggerInterface $logger,
         ParameterBagInterface $parameterBag,
         private readonly ProcedureRepository $procedureRepository,
-        private readonly RouterInterface $router
+        private readonly RouterInterface $router,
     ) {
         // @improve T24944
         $this->matomoURL = sprintf('%s://%s', $parameterBag->get('url_scheme'), $parameterBag->get('piwik_url'));
