@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
+use EDT\Querying\Contracts\PathException;
 
 class AccessChecker
 {
@@ -44,9 +45,13 @@ class AccessChecker
     /**
      * Mirrors StatementSegmentResourceType::getAccessConditions().
      *
+     * @param list<non-empty-string> $segmentPath path from the queried entity to the segment, empty for segments themselves
+     *
      * @return list<ClauseFunctionInterface<bool>>
+     *
+     * @throws PathException
      */
-    public function getAccessConditions(): array
+    public function getAccessConditions(array $segmentPath = []): array
     {
         $procedure = $this->currentProcedureService->getProcedure();
         if (!$procedure instanceof Procedure) {
@@ -67,6 +72,6 @@ class AccessChecker
         // avoids a self-join through parentStatementOfSegment.
         return [] === $procedureIds
             ? [$this->conditionFactory->false()]
-            : [$this->conditionFactory->propertyHasAnyOfValues($procedureIds, ['procedure', 'id'])];
+            : [$this->conditionFactory->propertyHasAnyOfValues($procedureIds, [...$segmentPath, 'procedure', 'id'])];
     }
 }

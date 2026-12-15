@@ -70,6 +70,6 @@ class ResponsiveExtension extends ExtensionBase
         // &shy;
         $string = preg_replace('/&amp;shy;/', '&shy;', $string);
 
-        return $string;
+        return TemplateDelimiterExtension::escapeDelimiters($string);
     }
 }
