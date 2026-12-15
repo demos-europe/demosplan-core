@@ -127,6 +127,10 @@ server
         fastcgi_pass $PHP_FPM_BETEILIGUNG_SERVICE:9000;
     }
 
+    location ^~ /uploads/ {
+        deny all;
+    }
+
     # Try all locations and relay to index.php as a fallback.
     location /
     {

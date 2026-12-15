@@ -24,6 +24,9 @@ use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\GenericStatementAttachmentConfigBuilder;
 use EDT\JsonApi\RequestHandling\ModifiedEntity;
 use EDT\JsonApi\ResourceConfig\Builder\ResourceConfigBuilderInterface;
+use EDT\PathBuilding\End;
+use EDT\Querying\Contracts\PathException;
+use EDT\Wrapping\Contracts\AccessException;
 use EDT\Wrapping\Contracts\ContentField;
 use EDT\Wrapping\CreationDataInterface;
 use Exception;
@@ -36,6 +39,8 @@ use Webmozart\Assert\Assert;
  *
  * @property-read StatementResourceType $statement
  * @property-read FileResourceType $file
+ * @property-read End $entityClass
+ * @property-read End $entityField
  */
 class GenericStatementAttachmentResourceType extends DplanResourceType
 {
@@ -103,6 +108,9 @@ class GenericStatementAttachmentResourceType extends DplanResourceType
         }
     }
 
+    /**
+     * @throws PathException
+     */
     protected function getAccessConditions(): array
     {
         $procedure = $this->currentProcedureService->getProcedure();
@@ -110,23 +118,29 @@ class GenericStatementAttachmentResourceType extends DplanResourceType
             return [$this->conditionFactory->false()];
         }
 
-        return [];
+        return [
+            $this->conditionFactory->propertyHasValue(Statement::class, $this->entityClass),
+            $this->conditionFactory->propertyHasValue('file', $this->entityField),
+        ];
     }
 
+    /**
+     * @throws Exception
+     * @throws PathException
+     */
     public function deleteEntity(string $entityIdentifier): void
     {
-        // Since the FileContainer does not have a direct reference to the Statement, we need to check the access conditions of the Statement.
-        // Therefore, we retrieve the Statement from the FileContainer and verify its access conditions.
-
+        // The FileContainer has no relationship to its Statement, so the Statement's access conditions are checked separately.
+        /** @var FileContainer $fileContainer */
         $fileContainer = $this->getEntity($entityIdentifier);
-        Assert::notNull($fileContainer);
 
-        $statementConditions = $this->getTypes()->getStatementResourceType()->buildAccessConditions($this->getTypes()->getStatementResourceType());
+        $statementResourceType = $this->getTypes()->getStatementResourceType();
+        $statementConditions = $statementResourceType->buildAccessConditions($statementResourceType);
         $statementConditions[] = $this->conditionFactory->propertyHasValue($fileContainer->getEntityId(), 'id');
 
-        $statement = $this->statementRepository->getEntities($statementConditions, []);
-
-        Assert::notNull($statement);
+        if ([] === $this->statementRepository->getEntities($statementConditions, [])) {
+            throw new AccessException($this, 'Attachment does not belong to an accessible statement.');
+        }
 
         parent::deleteEntity($entityIdentifier);
     }
@@ -144,6 +158,16 @@ class GenericStatementAttachmentResourceType extends DplanResourceType
     public function isAvailable(): bool
     {
         return true;
+    }
+
+    public function isGetAllowed(): bool
+    {
+        return false;
+    }
+
+    public function isListAllowed(): bool
+    {
+        return false;
     }
 
     public function isDeleteAllowed(): bool

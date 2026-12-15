@@ -16,6 +16,8 @@ use Twig\TwigFilter;
 
 /**
  * Wysiwyg-Editor.
+ *
+ * The purifier keeps only known elements and attributes; new ones must be allowed in HTMLSanitizer::createPurifierConfig().
  */
 class WysiwygExtension extends ExtensionBase
 {
@@ -31,6 +33,7 @@ class WysiwygExtension extends ExtensionBase
     {
         return [
             new TwigFilter('wysiwyg', $this->wysiwygFilter(...), ['is_safe' => ['html']]),
+            new TwigFilter('plaintext', $this->plaintextFilter(...)),
         ];
     }
 
@@ -39,12 +42,22 @@ class WysiwygExtension extends ExtensionBase
      *
      * @param string $text
      * @param array  $additionalAllowedTags
-     * @param bool   $purify
+     * @param bool   $purify                only pass false for trusted UI markup (e.g. form elements) that the purifier would remove
      *
      * @return string
      */
-    public function wysiwygFilter($text, $additionalAllowedTags = [], $purify = false)
+    public function wysiwygFilter($text, $additionalAllowedTags = [], $purify = true)
     {
-        return $this->htmlSanitizer->wysiwygFilter($text, $additionalAllowedTags, $purify);
+        return TemplateDelimiterExtension::escapeDelimiters(
+            $this->htmlSanitizer->wysiwygFilter($text, $additionalAllowedTags, $purify)
+        );
+    }
+
+    /**
+     * Text without markup for attribute values; Twig autoescaping escapes the result once.
+     */
+    public function plaintextFilter(?string $text): string
+    {
+        return html_entity_decode(strip_tags($text ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 }
