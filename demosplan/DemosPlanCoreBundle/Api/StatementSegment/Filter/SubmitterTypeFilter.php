@@ -17,6 +17,7 @@ use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\Metadata\Parameter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use Doctrine\ORM\QueryBuilder;
 
 /**
@@ -26,6 +27,10 @@ use Doctrine\ORM\QueryBuilder;
  * filter is not tied to segments. A citizen is a submitter of the default citizen organisation; everyone
  * else, including a statement without any organisation, is an institution. Selecting both types
  * (or none) does not narrow anything.
+ *
+ * This is the query form of {@see Statement::isSubmittedByCitizen()} and
+ * {@see Statement::isSubmittedByOrganisation()}. Keep them equivalent;
+ * StatementSegmentSubmitterTypeFilterApiTest checks it.
  */
 final class SubmitterTypeFilter implements FilterInterface
 {

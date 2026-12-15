@@ -120,6 +120,27 @@ class StatementSegmentSubmitterTypeFilterApiTest extends AbstractApiTest
         self::assertSame([$mine->getId()], $ids);
     }
 
+    /**
+     * The filter must give the same answer as the methods of the statement for every kind of submitter.
+     */
+    public function testFilterAgreesWithTheStatementMethods(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $segments = [
+            $this->createSegmentSubmittedBy($procedure, $this->getCitizenOrga()),
+            $this->createSegmentSubmittedBy($procedure, $this->createInstitutionOrga()),
+            $this->createSegmentSubmittedBy($procedure, null),
+        ];
+        $citizenIds = $this->requestCollectionIds('submitterType[]=citizen', $procedure);
+        $institutionIds = $this->requestCollectionIds('submitterType[]=institution', $procedure);
+
+        foreach ($segments as $segment) {
+            $statement = $segment->getParentStatementOfSegment();
+            self::assertSame($statement->isSubmittedByCitizen(), in_array($segment->getId(), $citizenIds, true));
+            self::assertSame($statement->isSubmittedByOrganisation(), in_array($segment->getId(), $institutionIds, true));
+        }
+    }
+
     public function testRejectsAnUnknownType(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
