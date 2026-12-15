@@ -45,6 +45,11 @@
         }) }}
 
         {% if permissions.field_tag_description is defined and permissions.field_tag_description.enabled == true %}
+            <addon-wrapper
+                hook-name="tag.edit.description"
+                :addon-props="{ tagId: '{{ templateVars.tag.id }}' }"
+            ></addon-wrapper>
+
             <dp-text-area
                 id="r_tagDescription"
                 :hint="Translator.trans('tag.description.hint')"
