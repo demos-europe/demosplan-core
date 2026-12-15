@@ -320,7 +320,7 @@ export default {
       }
     }
 
-    const categories = reactive(Object.entries(props.filters).map(buildCategory))
+    const categories = reactive(Object.entries(props.filters).map((filterEntry, idx) => buildCategory(filterEntry, idx)))
 
     const categoryHasPendingChanges = (category) => {
       if (category.currentQuery.length !== category.appliedQuery.length) {
