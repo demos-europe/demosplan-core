@@ -46,30 +46,6 @@ class DemosPlanMasterToebController extends BaseController
     }
 
     /**
-     * Anzeige der MasterTöBliste.
-     *
-     * @return RedirectResponse|Response
-     *
-     * @throws \Exception
-     */
-    #[DplanPermissions('area_manage_mastertoeblist')]
-    #[Route(path: '/mastertoeblist', name: 'DemosPlan_user_mastertoeblist')]
-    public function masterToebList()
-    {
-        $templateVars = [];
-
-        $results = $this->masterToebService->getMasterToebs(true);
-        $templateVars['orgas'] = $results;
-
-        $template = '@DemosPlanCore/DemosPlanUser/mastertoeblist.html.twig';
-
-        return $this->render($template, [
-            'templateVars' => $templateVars,
-            'title'        => 'user.invitable_institution.master',
-        ]);
-    }
-
-    /**
      * Update einer Orga via ajax.
      */
     #[DplanPermissions('area_manage_mastertoeblist')]

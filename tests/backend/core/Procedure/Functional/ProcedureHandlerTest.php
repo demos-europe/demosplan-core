@@ -60,17 +60,18 @@ class ProcedureHandlerTest extends FunctionalTestCase
     public function testPurgePendingBoilerplateDeletionsProcessesAllFlaggedBoilerplates(): void
     {
         $entityManager = self::getContainer()->get('doctrine.orm.entity_manager');
-        $boilerplateWithUsage = BoilerplateFactory::createOne(['text' => 'Inhalt A'])->_real();
+        $boilerplateWithUsage = BoilerplateFactory::createOne(['text' => 'Inhalt A']);
         $boilerplateWithUsageId = $boilerplateWithUsage->getId();
-        $boilerplateWithoutUsage = BoilerplateFactory::createOne(['text' => 'Inhalt B'])->_real();
+        $boilerplateWithoutUsage = BoilerplateFactory::createOne(['text' => 'Inhalt B']);
         $boilerplateWithoutUsageId = $boilerplateWithoutUsage->getId();
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplateWithUsage->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplateWithUsage->getProcedure()]),
-        ])->_real();
+        ]);
         $entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplateWithUsageId}\"></dp-boilerplate>");
         $entityManager->flush();
+        $entityManager->refresh($boilerplateWithUsage);
 
         $procedureService = self::getContainer()->get(ProcedureService::class);
         static::assertTrue($procedureService->prepareBoilerplateDeletion($boilerplateWithUsageId));

@@ -49,7 +49,6 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Tests\Base\FunctionalTestCase;
 use Throwable;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class StatementHandlerTest extends FunctionalTestCase
 {
@@ -2336,7 +2335,7 @@ class StatementHandlerTest extends FunctionalTestCase
     public function testStateOfStatementFragment()
     {
         $this->enablePermissions(['feature_statements_fragment_edit', 'field_fragment_status']);
-        /** @var StatementFragment|Proxy $fragment */
+        /** @var StatementFragment $fragment */
         $fragment = StatementFragmentFactory::createOne();
         $fragmentId = $fragment->getId();
 

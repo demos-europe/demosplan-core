@@ -25,7 +25,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class OrgaAiModeCommandTest extends FunctionalTestCase
 {
@@ -34,8 +33,7 @@ class OrgaAiModeCommandTest extends FunctionalTestCase
 
     protected $sut;
     private ?CommandTester $commandTester = null;
-    /** @var Orga|Proxy<Orga>|null */
-    private Orga|Proxy|null $orga = null;
+    private ?Orga $orga = null;
 
     protected function setUp(): void
     {
@@ -185,7 +183,7 @@ class OrgaAiModeCommandTest extends FunctionalTestCase
 
     private function storeMode(): void
     {
-        $this->orga->_real()->setAiMode(self::MODE_A);
+        $this->orga->setAiMode(self::MODE_A);
         $this->getEntityManager()->flush();
     }
 

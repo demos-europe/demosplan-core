@@ -1253,7 +1253,7 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->mapPublicExtent;
     }
 
-    public function getMapPublicAvailableScales()
+    public function getMapPublicAvailableScales(): string
     {
         return $this->mapPublicAvailableScales;
     }
@@ -1362,7 +1362,7 @@ class GlobalConfig implements GlobalConfigInterface
         return $this->allowedMimeTypes;
     }
 
-    public function getProcedureEntrypointRoute()
+    public function getProcedureEntrypointRoute(): string
     {
         return $this->procedureEntrypointRoute;
     }

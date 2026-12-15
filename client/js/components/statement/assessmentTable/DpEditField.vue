@@ -232,11 +232,5 @@ export default {
       this.editingEnabled = false
     },
   },
-
-  mounted () {
-    this.$root.$on('saveSuccess', () => {
-      this.finishEditing()
-    })
-  },
 }
 </script>

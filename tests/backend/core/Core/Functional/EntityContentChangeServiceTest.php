@@ -219,10 +219,10 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
         $segments = SegmentFactory::createMany(2, ['procedure' => $procedure, 'assignee' => $this->testUser]);
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color1')->create();
         $customField2 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color2')->create();
 
         $customField1Option1 = $customField1->getConfiguration()->getOptions()[0];
@@ -230,8 +230,8 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
 
         $preUpdateContentChangeEntriesCount = $this->countEntries(EntityContentChange::class);
 
-        $segments[0] = $segments[0]->_real();
-        $segments[1] = $segments[1]->_real();
+        $segments[0] = $segments[0];
+        $segments[1] = $segments[1];
         $resultSegments = [];
         /** @var Segment[] $segments */
         [$segments] = $this->segmentBulkEditService->updateSegments(
@@ -328,12 +328,12 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
         $procedure = ProcedureFactory::createOne();
         $statements = StatementFactory::createMany(2, ['procedure' => $procedure]);
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asMultiSelect('Topics1', options: ['Environment', 'Traffic', 'Housing'])
             ->create();
         $customField2 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
             ->asMultiSelect('Topics2', options: ['Open', 'In Review', 'Closed', 'Archived'])
             ->create();
@@ -348,14 +348,14 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
 
         /** @var CustomFieldValueCreator $customFieldValueCreator */
         $customFieldValueCreator = $this->getContainer()->get(CustomFieldValueCreator::class);
-        $procedureId = $procedure->_real()->getId();
+        $procedureId = $procedure->getId();
         $newCustomFieldValuesData = [
             ['id' => $customField1->getId(), 'value' => [$customField1OptionA->getId(), $customField1OptionB->getId()]],
             ['id' => $customField2->getId(), 'value' => [$customField2OptionA->getId(), $customField2OptionB->getId()]],
         ];
 
-        $statements[0] = $statements[0]->_real();
-        $statements[1] = $statements[1]->_real();
+        $statements[0] = $statements[0];
+        $statements[1] = $statements[1];
         /** @var Statement[] $statements */
         foreach ($statements as $statement) {
             // Mirrors StatementResourceType::configureProperties (customFields updatable callback):
@@ -436,7 +436,7 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
         $testStatement = StatementFactory::createOne([
             'text' => $originalText,
             'memo' => $originalMemo,
-        ])->_real();
+        ]);
 
         $testStatement->setText('Updated text content');
         $testStatement->setMemo('Updated memo content');
@@ -472,7 +472,7 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
         $testStatement = StatementFactory::createOne([
             'text' => $originalText,
             'memo' => $originalMemo,
-        ])->_real();
+        ]);
 
         $updateData = [
             'ident' => $testStatement->getId(),
@@ -514,11 +514,11 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
     public function testCalculateChangesDoesNotFlagRecommendationWhenOnlyAnUnrelatedFieldChangesOnALinkedSegment(): void
     {
         $entityManager = $this->getContainer()->get(EntityManagerInterface::class);
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $entityManager->flush();
@@ -550,10 +550,10 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
 
     public function testCalculateChangesForSegmentTagsWithNoChanges(): void
     {
-        $tag = TagFactory::createOne()->_real();
+        $tag = TagFactory::createOne();
 
         /** @var Segment $segment */
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $segment->addTag($tag);
         $segmentId = $segment->getId();
         $this->getEntityManager()->flush();
@@ -572,13 +572,13 @@ class EntityContentChangeServiceTest extends FunctionalTestCase
 
     public function testCalculateChangesForSegmentTagsAfterRemovingOneOfSeveral(): void
     {
-        $tagA = TagFactory::createOne(['title' => 'Tag A'])->_real();
-        $tagB = TagFactory::createOne(['title' => 'Tag B'])->_real();
-        $tagC = TagFactory::createOne(['title' => 'Tag C'])->_real();
-        $tagD = TagFactory::createOne(['title' => 'Tag D'])->_real();
+        $tagA = TagFactory::createOne(['title' => 'Tag A']);
+        $tagB = TagFactory::createOne(['title' => 'Tag B']);
+        $tagC = TagFactory::createOne(['title' => 'Tag C']);
+        $tagD = TagFactory::createOne(['title' => 'Tag D']);
 
         /** @var Segment $segment */
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $segment->addTag($tagA);
         $segment->addTag($tagB);
         $segment->addTag($tagC);

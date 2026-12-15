@@ -1315,7 +1315,9 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
 
     public function addStatusInCustomer(OrgaStatusInCustomerInterface $orgaStatusInCustomer): self
     {
-        $this->statusInCustomers->add($orgaStatusInCustomer);
+        if (!$this->statusInCustomers->contains($orgaStatusInCustomer)) {
+            $this->statusInCustomers->add($orgaStatusInCustomer);
+        }
 
         return $this;
     }

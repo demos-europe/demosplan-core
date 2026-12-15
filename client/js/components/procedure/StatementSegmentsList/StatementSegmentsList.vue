@@ -145,7 +145,7 @@
             </dp-flyout>
           </li>
           <li>
-            <dp-flyout ref="metadataFlyout">
+            <dp-flyout>
               <template v-slot:trigger>
                 <span>
                   {{ Translator.trans('statement.metadata') }}
@@ -159,8 +159,6 @@
                 v-if="statement"
                 :statement="statement"
                 :submit-type-options="submitTypeOptions"
-                toggle-button
-                @toggle="toggleInfobox"
               />
             </dp-flyout>
           </li>
@@ -888,11 +886,6 @@ export default {
       } else {
         this.unclaimStatement()
       }
-    },
-
-    toggleInfobox () {
-      this.currentAction = 'details'
-      this.$refs.metadataFlyout.isExpanded = false
     },
 
     unclaimStatement () {

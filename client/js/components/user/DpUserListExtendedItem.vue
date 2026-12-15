@@ -73,6 +73,7 @@
     >
       <dd class="layout__item u-pr u-1-of-2">
         <dp-edit-field-single-select
+          ref="organisationSelect"
           :entity-id="user.id"
           field-key="organisation"
           label="Organisation"
@@ -261,7 +262,8 @@ export default {
 
     handleToggle () {
       if (this.isOpen) {
-        this.$root.$emit('reset')
+        this.$refs.organisationSelect?.reset()
+        this.$refs.departmentSelect?.reset()
       } else {
         this.findAvailableOrganisations()
       }
@@ -317,7 +319,8 @@ export default {
           },
         })
         .then(() => {
-          this.$root.$emit('saveSuccess')
+          this.$refs.organisationSelect?.finishEditing()
+          this.$refs.departmentSelect?.finishEditing()
           // Update department options
           this.setAvailableDepartments()
         })

@@ -22,11 +22,10 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureDeleter;
 use demosplan\DemosPlanCoreBundle\Services\Queries\SqlQueriesService;
 use League\Flysystem\FilesystemOperator;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class ProcedureDeleterTest extends FunctionalTestCase
 {
-    private Procedure|Proxy|null $testProcedure;
+    private ?Procedure $testProcedure;
     private ?array $testProcedures;
 
     /** @var ProcedureDeleter */
@@ -108,10 +107,10 @@ class ProcedureDeleterTest extends FunctionalTestCase
 
         foreach ($this->testProcedures as $procedure) {
             CustomFieldConfigurationFactory::new()
-                ->withRelatedProcedure($procedure->_real())
+                ->withRelatedProcedure($procedure)
                 ->asRadioButton('Color1')->create();
             CustomFieldConfigurationFactory::new()
-                ->withRelatedProcedure($procedure->_real())
+                ->withRelatedProcedure($procedure)
                 ->asRadioButton('Color2')->create();
             $customFieldsCount += 2;
         }
@@ -158,8 +157,8 @@ class ProcedureDeleterTest extends FunctionalTestCase
     public function testDeleteProcedureRemovesAssessmentTableExportJobs(): void
     {
         // Arrange
-        $procedure = $this->testProcedures[0]->_real();
-        $otherProcedure = $this->testProcedures[1]->_real();
+        $procedure = $this->testProcedures[0];
+        $otherProcedure = $this->testProcedures[1];
         $this->persistExportJob($procedure->getId());
         $otherJob = $this->persistExportJob($otherProcedure->getId());
 
@@ -181,7 +180,7 @@ class ProcedureDeleterTest extends FunctionalTestCase
     public function testDeleteProcedureDryRunKeepsAssessmentTableExportJobs(): void
     {
         // Arrange
-        $procedure = $this->testProcedure->_real();
+        $procedure = $this->testProcedure;
         $job = $this->persistExportJob($procedure->getId());
 
         // Act
@@ -213,7 +212,7 @@ class ProcedureDeleterTest extends FunctionalTestCase
         $defaultStorage = $this->getContainer()->get('default.storage');
         \assert($defaultStorage instanceof FilesystemOperator);
 
-        $procedure = $this->testProcedure->_real();
+        $procedure = $this->testProcedure;
         $filePath = 'files/test';
         $fileHash = md5(uniqid('', true));
         $flysystemPath = $filePath.'/'.$fileHash;
@@ -244,7 +243,7 @@ class ProcedureDeleterTest extends FunctionalTestCase
         $defaultStorage = $this->getContainer()->get('default.storage');
         \assert($defaultStorage instanceof FilesystemOperator);
 
-        $procedure = $this->testProcedure->_real();
+        $procedure = $this->testProcedure;
         $filePath = 'files/test';
         $fileHash = md5(uniqid('', true));
         $flysystemPath = $filePath.'/'.$fileHash;

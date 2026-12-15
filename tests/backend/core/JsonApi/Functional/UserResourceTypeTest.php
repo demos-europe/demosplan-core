@@ -81,7 +81,7 @@ class UserResourceTypeTest extends FunctionalTestCase
             'deleted' => false,
             'email'   => 'other-user@example.invalid',
             'login'   => 'other-user@example.invalid',
-        ])->_real();
+        ]);
         $attributes = $this->sut->getReadability()->getAttributes();
 
         // Act / Assert
@@ -100,7 +100,7 @@ class UserResourceTypeTest extends FunctionalTestCase
             'deleted' => false,
             'email'   => 'other-user@example.invalid',
             'login'   => 'other-user@example.invalid',
-        ])->_real();
+        ]);
         $attributes = $this->sut->getReadability()->getAttributes();
 
         // Act / Assert

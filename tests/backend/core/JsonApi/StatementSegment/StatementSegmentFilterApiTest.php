@@ -72,7 +72,7 @@ class StatementSegmentFilterApiTest extends AbstractApiTest
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $topic = TagTopicFactory::createOne(['procedure' => $procedure]);
-        $tag = TagFactory::createOne(['topic' => $topic])->_real();
+        $tag = TagFactory::createOne(['topic' => $topic]);
         $tagged = $this->createSegmentInProcedure($procedure, ['tags' => [$tag]]);
         $this->createSegmentInProcedure($procedure);
 
@@ -190,6 +190,6 @@ class StatementSegmentFilterApiTest extends AbstractApiTest
 
     private function createPlace(Procedure $procedure): Place
     {
-        return PlaceFactory::createOne(['procedure' => $procedure])->_real();
+        return PlaceFactory::createOne(['procedure' => $procedure]);
     }
 }

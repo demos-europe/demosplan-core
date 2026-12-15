@@ -13,31 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
-use demosplan\DemosPlanCoreBundle\Repository\CustomerRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<Customer>
- *
- * @method        Customer|Proxy                              create(array|callable $attributes = [])
- * @method static Customer|Proxy                              createOne(array $attributes = [])
- * @method static Customer|Proxy                              find(object|array|mixed $criteria)
- * @method static Customer|Proxy                              findOrCreate(array $attributes)
- * @method static Customer|Proxy                              first(string $sortedField = 'id')
- * @method static Customer|Proxy                              last(string $sortedField = 'id')
- * @method static Customer|Proxy                              random(array $attributes = [])
- * @method static Customer|Proxy                              randomOrCreate(array $attributes = [])
- * @method static CustomerRepository|ProxyRepositoryDecorator repository()
- * @method static Customer[]|Proxy[]                          all()
- * @method static Customer[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static Customer[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static Customer[]|Proxy[]                          findBy(array $attributes)
- * @method static Customer[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static Customer[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Customer>
  */
-final class CustomerFactory extends PersistentProxyObjectFactory
+final class CustomerFactory extends PersistentObjectFactory
 {
     public function __construct()
     {

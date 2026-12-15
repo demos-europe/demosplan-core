@@ -122,6 +122,7 @@
       :current-user-id="currentUserId"
       :inaccessible-procedures="inaccessibleProcedures"
       :procedure-id="procedureId"
+      @statement:move-to-procedure="params => movedStatement = params"
     />
 
     <assign-entity-modal
@@ -145,6 +146,7 @@
       :view-mode="viewMode"
       @export-modal:toggle="tab => $refs.exportModal.toggleModal(tab)"
       @handle:sort-change="option => handleSortChange(option)"
+      @statements:copied="refreshAfterCopy"
     />
 
     <!-- Version History Slidebar -->
@@ -285,10 +287,10 @@
 
 <script>
 import { CleanHtml, DpLoading, DpPager, handleResponseMessages, Stickier } from '@demos-europe/demosplan-ui'
+import { computed, defineAsyncComponent } from 'vue'
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import AssessmentTableFilter from '@DpJs/components/statement/assessmentTable/AssessmentTableFilter.vue'
 import changeUrlforPager from './utils/changeUrlforPager'
-import { defineAsyncComponent } from 'vue'
 import DpAssessmentTableCard from '@DpJs/components/statement/assessmentTable/DpAssessmentTableCard.vue'
 import ExportModal from '@DpJs/components/statement/assessmentTable/ExportModal.vue'
 import { scrollTo } from 'vue-scrollto'
@@ -323,6 +325,14 @@ export default {
 
   directives: {
     cleanhtml: CleanHtml,
+  },
+
+  provide () {
+    return {
+      // Cards are also rendered inside the recursive group view, out of reach for props and refs
+      movedStatement: computed(() => this.movedStatement),
+      openMapModal: drawingData => this.$refs.mapModal.toggleModal(drawingData),
+    }
   },
 
   props: {
@@ -452,6 +462,7 @@ export default {
     return {
       filterHash: this.initFilterHash,
       hasChangedStatements: false,
+      movedStatement: null,
       processingData: false,
       processingDataNotConfirmed: false,
     }
@@ -744,6 +755,11 @@ export default {
       }
     },
 
+    refreshAfterCopy () {
+      this.updatePagination(this.initPagination)
+      this.triggerApiCallForStatements()
+    },
+
     triggerApiCallForStatements () {
       this.setProperty({
         prop: 'isLoading',
@@ -863,14 +879,6 @@ export default {
             this.stickyHeader = new Stickier(this.$refs.filter.$refs.header, this.$refs.root, 0)
           })
       })
-
-    this.$root.$on('update:assessmentTable', () => {
-      this.triggerApiCallForStatements()
-    })
-
-    this.$root.$on('update:paginationAssessmentTable', () => {
-      this.updatePagination(this.initPagination)
-    })
   },
 
   beforeUnmount () {

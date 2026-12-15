@@ -73,6 +73,7 @@
       <search-and-sorting
         :search-term="searchTerm"
         @export-modal:toggle="tab => $emit('exportModal:toggle', tab)"
+        @statements:copied="$emit('statements:copied')"
       />
 
       <div class="flex items-center space-inline-m">
@@ -365,6 +366,7 @@ export default {
 
   emits: [
     'exportModal:toggle',
+    'statements:copied',
     'handle:sortChange',
   ],
 

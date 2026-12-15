@@ -1,19 +1,11 @@
 {#
     Pageheader with submenu for...
 
-    - mastertoeblist.html
     - mastertoeblist_merge.html
     - mastertoeblist_report.html
 #}
 
 {% set subnav = [
-    {
-        datacy: 'mastertoeblist',
-        current: 'mastertoeblist' == highlighted|default,
-        href: path('DemosPlan_user_mastertoeblist'),
-        label: 'invitable_institution.master',
-        feature: 'area_manage_mastertoeblist'
-    },
     {
         datacy: 'mastertoeblist:report',
         current: 'mastertoeblist_report' == highlighted|default,

@@ -59,7 +59,7 @@ class GenericStatementAttachmentResourceTypeTest extends FunctionalTestCase
     {
         // Arrange
         /** @var Procedure $otherProcedure */
-        $otherProcedure = ProcedureFactory::createOne()->_real();
+        $otherProcedure = ProcedureFactory::createOne();
         $attachmentId = $this->createAttachment($this->createStatement($otherProcedure));
 
         // Act / Assert
@@ -96,8 +96,8 @@ class GenericStatementAttachmentResourceTypeTest extends FunctionalTestCase
         /** @var Statement $statement */
         $statement = StatementFactory::createOne([
             'procedure' => $procedure,
-            'original'  => $original->_real(),
-        ])->_real();
+            'original'  => $original,
+        ]);
 
         return $statement;
     }
@@ -105,7 +105,7 @@ class GenericStatementAttachmentResourceTypeTest extends FunctionalTestCase
     private function createAttachment(Statement $statement): string
     {
         /** @var File $file */
-        $file = FileFactory::createOne(['procedure' => $statement->getProcedure()])->_real();
+        $file = FileFactory::createOne(['procedure' => $statement->getProcedure()]);
         $fileContainer = $this->getContainer()->get(FileService::class)
             ->addStatementFileContainer($statement->getId(), $file->getId(), $file->getFileString());
         self::assertInstanceOf(FileContainer::class, $fileContainer);
