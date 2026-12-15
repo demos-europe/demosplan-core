@@ -44,7 +44,7 @@ class InvitedPublicAgencyResourceTypeTest extends JsonApiTest
     {
         parent::setUp();
 
-        $this->currentCustomer = CustomerFactory::createOne(['subdomain' => 'invited-'.uniqid()])->_real();
+        $this->currentCustomer = CustomerFactory::createOne(['subdomain' => 'invited-'.uniqid()]);
         $this->getContainer()->get(GlobalConfigInterface::class)->setSubdomain($this->currentCustomer->getSubdomain());
         $procedureReference = $this->getProcedureReference(LoadProcedureData::TESTPROCEDURE);
         $this->procedure = $this->getApiEntityManager()->find(Procedure::class, $procedureReference->getId());
@@ -164,15 +164,15 @@ class InvitedPublicAgencyResourceTypeTest extends JsonApiTest
      */
     private function createInvitedOrga(string $roleCode, bool $deleted = false): Orga
     {
-        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true])->_real();
+        $orga = OrgaFactory::createOne(['deleted' => false, 'showlist' => true]);
         $statusInCustomer = OrgaStatusInCustomerFactory::createOne([
             'orga'     => $orga,
             'customer' => $this->currentCustomer,
-        ])->_real();
+        ]);
         $orga->addStatusInCustomer($statusInCustomer);
 
         $role = $this->getContainer()->get(RoleHandler::class)->getUserRolesByCodes([$roleCode])[0];
-        $user = UserFactory::createOne(['deleted' => $deleted])->_real();
+        $user = UserFactory::createOne(['deleted' => $deleted]);
         $orga->addUser($user);
         $user->addDplanrole($role, $this->currentCustomer);
 

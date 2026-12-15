@@ -25,11 +25,10 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class DeleteProcedureCommandTest extends FunctionalTestCase
 {
-    private Procedure|Proxy|null $testProcedure;
+    private ?Procedure $testProcedure;
 
     /** @var SqlQueriesService */
     protected $queriesService;

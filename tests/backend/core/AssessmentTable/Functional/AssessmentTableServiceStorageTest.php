@@ -78,16 +78,14 @@ class AssessmentTableServiceStorageTest extends FunctionalTestCase
                 'submit' => null === $currentSubmitted
                     ? null
                     : DateTime::createFromFormat('d.m.Y', $currentSubmitted),
-            ])
-            ->_real();
+            ]);
         $meta = StatementMetaFactory::new()
             ->create([
                 'statement'    => $statement,
                 'authoredDate' => null === $currentAuthored
                     ? null
                     : DateTime::createFromFormat('d.m.Y', $currentAuthored),
-            ])
-            ->_real();
+            ]);
         $statement->setMeta($meta);
 
         // Act: run the cross-field date validation against the proposed values.

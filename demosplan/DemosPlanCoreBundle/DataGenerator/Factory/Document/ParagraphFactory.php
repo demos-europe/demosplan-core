@@ -14,31 +14,12 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Document;
 
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Paragraph;
-use demosplan\DemosPlanCoreBundle\Repository\ParagraphRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<Paragraph>
- *
- * @method        Paragraph|Proxy                              create(array|callable $attributes = [])
- * @method static Paragraph|Proxy                              createOne(array $attributes = [])
- * @method static Paragraph|Proxy                              find(object|array|mixed $criteria)
- * @method static Paragraph|Proxy                              findOrCreate(array $attributes)
- * @method static Paragraph|Proxy                              first(string $sortedField = 'id')
- * @method static Paragraph|Proxy                              last(string $sortedField = 'id')
- * @method static Paragraph|Proxy                              random(array $attributes = [])
- * @method static Paragraph|Proxy                              randomOrCreate(array $attributes = [])
- * @method static ParagraphRepository|ProxyRepositoryDecorator repository()
- * @method static Paragraph[]|Proxy[]                          all()
- * @method static Paragraph[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static Paragraph[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static Paragraph[]|Proxy[]                          findBy(array $attributes)
- * @method static Paragraph[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static Paragraph[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Paragraph>
  */
-final class ParagraphFactory extends PersistentProxyObjectFactory
+final class ParagraphFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

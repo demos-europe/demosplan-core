@@ -19,6 +19,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementMeta;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\CsvStatementImport;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use demosplan\DemosPlanCoreBundle\ValueObject\FileInfo;
 use Tests\Base\FunctionalTestCase;
 
@@ -105,7 +106,7 @@ class CsvStatementImportTest extends FunctionalTestCase
 
     private function fileInfo(string $filename): FileInfo
     {
-        $path = __DIR__.'/res/csv_statement_import/'.$filename;
+        $path = DemosPlanPath::getTestPath('backend/core/Import/res/csv_statement_import/').$filename;
 
         if (!file_exists($path)) {
             self::fail("Test file not found: {$path}");

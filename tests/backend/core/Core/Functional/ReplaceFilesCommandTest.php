@@ -34,7 +34,7 @@ class ReplaceFilesCommandTest extends FunctionalTestCase
         $kernel = static::createKernel();
         $application = new Application($kernel);
 
-        $command = $application->find(ReplaceFilesCommand::$defaultName);
+        $command = $application->find('dplan:data:replace-files');
         $commandTester = new CommandTester($command);
         $commandTester->execute([
             '--hostname' => '',

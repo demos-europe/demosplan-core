@@ -40,7 +40,7 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testExportsOnlySegmentsWithTheSelectedOption(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
         [$high, $low] = $this->getOptionIds($field);
         $this->createLabeledSegment($procedure, 'SEG-HIGH', [$field->getId() => $high]);
         $this->createLabeledSegment($procedure, 'SEG-LOW', [$field->getId() => $low]);
@@ -56,7 +56,7 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testAnySelectedOptionOfAFieldMatches(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Medium', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Medium', 'Low']);
         [$high, $medium, $low] = $this->getOptionIds($field);
         $this->createLabeledSegment($procedure, 'SEG-HIGH', [$field->getId() => $high]);
         $this->createLabeledSegment($procedure, 'SEG-MEDIUM', [$field->getId() => $medium]);
@@ -72,8 +72,8 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testEveryFieldWithASelectionMustMatch(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $priority = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
-        $topics = $this->createSegmentCustomField($procedure->_real(), 'Topics', ['Noise', 'Traffic'], multiSelect: true);
+        $priority = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
+        $topics = $this->createSegmentCustomField($procedure, 'Topics', ['Noise', 'Traffic'], multiSelect: true);
         [$high, $low] = $this->getOptionIds($priority);
         [$noise, $traffic] = $this->getOptionIds($topics);
         $this->createLabeledSegment($procedure, 'SEG-HIGH-NOISE', [$priority->getId() => $high, $topics->getId() => [$noise]]);
@@ -90,7 +90,7 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testCombinesCustomFieldsWithOtherFilters(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High']);
         [$high] = $this->getOptionIds($field);
         $this->createLabeledSegment($procedure, 'SEG-HIGH-A', [$field->getId() => $high]);
         $this->createLabeledSegment($procedure, 'SEG-HIGH-B', [$field->getId() => $high]);
@@ -134,7 +134,7 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testExportsMoreSegmentsThanFitOnOnePage(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $statement = StatementFactory::createOne(['procedure' => $procedure->_real()])->_real();
+        $statement = StatementFactory::createOne(['procedure' => $procedure]);
         for ($i = 1; $i <= 101; ++$i) {
             SegmentFactory::createOne([
                 'externId'                 => "BULK-$i",
@@ -155,8 +155,8 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testFiltersWithADotInTheirNameWork(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $statementA = StatementFactory::createOne(['procedure' => $procedure->_real(), 'externId' => 'STMT-AAA'])->_real();
-        $statementB = StatementFactory::createOne(['procedure' => $procedure->_real(), 'externId' => 'STMT-BBB'])->_real();
+        $statementA = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'STMT-AAA']);
+        $statementB = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'STMT-BBB']);
         SegmentFactory::createOne(['externId' => 'SEG-OF-A', 'procedure' => $procedure, 'parentStatementOfSegment' => $statementA]);
         SegmentFactory::createOne(['externId' => 'SEG-OF-B', 'procedure' => $procedure, 'parentStatementOfSegment' => $statementB]);
 
@@ -169,7 +169,7 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testFilterIsIgnoredWithoutThePermission(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
         [$high, $low] = $this->getOptionIds($field);
         $this->createLabeledSegment($procedure, 'SEG-HIGH', [$field->getId() => $high]);
         $this->createLabeledSegment($procedure, 'SEG-LOW', [$field->getId() => $low]);
@@ -187,8 +187,8 @@ class SegmentExportApiPipelineTest extends AbstractApiTest
     public function testRejectsAnOptionOfAnotherField(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $priority = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High']);
-        $topic = $this->createSegmentCustomField($procedure->_real(), 'Topic', ['Noise']);
+        $priority = $this->createSegmentCustomField($procedure, 'Priority', ['High']);
+        $topic = $this->createSegmentCustomField($procedure, 'Topic', ['Noise']);
         [$noise] = $this->getOptionIds($topic);
 
         // The web layer turns exceptions into a redirect to the error page, so the test looks at the exception.

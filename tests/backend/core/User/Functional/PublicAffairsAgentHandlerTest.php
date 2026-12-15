@@ -160,7 +160,7 @@ class PublicAffairsAgentHandlerTest extends FunctionalTestCase
 
     private function createCustomer(): Customer
     {
-        return CustomerFactory::createOne(['subdomain' => 'agent-handler-'.uniqid()])->_real();
+        return CustomerFactory::createOne(['subdomain' => 'agent-handler-'.uniqid()]);
     }
 
     private function makeNewCustomerCurrent(): Customer
@@ -180,11 +180,11 @@ class PublicAffairsAgentHandlerTest extends FunctionalTestCase
         string $status = OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
         bool $deleted = false,
     ): Orga {
-        $orga = OrgaFactory::createOne(['deleted' => $deleted, 'showlist' => true])->_real();
+        $orga = OrgaFactory::createOne(['deleted' => $deleted, 'showlist' => true]);
         OrgaStatusInCustomerFactory::createOne([
             'orga'     => $orga,
             'customer' => $customer,
-            'orgaType' => OrgaTypeFactory::createOne(['name' => $orgaTypeName])->_real(),
+            'orgaType' => OrgaTypeFactory::createOne(['name' => $orgaTypeName]),
             'status'   => $status,
             'showlist' => true,
         ]);
@@ -198,7 +198,7 @@ class PublicAffairsAgentHandlerTest extends FunctionalTestCase
     private function addUser(Orga $orga, string $roleCode, Customer $roleCustomer): void
     {
         $role = $this->getContainer()->get(RoleHandler::class)->getUserRolesByCodes([$roleCode])[0];
-        $user = UserFactory::createOne(['deleted' => false])->_real();
+        $user = UserFactory::createOne(['deleted' => false]);
         $orga->addUser($user);
         $user->addDplanrole($role, $roleCustomer);
         $this->getEntityManager()->flush();

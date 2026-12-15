@@ -156,11 +156,11 @@ class DemosPlanStatementAPIControllerTest extends AbstractApiTest
 
     private function createForeignProcedure(): Procedure
     {
-        return ProcedureFactory::createOne()->_real();
+        return ProcedureFactory::createOne();
     }
 
     private function createForeignStatement(): Statement
     {
-        return StatementFactory::createOne(['procedure' => $this->createForeignProcedure()])->_real();
+        return StatementFactory::createOne(['procedure' => $this->createForeignProcedure()]);
     }
 }
