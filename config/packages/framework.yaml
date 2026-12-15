@@ -24,8 +24,7 @@ framework:
         cookie_samesite: '%cookie_samesite%'
         gc_maxlifetime: '%env(int:SESSION_LIFETIME)%'
 
-    fragments:       ~
-    #fragments: true
+    fragments: false
     http_method_override: false
     php_errors:
         log: true
