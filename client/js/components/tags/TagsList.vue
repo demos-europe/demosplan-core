@@ -47,70 +47,41 @@
       />
     </div>
 
-    <dp-tree-list
+    <tags-tree-grid
       v-if="transformedCategories"
       class="mb-4"
       align-toggle="center"
-      :tree-data="transformedCategories"
-      :options="treeListOptions"
       :branch-identifier="isBranch"
+      :column-definitions="columnDefinitions"
+      :options="treeListOptions"
+      :tree-data="transformedCategories"
       data-cy="tagsList:treeList"
       @end="handleTagReorder"
     >
-      <template v-slot:header>
-        <div class="flex leading-4 items-center h-full">
-          <div
-            class="ml-4 flex-1"
-            data-cy="tagsList:header:title"
-          >
-            {{ Translator.trans('topic.or.tag') }}
-          </div>
-
-          <addon-wrapper
-            hook-name="tag.extend.form"
-            :class="{ 'w-9': canViewTagDescription }"
-            data-cy="tagsList:header:addon"
-            @tag-filter:set="setAddonTagFilter"
-          />
-
-          <div
-            v-for="header in headers"
-            :key="header.key"
-            :class="['ml-1 flex-none', header.class]"
-            :data-cy="`tagsList:header:${header.key}`"
-          >
-            {{ Translator.trans(header.label) }}
-          </div>
-        </div>
+      <template v-slot:header-addon>
+        <addon-wrapper
+          hook-name="tag.extend.form"
+          @addons:loaded="names => isTagAddonLoaded = names.length > 0"
+          @tag-filter:set="setAddonTagFilter"
+        />
       </template>
-      <template v-slot:branch="{ nodeElement }">
+      <template v-slot:row="{ nodeElement, columns, gridStyle, isTopic }">
         <tag-list-edit-form
-          class="font-bold"
-          :node-element="nodeElement"
+          :class="{ 'font-bold': isTopic }"
+          :columns="columns"
+          :data-cy="`tagsList:${isTopic ? 'topic' : 'tag'}:${nodeElement.id}`"
+          :grid-style="gridStyle"
           :is-in-edit-state="isInEditState"
+          :node-element="nodeElement"
           :procedure-id="procedureId"
-          :data-cy="`tagsList:topic:${nodeElement.id}`"
-          type="TagTopic"
+          :type="isTopic ? 'TagTopic' : 'Tag'"
           @abort="closeEditForm"
           @delete="deleteItem"
           @edit="setEditState"
           @save="save"
         />
       </template>
-      <template v-slot:leaf="{ nodeElement }">
-        <tag-list-edit-form
-          :node-element="nodeElement"
-          :is-in-edit-state="isInEditState"
-          :procedure-id="procedureId"
-          :data-cy="`tagsList:tag:${nodeElement.id}`"
-          type="Tag"
-          @abort="closeEditForm"
-          @delete="deleteItem"
-          @edit="setEditState"
-          @save="save"
-        />
-      </template>
-    </dp-tree-list>
+    </tags-tree-grid>
 
     <dp-loading
       v-else
@@ -131,7 +102,6 @@ import {
   DpLoading,
   dpRpc,
   DpToggle,
-  DpTreeList,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
@@ -139,6 +109,7 @@ import TagListEditForm from './TagListEditForm.vue'
 import TagsCreateForm from './TagsCreateForm.vue'
 import TagsImportForm from './TagsImportForm.vue'
 import TagsListHeader from './TagsListHeader.vue'
+import TagsTreeGrid from './TagsTreeGrid.vue'
 
 export default {
   name: 'TagsList',
@@ -148,11 +119,11 @@ export default {
     DpInlineNotification,
     DpLoading,
     DpToggle,
-    DpTreeList,
     TagsCreateForm,
     TagsImportForm,
     TagListEditForm,
     TagsListHeader,
+    TagsTreeGrid,
   },
 
   props: {
@@ -179,6 +150,7 @@ export default {
       addonTagFilter: null,
       dataIsRequested: false,
       isInEditState: '',
+      isTagAddonLoaded: false,
       showOnlyTagsWithoutDescription: false,
     }
   },
@@ -199,15 +171,25 @@ export default {
       return this.addonTagFilter?.label ?? Translator.trans('tag.filter.without.description')
     },
 
-    headers () {
-      const headers = [
-        { key: 'description', label: 'description', class: 'w-9', permission: 'field_tag_description' },
-        { key: 'defaultAssignee', label: 'assignee', class: 'w-10', permission: 'feature_tag_default_assignee' },
-        { key: 'boilerplate', label: 'boilerplates', class: 'w-9' },
-        { key: 'actions', label: 'actions', class: 'w-8 text-right' },
-      ]
+    addonColumnWidth () {
+      if (!this.isTagAddonLoaded) {
+        return 0
+      }
 
-      return headers.filter(header => !header.permission || hasPermission(header.permission))
+      // Narrower next to the description column, so its header wraps instead of squeezing the title
+      return this.canViewTagDescription ? 9 : 10
+    },
+
+    columnDefinitions () {
+      return [
+        { key: 'title', label: 'topic.or.tag', headerClass: 'ml-4' },
+        // Stays in the grid at 0px until loaded, because the header slot hosts the wrapper that reports loading
+        { key: 'addon', width: this.addonColumnWidth, align: 'center' },
+        { key: 'description', label: 'description', width: 9, align: 'center', permission: 'field_tag_description' },
+        { key: 'defaultAssignee', label: 'assignee', width: 9, permission: 'feature_tag_default_assignee' },
+        { key: 'boilerplate', label: 'boilerplates', width: 9, align: 'center' },
+        { key: 'actions', label: 'actions', width: 8, align: 'end' },
+      ]
     },
 
     exportTagListUrl () {
