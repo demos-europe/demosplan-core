@@ -12,6 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Controller\Statement;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\CurrentUserInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use DemosEurope\DemosplanAddon\Contracts\Logger\ApiLoggerInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Controller\APIController;
@@ -21,10 +22,12 @@ use DemosEurope\DemosplanAddon\Response\APIResponse;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\StatementFragment;
+use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedException;
 use demosplan\DemosPlanCoreBundle\Exception\BadRequestException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
@@ -46,6 +49,7 @@ class DemosPlanClaimAPIController extends APIController
         private readonly ProcedureHandler $procedureHandler,
         private readonly StatementHandler $statementHandler,
         private readonly UserService $userService,
+        private readonly CurrentProcedureService $currentProcedureService,
         ApiLoggerInterface $apiLogger,
         FieldsValidator $fieldsValidator,
         PrefilledTypeProvider $resourceTypeProvider,
@@ -132,15 +136,16 @@ class DemosPlanClaimAPIController extends APIController
             if (null === $entityToUpdate) {
                 throw new UnexpectedValueException('Could not find ID of statement / statementFragment ID: %s', $entityId);
             }
+            if (!$this->isEntityAccessible($entityToUpdate)) {
+                throw new AccessDeniedException('Entity is not accessible in the current context.');
+            }
 
             // select and validate assignee user
             $assignee = null;
             $previousAssignee = $entityToUpdate->getAssignee();
             if (null !== $assigneeIdUnvalidated) {
-                // get and validate list of authorized users
                 $assignee = $this->userService->getSingleUser($assigneeIdUnvalidated);
-                if (!$this->procedureHandler->isUserExistentAndAuthorized($entityToUpdate->getProcedureId(), $assignee) && (StatementFragment::class === $class && $assignee->getDepartment()->getId() !== $entityToUpdate->getDepartment()->getId())) {
-                    // in case of statement fragments, user may be reviewer albeit not authorized for procedure
+                if (!$this->isAssignable($entityToUpdate, $assignee)) {
                     throw new AccessDeniedException('Tried to assign a user who is not authorized.');
                 }
             }
@@ -183,5 +188,42 @@ class DemosPlanClaimAPIController extends APIController
 
             return $this->handleApiError($e);
         }
+    }
+
+    /**
+     * Statements must belong to the current procedure. Fragments may also be handled by
+     * reviewers of the fragment's department outside a procedure context.
+     */
+    private function isEntityAccessible(Statement|StatementFragment $entity): bool
+    {
+        $procedure = $this->currentProcedureService->getProcedure();
+        if (null !== $procedure && $procedure->getId() === $entity->getProcedureId()) {
+            return true;
+        }
+
+        return $entity instanceof StatementFragment && $this->isInFragmentDepartment($entity, $this->currentUser->getUser());
+    }
+
+    /**
+     * In case of statement fragments, the assignee may be a reviewer albeit not authorized for the procedure.
+     */
+    private function isAssignable(Statement|StatementFragment $entity, ?User $assignee): bool
+    {
+        if (!$assignee instanceof User) {
+            return false;
+        }
+
+        if ($this->procedureHandler->isUserExistentAndAuthorized($entity->getProcedureId(), $assignee)) {
+            return true;
+        }
+
+        return $entity instanceof StatementFragment && $this->isInFragmentDepartment($entity, $assignee);
+    }
+
+    private function isInFragmentDepartment(StatementFragment $fragment, UserInterface $user): bool
+    {
+        $departmentId = $fragment->getDepartmentId();
+
+        return null !== $departmentId && $departmentId === $user->getDepartmentId();
     }
 }

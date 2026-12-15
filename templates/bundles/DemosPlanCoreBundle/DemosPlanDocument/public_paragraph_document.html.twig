@@ -91,11 +91,11 @@
                                         @click.prevent="updateStatementAndOpenModal({
                                                 r_document_id: '',
                                                 r_document_title: '',
-                                                r_element_id: '{{ templateVars.elementId|default }}',
+                                                r_element_id: '{{ templateVars.elementId|default|e('js') }}',
                                                 r_element_title: '{{ templateVars.element.title|replace({"\n":'',"\r":'',"\t":' '})|default|e('js') }}',
                                                 r_paragraph_id: '',
                                                 r_paragraph_title: ''
-                                            }, { draftStatementId: '{{ templateVars.draftStatementId|default }}' })"
+                                            }, { draftStatementId: '{{ templateVars.draftStatementId|default|e('js') }}' })"
                                         type="button"
                                         class="{{ 'btn btn--primary u-ml-0_5 u-1-of-1-palm'|prefixClass }}"
                                         aria-label="{{ templateVars.element.title }} {{ "statement.form.add.relation"|trans }}"
@@ -153,8 +153,8 @@
                                                 r_element_id: '{{ document.elementId|default }}',
                                                 r_element_title: '{{ templateVars.element.title|replace({"\n":'',"\r":'',"\t":' '})|default|e('js') }}',
                                                 r_paragraph_id: '{{ document.ident|default }}',
-                                                r_paragraph_title: '{{ document.title|replace({"\n":'',"\r":'',"\t":' '})|default }}'
-                                            }, { draftStatementId: '{{ templateVars.draftStatementId|default }}' })"
+                                                r_paragraph_title: '{{ document.title|replace({"\n":'',"\r":'',"\t":' '})|default|e('js') }}'
+                                            }, { draftStatementId: '{{ templateVars.draftStatementId|default|e('js') }}' })"
                                         class="{{ 'elements__button btn btn--primary btn--outline u-1-of-1-lap-down '|prefixClass }}"
                                         aria-label="{{ document.title }}: {{ "statement.form.add.relation"|trans }}"type="button"
                                         type="button"
