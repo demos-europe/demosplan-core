@@ -34,6 +34,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementVoteInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UuidEntityInterface;
+use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\SubmitterTypeFilter;
 use demosplan\DemosPlanCoreBundle\Constraint\ClaimConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\ConsistentAnonymousOrgaConstraint;
 use demosplan\DemosPlanCoreBundle\Constraint\CorrectDateOrderConstraint;
@@ -1512,6 +1513,8 @@ class Statement extends CoreEntity implements UuidEntityInterface, StatementInte
      * All ways to create a statement as citizen, will lead to a related citizen organisation.
      * Therefore, if there is a related organisation and is the related organisation is the
      * default citizen organisation, this statement was submitted and authored by an citizen.
+     *
+     * @see SubmitterTypeFilter the same rule as a query for the segment list
      */
     public function isSubmittedByCitizen(): bool
     {
