@@ -7,8 +7,9 @@
  * All rights reserved
  */
 
+import { dpApi, sortAlphabetically } from '@demos-europe/demosplan-ui'
 import { normalize, setItem } from '@DpJs/store/core/utils/storeUtils'
-import { dpApi } from '@demos-europe/demosplan-ui'
+import { apiUrl } from '@DpJs/store/core/VuexApiRoutes'
 
 const BoilerplatesStore = {
   namespaced: true,
@@ -19,15 +20,53 @@ const BoilerplatesStore = {
     boilerplates: {},
     groups: [],
     getBoilerplatesRequestFired: false,
+    // Tag id => boilerplate id, kept apart from the Tag store module
+    tagBoilerplateIds: {},
+    getTagBoilerplateIdsRequestFired: false,
+    // True as soon as the tag request is finished, successful or not
+    tagBoilerplateIdsLoaded: false,
   },
 
   mutations: {
     setBoilerplates: setItem('boilerplates'),
     setGroups: setItem('groups'),
     getBoilerplatesFired: setItem('getBoilerplatesRequestFired'),
+    setTagBoilerplateIds: setItem('tagBoilerplateIds'),
+    getTagBoilerplateIdsFired: setItem('getTagBoilerplateIdsRequestFired'),
+    setTagBoilerplateIdsLoaded: setItem('tagBoilerplateIdsLoaded'),
   },
 
   actions: {
+    getTagBoilerplateIds: ({ commit, state }) => {
+      if (state.getTagBoilerplateIdsRequestFired) {
+        return Promise.resolve(true)
+      }
+
+      commit('getTagBoilerplateIdsFired', true)
+
+      return dpApi.get(apiUrl('Tag'), { fields: { Tag: 'boilerplateId' } })
+        .then(response => {
+          const map = {}
+
+          response.data.data.forEach(tag => {
+            // Tags without a boilerplate come without attributes
+            if (tag.attributes?.boilerplateId) {
+              map[tag.id] = tag.attributes.boilerplateId
+            }
+          })
+          commit('setTagBoilerplateIds', map)
+          commit('setTagBoilerplateIdsLoaded', true)
+
+          return true
+        })
+        // Without the tags there are no matching boilerplates, the modal still works. No retry, to avoid request floods
+        .catch(() => {
+          commit('setTagBoilerplateIdsLoaded', true)
+
+          return false
+        })
+    },
+
     getBoilerPlates: ({ commit }, procedureId) => {
       commit('getBoilerplatesFired', true)
 
@@ -54,6 +93,43 @@ const BoilerplatesStore = {
   },
 
   getters: {
+    /**
+     * Groups and boilerplates without a group in one list, sorted alphabetically by title.
+     * Boilerplates inside a group are sorted alphabetically as well.
+     */
+    getBoilerplateEntries: (state) => {
+      const boilerplates = Object.values(state.boilerplates)
+
+      if (boilerplates.length === 0) {
+        return []
+      }
+
+      const toOption = bp => ({
+        id: bp.id,
+        text: bp.attributes.text,
+        title: bp.attributes.title,
+        category: bp.attributes.categoriesTitle,
+        verified: bp.attributes.verified,
+      })
+      const getGroupId = bp => bp?.relationships?.group?.data?.id
+      const groupIds = new Set(state.groups.map(group => group.id))
+
+      const groupEntries = state.groups.map(group => ({
+        id: group.id,
+        title: group.attributes.title,
+        isGroup: true,
+        boilerplates: sortAlphabetically(
+          boilerplates.filter(bp => getGroupId(bp) === group.id).map(toOption),
+          'title',
+        ),
+      }))
+      const ungroupedEntries = boilerplates
+        .filter(bp => !groupIds.has(getGroupId(bp)))
+        .map(toOption)
+
+      return sortAlphabetically([...groupEntries, ...ungroupedEntries], 'title')
+    },
+
     getGroupedBoilerplates: (state) => {
       if (Object.keys(state.boilerplates).length === 0) {
         return []
