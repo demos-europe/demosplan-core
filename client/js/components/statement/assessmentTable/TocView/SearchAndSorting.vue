@@ -20,6 +20,7 @@
       :current-user-id="currentUserId"
       :current-user-name="currentUserName"
       @export-modal:toggle="tab => $emit('exportModal:toggle', tab)"
+      @statements:copied="$emit('statements:copied')"
     >
       <div class="flex items-center space-inline-m">
         <!-- Search field and advanced search button -->
@@ -75,6 +76,7 @@ export default {
 
   emits: [
     'exportModal:toggle',
+    'statements:copied',
   ],
 
   computed: {

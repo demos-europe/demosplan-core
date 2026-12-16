@@ -49,11 +49,11 @@ class SegmentLockBulkEditorEnforcementTest extends FunctionalTestCase
 
     public function testFindLockedSegmentsReturnsEmptyListWhenNoSegmentLocked(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $segment = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]),
-        ])->_real();
+        ]);
 
         $this->sut = $this->buildSut();
 
@@ -65,7 +65,7 @@ class SegmentLockBulkEditorEnforcementTest extends FunctionalTestCase
 
     public function testFindLockedSegmentsReturnsEmptyListForEmptyInput(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
 
         $this->sut = $this->buildSut();
 
@@ -74,15 +74,15 @@ class SegmentLockBulkEditorEnforcementTest extends FunctionalTestCase
 
     public function testFindLockedSegmentsReturnsOnlyLockedSubsetForMixedBatch(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $lockedSegment = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true]),
-        ])->_real();
+        ]);
         $unlockedSegment = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]),
-        ])->_real();
+        ]);
 
         $this->sut = $this->buildSut();
 
@@ -100,12 +100,12 @@ class SegmentLockBulkEditorEnforcementTest extends FunctionalTestCase
         // Locked segment lives in procedure A; the query asks for procedure B.
         // The procedure scope must prevent A's lock state from leaking into
         // B's response.
-        $procedureA = ProcedureFactory::createOne()->_real();
-        $procedureB = ProcedureFactory::createOne()->_real();
+        $procedureA = ProcedureFactory::createOne();
+        $procedureB = ProcedureFactory::createOne();
         $lockedInA = SegmentFactory::createOne([
             'procedure' => $procedureA,
             'place'     => PlaceFactory::createOne(['procedure' => $procedureA, 'locked' => true]),
-        ])->_real();
+        ]);
 
         $this->sut = $this->buildSut();
 
@@ -117,11 +117,11 @@ class SegmentLockBulkEditorEnforcementTest extends FunctionalTestCase
 
     public function testAssertBatchEditableIsNoopForFullyUnlockedBatch(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $segment = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]),
-        ])->_real();
+        ]);
 
         $messageBag = $this->createMock(MessageBagInterface::class);
         $messageBag->expects(self::never())->method('add');
@@ -135,19 +135,19 @@ class SegmentLockBulkEditorEnforcementTest extends FunctionalTestCase
 
     public function testAssertBatchEditableThrowsAndRecordsWarningWhenBatchContainsLocked(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $locked1 = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true]),
-        ])->_real();
+        ]);
         $locked2 = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => true]),
-        ])->_real();
+        ]);
         $unlocked = SegmentFactory::createOne([
             'procedure' => $procedure,
             'place'     => PlaceFactory::createOne(['procedure' => $procedure, 'locked' => false]),
-        ])->_real();
+        ]);
 
         $messageBag = $this->createMock(MessageBagInterface::class);
         $messageBag->expects(self::once())

@@ -84,7 +84,7 @@ class BoilerplateTagSubstitutionServiceTest extends FunctionalTestCase
 
     public function testSubstituteLoadsFromRepositoryWhenNoPreloadedMapGiven(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Live-Inhalt des Textbausteins'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Live-Inhalt des Textbausteins']);
         $embedded = "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen";
 
         $result = $this->sut->substitute($embedded);
@@ -94,7 +94,7 @@ class BoilerplateTagSubstitutionServiceTest extends FunctionalTestCase
 
     public function testSubstituteUsesLiveTextNotSnapshotAtLinkTime(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Inhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Inhalt']);
         $embedded = "<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>";
 
         $boilerplate->setText('Neuer Inhalt');
@@ -119,7 +119,7 @@ class BoilerplateTagSubstitutionServiceTest extends FunctionalTestCase
      */
     public function testSubstituteCachesResolvedTextAcrossCallsWithinTheSameInstance(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Zwischengespeicherter Inhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Zwischengespeicherter Inhalt']);
         $boilerplateId = $boilerplate->getId();
         $embedded = "<dp-boilerplate boilerplate-id=\"{$boilerplateId}\"></dp-boilerplate>";
 

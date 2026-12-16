@@ -66,7 +66,7 @@ class RpcSegmentFacetsProviderCustomFieldFilterTest extends FunctionalTestCase
 
         $this->loginTestUser();
         $this->enablePermissions(['area_statement_segmentation', 'feature_json_api_statement_segment', 'field_segments_custom_fields']);
-        $this->procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $this->procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         self::getContainer()->get(CurrentProcedureService::class)->setProcedure($this->procedure);
 
         $this->priority = $this->createCustomField('Priority', ['High', 'Low']);
@@ -236,8 +236,7 @@ class RpcSegmentFacetsProviderCustomFieldFilterTest extends FunctionalTestCase
             ->withRelatedProcedure($this->procedure)
             ->withRelatedTargetEntity('SEGMENT')
             ->asRadioButton($name, options: $optionLabels)
-            ->create()
-            ->_real();
+            ->create();
     }
 
     /**
@@ -258,7 +257,7 @@ class RpcSegmentFacetsProviderCustomFieldFilterTest extends FunctionalTestCase
     {
         $attributes = [
             'procedure'                => $this->procedure,
-            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $this->procedure])->_real(),
+            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $this->procedure]),
         ];
         if ([] !== $optionIdByFieldId) {
             $values = new CustomFieldValuesList();
@@ -271,6 +270,6 @@ class RpcSegmentFacetsProviderCustomFieldFilterTest extends FunctionalTestCase
             $attributes['customFields'] = $values;
         }
 
-        return SegmentFactory::createOne($attributes)->_real();
+        return SegmentFactory::createOne($attributes);
     }
 }

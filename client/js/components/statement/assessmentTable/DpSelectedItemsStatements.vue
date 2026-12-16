@@ -153,8 +153,7 @@ export default {
 
   emits: [
     'exportModal:toggle',
-    'update:assessmentTable',
-    'update:paginationAssessmentTable',
+    'statements:copied',
   ],
 
   data () {
@@ -320,8 +319,7 @@ export default {
             }
 
             dplan.notify.notify('confirm', Translator.trans('statement.copy.to.assessment.table.confirm', { count: params.statementIds.length }))
-            this.$root.$emit('update:paginationAssessmentTable')
-            this.$root.$emit('update:assessmentTable')
+            this.$emit('statements:copied')
           })
           .catch(() => {
             dplan.notify.notify('error', Translator.trans('error.copy'))

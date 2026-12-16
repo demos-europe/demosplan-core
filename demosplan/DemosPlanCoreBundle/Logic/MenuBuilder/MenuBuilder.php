@@ -14,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\Logic\MenuBuilder;
 
 use DemosEurope\DemosplanAddon\Permission\PermissionEvaluatorInterface;
 use DemosEurope\DemosplanAddon\Permission\PermissionIdentifier;
+use demosplan\DemosPlanCoreBundle\Addon\AddonRegistry;
 use demosplan\DemosPlanCoreBundle\Event\ConfigureMenuEvent;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
@@ -42,6 +43,7 @@ class MenuBuilder
     private $availableRouteParameters;
 
     public function __construct(
+        private readonly AddonRegistry $addonRegistry,
         CurrentProcedureService $currentProcedureService,
         private readonly CurrentUserService $currentUserService,
         private readonly EventDispatcherInterface $eventDispatcher,
@@ -235,6 +237,11 @@ class MenuBuilder
      */
     private function hasCurrentUserAnyOfPermissions(array $menuEntry): bool
     {
+        // entries of an addon are hidden if the addon is not enabled, e.g. for another customer
+        if (isset($menuEntry['addon']) && !$this->isAddonEnabled($menuEntry['addon'])) {
+            return false;
+        }
+
         // check whether permissions are required
         $userHasPermission = true;
         if (isset($menuEntry['permission'])) {
@@ -247,6 +254,11 @@ class MenuBuilder
         }
 
         return $userHasPermission;
+    }
+
+    private function isAddonEnabled(string $addonIdentifier): bool
+    {
+        return isset($this->addonRegistry[$addonIdentifier]) && $this->addonRegistry[$addonIdentifier]->isEnabled();
     }
 
     /**

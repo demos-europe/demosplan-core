@@ -146,7 +146,7 @@ class LocationService
         $this->logger->info('Starting city search - using database', $logContext);
 
         if (null !== $maxExtent) {
-            $this->logger->warning('Map extent filtering supported via database search', [
+            $this->logger->info('Map extent filtering supported via database search', [
                 ...$logContext,
                 'impact'           => 'Map extent parameter will be used for geographic filtering',
                 'dataSource'       => 'Database search supported geographic filtering via maxExtent',

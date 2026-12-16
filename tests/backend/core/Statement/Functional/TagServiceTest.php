@@ -19,6 +19,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTitleException;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTopicTitleException;
+use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\TagService;
 use demosplan\DemosPlanCoreBundle\Traits\DI\RefreshElasticsearchIndexTrait;
 use Doctrine\ORM\EntityNotFoundException;
@@ -28,6 +29,8 @@ use Tests\Base\FunctionalTestCase;
 class TagServiceTest extends FunctionalTestCase
 {
     use RefreshElasticsearchIndexTrait;
+
+    private const TAG_DESCRIPTION = 'Fachliche Beschreibung';
 
     /**
      * @var TagService
@@ -48,14 +51,14 @@ class TagServiceTest extends FunctionalTestCase
         $testTopic = TagTopicFactory::createOne();
         $title = 'ersterTag';
 
-        $tag = $this->sut->createTag($title, $testTopic->_real());
+        $tag = $this->sut->createTag($title, $testTopic);
 
         $result = $this->sut->getTag($tag->getId());
         static::assertNotNull($result);
         static::assertInstanceOf(Tag::class, $result);
 
         static::assertSame($title, $result->getTitle());
-        static::assertEquals($testTopic->_real(), $result->getTopic());
+        static::assertEquals($testTopic, $result->getTopic());
         static::assertNotNull($result->getId());
     }
 
@@ -64,7 +67,7 @@ class TagServiceTest extends FunctionalTestCase
         $title = 'erstesTopic';
         $testProcedure = ProcedureFactory::createOne();
 
-        $topic = $this->sut->createTagTopic($title, $testProcedure->_real());
+        $topic = $this->sut->createTagTopic($title, $testProcedure);
 
         $result = $this->sut->getTopic($topic->getId());
 
@@ -75,13 +78,13 @@ class TagServiceTest extends FunctionalTestCase
         static::assertEmpty($result->getTags());
 
         $testTag = TagFactory::createOne();
-        $moved = $this->sut->moveTagToTopic($testTag->_real(), $topic);
+        $moved = $this->sut->moveTagToTopic($testTag, $topic);
         static::assertTrue($moved);
 
         $result = $this->sut->getTopic($topic->getId());
 
         static::assertNotEmpty($result->getTags());
-        static::assertContains($testTag->_real(), $result->getTags());
+        static::assertContains($testTag, $result->getTags());
     }
 
     public function testSetDefaultAssignee(): void
@@ -89,16 +92,44 @@ class TagServiceTest extends FunctionalTestCase
         $testTag = TagFactory::createOne();
         $testUser = UserFactory::createOne();
 
-        $this->sut->setDefaultAssignee($testTag->_real(), $testUser->_real());
+        $this->sut->setDefaultAssignee($testTag, $testUser);
 
         $result = $this->sut->getTag($testTag->getId());
         static::assertNotNull($result->getDefaultAssignee());
         static::assertSame($testUser->getId(), $result->getDefaultAssignee()->getId());
 
-        $this->sut->setDefaultAssignee($testTag->_real(), null);
+        $this->sut->setDefaultAssignee($testTag, null);
 
         $result = $this->sut->getTag($testTag->getId());
         static::assertNull($result->getDefaultAssignee());
+    }
+
+    public function testSetDescription(): void
+    {
+        $testTag = TagFactory::createOne();
+
+        $this->sut->setDescription($testTag, self::TAG_DESCRIPTION);
+
+        $this->getEntityManager()->clear();
+        self::assertSame(self::TAG_DESCRIPTION, $this->sut->getTag($testTag->getId())->getDescription());
+
+        $this->sut->setDescription($this->sut->getTag($testTag->getId()), '');
+
+        $this->getEntityManager()->clear();
+        self::assertNull($this->sut->getTag($testTag->getId())->getDescription());
+    }
+
+    public function testSetDescriptionTooLongIsRejected(): void
+    {
+        $testTag = TagFactory::createOne(['description' => self::TAG_DESCRIPTION]);
+
+        try {
+            $this->sut->setDescription($testTag, str_repeat('a', 1001));
+            self::fail('Expected a ViolationsException for a description longer than 1000 characters.');
+        } catch (ViolationsException) {
+            $this->getEntityManager()->clear();
+            self::assertSame(self::TAG_DESCRIPTION, $this->sut->getTag($testTag->getId())->getDescription());
+        }
     }
 
     public function testDuplicatedTopic(): void
@@ -106,8 +137,8 @@ class TagServiceTest extends FunctionalTestCase
         $this->expectException(DuplicatedTagTopicTitleException::class);
         $title = 'erstesTopic';
         $testProcedure = ProcedureFactory::createOne();
-        $this->sut->createTagTopic($title, $testProcedure->_real());
-        $this->sut->createTagTopic($title, $testProcedure->_real());
+        $this->sut->createTagTopic($title, $testProcedure);
+        $this->sut->createTagTopic($title, $testProcedure);
     }
 
     /**
@@ -117,8 +148,8 @@ class TagServiceTest extends FunctionalTestCase
     public function testMoveTagToTopic(): void
     {
         $testProcedure = ProcedureFactory::createOne();
-        $topic1 = $this->sut->createTagTopic('Topic1', $testProcedure->_real());
-        $topic2 = $this->sut->createTagTopic('Topic2', $testProcedure->_real());
+        $topic1 = $this->sut->createTagTopic('Topic1', $testProcedure);
+        $topic2 = $this->sut->createTagTopic('Topic2', $testProcedure);
         $tag1 = $this->sut->createTag('newTag1', $topic1);
         $tag2 = $this->sut->createTag('newTag2', $topic1);
 
@@ -170,8 +201,8 @@ class TagServiceTest extends FunctionalTestCase
     public function testAttachTagsAndTopic(): void
     {
         $testProcedure = ProcedureFactory::createOne();
-        $topic = $this->sut->createTagTopic('filledTopic', $testProcedure->_real());
-        $initialTopic = $this->sut->createTagTopic('initialTopic', $testProcedure->_real());
+        $topic = $this->sut->createTagTopic('filledTopic', $testProcedure);
+        $initialTopic = $this->sut->createTagTopic('initialTopic', $testProcedure);
         $tag2 = $this->sut->createTag('tagToFillInTopic2', $initialTopic);
         $tag3 = $this->sut->createTag('tagToFillInTopic3', $initialTopic);
         $tag4 = $this->sut->createTag('tagToFillInTopic4', $initialTopic);
@@ -216,13 +247,13 @@ class TagServiceTest extends FunctionalTestCase
         ]);
 
         $tagId1 = $tags[0]->getId();
-        static::assertContains($tags[0]->_real(), $topic->getTags());
+        static::assertContains($tags[0], $topic->getTags());
         $tagId2 = $tags[1]->getId();
-        static::assertContains($tags[1]->_real(), $topic->getTags());
+        static::assertContains($tags[1], $topic->getTags());
         $tagId3 = $tags[2]->getId();
-        static::assertContains($tags[2]->_real(), $topic->getTags());
+        static::assertContains($tags[2], $topic->getTags());
 
-        $this->sut->deleteTopic($topic->_real());
+        $this->sut->deleteTopic($topic);
         static::assertNull($this->sut->getTopic($topicId));
         static::assertNull($this->sut->getTag($tagId1));
         static::assertNull($this->sut->getTag($tagId2));
@@ -248,8 +279,8 @@ class TagServiceTest extends FunctionalTestCase
     {
         $testTag1 = TagFactory::createOne();
         $testTopic1 = TagTopicFactory::createOne();
-        $this->sut->createTag($testTag1->getTitle(), $testTopic1->_real());
+        $this->sut->createTag($testTag1->getTitle(), $testTopic1);
         $this->expectException(DuplicatedTagTitleException::class);
-        $this->sut->createTag($testTag1->getTitle(), $testTopic1->_real());
+        $this->sut->createTag($testTag1->getTitle(), $testTopic1);
     }
 }

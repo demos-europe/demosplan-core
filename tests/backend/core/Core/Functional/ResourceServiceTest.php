@@ -113,31 +113,6 @@ class ResourceServiceTest extends FunctionalTestCase
         self::assertSame($expected, $listResult[0]);
     }
 
-    public function testOrgaMasterToebFilter(): void
-    {
-        self::markSkippedForCIIntervention();
-
-        $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
-        $this->logIn($user);
-        $this->enablePermissions([
-            'feature_mastertoeblist',
-            'area_manage_orgas',
-        ]);
-
-        $expected = $this->getOrgaReference('orgaWithMasterToeb');
-        $masterToeb = $expected->getMasterToeb();
-
-        self::assertNotNull($masterToeb);
-        self::assertFalse($expected->isDeleted());
-
-        $listResult = $this->orgaResourceType->getEntities(
-            [$this->conditionFactory->propertyIsNotNull($this->orgaResourceType->masterToeb)], []
-        );
-
-        self::assertCount(1, $listResult);
-        self::assertSame($expected, $listResult[0]);
-    }
-
     public function testUnsegmentedStatementsFilter(): void
     {
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);

@@ -75,8 +75,8 @@ trait StatementSegmentApiTestTrait
     {
         return SegmentFactory::createOne(array_merge([
             'procedure'                => $procedure,
-            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $procedure])->_real(),
-        ], $attributes))->_real();
+            'parentStatementOfSegment' => StatementFactory::createOne(['procedure' => $procedure]),
+        ], $attributes));
     }
 
     /**

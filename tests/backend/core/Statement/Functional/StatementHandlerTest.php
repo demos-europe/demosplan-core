@@ -38,6 +38,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
 use demosplan\DemosPlanCoreBundle\Repository\StatementRepository;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use demosplan\DemosPlanCoreBundle\ValueObject\FileInfo;
 use Doctrine\ORM\EntityNotFoundException;
 use Exception;
@@ -49,7 +50,6 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Tests\Base\FunctionalTestCase;
 use Throwable;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class StatementHandlerTest extends FunctionalTestCase
 {
@@ -2336,7 +2336,7 @@ class StatementHandlerTest extends FunctionalTestCase
     public function testStateOfStatementFragment()
     {
         $this->enablePermissions(['feature_statements_fragment_edit', 'field_fragment_status']);
-        /** @var StatementFragment|Proxy $fragment */
+        /** @var StatementFragment $fragment */
         $fragment = StatementFragmentFactory::createOne();
         $fragmentId = $fragment->getId();
 
@@ -3009,8 +3009,8 @@ class StatementHandlerTest extends FunctionalTestCase
             fileName: 'tagTopics.csv',
             fileSize: 12345,
             contentType: 'any/thing',
-            path: __DIR__.'/res/tagTopics.csv',
-            absolutePath: __DIR__.'/res/tagTopics.csv',
+            path: DemosPlanPath::getTestPath('backend/core/Statement/Functional/res/tagTopics.csv'),
+            absolutePath: DemosPlanPath::getTestPath('backend/core/Statement/Functional/res/tagTopics.csv'),
             procedure: null
         );
     }

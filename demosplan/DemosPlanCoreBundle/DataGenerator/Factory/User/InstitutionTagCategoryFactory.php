@@ -13,31 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User;
 
 use demosplan\DemosPlanCoreBundle\Entity\User\InstitutionTagCategory;
-use demosplan\DemosPlanCoreBundle\Repository\InstitutionTagCategoryRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<InstitutionTagCategory>
- *
- * @method        InstitutionTagCategory|Proxy                              create(array|callable $attributes = [])
- * @method static InstitutionTagCategory|Proxy                              createOne(array $attributes = [])
- * @method static InstitutionTagCategory|Proxy                              find(object|array|mixed $criteria)
- * @method static InstitutionTagCategory|Proxy                              findOrCreate(array $attributes)
- * @method static InstitutionTagCategory|Proxy                              first(string $sortedField = 'id')
- * @method static InstitutionTagCategory|Proxy                              last(string $sortedField = 'id')
- * @method static InstitutionTagCategory|Proxy                              random(array $attributes = [])
- * @method static InstitutionTagCategory|Proxy                              randomOrCreate(array $attributes = [])
- * @method static InstitutionTagCategoryRepository|ProxyRepositoryDecorator repository()
- * @method static InstitutionTagCategory[]|Proxy[]                          all()
- * @method static InstitutionTagCategory[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static InstitutionTagCategory[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static InstitutionTagCategory[]|Proxy[]                          findBy(array $attributes)
- * @method static InstitutionTagCategory[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static InstitutionTagCategory[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<InstitutionTagCategory>
  */
-final class InstitutionTagCategoryFactory extends PersistentProxyObjectFactory
+final class InstitutionTagCategoryFactory extends PersistentObjectFactory
 {
     public function __construct()
     {

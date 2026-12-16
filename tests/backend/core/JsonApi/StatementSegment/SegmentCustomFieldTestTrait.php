@@ -36,7 +36,7 @@ trait SegmentCustomFieldTestTrait
             ? $factory->asMultiSelect($name, options: $optionLabels)
             : $factory->asRadioButton($name, options: $optionLabels);
 
-        return $factory->create()->_real();
+        return $factory->create();
     }
 
     /**

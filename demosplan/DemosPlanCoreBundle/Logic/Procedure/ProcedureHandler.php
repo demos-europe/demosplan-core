@@ -524,19 +524,6 @@ class ProcedureHandler extends CoreHandler implements ProcedureHandlerInterface
 
     public function transformVariables($templateVars)
     {
-        if ($this->permissions->hasPermission('feature_procedure_external_desc_crop')) {
-            foreach ($templateVars['list']['procedurelist'] as $key => $procedure) {
-                // Wenn die Beschreibung länger ist als 285 zeichen, dann kürze sie
-                if (strlen((string) $procedure['externalDesc']) > 285) {
-                    $teaserExternalDesc = substr((string) $procedure['externalDesc'], 0, 285).'...';
-                    // Schneide sie hinter einem Wort ab
-                    $teaserExternalDesc_end = strrchr($teaserExternalDesc, ' ');
-                    // Ersetze die ungekürzte TemplateVariable mit der gekürzten
-                    $templateVars['list']['procedurelist'][$key]['externalDesc'] = str_replace($teaserExternalDesc_end, ' ...', $teaserExternalDesc);
-                }
-            }
-        }
-
         return $templateVars;
     }
 

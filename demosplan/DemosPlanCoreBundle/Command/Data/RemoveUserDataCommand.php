@@ -153,16 +153,6 @@ class RemoveUserDataCommand extends CoreCommand
         $this->output = $output;
         $this->totalProgress = $this->initializeProgressBar(22, 22);
 
-        $projectName = strtoupper($this->parameterBag->get('project_name'));
-        if ('BOBHH' === $projectName || 'BOPHH' === $projectName) {
-            $this->output->writeln('This command is not supported for the current project');
-
-            // in case of this command should be workable for HH too.
-            // _master_toeb
-            // _master_toeb_versions
-            return (int) Command::FAILURE;
-        }
-
         // #1: independent::
         $this->removeUserDataFromUsers();
         $this->removeUserDataFromDepartments();

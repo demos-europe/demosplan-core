@@ -8,7 +8,7 @@
 </license>
 
 <template>
-  <div class="bg-white rounded-lg border border-neutral p-3 mb-2">
+  <div>
     <div class="flex items-baseline gap-1 mb-2">
       <span class="font-bold">{{ Translator.trans('tags') }}</span>
       <span
@@ -33,7 +33,7 @@
         v-else-if="hasStyledTags"
         hook-name="tag.style.segment.recommendation"
         :addon-props="{ tags }"
-        wrapper-classes="flex flex-wrap gap-1 items-center"
+        wrapper-classes="flex flex-wrap gap-1 items-center min-w-0"
         @remove="removeTag"
       />
 
