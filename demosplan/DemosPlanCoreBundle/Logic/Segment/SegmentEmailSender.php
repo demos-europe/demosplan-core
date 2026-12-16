@@ -69,8 +69,9 @@ class SegmentEmailSender
             // the sender address is the procedures agency mailbox
             $sentFrom = $segments[0]->getProcedure()->getAgencyMainEmailAddress();
             // handle anonymized text before building email variables
-            $mailBody = $content->getMailBody();
-            $obscuredBody = null === $mailBody ? null : $this->editorService->obscureString($mailBody);
+            $obscuredBody = $content->getMailBody(
+                fn (string $text): string => $this->editorService->obscureString($text)
+            );
             $emailVariables = $this->populateEmailVariables($content->subject, $obscuredBody);
             // Queue the mail and write the version-history audit entries together. The caller
             // (RpcSegmentEmailSender::execute) wraps this in a transaction so a queued mail can

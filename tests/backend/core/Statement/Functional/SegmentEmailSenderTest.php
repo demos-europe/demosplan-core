@@ -263,8 +263,8 @@ class SegmentEmailSenderTest extends FunctionalTestCase
     public function testSendSegmentMailWithPartsBuildsBodyFromPartsNotFromBody(): void
     {
         $this->createSegmentMailTemplate();
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $isEmailSent = $this->sut->sendSegmentsMail(
@@ -286,8 +286,8 @@ class SegmentEmailSenderTest extends FunctionalTestCase
     public function testSendSegmentMailWithPartsLogsLabelledPartsObscuredAndFlattened(): void
     {
         $this->createSegmentMailTemplate();
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $isEmailSent = $this->sut->sendSegmentsMail(
@@ -320,11 +320,61 @@ class SegmentEmailSenderTest extends FunctionalTestCase
         static::assertLessThan($recommendationPosition, $segmentPosition);
     }
 
+    public function testSendSegmentMailWithPartsObscuresEachPartOnItsOwn(): void
+    {
+        $this->createSegmentMailTemplate();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
+        $this->currentProcedureService->setProcedure($procedure);
+
+        // A stray closing tag must not consume the opening tag of the next part.
+        $this->sut->sendSegmentsMail(
+            [$segment->getId()],
+            $procedure->getId(),
+            self::RECIPIENT,
+            new SegmentMailContent(
+                self::SUBJECT,
+                null,
+                '</dp-obscure>',
+                '<dp-obscure>SECRET-NAME</dp-obscure>',
+                '',
+            ),
+            null,
+            null
+        );
+
+        static::assertStringNotContainsString('SECRET-NAME', (string) $this->getLatestMail()['_ms_content']);
+        static::assertStringNotContainsString('SECRET-NAME', $this->getSentViaMailContentFor($segment));
+    }
+
+    public function testSendSegmentMailWithPartsDoesNotObscureFollowingPartsAfterUnclosedTag(): void
+    {
+        $this->createSegmentMailTemplate();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
+        $this->currentProcedureService->setProcedure($procedure);
+
+        // An unclosed tag only affects its own part, in the mail and in the history alike.
+        $this->sut->sendSegmentsMail(
+            [$segment->getId()],
+            $procedure->getId(),
+            self::RECIPIENT,
+            new SegmentMailContent(self::SUBJECT, null, 'Hello <dp-obscure>private', 'Segment text', ''),
+            null,
+            null
+        );
+
+        static::assertStringContainsString('Segment text', (string) $this->getLatestMail()['_ms_content']);
+        static::assertStringContainsString('Segment text', $this->getSentViaMailContentFor($segment));
+        static::assertStringNotContainsString('private', (string) $this->getLatestMail()['_ms_content']);
+        static::assertStringNotContainsString('private', $this->getSentViaMailContentFor($segment));
+    }
+
     public function testSendSegmentMailWithPartsOmitsUnattachedPartsInBodyAndHistory(): void
     {
         $this->createSegmentMailTemplate();
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $this->sut->sendSegmentsMail(

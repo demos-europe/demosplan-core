@@ -37,11 +37,16 @@ final class SegmentMailContent
     /**
      * The body that is sent. With separate parts it is built from them, so the sent content always
      * matches what is written to the version history. Without parts the given body is used.
+     *
+     * The transformation (e.g. obscuring) is applied to each part on its own before joining, so
+     * malformed markup in one part cannot change how another part is treated.
+     *
+     * @param callable(string): string $transform
      */
-    public function getMailBody(): ?string
+    public function getMailBody(callable $transform): ?string
     {
         if (!$this->hasParts()) {
-            return $this->body;
+            return null === $this->body ? null : $transform($this->body);
         }
 
         $parts = array_filter(
@@ -49,6 +54,6 @@ final class SegmentMailContent
             static fn (?string $part): bool => null !== $part && '' !== $part
         );
 
-        return implode("\n\n", $parts);
+        return implode("\n\n", array_map($transform, $parts));
     }
 }
