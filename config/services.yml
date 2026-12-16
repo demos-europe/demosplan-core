@@ -39,7 +39,7 @@ services:
         tags:
         - { name: api_platform.filter }
 
-    demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\SubmitterTypeFilter:
+    demosplan\DemosPlanCoreBundle\Api\Common\Filter\SubmitterTypeFilter:
         tags:
         - { name: api_platform.filter }
 

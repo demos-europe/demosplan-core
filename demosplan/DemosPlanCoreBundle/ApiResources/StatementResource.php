@@ -17,12 +17,15 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use demosplan\DemosPlanCoreBundle\Api\Claim\ClaimResource;
+use demosplan\DemosPlanCoreBundle\Api\Common\Filter\SubmitterTypeFilter;
 use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'Statement',
@@ -33,6 +36,17 @@ use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
             paginationMaximumItemsPerPage: 100,
             paginationClientEnabled: true,
             paginationClientItemsPerPage: true,
+            parameters: [
+                // submitterType[]=citizen|institution: who submitted the statement; both selected matches all.
+                'submitterType' => new QueryParameter(
+                    filter: SubmitterTypeFilter::class,
+                    property: 'organisation',
+                    description: 'Submitter type of the statement: "citizen" or "institution". Selecting both matches all.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => SubmitterTypeFilter::TYPES]],
+                    castToArray: true,
+                    constraints: [new Assert\All([new Assert\Choice(choices: SubmitterTypeFilter::TYPES)])],
+                ),
+            ],
         ),
         new Get(uriTemplate: '/Statement/{id}'),
     ],
