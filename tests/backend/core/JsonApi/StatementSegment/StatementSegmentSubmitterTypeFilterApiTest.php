@@ -162,20 +162,20 @@ class StatementSegmentSubmitterTypeFilterApiTest extends AbstractApiTest
             'parentStatementOfSegment' => StatementFactory::createOne([
                 'procedure'    => $procedure,
                 'organisation' => $organisation,
-            ])->_real(),
+            ]),
         ], $attributes));
     }
 
     private function getCitizenOrga(): Orga
     {
         $citizenOrga = OrgaFactory::find(['id' => UserInterface::ANONYMOUS_USER_ORGA_ID]);
-        self::assertInstanceOf(Orga::class, $citizenOrga->_real());
+        self::assertInstanceOf(Orga::class, $citizenOrga);
 
-        return $citizenOrga->_real();
+        return $citizenOrga;
     }
 
     private function createInstitutionOrga(): Orga
     {
-        return OrgaFactory::createOne()->_real();
+        return OrgaFactory::createOne();
     }
 }
