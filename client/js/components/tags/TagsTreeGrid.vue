@@ -4,7 +4,7 @@
     :branch-identifier="branchIdentifier"
     :options="options"
     :tree-data="treeData"
-    @end="(...args) => emit('end', ...args)"
+    @end="(event, item, parentId) => emit('end', event, item, parentId)"
   >
     <template v-slot:header>
       <!-- pr-1 matches the u-p-0_25 padding DpTreeListNode puts around row slots -->
