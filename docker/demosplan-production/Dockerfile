@@ -167,8 +167,8 @@ COPY parameters_build.yml /srv/www/projects/$PROJECT_NAME/app/config/parameters.
 
 USER www-data
 # mount .env.local as a secret to ensure that addons can be installed while keeping the layer clean.
-# during addon install the cache is deleted and the command "fails" because it does not find the cache
-# the command is executed with "|| true" to prevent the build from failing
+# The install commands' exit codes are unreliable (cache removed mid-run, autoinstall always succeeds),
+# so they are ignored and verify-addons.php checks the installed addons against addons.yml instead.
 RUN --mount=type=secret,id=envlocal,target=/srv/www/.env.local,uid=33 \
     --mount=type=secret,id=ado,env=ADO_NPM_AUTH_IDENT,required=false \
     --mount=type=cache,target=/var/www/.composer/cache,uid=33,gid=33,sharing=locked \
@@ -180,6 +180,7 @@ RUN --mount=type=secret,id=envlocal,target=/srv/www/.env.local,uid=33 \
         done; \
     else \
         ACTIVE_PROJECT=$PROJECT_NAME bin/console dplan:addon:autoinstall -e ${BUILD_MODE} --no-debug || true; \
+        php verify-addons.php $PROJECT_NAME; \
     fi && \
     if [ "$BUILD_MODE" = "dev" ]; then \
         ./fe build $PROJECT_NAME; \
@@ -211,8 +212,8 @@ RUN rm /srv/www/projects/$PROJECT_NAME/app/config/parameters.yml && \
     chown -R www-data /srv/www/vendor/dompdf/dompdf/lib/fonts && \
     chown -R www-data /opt/uploads && \
     chown -R www-data /srv/www/public/uploads && \
-# build-time only, see the sbom-js stage \
-    rm -f /srv/www/sbom-prod-filter.php && \
+# build-time only scripts (sbom-js stage, addon install check) \
+    rm -f /srv/www/sbom-prod-filter.php /srv/www/verify-addons.php && \
 # the package's own Swagger UI tooling lockfile (dompurify 1.0.11); never loaded at runtime \
     rm -f /srv/www/vendor/cebe/php-openapi/yarn.lock /srv/www/vendor/cebe/php-openapi/package.json
 
