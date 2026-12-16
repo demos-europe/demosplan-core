@@ -4,6 +4,7 @@
     :branch-identifier="branchIdentifier"
     :options="options"
     :tree-data="treeData"
+    @end="(...args) => emit('end', ...args)"
   >
     <template v-slot:header>
       <!-- pr-1 matches the u-p-0_25 padding DpTreeListNode puts around row slots -->
@@ -81,6 +82,14 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   options: () => ({}),
 })
+
+/*
+ * Re-emitted explicitly, because with @vue/compat (INSTANCE_LISTENERS) listeners are not part of $attrs
+ * and would not reach DpTreeList via v-bind="$attrs"
+ */
+const emit = defineEmits<{
+  end: [event: unknown, item: unknown, parentId: string]
+}>()
 
 defineOptions({
   name: 'TagsTreeGrid',

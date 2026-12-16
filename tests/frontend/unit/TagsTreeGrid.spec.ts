@@ -7,6 +7,7 @@ enableAutoUnmount(afterEach)
 
 // Renders the slots TagsTreeGrid fills, so header and row output can be asserted without the real tree
 const DpTreeListStub = defineComponent({
+  emits: ['end'],
   setup (_, { slots }) {
     return () => h('div', [
       slots.header?.(),
@@ -96,5 +97,16 @@ describe('TagsTreeGrid', () => {
 
     expect(topicRow.isTopic).toBe(true)
     expect(tagRow.isTopic).toBe(false)
+  })
+
+  it('re-emits the end event of the tree list with its arguments', () => {
+    mountComponent()
+
+    const dragEvent = { oldIndex: 0, newIndex: 2 }
+    const item = { id: 'tag-1' }
+
+    wrapper.findComponent(DpTreeListStub).vm.$emit('end', dragEvent, item, 'topic-1')
+
+    expect(wrapper.emitted('end')).toEqual([[dragEvent, item, 'topic-1']])
   })
 })
