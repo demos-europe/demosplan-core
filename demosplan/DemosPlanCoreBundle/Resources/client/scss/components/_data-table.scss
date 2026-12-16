@@ -98,15 +98,14 @@
             }
 
             &:hover {
-                border-right-width: 2px !important;
-                border-right-color: $dp-color-interactive-default !important;
-
                 .c-data-table__resize-handle {
                     opacity: 1;
                 }
             }
         }
 
+        // Only resizable headers show the resize line. Truncatable cells share the class, but are not resizable
+        th.c-data-table__resizable:hover,
         td.is-col-hovered {
             border-right-width: 2px !important;
             border-right-color: $dp-color-interactive-default !important;
