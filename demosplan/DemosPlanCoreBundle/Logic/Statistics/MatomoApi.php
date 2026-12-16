@@ -21,9 +21,7 @@ use JsonException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface;
-use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -42,17 +40,20 @@ class MatomoApi
      */
     private $matomoSiteId;
 
+    private readonly bool $matomoEnabled;
+
     public function __construct(
         private readonly HttpClientInterface $client,
         private readonly LoggerInterface $logger,
         ParameterBagInterface $parameterBag,
         private readonly ProcedureRepository $procedureRepository,
-        private readonly RouterInterface $router
+        private readonly RouterInterface $router,
     ) {
         // @improve T24944
         $this->matomoURL = sprintf('%s://%s', $parameterBag->get('url_scheme'), $parameterBag->get('piwik_url'));
         $this->matomoToken = $parameterBag->get('matomo_token');
         $this->matomoSiteId = $parameterBag->get('piwik_site_id');
+        $this->matomoEnabled = (bool) $parameterBag->get('piwik_enable');
     }
 
     /**
@@ -60,10 +61,6 @@ class MatomoApi
      *
      * @return array<string, string>
      *
-     * @throws TransportExceptionInterface
-     * @throws ServerExceptionInterface
-     * @throws RedirectionExceptionInterface
-     * @throws ClientExceptionInterface
      * @throws JsonException
      */
     private function request(array $additionalQueryValues): array
@@ -75,11 +72,21 @@ class MatomoApi
             'format'        => 'JSON',
         ];
         $query = [...$baseQuery, ...$additionalQueryValues];
-        $response = $this->client->request('GET', $this->matomoURL, [
-            'query' => $query,
-        ]);
+        try {
+            $response = $this->client->request('GET', $this->matomoURL, [
+                'query' => $query,
+            ]);
+            $content = $response->getContent();
+        } catch (TransportExceptionInterface|HttpExceptionInterface $e) {
+            $this->logger->error('Matomo-Api request failed.', [
+                'url'       => $this->matomoURL,
+                'exception' => $e::class,
+            ]);
 
-        $result = Json::decodeToArray($response->getContent());
+            return [];
+        }
+
+        $result = Json::decodeToArray($content);
 
         if (isset($result['result']) && 'error' === $result['result']) {
             $this->logger->error('Matomo-Api returned an error.', [
@@ -97,15 +104,15 @@ class MatomoApi
     /**
      * @return array<int, array<string, int>>
      *
-     * @throws RedirectionExceptionInterface
-     * @throws ClientExceptionInterface
      * @throws JsonException
-     * @throws TransportExceptionInterface
-     * @throws ServerExceptionInterface
      * @throws InvalidArgumentException
      */
     public function getProcedureStatistics(string $procedureId): array
     {
+        if (!$this->matomoEnabled) {
+            return [];
+        }
+
         $procedure = $this->procedureRepository->find($procedureId);
         if (null === $procedure) {
             throw new InvalidArgumentException("No procedure found for given ID: $procedureId");
@@ -155,10 +162,6 @@ class MatomoApi
     /**
      * @return array<string, string>
      *
-     * @throws TransportExceptionInterface
-     * @throws ServerExceptionInterface
-     * @throws RedirectionExceptionInterface
-     * @throws ClientExceptionInterface
      * @throws JsonException
      */
     private function getPageStatisticsPerMonth(string $pageIdentifier, string $date): array
