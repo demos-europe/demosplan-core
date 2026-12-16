@@ -296,7 +296,7 @@ class DemosPlanProcedureController extends BaseController
             $this->getLogger()->warning('Could not get StatementFragments by Status ', [$e]);
         }
 
-        if ($this->permissions->hasPermission('area_statement_segmentation')) {
+        if ($this->permissions->hasPermission('feature_segmentation_start')) {
             $currentUser = $currentUserService->getUser();
             $templateVars['segmentableStatement'] = $statementService->getSegmentableStatement(
                 $procedureId,
@@ -430,8 +430,8 @@ class DemosPlanProcedureController extends BaseController
 
         // collect for each status their priority aggregations
         // therefore several Elasticsearch requests needs to be fired
-        // Permission 'area_statement_segmentation' is required for the "Splitting statement box" in the dashboard.
-        if (!$permissions->hasPermissions(['feature_statements_statistic_state_and_priority', 'area_statement_segmentation'], 'OR')) {
+        // the total count is needed for the "Splitting statement box" in the dashboard
+        if (!$permissions->hasPermissions(['feature_statements_statistic_state_and_priority', 'area_statement_segmentation', 'feature_segmentation_start'], 'OR')) {
             return null;
         }
 
