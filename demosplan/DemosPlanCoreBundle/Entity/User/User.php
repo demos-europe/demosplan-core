@@ -1706,6 +1706,22 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
     }
 
     /**
+     * Whether the user holds roles in any customer other than the given one, i.e. whether the
+     * account (name, email, password) is shared with other customers.
+     */
+    public function hasRolesInOtherCustomers(CustomerInterface $customer): bool
+    {
+        foreach ($this->getRoleInCustomers() as $roleInCustomer) {
+            $roleCustomer = $roleInCustomer->getCustomer();
+            if ($roleCustomer instanceof CustomerInterface && $roleCustomer->getId() !== $customer->getId()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * May be null e.g. during user add.
      */
     public function getCurrentCustomer(): ?CustomerInterface

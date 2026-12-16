@@ -771,6 +771,11 @@ feature_assign_system_roles:
     label: 'Vergebe Systemrollen wie Support, Redakteur etc. an User'
     loginRequired: true
     parent: feature_assign_roles
+feature_assign_system_roles_non_support:
+    expose: true
+    label: 'Vergebe Systemrollen wie Redakteur etc. an User, jedoch nicht die Supportrolle'
+    loginRequired: true
+    parent: feature_assign_roles
 feature_auto_logout_warning:
     description: |
         A notification is enabled, reminding the user of the log out that is going to happen automatically in time.

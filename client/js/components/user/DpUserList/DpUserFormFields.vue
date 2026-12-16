@@ -13,6 +13,7 @@
       <dp-input
         :id="userId + ':firstName'"
         v-model="localUser.attributes.firstname"
+        :disabled="isAccountDataLocked"
         data-cy="firstName"
         :label="{
           text: Translator.trans('name.first')
@@ -26,6 +27,7 @@
       <dp-input
         :id="userId + ':lastName'"
         v-model="localUser.attributes.lastname"
+        :disabled="isAccountDataLocked"
         data-cy="lastName"
         :label="{
           text: Translator.trans('name.last')
@@ -35,11 +37,19 @@
       />
     </div>
 
+    <dp-inline-notification
+      v-if="isAccountDataLocked"
+      class="mt-2 mb-2"
+      :message="Translator.trans('user.administration.account.shared.with.other.customers.hint')"
+      type="info"
+    />
+
     <!-- Email -->
     <div class="w-1/2 pr-3 my-3">
       <dp-input
         :id="userId + ':email'"
         v-model="localUser.attributes.email"
+        :disabled="isAccountDataLocked"
         data-cy="userEmail"
         :label="{
           hint: Translator.trans('explanation.user.email', { projectName: projectName }),
@@ -272,6 +282,11 @@ export default {
   },
 
   computed: {
+    isAccountDataLocked () {
+      // Name and email are account-wide, they cannot be changed if the user is also registered on other customers
+      return this.user?.attributes?.sharedWithOtherCustomers === true
+    },
+
     ...mapGetters('Role', {
       rolesInRelationshipFormat: 'itemsInRelationshipFormat',
     }),

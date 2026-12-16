@@ -379,13 +379,23 @@ class UserService implements UserServiceInterface
     public function wipeUser($entityId)
     {
         try {
+            $currentCustomer = $this->customerService->getCurrentCustomer();
+
+            if ($this->isUserSharedWithOtherCustomers($entityId)) {
+                // The account (name, email, password) also belongs to other customers:
+                // only remove the user from the current customer.
+                $this->userRoleInCustomerRepository->clearUserRoles($entityId, $currentCustomer);
+
+                return $this->userRepository->find($entityId);
+            }
+
             $user = $this->userRepository
                 ->wipe($entityId);
 
             // delete all existing user roles
             $this->userRoleInCustomerRepository->clearUserRoles(
                 $entityId,
-                $this->customerService->getCurrentCustomer()
+                $currentCustomer
             );
 
             return $user;
@@ -394,6 +404,17 @@ class UserService implements UserServiceInterface
 
             return false;
         }
+    }
+
+    /**
+     * Whether the user holds roles in any customer other than the current one.
+     */
+    public function isUserSharedWithOtherCustomers(string $userId): bool
+    {
+        $user = $this->userRepository->find($userId);
+
+        return $user instanceof User
+            && $user->hasRolesInOtherCustomers($this->customerService->getCurrentCustomer());
     }
 
     /**
