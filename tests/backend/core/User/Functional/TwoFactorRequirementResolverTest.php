@@ -21,6 +21,8 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\refresh;
+
 class TwoFactorRequirementResolverTest extends FunctionalTestCase
 {
     protected ?TwoFactorRequirementResolver $sut = null;
@@ -126,12 +128,12 @@ class TwoFactorRequirementResolverTest extends FunctionalTestCase
                 'name'              => $name,
                 'deleted'           => false,
                 'twoFactorRequired' => $twoFactorRequired,
-                'users'             => [$user->_real()],
+                'users'             => [$user],
             ]);
         }
 
-        $user->_refresh();
+        refresh($user);
 
-        return $user->_real();
+        return $user;
     }
 }

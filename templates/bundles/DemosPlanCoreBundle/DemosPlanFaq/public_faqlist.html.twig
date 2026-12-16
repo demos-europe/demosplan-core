@@ -14,12 +14,12 @@
                     {% for faq in templateVars.list[category].faqlist %}
                         <dt
                             class="{{ 'js__toggleAnything o-toggle__trigger u-mt-0_5'|prefixClass }}"
-                            data-toggle="#{{ faq.title|wysiwyg }}"
+                            data-toggle="#{{ faq.title|striptags }}"
                             data-toggle-container=".o-toggle">
                             <i class="{{ 'o-toggle__icon'|prefixClass }}"></i> {{ faq.title|wysiwyg }}
                         </dt><!--
                      --><dd class="{{ 'overflow-hidden u-m-0'|prefixClass }}">
-                            <div class="{{ 'o-toggle__target u-pv-0_25'|prefixClass }}" data-toggle-id="{{ faq.title|wysiwyg }}">
+                            <div class="{{ 'o-toggle__target u-pv-0_25'|prefixClass }}" data-toggle-id="{{ faq.title|striptags }}">
                                 {{ faq.text|wysiwyg|nl2br }}
                             </div>
                         </dd>

@@ -30,7 +30,6 @@ use EDT\JsonApi\RequestHandling\JsonApiSortingParser;
 use EDT\Querying\ConditionParsers\Drupal\DrupalFilterParser;
 use EDT\Querying\Contracts\FunctionInterface;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class EntityFetcherTest extends FunctionalTestCase
 {
@@ -49,10 +48,7 @@ class EntityFetcherTest extends FunctionalTestCase
      */
     private $statementResourceType;
 
-    /**
-     * @var Procedure
-     */
-    private Procedure|Proxy|null $testProcedure;
+    private ?Procedure $testProcedure;
 
     /**
      * @var JsonApiSortingParser
@@ -116,7 +112,7 @@ class EntityFetcherTest extends FunctionalTestCase
     private function setupTestUser($orga): void
     {
         $testUser = $this->getUserReference('testUser');
-        $testUser->setOrga($orga->_real());
+        $testUser->setOrga($orga);
     }
 
     /**
@@ -126,7 +122,7 @@ class EntityFetcherTest extends FunctionalTestCase
     {
         /** @var CurrentProcedureService $currentProcedureService */
         $currentProcedureService = $this->getContainer()->get(CurrentProcedureService::class);
-        $currentProcedureService->setProcedure($this->testProcedure->_real());
+        $currentProcedureService->setProcedure($this->testProcedure);
         $this->procedureResourceType->setCurrentProcedureService($currentProcedureService);
         $this->statementResourceType->setCurrentProcedureService($currentProcedureService);
     }
@@ -146,7 +142,7 @@ class EntityFetcherTest extends FunctionalTestCase
     {
         $this->enablePermissions(['area_admin_procedures', 'area_search_submitter_in_procedures']);
         $actual = $this->procedureResourceType->getEntity($this->testProcedure->getId());
-        self::assertSame($this->testProcedure->_real(), $actual);
+        self::assertSame($this->testProcedure, $actual);
     }
 
     public function testListStatementsBySubmitName(): void

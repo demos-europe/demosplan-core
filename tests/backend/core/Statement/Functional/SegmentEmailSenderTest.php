@@ -60,13 +60,13 @@ class SegmentEmailSenderTest extends FunctionalTestCase
         $this->translator = $this->getContainer()->get(TranslatorInterface::class);
 
         // determineChanger() (version-history entry) reads the current user.
-        $this->currentUserService->setUser(UserFactory::createOne()->_real());
+        $this->currentUserService->setUser(UserFactory::createOne());
     }
 
     public function testSendSegmentMailWithInvalidCCEmail(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $isEmailSent = $this->sut->sendSegmentsMail(
@@ -83,8 +83,8 @@ class SegmentEmailSenderTest extends FunctionalTestCase
 
     public function testSendSegmentMailWithTooManyCcRecipientsFails(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $tooManyCc = implode(',', array_map(
@@ -106,8 +106,8 @@ class SegmentEmailSenderTest extends FunctionalTestCase
 
     public function testSendSegmentMailWithInvalidRecipientEmail(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $isEmailSent = $this->sut->sendSegmentsMail(
@@ -124,7 +124,7 @@ class SegmentEmailSenderTest extends FunctionalTestCase
 
     public function testSendSegmentMailWithNonExistentSegmentFails(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $this->currentProcedureService->setProcedure($procedure);
 
         $isEmailSent = $this->sut->sendSegmentsMail(
@@ -141,9 +141,9 @@ class SegmentEmailSenderTest extends FunctionalTestCase
 
     public function testSendSegmentMailFromDifferentProcedureFails(): void
     {
-        $procedure = ProcedureFactory::createOne()->_real();
-        $otherProcedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $otherProcedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($otherProcedure);
 
         // Segment belongs to $procedure, but we claim it is part of $otherProcedure.
@@ -162,8 +162,8 @@ class SegmentEmailSenderTest extends FunctionalTestCase
     public function testSendSegmentMailSucceeds(): void
     {
         $this->createSegmentMailTemplate();
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $mailsBefore = $this->countMails();
@@ -203,11 +203,11 @@ class SegmentEmailSenderTest extends FunctionalTestCase
     public function testSendSegmentMailBulkSendsOneMailAndOneHistoryEntryPerSegment(): void
     {
         $this->createSegmentMailTemplate();
-        $procedure = ProcedureFactory::createOne()->_real();
+        $procedure = ProcedureFactory::createOne();
         $segments = [
-            SegmentFactory::createOne(['procedure' => $procedure])->_real(),
-            SegmentFactory::createOne(['procedure' => $procedure])->_real(),
-            SegmentFactory::createOne(['procedure' => $procedure])->_real(),
+            SegmentFactory::createOne(['procedure' => $procedure]),
+            SegmentFactory::createOne(['procedure' => $procedure]),
+            SegmentFactory::createOne(['procedure' => $procedure]),
         ];
         $this->currentProcedureService->setProcedure($procedure);
 
@@ -236,8 +236,8 @@ class SegmentEmailSenderTest extends FunctionalTestCase
     public function testSendSegmentMailObscuresPersonalDataInBody(): void
     {
         $this->createSegmentMailTemplate();
-        $procedure = ProcedureFactory::createOne()->_real();
-        $segment = SegmentFactory::createOne(['procedure' => $procedure])->_real();
+        $procedure = ProcedureFactory::createOne();
+        $segment = SegmentFactory::createOne(['procedure' => $procedure]);
         $this->currentProcedureService->setProcedure($procedure);
 
         $body = 'Public info <dp-obscure>SECRET-NAME</dp-obscure> stays visible';

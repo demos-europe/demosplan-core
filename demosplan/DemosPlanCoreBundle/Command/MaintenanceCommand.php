@@ -30,11 +30,9 @@ use Symfony\Component\Process\Process;
  * @see \demosplan\DemosPlanCoreBundle\Scheduler\MainScheduler
  * @see \demosplan\DemosPlanCoreBundle\MessageHandler\
  */
-#[AsCommand(name: 'dplan:maintenance', aliases: ['demos:maintenance'])]
+#[AsCommand(name: 'dplan:maintenance', description: 'DemosPlan Maintenance daemon (DEPRECATED - use Symfony Scheduler)', aliases: ['demos:maintenance'])]
 class MaintenanceCommand extends CoreCommand implements SignalableCommandInterface
 {
-    protected static $defaultDescription = 'DemosPlan Maintenance daemon (DEPRECATED - use Symfony Scheduler)';
-
     /**
      * Exports get their own consumer rather than sharing the scheduler one: the scheduler transport
      * carries tasks on a five second tick, while a single large export runs for minutes and peaks

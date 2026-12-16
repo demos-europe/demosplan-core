@@ -16,9 +16,6 @@ use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\SupportContactConstraintValidator;
 use Symfony\Component\Validator\Constraint;
 
-/**
- * @Annotation
- */
 #[Attribute]
 class SupportContactConstraint extends Constraint
 {

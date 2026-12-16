@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\StatementFacto
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\Logic\Import\Statement\CsvStatementImporter;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Symfony\Component\Finder\SplFileInfo;
 use Tests\Base\FunctionalTestCase;
 
@@ -316,7 +317,7 @@ class CsvStatementImporterTest extends FunctionalTestCase
 
     private function fixture(string $filename): SplFileInfo
     {
-        $path = __DIR__.'/res/csv_statement_import/'.$filename;
+        $path = DemosPlanPath::getTestPath('backend/core/Import/res/csv_statement_import/').$filename;
 
         if (!file_exists($path)) {
             self::fail("Test file not found: {$path}");

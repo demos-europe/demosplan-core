@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\Logic\Platform;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
@@ -82,9 +83,10 @@ class EntryPointDecider implements EntryPointDeciderInterface
 
             case $user->hasAnyOfRoles(
                 [
-                    Role::PLANNING_AGENCY_ADMIN,
-                    Role::PLANNING_AGENCY_WORKER,
-                    Role::PRIVATE_PLANNING_AGENCY,
+                    RoleInterface::PLANNING_AGENCY_ADMIN,
+                    RoleInterface::PLANNING_AGENCY_WORKER,
+                    RoleInterface::PLANNING_AGENCY_INTAKE,
+                    RoleInterface::PRIVATE_PLANNING_AGENCY,
                 ]
             ):
                 $entrypointRoute->setRoute('DemosPlan_procedure_administration_get');
@@ -103,13 +105,13 @@ class EntryPointDecider implements EntryPointDeciderInterface
                 break;
 
             case $user->hasRole(Role::ORGANISATION_ADMINISTRATION)
-            && $this->permissions->hasPermission('area_manage_users'):
+                && $this->permissions->hasPermission('area_manage_users'):
                 $entrypointRoute->setRoute('DemosPlan_user_list');
                 $this->logger->info('Entrypoint organisation administration');
                 break;
 
             case $user->hasRole(Role::ORGANISATION_ADMINISTRATION)
-            && $this->permissions->hasPermission('area_institution_tag_manage'):
+                && $this->permissions->hasPermission('area_institution_tag_manage'):
                 $entrypointRoute->setRoute('DemosPlan_get_institution_tag_management');
                 $this->logger->info('Entrypoint organisation administration');
                 break;
@@ -126,7 +128,7 @@ class EntryPointDecider implements EntryPointDeciderInterface
                 break;
 
             case $user->hasRole(Role::PLATFORM_SUPPORT)
-            && !$this->permissions->hasPermission('area_organisations_view'):
+                && !$this->permissions->hasPermission('area_organisations_view'):
                 $entrypointRoute->setRoute('DemosPlan_statistics');
                 $this->logger->info('Entrypoint support statistics');
                 break;
@@ -144,11 +146,6 @@ class EntryPointDecider implements EntryPointDeciderInterface
             case $user->hasRole(Role::PROCEDURE_DATA_INPUT):
                 $entrypointRoute->setRoute('DemosPlan_procedure_list_data_input_orga_procedures');
                 $this->logger->info('Entrypoint data input');
-                break;
-
-            case $user->hasRole(Role::PUBLIC_AGENCY_SUPPORT):
-                $entrypointRoute->setRoute('DemosPlan_user_mastertoeblist');
-                $this->logger->info('Entrypoint public agency support');
                 break;
 
             case $user->hasRole(Role::BOARD_MODERATOR):

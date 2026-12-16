@@ -15,13 +15,12 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Logic\Customer\CustomerDeleter;
 use demosplan\DemosPlanCoreBundle\Services\Queries\SqlQueriesService;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class CustomerDeleterTest extends FunctionalTestCase
 {
-    /** @var array<int, Customer|Proxy>|null */
+    /** @var array<int, Customer>|null */
     private ?array $testCustomers;
-    private null|Customer|Proxy $testCustomerToDelete;
+    private ?Customer $testCustomerToDelete;
     /** @var CustomerDeleter */
     protected $sut;
     private ?SqlQueriesService $queriesService = null;
@@ -48,7 +47,7 @@ class CustomerDeleterTest extends FunctionalTestCase
         foreach ($this->testCustomers as $customerToTest) {
             $match = array_filter(
                 $customersInDataBase,
-                static fn (Customer|Proxy $customer): bool => $customer->getId() === $customerToTest->getId()
+                static fn (Customer $customer): bool => $customer->getId() === $customerToTest->getId()
             );
             self::assertCount(1, $match, 'CustomerFixture not found in test Database');
         }
@@ -59,7 +58,7 @@ class CustomerDeleterTest extends FunctionalTestCase
         $customersInDataBase = $this->getEntries(Customer::class);
         $match = array_filter(
             $customersInDataBase,
-            static fn (Customer|Proxy $customer): bool => $customer->getId() === $customerId
+            static fn (Customer $customer): bool => $customer->getId() === $customerId
         );
         self::assertCount(0, $match, 'CustomerFixture still found in Database');
     }

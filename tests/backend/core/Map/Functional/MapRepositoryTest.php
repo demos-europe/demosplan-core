@@ -15,6 +15,8 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFacto
 use demosplan\DemosPlanCoreBundle\Repository\MapRepository;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\refresh;
+
 class MapRepositoryTest extends FunctionalTestCase
 {
     protected ?MapRepository $sut = null;
@@ -44,8 +46,8 @@ class MapRepositoryTest extends FunctionalTestCase
             'name' => 'propagated-name',
         ]);
 
-        $procedureGisLayerA->_refresh();
-        $procedureGisLayerB->_refresh();
+        refresh($procedureGisLayerA);
+        refresh($procedureGisLayerB);
 
         self::assertSame('propagated-name', $procedureGisLayerA->getName());
         self::assertSame('propagated-name', $procedureGisLayerB->getName());

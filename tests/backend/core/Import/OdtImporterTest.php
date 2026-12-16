@@ -98,7 +98,7 @@ class OdtImporterTest extends TestCase
         // Create a minimal ODT file without content.xml
         $tempFile = tempnam(sys_get_temp_dir(), 'test_odt_');
         $zip = new ZipArchive();
-        $zip->open($tempFile, ZipArchive::CREATE);
+        $zip->open($tempFile, ZipArchive::CREATE | ZipArchive::OVERWRITE);
         $zip->addFromString('mimetype', 'application/vnd.oasis.opendocument.text');
         $zip->close();
 

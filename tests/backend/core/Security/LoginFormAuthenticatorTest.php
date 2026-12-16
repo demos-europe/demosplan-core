@@ -19,7 +19,6 @@ use demosplan\DemosPlanCoreBundle\EventDispatcher\TraceableEventDispatcher;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserMapperInterface;
-use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\LoginFormAuthenticator;
 use demosplan\DemosPlanCoreBundle\ValueObject\Credentials;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -163,7 +162,6 @@ class LoginFormAuthenticatorTest extends UnitTestCase
             $this->createMock(MessageBagInterface::class),
             $this->createMock(TraceableEventDispatcher::class),
             $this->createMock(UrlGeneratorInterface::class),
-            $this->createMock(UserService::class),
             $this->customerService,
             $idpOnlySubdomains,
         );

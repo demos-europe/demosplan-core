@@ -50,80 +50,83 @@ class WysiwygExtensionTest extends UnitTestCase
         }
     }
 
-    public function testWysiwyg()
+    public function testWysiwyg(): void
     {
-        $textToTest = '';
-        $expected = '';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
+        static::assertSame('', $this->twigExtension->wysiwygFilter(''));
+        static::assertSame('', $this->twigExtension->wysiwygFilter(null));
+        static::assertSame('', $this->twigExtension->wysiwygFilter(false));
 
-        $textToTest = null;
-        $expected = '';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = false;
-        $expected = '';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<p><br><a><ol><u><i><strike><ul><li><strong><em><span><b>';
-        $expected = '<p><br><a><ol><u><i><strike><ul><li><strong><em><span><b>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<p><br><a><ol><u><i><strike><ul><li><strong><em><span><img><sup><b>';
-        $expected = '<p><br><a><ol><u><i><strike><ul><li><strong><em><span><img><sup><b>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<p><br><a><ol><u><i><strike>Withtext<ul><li><strong><em><span><img><sup><b>';
-        $expected = '<p><br><a><ol><u><i><strike>Withtext<ul><li><strong><em><span><img><sup><b>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<p></p>';
-        $expected = '<p></p>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<p>Withtext</p>';
-        $expected = '<p>Withtext</p>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '</p>';
-        $expected = '</p>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<p class="something">';
-        $expected = '<p class="something">';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<del>Withtext</del>';
-        $expected = '<del>Withtext</del>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<mark>Withtext</mark>';
-        $expected = '<mark>Withtext</mark>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
-
-        $textToTest = '<s>Withtext</s>';
-        $expected = '<s>Withtext</s>';
-        $result = $this->twigExtension->wysiwygFilter($textToTest);
-        static::assertEquals($expected, $result);
+        $wellFormed = [
+            '<p></p>',
+            '<p>Withtext</p>',
+            '<p class="something">Withtext</p>',
+            '<p><u>u</u><i>i</i><strike>s</strike><strong>b</strong><em>e</em><span>t</span><b>b</b><sup>1</sup></p>',
+            '<ul><li>one</li></ul><ol><li>two</li></ol>',
+            '<del>Withtext</del>',
+            '<ins>Withtext</ins>',
+            '<mark>Withtext</mark>',
+            '<s>Withtext</s>',
+            '<dp-obscure>Withtext</dp-obscure>',
+            '<table><tr><td>t</td></tr></table>',
+            '<a href="https://example.com" target="_blank" rel="noreferrer noopener">l</a>',
+        ];
+        foreach ($wellFormed as $text) {
+            static::assertSame($text, $this->twigExtension->wysiwygFilter($text, ['dp-obscure']));
+        }
     }
 
-    public function testAdditionalTags()
+    public function testDisallowedTagsAreRemoved(): void
     {
-        $textToTest = '<p><img src="abc">';
-        $expected = '<p><img src="abc">';
-        $result = $this->twigExtension->wysiwygFilter($textToTest, ['img']);
-        static::assertEquals($expected, $result);
+        static::assertSame('<p>xalert(1)</p>', $this->twigExtension->wysiwygFilter('<p>x<script>alert(1)</script></p>'));
+    }
+
+    public function testFrameworkDirectiveAttributesAreRemoved(): void
+    {
+        $text = '<span :data-a="7*7" v-bind:title="b" v-on:mouseenter="c" @focus="d" #slot="e" onclick="f" class="k">x</span>';
+
+        static::assertSame('<span class="k">x</span>', $this->twigExtension->wysiwygFilter($text));
+    }
+
+    public function testScriptUrlsAreRemoved(): void
+    {
+        static::assertSame('<a>x</a>', $this->twigExtension->wysiwygFilter('<a href="javascript:alert(1)">x</a>'));
+    }
+
+    public function testLinkRelIsKept(): void
+    {
+        $text = '<a href="https://example.com" rel="noopener noreferrer nofollow">l</a>';
+
+        static::assertSame($text, $this->twigExtension->wysiwygFilter($text));
+    }
+
+    public function testEmbeddedImagesAreKeptOnlyForImageContent(): void
+    {
+        $png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+        static::assertSame('<img src="'.$png.'" alt="x" />', $this->twigExtension->wysiwygFilter('<img src="'.$png.'" alt="x">', ['img']));
+        static::assertSame('', $this->twigExtension->wysiwygFilter('<img src="data:text/html;base64,PHNjcmlwdD4=" alt="x">', ['img']));
+        static::assertSame('<a>x</a>', $this->twigExtension->wysiwygFilter('<a href="data:text/html;base64,PHNjcmlwdD4=">x</a>'));
+    }
+
+    public function testAccessibilityAndTestAttributesAreKept(): void
+    {
+        $text = '<a class="o-link--default" aria-label="Terms" data-cy="terms" href="/x"><i class="fa fa-external-link" aria-hidden="true"></i> label</a>';
+
+        static::assertSame($text, $this->twigExtension->wysiwygFilter($text));
+    }
+
+    public function testAdditionalTags(): void
+    {
+        static::assertSame('<p><img src="/file/abc" alt="abc" /></p>', $this->twigExtension->wysiwygFilter('<p><img src="/file/abc">', ['img']));
+        static::assertSame('<h2>Title</h2>', $this->twigExtension->wysiwygFilter('<h2>Title</h2>', ['h2']));
+    }
+
+    public function testTrustedMarkupCanSkipPurifying(): void
+    {
+        $text = 'noch <input class="o-char-count" disabled value="5" id="counter"> Zeichen';
+
+        static::assertSame($text, $this->twigExtension->wysiwygFilter($text, ['input'], false));
+        static::assertSame('noch  Zeichen', $this->twigExtension->wysiwygFilter($text, ['input']));
     }
 
     public function testName()

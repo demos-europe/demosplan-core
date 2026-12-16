@@ -18,48 +18,12 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedurePhase
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\DepartmentFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
-use demosplan\DemosPlanCoreBundle\Repository\DraftStatementRepository;
-use Doctrine\ORM\EntityRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<DraftStatement>
- *
- * @method        DraftStatement|Proxy                              create(array|callable $attributes = [])
- * @method static DraftStatement|Proxy                              createOne(array $attributes = [])
- * @method static DraftStatement|Proxy                              find(object|array|mixed $criteria)
- * @method static DraftStatement|Proxy                              findOrCreate(array $attributes)
- * @method static DraftStatement|Proxy                              first(string $sortedField = 'id')
- * @method static DraftStatement|Proxy                              last(string $sortedField = 'id')
- * @method static DraftStatement|Proxy                              random(array $attributes = [])
- * @method static DraftStatement|Proxy                              randomOrCreate(array $attributes = [])
- * @method static DraftStatementRepository|ProxyRepositoryDecorator repository()
- * @method static DraftStatement[]|Proxy[]                          all()
- * @method static DraftStatement[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static DraftStatement[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static DraftStatement[]|Proxy[]                          findBy(array $attributes)
- * @method static DraftStatement[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static DraftStatement[]|Proxy[]                          randomSet(int $number, array $attributes = [])
- *
- * @phpstan-method        DraftStatement&Proxy<DraftStatement> create(array|callable $attributes = [])
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> createOne(array $attributes = [])
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> find(object|array|mixed $criteria)
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> findOrCreate(array $attributes)
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> first(string $sortedField = 'id')
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> last(string $sortedField = 'id')
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> random(array $attributes = [])
- * @phpstan-method static DraftStatement&Proxy<DraftStatement> randomOrCreate(array $attributes = [])
- * @phpstan-method static ProxyRepositoryDecorator<DraftStatement, EntityRepository> repository()
- * @phpstan-method static list<DraftStatement&Proxy<DraftStatement>> all()
- * @phpstan-method static list<DraftStatement&Proxy<DraftStatement>> createMany(int $number, array|callable $attributes = [])
- * @phpstan-method static list<DraftStatement&Proxy<DraftStatement>> createSequence(iterable|callable $sequence)
- * @phpstan-method static list<DraftStatement&Proxy<DraftStatement>> findBy(array $attributes)
- * @phpstan-method static list<DraftStatement&Proxy<DraftStatement>> randomRange(int $min, int $max, array $attributes = [])
- * @phpstan-method static list<DraftStatement&Proxy<DraftStatement>> randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<DraftStatement>
  */
-final class DraftStatementFactory extends PersistentProxyObjectFactory
+final class DraftStatementFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

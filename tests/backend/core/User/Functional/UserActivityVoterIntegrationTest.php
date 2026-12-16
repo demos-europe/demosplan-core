@@ -45,7 +45,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertTrue($isActive);
@@ -59,7 +59,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertFalse($isActive);
@@ -71,7 +71,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert - User should be inactive since they're new, haven't completed profile, and have no activity
         $this->assertFalse($isActive);
@@ -90,7 +90,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertTrue($isActive);
@@ -109,7 +109,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertFalse($isActive);
@@ -167,7 +167,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertTrue($isActive);
@@ -180,7 +180,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
 
         // Act - Test through authorization checker since supports() is protected
         // This indirectly tests that the voter supports the IS_ACTIVE_USER attribute
-        $result = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $result = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert - If the voter didn't support this attribute, it would return false
         // Since we have activity checkers configured, the result will depend on user activity
@@ -193,7 +193,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         $user = UserFactory::createOne();
 
         // Act - Test unsupported attribute through authorization checker
-        $result = $this->authorizationChecker->isGranted('OTHER_ATTRIBUTE', $user->_real());
+        $result = $this->authorizationChecker->isGranted('OTHER_ATTRIBUTE', $user);
 
         // Assert - Should return false for unsupported attributes
         $this->assertFalse($result);
@@ -207,7 +207,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertTrue($isActive);
@@ -221,7 +221,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertFalse($isActive);
@@ -251,7 +251,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert
         $this->assertTrue($isActive);
@@ -267,7 +267,7 @@ class UserActivityVoterIntegrationTest extends FunctionalTestCase
         ]);
 
         // Act
-        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user->_real());
+        $isActive = $this->authorizationChecker->isGranted(UserActivityVoter::IS_ACTIVE_USER, $user);
 
         // Assert - User should be inactive since dates are equal (same values, different objects)
         $this->assertFalse($isActive);

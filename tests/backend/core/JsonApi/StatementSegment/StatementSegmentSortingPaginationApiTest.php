@@ -165,7 +165,7 @@ class StatementSegmentSortingPaginationApiTest extends AbstractApiTest
     public function testGetCollectionCapsItemsPerPageAtOneHundred(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $parent = StatementFactory::createOne(['procedure' => $procedure])->_real();
+        $parent = StatementFactory::createOne(['procedure' => $procedure]);
         for ($i = 1; $i <= 101; ++$i) {
             $this->createSegmentInProcedure($procedure, [
                 'parentStatementOfSegment' => $parent,
@@ -209,9 +209,9 @@ class StatementSegmentSortingPaginationApiTest extends AbstractApiTest
     public function testGetCollectionSortsByExternIdInNaturalOrder(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $m10 = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'M10'])->_real();
-        $m2 = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'M2'])->_real();
-        $m1 = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'M1'])->_real();
+        $m10 = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'M10']);
+        $m2 = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'M2']);
+        $m1 = StatementFactory::createOne(['procedure' => $procedure, 'externId' => 'M1']);
         $m10s1 = $this->createSegmentInProcedure($procedure, ['parentStatementOfSegment' => $m10, 'externId' => 'M10-1']);
         $m2s1 = $this->createSegmentInProcedure($procedure, ['parentStatementOfSegment' => $m2, 'externId' => 'M2-1']);
         $m1s10 = $this->createSegmentInProcedure($procedure, ['parentStatementOfSegment' => $m1, 'externId' => 'M1-10']);
@@ -243,7 +243,7 @@ class StatementSegmentSortingPaginationApiTest extends AbstractApiTest
 
     private function createSegmentWithSubmitName(Procedure $procedure, string $submitName): Segment
     {
-        $parentStatement = StatementFactory::createOne(['procedure' => $procedure])->_real();
+        $parentStatement = StatementFactory::createOne(['procedure' => $procedure]);
         StatementMetaFactory::createOne(['statement' => $parentStatement, 'submitName' => $submitName]);
 
         return $this->createSegmentInProcedure($procedure, ['parentStatementOfSegment' => $parentStatement]);
@@ -255,7 +255,7 @@ class StatementSegmentSortingPaginationApiTest extends AbstractApiTest
             'procedure' => $procedure,
             'name'      => $placeName,
             'sortIndex' => $sortIndex,
-        ])->_real();
+        ]);
 
         return $this->createSegmentInProcedure($procedure, ['place' => $place]);
     }

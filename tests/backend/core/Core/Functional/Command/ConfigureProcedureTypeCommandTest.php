@@ -47,8 +47,8 @@ class ConfigureProcedureTypeCommandTest extends FunctionalTestCase
     {
         return ProcedureTypeFactory::createOne([
             'name'                    => $name,
-            'statementFormDefinition' => StatementFormDefinitionFactory::createOne()->_real(),
-        ])->_real();
+            'statementFormDefinition' => StatementFormDefinitionFactory::createOne(),
+        ]);
     }
 
     private function findFieldByName(StatementFormDefinition $formDefinition, string $fieldName): ?StatementFieldDefinition

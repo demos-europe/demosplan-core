@@ -447,7 +447,6 @@ export default {
             // Because of Browser-Ajax-Security, we have to pipe the getfeatureInfo-Request through our server
             dpApi.get(Routing.generate('DemosPlan_map_get_planning_area', { procedure: this.procedureId }), {
               params: remappedPrUrl,
-              url: this.getFeatureInfoUrlPlanningArea,
             })
               .then(responsePr => {
                 /*
@@ -831,40 +830,6 @@ export default {
         autoPan: true,
         autoPanAnimation: { duration: 250 },
       }))
-    },
-
-    /**
-     * Shows legends when their respective layers are shown
-     *
-     * Only used in special cases
-     * @improve T15718
-     */
-    displayLegends (recursive) {
-      //  Grab dom reference
-      const mapLegends = $(this.prefixClass('.js__mapLayerLegends'))
-
-      //  Initially hide all legends
-      mapLegends.find('[data-layername]').addClass(this.prefixClass('sr-only'))
-
-      //  Loop layers
-      this.map.getLayers().forEach((layer, idx, a) => {
-        //  Loop layer groups
-        if (layer instanceof LayerGroup) {
-          layer.getLayers().forEach((sublayer, jdx, b) => {
-            if (recursive) {
-              //  Attach behavior
-              sublayer.on('propertychange', (evt) => {
-                this.displayLegends(false)
-              })
-            }
-
-            //  Show appropriate legend if layer is visible
-            if (sublayer.getVisible()) {
-              mapLegends.find('[data-layername="' + sublayer.get('title') + '"]').removeClass(this.prefixClass('sr-only'))
-            }
-          })
-        }
-      })
     },
 
     doAllTheOtherExcitingStuff () {
@@ -1415,7 +1380,6 @@ export default {
               // Because of Browser-Ajax-Security, we have to pipe the getfeatureInfo-Request through our server
               dpApi.get(Routing.generate('DemosPlan_map_get_planning_area', { procedure: this.procedureId }), {
                 params: remappedPrUrlMarkLocation,
-                url: this.getFeatureInfoUrlPlanningArea,
               })
                 .then(responsePr => {
                   // If we can't check the procedure we want to get the featureInfos anyway
@@ -2257,10 +2221,6 @@ export default {
 
       if (JSON.stringify(this.procedureInitialExtent) === JSON.stringify(this.procedureDefaultInitialExtent) && this.procedureSettings.coordinate !== '') {
         this.panToCoordinate(JSON.parse('[' + this.procedureSettings.coordinate + ']'))
-      }
-
-      if (hasPermission('feature_map_layer_legend_file')) {
-        this.displayLegends(true)
       }
 
       this.$root.$on('toolbar:drag', () => this.resizeOnDrag())
