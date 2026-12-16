@@ -107,7 +107,6 @@ class StatementResourceApiTest extends AbstractApiTest
         self::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
     }
 
-    private function createStatementInProcedure(Procedure $procedure): Statement
     public function testGetReturnsAssigneeAsClaim(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
