@@ -24,6 +24,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
 use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
+
 use function Zenstruck\Foundry\Persistence\save;
 
 /**
