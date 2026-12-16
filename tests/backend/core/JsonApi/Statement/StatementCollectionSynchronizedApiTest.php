@@ -36,11 +36,11 @@ class StatementCollectionSynchronizedApiTest extends AbstractApiTest
 
     public function testSynchronizedStatementsAreMarkedInCoupledSourceProcedure(): void
     {
-        $source = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $source = ProcedureFactory::new()->withDefaultSettings()->create();
         $synchronized = $this->createStatement($source);
         $notSynchronized = $this->createStatement($source);
         $entityManager = $this->getEntityManager();
-        $emptyTarget = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $emptyTarget = ProcedureFactory::new()->withDefaultSettings()->create();
         $token = new ProcedureCoupleToken($entityManager->find(Procedure::class, $source->getId()), 'abcdefghijkl');
         $token->setTargetProcedure($entityManager->find(Procedure::class, $emptyTarget->getId()));
         $entityManager->persist($token);
@@ -59,7 +59,7 @@ class StatementCollectionSynchronizedApiTest extends AbstractApiTest
 
     public function testNothingIsSynchronizedWithoutCoupling(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatement($procedure);
 
         $attributes = $this->requestAttributes($procedure);
@@ -88,6 +88,6 @@ class StatementCollectionSynchronizedApiTest extends AbstractApiTest
         return StatementFactory::createOne([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
-        ])->_real();
+        ]);
     }
 }

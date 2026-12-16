@@ -36,7 +36,7 @@ class StatementCollectionApiTest extends AbstractApiTest
 
     public function testGetCollectionReturnsOnlyAccessibleStatements(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $accessible = $this->createStatement($procedure);
         // These two are only created to be the head of a cluster and the parent of a segment; as
         // regular statements they are accessible themselves.
@@ -44,7 +44,7 @@ class StatementCollectionApiTest extends AbstractApiTest
         $segmentParent = $this->createStatement($procedure);
         // Not accessible: of another procedure, deleted, cluster member, segment (the originals the
         // statements above were created from are excluded as well).
-        $this->createStatement(ProcedureFactory::new()->withDefaultSettings()->create()->_real());
+        $this->createStatement(ProcedureFactory::new()->withDefaultSettings()->create());
         $this->createStatement($procedure, ['deleted' => true]);
         $this->createStatement($procedure, ['headStatement' => $clusterHead]);
         SegmentFactory::createOne(['procedure' => $procedure, 'parentStatementOfSegment' => $segmentParent]);
@@ -56,7 +56,7 @@ class StatementCollectionApiTest extends AbstractApiTest
 
     public function testGetCollectionIncludesPlaceholdersOnlyIfRequested(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $placeholder = $this->createStatement($procedure, ['movedStatement' => $this->createStatement($procedure)]);
 
         self::assertNotContains($placeholder->getId(), $this->requestIds('', $procedure));
@@ -65,14 +65,14 @@ class StatementCollectionApiTest extends AbstractApiTest
 
     public function testGetCollectionReturnsStatusAndNumberOfSegments(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $withoutSegments = $this->createStatement($procedure);
         $inProgress = $this->createStatement($procedure);
         foreach ([true, false] as $solved) {
             SegmentFactory::createOne([
                 'procedure'                => $procedure,
                 'parentStatementOfSegment' => $inProgress,
-                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => $solved])->_real(),
+                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => $solved]),
             ]);
         }
 
@@ -89,7 +89,7 @@ class StatementCollectionApiTest extends AbstractApiTest
 
     public function testGetCollectionIsForbiddenWithoutPermission(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
 
         $response = $this->sendSegmentRequest(self::ROUTE, $procedure, []);
 
@@ -98,7 +98,7 @@ class StatementCollectionApiTest extends AbstractApiTest
 
     public function testGetCollectionIsPaginatedWithoutDuplicatesOrGaps(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $expected = [];
         for ($i = 0; $i < 5; ++$i) {
             $expected[] = $this->createStatement($procedure)->getId();
@@ -124,7 +124,7 @@ class StatementCollectionApiTest extends AbstractApiTest
         return StatementFactory::createOne(array_merge([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
-        ], $attributes))->_real();
+        ], $attributes));
     }
 
     /**
