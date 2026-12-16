@@ -26,9 +26,8 @@ use Gedmo\Mapping\Annotation as Gedmo;
 /**
  * ProcedureBehaviorDefinition - Defines the customizable parts of the behavior of a Procedure.
  * A ProcedureBehaviorDefinition should never have an direct relationship to a Procedure and to a ProcedureType.
- *
- * @ExclusiveProcedureOrProcedureTypeConstraint()
  */
+#[ExclusiveProcedureOrProcedureTypeConstraint]
 #[ORM\Table]
 #[ORM\Entity(repositoryClass: ProcedureBehaviorDefinitionRepository::class)]
 class ProcedureBehaviorDefinition extends CoreEntity implements UuidEntityInterface, ProcedureBehaviorDefinitionInterface

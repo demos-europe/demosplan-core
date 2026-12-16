@@ -11,6 +11,7 @@
 namespace Tests\Core\Core\Unit\Logic;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Addon\AddonRegistry;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadCustomerData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
@@ -339,7 +340,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_use_mastertoeblist',
                     'feature_admin_assessmenttable_export_docx_condensed',
                     'feature_admin_element_edit',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
@@ -371,7 +371,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_map_layer_contextual_help',
                     'feature_map_new_statement',
                     'feature_map_wmts',
-                    'feature_mastertoeblist',
                     'feature_new_statement',
                     'feature_obscure_text',
                     'feature_optional_tag_propagation',
@@ -412,7 +411,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_tag',
                     'feature_statements_vote_may_vote',
-                    'feature_switchorga',
                     'feature_toggle_public_participation_publication',
                     'feature_user_add',
                     'feature_user_delete',
@@ -2984,22 +2982,23 @@ class PermissionsTest extends FunctionalTestCase
     protected function getRoleGroupByRole(string $roleCode): string
     {
         $mapping = [
-            Role::API_AI_COMMUNICATOR             => Role::GAICOM,
-            Role::BOARD_MODERATOR                 => Role::GMODER,
-            Role::CITIZEN                         => Role::GCITIZ,
-            Role::CONTENT_EDITOR                  => Role::GTEDIT,
-            Role::GUEST                           => Role::GGUEST,
-            Role::ORGANISATION_ADMINISTRATION     => Role::GLAUTH,
-            Role::PLANNING_AGENCY_ADMIN           => Role::GLAUTH,
-            Role::PLANNING_AGENCY_WORKER          => Role::GLAUTH,
-            Role::PLANNING_SUPPORTING_DEPARTMENT  => Role::GLAUTH,
-            Role::PLATFORM_SUPPORT                => Role::GTSUPP,
-            Role::PRIVATE_PLANNING_AGENCY         => Role::GLAUTH,
-            Role::PROCEDURE_CONTROL_UNIT          => Role::GFALST,
-            Role::PROCEDURE_DATA_INPUT            => Role::GDATA,
-            Role::PROSPECT                        => Role::GINTPA,
-            Role::PUBLIC_AGENCY_COORDINATION      => Role::GPSORG,
-            Role::PUBLIC_AGENCY_WORKER            => Role::GPSORG,
+            Role::API_AI_COMMUNICATOR                      => Role::GAICOM,
+            Role::BOARD_MODERATOR                          => Role::GMODER,
+            Role::CITIZEN                                  => Role::GCITIZ,
+            Role::CONTENT_EDITOR                           => Role::GTEDIT,
+            Role::GUEST                                    => Role::GGUEST,
+            Role::ORGANISATION_ADMINISTRATION              => Role::GLAUTH,
+            Role::PLANNING_AGENCY_ADMIN                    => Role::GLAUTH,
+            Role::PLANNING_AGENCY_WORKER                   => Role::GLAUTH,
+            RoleInterface::PLANNING_AGENCY_INTAKE          => RoleInterface::GLAUTH,
+            Role::PLANNING_SUPPORTING_DEPARTMENT           => Role::GLAUTH,
+            Role::PLATFORM_SUPPORT                         => Role::GTSUPP,
+            Role::PRIVATE_PLANNING_AGENCY                  => Role::GLAUTH,
+            Role::PROCEDURE_CONTROL_UNIT                   => Role::GFALST,
+            Role::PROCEDURE_DATA_INPUT                     => Role::GDATA,
+            Role::PROSPECT                                 => Role::GINTPA,
+            Role::PUBLIC_AGENCY_COORDINATION               => Role::GPSORG,
+            Role::PUBLIC_AGENCY_WORKER                     => Role::GPSORG,
         ];
 
         if (array_key_exists($roleCode, $mapping)) {
@@ -3270,21 +3269,22 @@ class PermissionsTest extends FunctionalTestCase
     protected function getRoleEntities($roles): array
     {
         $roleEntities = [
-            Role::BOARD_MODERATOR                 => (new Role())->setCode(Role::BOARD_MODERATOR)->setGroupCode(Role::GMODER),
-            Role::CITIZEN                         => (new Role())->setCode(Role::CITIZEN)->setGroupCode(Role::GCITIZ),
-            Role::CONTENT_EDITOR                  => (new Role())->setCode(Role::CONTENT_EDITOR)->setGroupCode(Role::GTEDIT),
-            Role::GUEST                           => (new Role())->setCode(Role::GUEST)->setGroupCode(Role::GGUEST),
-            Role::ORGANISATION_ADMINISTRATION     => (new Role())->setCode(Role::ORGANISATION_ADMINISTRATION)->setGroupCode(Role::GLAUTH),
-            Role::PLANNING_AGENCY_ADMIN           => (new Role())->setCode(Role::PLANNING_AGENCY_ADMIN)->setGroupCode(Role::GLAUTH),
-            Role::PLANNING_AGENCY_WORKER          => (new Role())->setCode(Role::PLANNING_AGENCY_WORKER)->setGroupCode(Role::GLAUTH),
-            Role::PLANNING_SUPPORTING_DEPARTMENT  => (new Role())->setCode(Role::PLANNING_SUPPORTING_DEPARTMENT)->setGroupCode(Role::GLAUTH),
-            Role::PLATFORM_SUPPORT                => (new Role())->setCode(Role::PLATFORM_SUPPORT)->setGroupCode(Role::GTSUPP),
-            Role::PRIVATE_PLANNING_AGENCY         => (new Role())->setCode(Role::PRIVATE_PLANNING_AGENCY)->setGroupCode(Role::GLAUTH),
-            Role::PROCEDURE_CONTROL_UNIT          => (new Role())->setCode(Role::PROCEDURE_CONTROL_UNIT)->setGroupCode(Role::GFALST),
-            Role::PROCEDURE_DATA_INPUT            => (new Role())->setCode(Role::PROCEDURE_DATA_INPUT)->setGroupCode(Role::GDATA),
-            Role::PROSPECT                        => (new Role())->setCode(Role::PROSPECT)->setGroupCode(Role::GINTPA),
-            Role::PUBLIC_AGENCY_COORDINATION      => (new Role())->setCode(Role::PUBLIC_AGENCY_COORDINATION)->setGroupCode(Role::GPSORG),
-            Role::HEARING_AUTHORITY_ADMIN         => (new Role())->setCode(Role::HEARING_AUTHORITY_ADMIN)->setGroupCode(Role::GHEAUT),
+            Role::BOARD_MODERATOR                          => (new Role())->setCode(Role::BOARD_MODERATOR)->setGroupCode(Role::GMODER),
+            Role::CITIZEN                                  => (new Role())->setCode(Role::CITIZEN)->setGroupCode(Role::GCITIZ),
+            Role::CONTENT_EDITOR                           => (new Role())->setCode(Role::CONTENT_EDITOR)->setGroupCode(Role::GTEDIT),
+            Role::GUEST                                    => (new Role())->setCode(Role::GUEST)->setGroupCode(Role::GGUEST),
+            Role::ORGANISATION_ADMINISTRATION              => (new Role())->setCode(Role::ORGANISATION_ADMINISTRATION)->setGroupCode(Role::GLAUTH),
+            Role::PLANNING_AGENCY_ADMIN                    => (new Role())->setCode(Role::PLANNING_AGENCY_ADMIN)->setGroupCode(Role::GLAUTH),
+            Role::PLANNING_AGENCY_WORKER                   => (new Role())->setCode(Role::PLANNING_AGENCY_WORKER)->setGroupCode(Role::GLAUTH),
+            RoleInterface::PLANNING_AGENCY_INTAKE          => (new Role())->setCode(RoleInterface::PLANNING_AGENCY_INTAKE)->setGroupCode(RoleInterface::GLAUTH),
+            Role::PLANNING_SUPPORTING_DEPARTMENT           => (new Role())->setCode(Role::PLANNING_SUPPORTING_DEPARTMENT)->setGroupCode(Role::GLAUTH),
+            Role::PLATFORM_SUPPORT                         => (new Role())->setCode(Role::PLATFORM_SUPPORT)->setGroupCode(Role::GTSUPP),
+            Role::PRIVATE_PLANNING_AGENCY                  => (new Role())->setCode(Role::PRIVATE_PLANNING_AGENCY)->setGroupCode(Role::GLAUTH),
+            Role::PROCEDURE_CONTROL_UNIT                   => (new Role())->setCode(Role::PROCEDURE_CONTROL_UNIT)->setGroupCode(Role::GFALST),
+            Role::PROCEDURE_DATA_INPUT                     => (new Role())->setCode(Role::PROCEDURE_DATA_INPUT)->setGroupCode(Role::GDATA),
+            Role::PROSPECT                                 => (new Role())->setCode(Role::PROSPECT)->setGroupCode(Role::GINTPA),
+            Role::PUBLIC_AGENCY_COORDINATION               => (new Role())->setCode(Role::PUBLIC_AGENCY_COORDINATION)->setGroupCode(Role::GPSORG),
+            Role::HEARING_AUTHORITY_ADMIN                  => (new Role())->setCode(Role::HEARING_AUTHORITY_ADMIN)->setGroupCode(Role::GHEAUT),
         ];
 
         $currentRoles = [];

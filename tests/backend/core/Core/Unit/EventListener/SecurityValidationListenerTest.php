@@ -107,6 +107,37 @@ class SecurityValidationListenerTest extends TestCase
         $this->assertRejected($event);
     }
 
+    public function testBinaryBodyOfOcxAttachmentUploadIsAllowed(): void
+    {
+        $request = Request::create('/ocx/v0/deliveries/8a7381ce-8f24-4c58-bb55-7e1506e1b495/attachments/06352c8c-f017-5fd8-a1f8-9497220ef08f', 'PUT', [], [], [], [], "\x89PNG\r\n\x1a\n\0\0\0\rIHDR");
+        $event = $this->createRequestEvent($request);
+
+        $this->sut->onKernelRequest($event);
+
+        self::assertNull($event->getResponse());
+    }
+
+    public function testNullByteInHeaderOfOcxAttachmentUploadIsRejected(): void
+    {
+        $request = Request::create('/ocx/v0/deliveries/8a7381ce-8f24-4c58-bb55-7e1506e1b495/attachments/06352c8c-f017-5fd8-a1f8-9497220ef08f', 'PUT', [], [], [], [], 'body');
+        $request->headers->set('X-Custom', self::NULL_BYTE_VALUE);
+        $event = $this->createRequestEvent($request);
+
+        $this->sut->onKernelRequest($event);
+
+        $this->assertRejected($event);
+    }
+
+    public function testNullByteInBodyOfOcxEntriesPartIsRejected(): void
+    {
+        $request = Request::create('/ocx/v0/deliveries/8a7381ce-8f24-4c58-bb55-7e1506e1b495/entries/1', 'PUT', [], [], [], [], "{\"a\":\"\0\"}");
+        $event = $this->createRequestEvent($request);
+
+        $this->sut->onKernelRequest($event);
+
+        $this->assertRejected($event);
+    }
+
     public function testNullByteInArrayKeyIsRejected(): void
     {
         $request = Request::create(self::TEST_PATH, 'GET', ["key\0injection" => 'value']);

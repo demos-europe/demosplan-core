@@ -28,7 +28,7 @@
           allowed-file-types="csv"
           data-cy="uploadTagsCsv"
           :max-file-size="100 * 1024 * 1024/* 100 MiB */"
-          :translations="{ dropHereOr: Translator.trans('form.button.upload.csv', { browse: '{browse}', maxUploadSize: '10GB' }) }"
+          :translations="{ dropHereOr: Translator.trans('form.button.upload.csv', { browse: '{browse}', maxUploadSize: '100 MB' }) }"
           :tus-endpoint="dplan.paths.tusEndpoint"
           @upload-success="importCSVs"
         />
