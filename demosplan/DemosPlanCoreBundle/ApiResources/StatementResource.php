@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementAttachmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
@@ -25,7 +26,16 @@ use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
 
 #[ApiResource(
     shortName: 'Statement',
-    operations: [new Get(uriTemplate: '/Statement/{id}')],
+    operations: [
+        new GetCollection(
+            uriTemplate: '/Statement',
+            paginationEnabled: true,
+            paginationMaximumItemsPerPage: 100,
+            paginationClientEnabled: true,
+            paginationClientItemsPerPage: true,
+        ),
+        new Get(uriTemplate: '/Statement/{id}'),
+    ],
     formats: ['jsonapi'],
     routePrefix: '/3.0',
     provider: StatementStateProvider::class,
@@ -78,11 +88,75 @@ class StatementResource
     #[ApiProperty(readable: true, writable: false)]
     public ?string $submitType = null;
 
+    /**
+     * Null if the user may not read the memo, see {@link fromEntity()}.
+     */
     #[ApiProperty(readable: true, writable: false)]
-    public string $memo = '';
+    public ?string $memo = null;
+
+    /**
+     * The custom field values of the statement. Set by the provider, only for users who may see them.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public ?array $customFields = null;
 
     #[ApiProperty(readable: true, writable: false)]
     public ?string $status = null;
+
+    /**
+     * Set by the provider, which counts the segments of all statements of a page at once.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public int $segmentsCount = 0;
+
+    /**
+     * Set by the provider. Only statements of a source procedure that is coupled to another
+     * procedure can be synchronized.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public bool $synchronized = false;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public bool $isCluster = false;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public bool $isPlaceholder = false;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $movedStatementId = null;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $movedToProcedureId = null;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $movedToProcedureName = null;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public string $name = '';
+
+    /**
+     * The shortened, purified text. Set by the provider, because purifying needs a service.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public string $text = '';
+
+    #[ApiProperty(readable: true, writable: false)]
+    public bool $textIsTruncated = false;
+
+    /**
+     * Only filled with the assessment permission, see {@link fromEntity()}.
+     */
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $originalId = null;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $documentTitle = null;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $elementTitle = null;
+
+    #[ApiProperty(readable: true, writable: false)]
+    public ?string $paragraphTitle = null;
 
     /**
      * The original files the statement was created from (e.g. a PDF). Empty unless requested via
@@ -100,7 +174,9 @@ class StatementResource
     public ?ClaimResource $assignee = null;
 
     /**
-     * @param bool $withAssignee          whether to fill {@link $assignee}
+     * @param bool $withMemo              whether to fill {@link $memo}; defaults to true, because the memo of the parent statement of a segment is not permission-gated
+     * @param bool $withAssessmentFields  whether to fill the fields only users with the assessment permission may see:
+     *                                    {@link $assignee}, {@link $originalId} and the document, element and paragraph titles
      * @param bool $withSourceAttachments whether to fill {@link $sourceAttachment}
      * @param bool $withSourceFile        whether the attachments should contain their file (only used with $withSourceAttachments)
      */
@@ -109,7 +185,8 @@ class StatementResource
         ?string $status = null,
         bool $withSourceAttachments = false,
         bool $withSourceFile = false,
-        bool $withAssignee = false,
+        bool $withAssessmentFields = false,
+        bool $withMemo = true,
     ): self {
         $resource = new self();
         $resource->id = $statement->getId();
@@ -127,15 +204,26 @@ class StatementResource
         $resource->submitDate = $statement->getSubmitObject()?->format(DATE_ATOM);
         $resource->submitName = $statement->getMeta()->getSubmitName();
         $resource->submitType = $statement->getSubmitType();
-        $resource->memo = $statement->getMemo();
+        $resource->memo = $withMemo ? $statement->getMemo() : null;
         $resource->status = $status;
+        $resource->isCluster = $statement->isClusterStatement();
+        $resource->isPlaceholder = $statement->isPlaceholder();
+        $resource->movedStatementId = $statement->getMovedStatementId();
+        $resource->movedToProcedureId = $statement->getMovedToProcedureId();
+        $resource->movedToProcedureName = $statement->getMovedToProcedureName();
+        $resource->name = $statement->getName();
+        $resource->textIsTruncated = $statement->getText() !== $statement->getTextShort();
         if ($withSourceAttachments) {
             $resource->sourceAttachment = self::mapSourceAttachments($statement, $withSourceFile);
         }
 
-        $assignee = $statement->getAssignee();
-        if ($withAssignee && null !== $assignee) {
-            $resource->assignee = ClaimResource::fromEntity($assignee);
+        if ($withAssessmentFields) {
+            $assignee = $statement->getAssignee();
+            $resource->assignee = null === $assignee ? null : ClaimResource::fromEntity($assignee);
+            $resource->originalId = $statement->getOriginalId();
+            $resource->documentTitle = $statement->getDocumentTitle();
+            $resource->elementTitle = $statement->getElement()?->getTitle();
+            $resource->paragraphTitle = $statement->getParagraph()?->getTitle();
         }
 
         return $resource;
