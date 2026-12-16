@@ -11,6 +11,9 @@
 namespace demosplan\DemosPlanCoreBundle\Logic\File;
 
 use Aws\S3\S3ClientInterface;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Promise\Each;
+use GuzzleHttp\Promise\PromiseInterface;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use League\Flysystem\AwsS3V3\PortableVisibilityConverter;
 use League\Flysystem\AwsS3V3\VisibilityConverter;
@@ -19,6 +22,7 @@ use League\Flysystem\FilesystemException;
 use League\Flysystem\PathPrefixer;
 use League\Flysystem\UnableToCopyFile;
 use League\Flysystem\UnableToWriteFile;
+use League\Flysystem\Visibility;
 use League\MimeTypeDetection\FinfoMimeTypeDetector;
 use League\MimeTypeDetection\MimeTypeDetector;
 use Throwable;
@@ -49,6 +53,7 @@ class ConfigurableAclS3Adapter extends AwsS3V3Adapter
     private readonly PathPrefixer $prefixer;
     private readonly MimeTypeDetector $mimeTypeDetector;
     private readonly array $options;
+    private readonly VisibilityConverter $visibilityConverter;
 
     public function __construct(
         S3ClientInterface $client,
@@ -60,13 +65,112 @@ class ConfigurableAclS3Adapter extends AwsS3V3Adapter
         bool $streamReads = true,
         private readonly bool $disableAcl = false,
     ) {
-        parent::__construct($client, $bucket, $prefix, $visibility ?? new PortableVisibilityConverter(), $mimeTypeDetector, $options, $streamReads);
+        $visibility ??= new PortableVisibilityConverter();
+        parent::__construct($client, $bucket, $prefix, $visibility, $mimeTypeDetector, $options, $streamReads);
 
         $this->client = $client;
         $this->bucket = $bucket;
         $this->prefixer = new PathPrefixer($prefix);
         $this->mimeTypeDetector = $mimeTypeDetector ?? new FinfoMimeTypeDetector();
         $this->options = $options;
+        $this->visibilityConverter = $visibility;
+    }
+
+    /**
+     * Uploads several streams with at most $concurrency requests in flight. Each
+     * object is a separate request, so for many small files the round trip, not
+     * the bandwidth, dominates a sequential upload.
+     *
+     * A stream is opened only when its upload starts and closed once it settles,
+     * so at most $concurrency streams are open at a time.
+     *
+     * @param array<string, callable(): resource> $openers path => opens the stream to upload
+     *
+     * @return array<string, UnableToWriteFile> failed uploads by path; the others succeeded
+     */
+    public function writeStreams(array $openers, Config $config, int $concurrency): array
+    {
+        $failures = [];
+        $uploads = (function () use ($openers, $config) {
+            foreach ($openers as $path => $open) {
+                yield $path => $this->openAndUploadAsync($path, $open, $config);
+            }
+        })();
+
+        Each::ofLimit(
+            $uploads,
+            max(1, $concurrency),
+            null,
+            static function ($reason, string $path) use (&$failures): void {
+                $failures[$path] = UnableToWriteFile::atLocation(
+                    $path,
+                    $reason instanceof Throwable ? $reason->getMessage() : (string) $reason,
+                    $reason instanceof Throwable ? $reason : null
+                );
+            }
+        )->wait();
+
+        return $failures;
+    }
+
+    /**
+     * @param callable(): resource $open
+     */
+    private function openAndUploadAsync(string $path, callable $open, Config $config): PromiseInterface
+    {
+        $stream = null;
+        $close = static function () use (&$stream): void {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        };
+
+        try {
+            $stream = $open();
+            $upload = $this->uploadAsync($path, $stream, $config);
+        } catch (Throwable $e) {
+            $close();
+
+            return Create::rejectionFor($e);
+        }
+
+        return $upload->then(
+            static function ($result) use ($close) {
+                $close();
+
+                return $result;
+            },
+            static function ($reason) use ($close): PromiseInterface {
+                $close();
+
+                return Create::rejectionFor($reason);
+            }
+        );
+    }
+
+    /**
+     * Same request as {@see writeStream()} for both ACL modes, started asynchronously.
+     *
+     * @param resource $body
+     */
+    private function uploadAsync(string $path, $body, Config $config): PromiseInterface
+    {
+        $key = $this->prefixer->prefixPath($path);
+        $options = $this->buildOptions($config);
+
+        if (!array_key_exists('ContentType', $options['params'])
+            && $mimeType = $this->mimeTypeDetector->detectMimeType($key, $body)) {
+            $options['params']['ContentType'] = $mimeType;
+        }
+
+        $acl = null;
+        if (!$this->disableAcl) {
+            $config = $config->withDefaults($this->options);
+            $acl = $config->get('ACL')
+                ?? $this->visibilityConverter->visibilityToAcl((string) $config->get(Config::OPTION_VISIBILITY, Visibility::PRIVATE));
+        }
+
+        return $this->client->uploadAsync($this->bucket, $key, $body, $acl, $options);
     }
 
     public function write(string $path, string $contents, Config $config): void

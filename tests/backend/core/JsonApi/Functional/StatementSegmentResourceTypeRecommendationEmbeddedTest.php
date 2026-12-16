@@ -33,12 +33,12 @@ class StatementSegmentResourceTypeRecommendationEmbeddedTest extends JsonApiTest
     public function testRecommendationIsSubstitutedAndRecommendationEmbeddedStaysRaw(): void
     {
         $procedure = $this->getProcedureReference(LoadProcedureData::TESTPROCEDURE);
-        $boilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'text' => 'Aktueller Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'procedure'                => $procedure,
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $procedure]),
             'recommendation'           => "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen",
-        ])->_real();
+        ]);
 
         $user = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
         $this->enablePermissions(['feature_json_api_statement_segment', 'feature_segment_recommendation_edit']);
@@ -76,11 +76,11 @@ class StatementSegmentResourceTypeRecommendationEmbeddedTest extends JsonApiTest
         // Not a default field (readable(false, …)): must never leak into a response that
         // didn't explicitly ask for it via sparse fieldsets.
         $procedure = $this->getProcedureReference(LoadProcedureData::TESTPROCEDURE);
-        $boilerplate = BoilerplateFactory::createOne(['procedure' => $procedure])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['procedure' => $procedure]);
         $segment = SegmentFactory::createOne([
             'procedure'                => $procedure,
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $procedure]),
-        ])->_real();
+        ]);
 
         $user = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
         $this->enablePermissions(['feature_json_api_statement_segment', 'feature_segment_recommendation_edit']);

@@ -101,6 +101,7 @@
         :current-user-id="currentUserId"
         :inaccessible-procedures="inaccessibleProcedures"
         :procedure-id="procedureId"
+        @statement:move-to-procedure="handleMoveToProcedure"
       />
       <div
         v-if="items.length > 0"
@@ -312,19 +313,26 @@
                 v-else-if="!isPlaceholder"
                 data-cy="listStatements:statementActionsMenu"
               >
-                <button
-                  v-if="hasPermission('feature_segmentation_start')"
-                  :class="{
-                    'is-disabled': segmentsCount > 0 && segmentsCount !== '-',
-                    'hover:underline active:underline': segmentsCount <= 0 || segmentsCount === '-' }"
-                  :disabled="segmentsCount > 0 && segmentsCount !== '-'"
-                  class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
-                  data-cy="listStatements:statementSplit"
-                  rel="noopener"
-                  @click.prevent="handleStatementSegmentation(id, assignee, segmentsCount)"
+                <span
+                  v-if="hasPermission('feature_segmentation_start') || hasPermission('feature_segmentation_role_hint')"
+                  v-tooltip="splitMissingRoleHint(segmentsCount)"
+                  :tabindex="splitMissingRoleHint(segmentsCount) ? 0 : null"
+                  class="block"
+                  data-cy="listStatements:statementSplitWrapper"
                 >
-                  {{ Translator.trans('split') }}
-                </button>
+                  <button
+                    :class="{
+                      'is-disabled': isSplitDisabled(segmentsCount),
+                      'hover:underline active:underline': !isSplitDisabled(segmentsCount) }"
+                    :disabled="isSplitDisabled(segmentsCount)"
+                    class="block btn--blank o-link--default leading-[2] whitespace-nowrap"
+                    data-cy="listStatements:statementSplit"
+                    rel="noopener"
+                    @click.prevent="handleStatementSegmentation(id, assignee, segmentsCount)"
+                  >
+                    {{ Translator.trans('split') }}
+                  </button>
+                </span>
                 <a
                   :href="Routing.generate('dplan_statement_segments_list', { statementId: id, procedureId: procedureId })"
                   class="block leading-[2] whitespace-nowrap"
@@ -332,7 +340,7 @@
                   rel="noopener"
                   @click="storeNavigationContextInLocalStorage"
                 >
-                  {{ Translator.trans('statement.details_and_recommendation') }}
+                  {{ Translator.trans(hasPermission('feature_segment_recommendation_edit') ? 'statement.details_and_recommendation' : 'details') }}
                 </a>
                 <button
                   v-if="hasPermission('feature_statement_content_changes_view')"
@@ -357,7 +365,7 @@
                   {{ Translator.trans('assignment.generic.assign.to.other') }}
                 </button>
                 <a
-                  v-if="hasPermission('feature_read_source_statement_via_api') && hasPermission('area_admin_import')"
+                  v-if="hasPermission('feature_read_source_statement_via_api')"
                   :class="{'is-disabled': !originalPdf}"
                   :href="Routing.generate('core_file_procedure', { hash: originalPdf, procedureId: procedureId })"
                   class="block leading-[2] whitespace-nowrap"
@@ -542,7 +550,7 @@
             </template>
           </dp-data-table>
         </div>
-        <table-scrollbar
+        <dp-table-scrollbar
           v-show="scrollbarVisible"
           ref="scrollBar"
           :is-fullscreen="isFullscreen"
@@ -581,6 +589,7 @@ import {
   DpSelect,
   DpSlidebar,
   DpStickyElement,
+  DpTableScrollbar,
   formatDate,
   hasOwnProp,
   sessionStorageMixin,
@@ -600,7 +609,6 @@ import StatementCustomFieldChips from './StatementCustomFieldChips.vue'
 import StatementExportModal from '@DpJs/components/statement/statementExportModal/StatementExportModal.vue'
 import StatementMetaData from '@DpJs/components/statement/StatementMetaData.vue'
 import StatusBadge from '@DpJs/components/procedure/Shared/StatusBadge.vue'
-import TableScrollbar from '@DpJs/components/shared/TableScrollbar.vue'
 import tableScrollbarMixin from '@DpJs/components/shared/mixins/tableScrollbarMixin'
 import { useCustomFields } from '@DpJs/composables/useCustomFields'
 import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.vue'
@@ -635,12 +643,12 @@ export default {
     DpSelect,
     DpSlidebar,
     DpStickyElement,
+    DpTableScrollbar,
     DpMoveStatementModal: defineAsyncComponent(() => import(/* webpackChunkName: "dp-move-statement-modal" */ '@DpJs/components/statement/assessmentTable/DpMoveStatementModal.vue')),
     StatementCustomFieldChips,
     StatementExportModal,
     StatementMetaData,
     StatusBadge,
-    TableScrollbar,
     VersionHistory,
   },
 
@@ -705,7 +713,6 @@ export default {
   data () {
     const defaultColumnSelection = [
       'status',
-      'internId',
       'meta',
       'segmentsCount',
     ]
@@ -1100,7 +1107,7 @@ export default {
      * @param segmentsCount {number || string} can be a number or '-'
      */
     handleStatementSegmentation (statementId, assignee, segmentsCount) {
-      const isStatementSegmented = segmentsCount > 0 && segmentsCount !== '-'
+      const isStatementSegmented = this.isStatementSegmented(segmentsCount)
       const isStatementClaimedByCurrentUser = assignee.id === this.currentUserId
       const isStatementClaimed = assignee.id !== ''
       const isStatementClaimedByOtherUser = isStatementClaimed && !isStatementClaimedByCurrentUser
@@ -1122,6 +1129,32 @@ export default {
             console.error(err)
           })
       }
+    },
+
+    /**
+     * @param segmentsCount {number || string} can be a number or '-'
+     */
+    isSplitDisabled (segmentsCount) {
+      return !hasPermission('feature_segmentation_start') || this.isStatementSegmented(segmentsCount)
+    },
+
+    /**
+     * @param segmentsCount {number || string} can be a number or '-'
+     */
+    isStatementSegmented (segmentsCount) {
+      return segmentsCount > 0
+    },
+
+    /**
+     * Already segmented statements cannot be split by anyone, so they get no role hint.
+     * @param segmentsCount {number || string} can be a number or '-'
+     */
+    splitMissingRoleHint (segmentsCount) {
+      if (hasPermission('feature_segmentation_start') || this.isStatementSegmented(segmentsCount)) {
+        return ''
+      }
+
+      return Translator.trans('statement.split.missing_role')
     },
 
     renderStatementText (text) {
@@ -1416,7 +1449,7 @@ export default {
         statementFields.push('synchronized')
       }
 
-      if (hasPermission('area_statement_segmentation')) {
+      if (hasPermission('area_statement_segmentation') || hasPermission('feature_segmentation_start')) {
         statementFields.push('segmentDraftList')
       }
 
@@ -1777,18 +1810,12 @@ export default {
     },
   },
 
-  beforeUnmount () {
-    this.$root.$off('statement:moveToProcedure', this.handleMoveToProcedure)
-  },
-
   mounted () {
     /*
      * Defer to after the whole tree (incl. the root app) is mounted, since dplan.notify is only
      * set in the root's mounted hook, which runs after this child's mounted.
      */
     this.$nextTick(() => this.notifyClusterResolved())
-
-    this.$root.$on('statement:moveToProcedure', this.handleMoveToProcedure)
 
     if (lscache.get(`${this.procedureId}:navigation:source`)) {
       lscache.remove(`${this.procedureId}:navigation:source`)

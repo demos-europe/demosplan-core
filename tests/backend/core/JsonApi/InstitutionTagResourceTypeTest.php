@@ -41,7 +41,7 @@ class InstitutionTagResourceTypeTest extends FunctionalTestCase
     {
         // Arrange
         $currentCustomer = CustomerFactory::createOne(['subdomain' => 'current-customer-'.uniqid()]);
-        $this->makeCustomerCurrent($currentCustomer->_real());
+        $this->makeCustomerCurrent($currentCustomer);
         $ownTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new(['customer' => $currentCustomer]),
         ]);
@@ -57,7 +57,7 @@ class InstitutionTagResourceTypeTest extends FunctionalTestCase
     {
         // Arrange
         $currentCustomer = CustomerFactory::createOne(['subdomain' => 'current-customer-'.uniqid()]);
-        $this->makeCustomerCurrent($currentCustomer->_real());
+        $this->makeCustomerCurrent($currentCustomer);
         $otherCustomer = CustomerFactory::createOne(['subdomain' => 'other-customer-'.uniqid()]);
         $foreignTag = InstitutionTagFactory::createOne([
             'category' => InstitutionTagCategoryFactory::new(['customer' => $otherCustomer]),

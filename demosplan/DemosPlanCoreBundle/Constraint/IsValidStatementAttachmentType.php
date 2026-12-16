@@ -12,12 +12,11 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\IsValidStatementAttachmentTypeValidator;
 use Symfony\Component\Validator\Constraint;
 
-/**
- * @Annotation
- */
+#[Attribute]
 class IsValidStatementAttachmentType extends Constraint
 {
     public $message = 'Unsupported attachment type in statement attachment: {attachmentType}';

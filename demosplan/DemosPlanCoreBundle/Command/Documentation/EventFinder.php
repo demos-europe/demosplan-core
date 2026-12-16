@@ -141,7 +141,7 @@ class EventFinder extends CoreCommand
     private function collectEventMatches(array $phpFilePaths, array $targetParentClassNames): void
     {
         $nodeFinder = new NodeFinder();
-        $parser = (new ParserFactory())->create(ParserFactory::PREFER_PHP7);
+        $parser = (new ParserFactory())->createForNewestSupportedVersion();
         $this->namedEventMatches = [];
         $this->unnamedEventMatches = [];
 

@@ -10,12 +10,11 @@
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\ClaimedStatementIdsValidator;
 use Symfony\Component\Validator\Constraint;
 
-/**
- * @Annotation
- */
+#[Attribute]
 class ClaimedStatementIdsConstraint extends Constraint
 {
     /** @var string */

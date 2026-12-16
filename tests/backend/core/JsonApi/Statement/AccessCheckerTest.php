@@ -25,6 +25,8 @@ use demosplan\DemosPlanCoreBundle\ResourceTypes\SourceStatementAttachmentResourc
 use Doctrine\Common\Collections\ArrayCollection;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class AccessCheckerTest extends FunctionalTestCase
 {
     private const AVAILABILITY_PERMISSIONS = [
@@ -117,7 +119,7 @@ class AccessCheckerTest extends FunctionalTestCase
     public function testAllowedSegmentAccessProcedureOwnedByUserIsIncluded(): void
     {
         $user = $this->loginTestUser();
-        $owned = ProcedureFactory::new()->withDefaultSettings()->create(['orga' => $user->getOrga()])->_real();
+        $owned = ProcedureFactory::new()->withDefaultSettings()->create(['orga' => $user->getOrga()]);
         $current = $this->createProcedureAllowingSegmentAccessTo($owned);
         $this->setCurrentProcedure($current);
         $statementOfOwned = $this->createStatement($owned);
@@ -137,8 +139,8 @@ class AccessCheckerTest extends FunctionalTestCase
             'segment'        => SegmentFactory::createOne([
                 'procedure'                => $procedure,
                 'parentStatementOfSegment' => $this->createStatement($procedure),
-            ])->_real(),
-            'original'       => StatementFactory::createOne(['procedure' => $procedure])->_real(),
+            ]),
+            'original'       => StatementFactory::createOne(['procedure' => $procedure]),
             'placeholder'    => $this->createStatement($procedure, ['movedStatement' => $this->createStatement($procedure)]),
         ];
 
@@ -153,7 +155,7 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->loginTestUser();
         $procedure = $this->createProcedure();
         $this->setCurrentProcedure($procedure);
-        $original = StatementFactory::createOne(['procedure' => $procedure])->_real();
+        $original = StatementFactory::createOne(['procedure' => $procedure]);
         $placeholder = $this->createStatement($procedure, ['movedStatement' => $this->createStatement($procedure)]);
 
         $withoutOriginals = $this->accessibleIds();
@@ -170,8 +172,8 @@ class AccessCheckerTest extends FunctionalTestCase
         $this->loginTestUser();
         $procedure = $this->createProcedure();
         $this->setCurrentProcedure($procedure);
-        $ownAttachment = StatementAttachmentFactory::createOne(['statement' => $this->createStatement($procedure)])->_real();
-        $foreignAttachment = StatementAttachmentFactory::createOne(['statement' => $this->createStatement($this->createProcedure())])->_real();
+        $ownAttachment = StatementAttachmentFactory::createOne(['statement' => $this->createStatement($procedure)]);
+        $foreignAttachment = StatementAttachmentFactory::createOne(['statement' => $this->createStatement($this->createProcedure())]);
 
         // The attachment resource type applies the statement conditions prefixed with `statement`.
         $found = self::getContainer()->get(SourceStatementAttachmentResourceType::class)->getEntities([], []);
@@ -189,7 +191,7 @@ class AccessCheckerTest extends FunctionalTestCase
         return StatementFactory::createOne(array_merge([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
-        ], $attributes))->_real();
+        ], $attributes));
     }
 
     /**
@@ -214,16 +216,16 @@ class AccessCheckerTest extends FunctionalTestCase
 
     private function createProcedure(): Procedure
     {
-        return ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        return ProcedureFactory::new()->withDefaultSettings()->create();
     }
 
     private function createProcedureAllowingSegmentAccessTo(Procedure $allowedProcedure): Procedure
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $procedure->_real()->getSettings()->setAllowedSegmentAccessProcedures(new ArrayCollection([$allowedProcedure]));
-        $procedure->_save();
+        $procedure->getSettings()->setAllowedSegmentAccessProcedures(new ArrayCollection([$allowedProcedure]));
+        save($procedure);
 
-        return $procedure->_real();
+        return $procedure;
     }
 
     private function setCurrentProcedure(Procedure $procedure): void

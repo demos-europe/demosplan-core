@@ -110,9 +110,8 @@ class StatementMeta extends CoreEntity implements UuidEntityInterface, Statement
     /**
      * @var string
      *             !This is also the postal code of the unregistered user, if he give this data on new statement
-     *
-     * @PostcodeConstraint(groups={Statement::IMPORT_VALIDATION})
      */
+    #[PostcodeConstraint(groups: [Statement::IMPORT_VALIDATION])]
     #[Assert\NotNull(message: 'statementMeta.import.invalidOrgaPostalNull', groups: [Statement::IMPORT_VALIDATION])]
     #[ORM\Column(name: '_stm_orga_postalcode', type: 'string', length: 255, nullable: false)]
     protected $orgaPostalCode = '';

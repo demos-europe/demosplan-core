@@ -14,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\Twig\Extension;
 
 use Psr\Container\ContainerInterface;
 use Twig\Environment;
+use Twig\Extension\CoreExtension;
 use Twig\TwigFilter;
 
 class DatasheetNumberFormatExtension extends ExtensionBase
@@ -35,10 +36,7 @@ class DatasheetNumberFormatExtension extends ExtensionBase
         if (!is_numeric($number)) {
             return $number;
         }
-        if (function_exists('twig_number_format_filter')) {
-            return twig_number_format_filter($this->twig, $number, $decimal, ',', '.');
-        }
 
-        return 0;
+        return $this->twig->getExtension(CoreExtension::class)->formatNumber($number, $decimal, ',', '.');
     }
 }

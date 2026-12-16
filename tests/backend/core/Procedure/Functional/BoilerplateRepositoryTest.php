@@ -31,7 +31,7 @@ class BoilerplateRepositoryTest extends FunctionalTestCase
      */
     public function testHandleDeletionFailureIncrementsCounterBelowTheLimit(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['pendingDeletion' => true])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['pendingDeletion' => true]);
         $boilerplateId = $boilerplate->getId();
 
         $this->sut->handleDeletionFailure($boilerplateId, 10);
@@ -47,7 +47,7 @@ class BoilerplateRepositoryTest extends FunctionalTestCase
      */
     public function testHandleDeletionFailureGivesUpAfterReachingTheLimit(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['pendingDeletion' => true])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['pendingDeletion' => true]);
         $boilerplateId = $boilerplate->getId();
 
         for ($attempt = 1; $attempt <= 9; ++$attempt) {

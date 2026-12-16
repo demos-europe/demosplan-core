@@ -748,7 +748,7 @@ export default {
 
           // Update short and full texts in EditableText.vue
           if (field === 'text' || field === 'consideration' || field === 'considerationAdvice') {
-            this.$root.$emit('entityTextSaved:' + this.fragmentId, { entityId: this.fragmentId, field })
+            this.$refs[field]?.syncSavedText(field)
           }
 
           //  Unset loading state of saved field

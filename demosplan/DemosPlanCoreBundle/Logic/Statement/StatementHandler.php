@@ -89,6 +89,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedurePhaseDefinitionService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ServiceOutput;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\LocationReferenceSplit\LocationReferenceSplitService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
@@ -121,7 +122,6 @@ use ReflectionException;
 use Symfony\Component\Finder\Exception\AccessDeniedException;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Exception\ValidatorException;
-use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -255,6 +255,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         private readonly TagRepository $tagRepository,
         private readonly TagTopicRepository $tagTopicRepository,
         private readonly ManagerRegistry $doctrine,
+        private readonly LocationReferenceSplitService $locationReferenceSplitService,
     ) {
         parent::__construct($messageBag);
         $this->assignService = $assignService;
@@ -769,8 +770,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 if ($userOrga instanceof Orga) {
                     $toAddress = $userOrga->getEmailReviewerAdmin();
 
-                    $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
-                    $constraints = $validator->validate($toAddress, [new Email()]);
+                    $constraints = $this->validator->validate($toAddress, [new Email()]);
                     if (0 === (is_countable($constraints) ? count($constraints) : 0)) {
                         $subject = $this->translator->trans(
                             'email.subject.reviewer.admin.orga.reassign.fragment'
@@ -941,8 +941,9 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         // in 3 Fällen wird r_location == point übergeben: Ortsbezug, Vorranggebietsauswahl und Ortseinzeichung
         if (array_key_exists('r_location', $data) && 'point' === $data['r_location']) {
             // Punkteinzeichnung
-            if (array_key_exists('r_location_geometry', $data) && '' !== (string) $data['r_location_geometry']) {
-                $statement['polygon'] = $data['r_location_geometry'];
+            $polygon = $this->locationReferenceSplitService->extractGeometry($data);
+            if ('' !== $polygon) {
+                $statement['polygon'] = $polygon;
             }
 
             // Vorranggebiet
@@ -1052,8 +1053,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
             }
             // ist es eine gültige E-Mail-Adresse?
             $email = $data['r_email'];
-            $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
-            $constraints = $validator->validate($email, [new Email()]);
+            $constraints = $this->validator->validate($email, [new Email()]);
             if (0 < (is_countable($constraints) ? count($constraints) : 0)) {
                 $mandatoryErrors[] = [
                     'type'    => 'error',
@@ -1645,6 +1645,9 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         if ($procedureId !== $tag->getTopic()->getProcedure()->getId()) {
             throw new TagNotFoundException("No tag with the ID '$tagId' found in the procedure with the ID '$procedureId'");
         }
+        if (null !== ($data['description'] ?? null)) {
+            $this->tagService->setDescription($tag, $data['description']);
+        }
         switch ($data['action']) {
             case 'none':
                 $boilerplate = $tag->getBoilerplate();
@@ -2017,6 +2020,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 'r_location_priority_area_type',
                 'r_location_point',
                 'r_location_geometry',
+                LocationReferenceSplitService::LOCATION_REFERENCE_FIELD,
                 'r_userGroup',
                 'r_userOrganisation',
                 'r_userPosition',

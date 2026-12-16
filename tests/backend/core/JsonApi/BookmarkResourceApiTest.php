@@ -61,12 +61,12 @@ class BookmarkResourceApiTest extends AbstractApiTest
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
-        BookmarkFactory::new()->forSegmentList($user, $procedure->_real(), 'My tagged view', ['selectedColumns' => ['text', 'recommendation']])->create();
+        BookmarkFactory::new()->forSegmentList($user, $procedure, 'My tagged view', ['selectedColumns' => ['text', 'recommendation']])->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
 
-        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure->_real());
+        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure);
 
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
         $data = Json::decodeToArray($response->getContent())['data'];
@@ -81,12 +81,12 @@ class BookmarkResourceApiTest extends AbstractApiTest
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
         $otherUser = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
-        BookmarkFactory::new()->forSegmentList($otherUser, $procedure->_real(), 'Not mine')->create();
+        BookmarkFactory::new()->forSegmentList($otherUser, $procedure, 'Not mine')->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
 
-        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure->_real());
+        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure);
 
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
         self::assertCount(0, Json::decodeToArray($response->getContent())['data']);
@@ -97,12 +97,12 @@ class BookmarkResourceApiTest extends AbstractApiTest
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $otherProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
-        BookmarkFactory::new()->forSegmentList($user, $otherProcedure->_real(), 'Elsewhere')->create();
+        BookmarkFactory::new()->forSegmentList($user, $otherProcedure, 'Elsewhere')->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
 
-        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure->_real());
+        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure);
 
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
         self::assertCount(0, Json::decodeToArray($response->getContent())['data']);
@@ -135,7 +135,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
 
-        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure->_real());
+        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure);
 
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
         self::assertCount(0, Json::decodeToArray($response->getContent())['data']);
@@ -145,7 +145,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
-        $hashedQuery = HashedQueryFactory::new()->forSegmentList($procedure->_real(), ['sorting' => '-deadline'])->create();
+        $hashedQuery = HashedQueryFactory::new()->forSegmentList($procedure, ['sorting' => '-deadline'])->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
@@ -154,7 +154,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
             self::BOOKMARK_ROUTE,
             'POST',
             $user,
-            $procedure->_real(),
+            $procedure,
             ['data' => ['type' => 'Bookmark', 'attributes' => ['name' => 'Saved view', 'queryHash' => $hashedQuery->getHash()]]]
         );
 
@@ -183,7 +183,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
             self::BOOKMARK_ROUTE,
             'POST',
             $user,
-            $procedure->_real(),
+            $procedure,
             ['data' => ['type' => 'Bookmark', 'attributes' => ['name' => 'Saved view', 'queryHash' => 'doesNotExist']]]
         );
 
@@ -200,7 +200,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
         $otherUser = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
-        $bookmark = BookmarkFactory::new()->forSegmentList($otherUser, $procedure->_real(), 'Not mine')->create();
+        $bookmark = BookmarkFactory::new()->forSegmentList($otherUser, $procedure, 'Not mine')->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
@@ -209,7 +209,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
             self::BOOKMARK_ROUTE.'/'.$bookmark->getId(),
             'DELETE',
             $user,
-            $procedure->_real()
+            $procedure
         );
 
         self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode(), $response->getContent());
@@ -228,7 +228,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
         // Deliberately no enablePermissions() call.
         $this->loginUserForApiPlatform($user);
 
-        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure->_real());
+        $response = $this->sendRequest(self::BOOKMARK_ROUTE, 'GET', $user, $procedure);
 
         self::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode(), $response->getContent());
     }
@@ -237,8 +237,8 @@ class BookmarkResourceApiTest extends AbstractApiTest
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
-        BookmarkFactory::new()->forSegmentList($user, $procedure->_real(), 'Taken')->create();
-        $hashedQuery = HashedQueryFactory::new()->forSegmentList($procedure->_real(), [], [], 'other')->create();
+        BookmarkFactory::new()->forSegmentList($user, $procedure, 'Taken')->create();
+        $hashedQuery = HashedQueryFactory::new()->forSegmentList($procedure, [], [], 'other')->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
@@ -247,7 +247,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
             self::BOOKMARK_ROUTE,
             'POST',
             $user,
-            $procedure->_real(),
+            $procedure,
             ['data' => ['type' => 'Bookmark', 'attributes' => ['name' => 'Taken', 'queryHash' => $hashedQuery->getHash()]]]
         );
 
@@ -262,7 +262,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $user = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
-        $bookmark = BookmarkFactory::new()->forSegmentList($user, $procedure->_real(), 'Disposable')->create();
+        $bookmark = BookmarkFactory::new()->forSegmentList($user, $procedure, 'Disposable')->create();
 
         $this->enablePermissions(self::PERMISSIONS);
         $this->loginUserForApiPlatform($user);
@@ -271,7 +271,7 @@ class BookmarkResourceApiTest extends AbstractApiTest
             self::BOOKMARK_ROUTE.'/'.$bookmark->getId(),
             'DELETE',
             $user,
-            $procedure->_real()
+            $procedure
         );
 
         // 204 is lifted to 200 by DemosPlanResponseEventSubscriber, which appends the message bag.

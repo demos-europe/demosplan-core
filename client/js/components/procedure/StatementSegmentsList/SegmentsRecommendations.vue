@@ -30,14 +30,14 @@
       </div>
 
       <div class="segment-list-row">
-        <div class="segment-list-col--m" />
-        <div class="segment-list-col--l weight--bold">
+        <div />
+        <div class="py-2 weight--bold">
           {{ Translator.trans('segment') }}
         </div>
-        <div class="segment-list-col--s">
+        <div class="py-2 flex items-center justify-center">
           <button
             v-tooltip="Translator.trans(isAllCollapsed ? 'aria.expand.all' : 'aria.collapse.all')"
-            class="segment-list-toggle-button btn--blank u-mh-auto"
+            class="segment-list-toggle-button btn--blank"
             :class="{'reverse': isAllCollapsed === false}"
             @click="toggleAll"
           >
@@ -45,10 +45,10 @@
             <i class="fa fa-arrow-down" />
           </button>
         </div>
-        <div class="segment-list-col--l weight--bold text-right">
+        <div class="py-2 weight--bold text-right">
           {{ Translator.trans('segment.recommendation') }}
         </div>
-        <div class="segment-list-col--m w-10" />
+        <div />
       </div>
 
       <!-- info that statement has not been segmented yet -->
@@ -56,11 +56,23 @@
         <p class="flash flash-info u-mb">
           {{ Translator.trans('statement.not.segmented') }}
         </p>
-        <div class="text-right u-mb-2">
-          <dp-button
-            :text="Translator.trans('split.now')"
-            @click="claimAndRedirect"
-          />
+        <div
+          v-if="canSplit || hasPermission('feature_segmentation_role_hint')"
+          class="text-right u-mb-2"
+        >
+          <span
+            v-tooltip="canSplit ? '' : Translator.trans('statement.split.missing_role')"
+            :tabindex="canSplit ? null : 0"
+            class="inline-block"
+            data-cy="segmentsRecommendations:splitWrapper"
+          >
+            <dp-button
+              :disabled="!canSplit"
+              :text="Translator.trans('split.now')"
+              data-cy="segmentsRecommendations:split"
+              @click="claimAndRedirect"
+            />
+          </span>
         </div>
       </div>
       <!--Segments, if there are any-->
@@ -177,6 +189,11 @@ export default {
     ...mapState('AssignableUser', {
       assignableUsersObject: 'items',
     }),
+
+    // Splitting needs the role Fachplanung-Eingangsbearbeitung; claiming without it ends in an access denied page
+    canSplit () {
+      return hasPermission('feature_segmentation_start')
+    },
 
     hasSegments () {
       return Object.keys(this.segments).length > 0
@@ -311,6 +328,10 @@ export default {
      * and the claimed status is correctly reflected when navigating back in the browser
      */
     claimAndRedirect () {
+      if (!this.canSplit) {
+        return
+      }
+
       if (this.statement.hasRelationship('assignee')) {
         if (this.statement.relationships.assignee.data.id !== this.currentUser.id) {
           if (globalThis.dpconfirm(Translator.trans('warning.statement.needLock.generic'))) {

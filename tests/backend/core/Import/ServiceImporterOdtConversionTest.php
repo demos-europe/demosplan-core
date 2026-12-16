@@ -25,6 +25,7 @@ use demosplan\DemosPlanCoreBundle\Tools\ODT\ODTStyleParserInterface;
 use demosplan\DemosPlanCoreBundle\Tools\OdtImporter;
 use demosplan\DemosPlanCoreBundle\Tools\PdfCreatorInterface;
 use demosplan\DemosPlanCoreBundle\Tools\ServiceImporter;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use League\Flysystem\FilesystemOperator;
 use OldSound\RabbitMqBundle\RabbitMq\RpcClient;
 use PHPUnit\Framework\TestCase;
@@ -43,7 +44,7 @@ class ServiceImporterOdtConversionTest extends TestCase
     private const TEST_HEADING_3 = 'Überschrift3';
     private const NUMBERED_HEADING = 'Nummerierte Überschrift';
     private const END_PARAGRAPH = 'Mit einem Absatz am Ende.';
-    private const SIMPLE_DOC_PATH = '/res/SimpleDoc.odt';
+    private const SIMPLE_DOC_PATH = 'backend/core/Import/res/SimpleDoc.odt';
     private const SIMPLE_DOC_MESSAGE = 'SimpleDoc.odt test file should exist';
 
     private OdtImporter $odtImporter;
@@ -227,7 +228,7 @@ class ServiceImporterOdtConversionTest extends TestCase
     public function testOdtImporterProducesExpectedHtmlFromSimpleDoc(): void
     {
         // Test that the ODT importer produces the expected HTML from the example file
-        $odtFilePath = __DIR__.self::SIMPLE_DOC_PATH;
+        $odtFilePath = DemosPlanPath::getTestPath(self::SIMPLE_DOC_PATH);
         $this->assertFileExists($odtFilePath, self::SIMPLE_DOC_MESSAGE);
 
         // Use real components instead of mocks for integration testing
@@ -277,7 +278,7 @@ class ServiceImporterOdtConversionTest extends TestCase
     public function testOdtImporterIncludesImagesAsBase64Data(): void
     {
         // Test that images in ODT files are converted to base64 data URLs
-        $odtFilePath = __DIR__.self::SIMPLE_DOC_PATH;
+        $odtFilePath = DemosPlanPath::getTestPath(self::SIMPLE_DOC_PATH);
         $this->assertFileExists($odtFilePath, self::SIMPLE_DOC_MESSAGE);
 
         // Use real components instead of mocks for integration testing
@@ -337,7 +338,7 @@ class ServiceImporterOdtConversionTest extends TestCase
     public function testOdtImporterHandlesImageCaptionsGenerically(): void
     {
         // Test that images with captions are wrapped in figure elements
-        $odtFilePath = __DIR__.self::SIMPLE_DOC_PATH;
+        $odtFilePath = DemosPlanPath::getTestPath(self::SIMPLE_DOC_PATH);
         $this->assertFileExists($odtFilePath, self::SIMPLE_DOC_MESSAGE);
 
         // Use real components instead of mocks for integration testing
