@@ -37,7 +37,7 @@ class StatementCollectionCustomFieldFilterApiTest extends AbstractApiTest
 
     public function testFiltersByAnySelectedOption(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $field = $this->createStatementCustomField($procedure);
         [$high, $medium, $low] = $this->getOptionIds($field);
         $highStatement = $this->createStatement($procedure, [$field->getId() => $high]);
@@ -60,7 +60,7 @@ class StatementCollectionCustomFieldFilterApiTest extends AbstractApiTest
      */
     public function testSelectionIsIgnoredWithoutThePermissionForStatements(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $field = $this->createStatementCustomField($procedure);
         [$high, $medium] = $this->getOptionIds($field);
         $highStatement = $this->createStatement($procedure, [$field->getId() => $high]);
@@ -77,7 +77,7 @@ class StatementCollectionCustomFieldFilterApiTest extends AbstractApiTest
 
     public function testRejectsAnOptionOfAnotherField(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $priority = $this->createStatementCustomField($procedure);
         $topic = $this->createStatementCustomField($procedure, 'Topic', ['Noise']);
         [$noise] = $this->getOptionIds($topic);
@@ -100,8 +100,7 @@ class StatementCollectionCustomFieldFilterApiTest extends AbstractApiTest
             ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity('STATEMENT')
             ->asRadioButton($name, options: $optionLabels)
-            ->create()
-            ->_real();
+            ->create();
     }
 
     /**
@@ -113,7 +112,7 @@ class StatementCollectionCustomFieldFilterApiTest extends AbstractApiTest
             'procedure'    => $procedure,
             'original'     => StatementFactory::createOne(['procedure' => $procedure]),
             'customFields' => [] === $valuesByFieldId ? null : $this->buildCustomFieldValues($valuesByFieldId),
-        ])->_real();
+        ]);
     }
 
     /**

@@ -38,7 +38,7 @@ class StatementCollectionSortApiTest extends AbstractApiTest
      */
     public function testEverySortKeyIsAccepted(string $key): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatement($procedure);
 
         self::assertSame([$statement->getId()], $this->requestIds("order[$key]=asc", $procedure));
@@ -57,7 +57,7 @@ class StatementCollectionSortApiTest extends AbstractApiTest
 
     public function testGetCollectionSortsBySubmitName(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $berta = $this->createStatementWithSubmitName($procedure, 'Berta');
         $anton = $this->createStatementWithSubmitName($procedure, 'Anton');
         $clara = $this->createStatementWithSubmitName($procedure, 'Clara');
@@ -77,7 +77,7 @@ class StatementCollectionSortApiTest extends AbstractApiTest
      */
     public function testGetCollectionSortsByElementTitleAndKeepsStatementsWithoutElement(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $second = $this->createStatement($procedure, ['element' => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'B element'])]);
         $first = $this->createStatement($procedure, ['element' => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'A element'])]);
         $withoutElement = $this->createStatement($procedure);
@@ -97,7 +97,7 @@ class StatementCollectionSortApiTest extends AbstractApiTest
      */
     public function testGetCollectionAppliesTheSortKeysInTheDeclaredOrder(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $elementA = ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'A element']);
         $elementB = ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'B element']);
         $anton = $this->createStatementWithSubmitName($procedure, 'Anton', ['element' => $elementB]);
@@ -119,7 +119,7 @@ class StatementCollectionSortApiTest extends AbstractApiTest
         return StatementFactory::createOne(array_merge([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
-        ], $attributes))->_real();
+        ], $attributes));
     }
 
     /**

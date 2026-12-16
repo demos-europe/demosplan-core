@@ -27,6 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\AbstractApiTest;
 use Tests\Core\JsonApi\StatementSegment\SegmentCustomFieldTestTrait;
 use Tests\Core\JsonApi\StatementSegment\StatementSegmentApiTestTrait;
+use function Zenstruck\Foundry\Persistence\save;
 
 class StatementResourceApiTest extends AbstractApiTest
 {
@@ -38,9 +39,9 @@ class StatementResourceApiTest extends AbstractApiTest
     public function testGetReturnsStatementOfCurrentProcedure(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $statement = $this->createStatementInProcedure($procedure->_real());
+        $statement = $this->createStatementInProcedure($procedure);
 
-        $response = $this->requestStatement($statement, $procedure->_real());
+        $response = $this->requestStatement($statement, $procedure);
 
         self::assertSame(Response::HTTP_OK, $response->getStatusCode());
         self::assertSame($statement->getId(), Json::decodeToArray($response->getContent())['data']['id']);
@@ -49,9 +50,9 @@ class StatementResourceApiTest extends AbstractApiTest
     public function testGetReturnsNotFoundForStatementOfOtherProcedure(): void
     {
         $currentProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $foreignStatement = $this->createStatementInProcedure(ProcedureFactory::new()->withDefaultSettings()->create()->_real());
+        $foreignStatement = $this->createStatementInProcedure(ProcedureFactory::new()->withDefaultSettings()->create());
 
-        $response = $this->requestStatement($foreignStatement, $currentProcedure->_real());
+        $response = $this->requestStatement($foreignStatement, $currentProcedure);
 
         self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
         self::assertStringNotContainsString($foreignStatement->getId(), (string) $response->getContent());
@@ -59,7 +60,7 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetReturnsNotFoundWithoutCurrentProcedure(): void
     {
-        $statement = $this->createStatementInProcedure(ProcedureFactory::new()->withDefaultSettings()->create()->_real());
+        $statement = $this->createStatementInProcedure(ProcedureFactory::new()->withDefaultSettings()->create());
 
         $response = $this->requestStatement($statement, null);
 
@@ -73,8 +74,8 @@ class StatementResourceApiTest extends AbstractApiTest
     public function testGetReturnsNotFoundForAllowedSegmentAccessProcedureNotOwnedByUser(): void
     {
         $allowedProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure->_real());
-        $statement = $this->createStatementInProcedure($allowedProcedure->_real());
+        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure);
+        $statement = $this->createStatementInProcedure($allowedProcedure);
 
         $response = $this->requestStatement($statement, $currentProcedure);
 
@@ -89,8 +90,8 @@ class StatementResourceApiTest extends AbstractApiTest
         // lazy proxy on the user, which KernelBrowser::loginUser() cannot put into the session.
         $this->loginUserForApiPlatform($user);
         $allowedProcedure = ProcedureFactory::new()->withDefaultSettings()->create(['orga' => $user->getOrga()]);
-        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure->_real());
-        $statement = $this->createStatementInProcedure($allowedProcedure->_real());
+        $currentProcedure = $this->createProcedureAllowingSegmentAccessTo($allowedProcedure);
+        $statement = $this->createStatementInProcedure($allowedProcedure);
 
         $response = $this->sendRequest('/api/3.0/Statement/'.$statement->getId(), 'GET', $user, $currentProcedure);
 
@@ -99,7 +100,7 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetIsForbiddenWithoutPermission(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure);
 
         $response = $this->requestStatement($statement, $procedure, []);
@@ -109,7 +110,7 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetReturnsAssigneeAsClaim(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $assignee = $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY);
         $statement = $this->createStatementInProcedure($procedure, $assignee);
 
@@ -126,13 +127,13 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetReturnsStatusAndNumberOfSegments(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure);
         foreach ([true, false] as $solved) {
             SegmentFactory::createOne([
                 'procedure'                => $procedure,
                 'parentStatementOfSegment' => $statement,
-                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => $solved])->_real(),
+                'place'                    => PlaceFactory::createOne(['procedure' => $procedure, 'solved' => $solved]),
             ]);
         }
 
@@ -146,7 +147,7 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetReturnsEmptyAssigneeWithoutClaim(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure);
 
         $response = $this->requestStatement($statement, $procedure);
@@ -158,7 +159,7 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetHidesAssigneeWithoutAssessmentPermission(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure, $this->getUserReference(LoadUserData::TEST_USER_FP_ONLY));
 
         $response = $this->requestStatement($statement, $procedure, ['area_search_submitter_in_procedures']);
@@ -170,12 +171,12 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetReturnsTheAttributesOfTheStatementList(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure, null, [
             'name'             => 'Cluster A',
             'clusterStatement' => true,
             'text'             => '<p>Hello</p><script>alert(1)</script>',
-            'element'          => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'Element'])->_real(),
+            'element'          => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'Element']),
         ]);
 
         $attributes = Json::decodeToArray($this->requestStatement($statement, $procedure)->getContent())['data']['attributes'];
@@ -192,7 +193,7 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetReturnsMemoAndCustomFieldsOnlyWithTheirPermissions(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure, null, [
             'memo'         => 'A private note',
             'customFields' => $this->buildCustomFieldValues(['11111111-1111-4111-8111-111111111111' => 'option']),
@@ -211,9 +212,9 @@ class StatementResourceApiTest extends AbstractApiTest
 
     public function testGetHidesAssessmentFieldsWithoutAssessmentPermission(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatementInProcedure($procedure, null, [
-            'element' => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'Element'])->_real(),
+            'element' => ElementsFactory::createOne(['procedure' => $procedure, 'title' => 'Element']),
         ]);
 
         $response = $this->requestStatement($statement, $procedure, ['area_search_submitter_in_procedures']);
@@ -234,7 +235,7 @@ class StatementResourceApiTest extends AbstractApiTest
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
             'assignee'  => $assignee,
-        ], $attributes))->_real();
+        ], $attributes));
     }
 
     /**
@@ -248,11 +249,11 @@ class StatementResourceApiTest extends AbstractApiTest
     private function createProcedureAllowingSegmentAccessTo(Procedure $allowedProcedure): Procedure
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $procedure->_real()->getSettings()->setAllowedSegmentAccessProcedures(
+        $procedure->getSettings()->setAllowedSegmentAccessProcedures(
             new ArrayCollection([$allowedProcedure])
         );
-        $procedure->_save();
+        save($procedure);
 
-        return $procedure->_real();
+        return $procedure;
     }
 }
