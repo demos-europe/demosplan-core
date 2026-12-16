@@ -180,7 +180,7 @@ RUN --mount=type=secret,id=envlocal,target=/srv/www/.env.local,uid=33 \
         done; \
     else \
         ACTIVE_PROJECT=$PROJECT_NAME bin/console dplan:addon:autoinstall -e ${BUILD_MODE} --no-debug || true; \
-        php verify-addons.php $PROJECT_NAME; \
+        php verify-addons.php "$PROJECT_NAME"; \
     fi && \
     if [ "$BUILD_MODE" = "dev" ]; then \
         ./fe build $PROJECT_NAME; \
