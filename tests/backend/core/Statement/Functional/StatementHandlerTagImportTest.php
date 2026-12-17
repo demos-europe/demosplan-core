@@ -73,40 +73,40 @@ class StatementHandlerTagImportTest extends FunctionalTestCase
         $this->tagService = self::getContainer()->get(TagService::class);
 
         // Create a test procedure
-        $this->testProcedure = ProcedureFactory::createOne()->_real();
+        $this->testProcedure = ProcedureFactory::createOne();
 
         // Create topics within this procedure
         $this->firstTopic = TagTopicFactory::createOne([
             'procedure' => $this->testProcedure,
             'title'     => self::FIRST_TOPIC_TITLE,
-        ])->_real();
+        ]);
 
         $this->secondTopic = TagTopicFactory::createOne([
             'procedure' => $this->testProcedure,
             'title'     => self::SECOND_TOPIC_TITLE,
-        ])->_real();
+        ]);
 
         $this->emptyTopic = TagTopicFactory::createOne([
             'procedure' => $this->testProcedure,
             'title'     => self::EMPTY_TOPIC_TITLE,
-        ])->_real();
+        ]);
 
         // Create tags within first topic
         $this->firstTag = TagFactory::createOne([
             'topic' => $this->firstTopic,
             'title' => self::EXISTING_TAG_TITLE,
-        ])->_real();
+        ]);
 
         $this->secondTag = TagFactory::createOne([
             'topic' => $this->firstTopic,
             'title' => self::CONFLICTING_TAG_TITLE_EXISTS_ELSEWHERE,
-        ])->_real();
+        ]);
 
         // Create a third tag for boilerplate testing
         $this->tagWithBoilerplate = TagFactory::createOne([
             'topic' => $this->secondTopic,
             'title' => self::TAG_WITH_BOILERPLATE_TITLE,
-        ])->_real();
+        ]);
 
         // Create boilerplates in this procedure
         $firstBoilerplateData = ['title' => self::EXISTING_BOILERPLATE_TITLE, 'text' => self::EXISTING_BOILERPLATE_TEXT];

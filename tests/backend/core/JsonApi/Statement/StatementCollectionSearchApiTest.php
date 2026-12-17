@@ -33,7 +33,7 @@ class StatementCollectionSearchApiTest extends AbstractApiTest
 
     public function testGetCollectionIsNotLimitedWithoutSearchTerm(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $statement = $this->createStatement($procedure);
 
         self::assertSame([$statement->getId()], $this->requestIds('', $procedure));
@@ -43,7 +43,7 @@ class StatementCollectionSearchApiTest extends AbstractApiTest
 
     public function testGetCollectionIsEmptyIfNothingMatchesTheSearchTerm(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $this->createStatement($procedure);
 
         self::assertSame([], $this->requestIds('search[value]=no-statement-contains-this', $procedure));
@@ -52,7 +52,7 @@ class StatementCollectionSearchApiTest extends AbstractApiTest
 
     public function testGetCollectionRejectsAMalformedSearch(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
 
         $response = $this->sendSegmentRequest('/api/3.0/Statement?search=text', $procedure, ['feature_json_api_statement']);
 
@@ -65,7 +65,7 @@ class StatementCollectionSearchApiTest extends AbstractApiTest
         return StatementFactory::createOne([
             'procedure' => $procedure,
             'original'  => StatementFactory::createOne(['procedure' => $procedure]),
-        ])->_real();
+        ]);
     }
 
     /**

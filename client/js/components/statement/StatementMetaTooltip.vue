@@ -9,15 +9,6 @@
 
 <template>
   <div class="c-statement-meta-tooltip flow-root">
-    <button
-      v-if="toggleButton"
-      class="btn--blank o-link--default float-right"
-      data-cy="pinInformation"
-      @click="$emit('toggle')"
-    >
-      {{ Translator.trans('information.pin') }}
-    </button>
-
     <div v-if="isSegmentWithPlace || isSegmentWithAssignee">
       <div class="weight--bold u-pb-0_5 u-pl-0">
         {{ Translator.trans('segment') }} {{ segment.attributes.externId }}
@@ -132,20 +123,7 @@ export default {
       required: false,
       default: () => [],
     },
-
-    /**
-     * Should the tooltip contain a small button to toggle content outside?
-     */
-    toggleButton: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
   },
-
-  emits: [
-    'toggle',
-  ],
 
   computed: {
     isSegmentWithAssignee () {

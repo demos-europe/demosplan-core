@@ -195,7 +195,7 @@ class AdminStatementCrossProcedureSearchResourceTypeTest extends JsonApiTest
     {
         $this->logIn($this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY));
         $otherUser = $this->getUserReference(LoadUserData::TEST_USER_2_PLANNER_ADMIN);
-        $statement = StatementFactory::createOne(['assignee' => $otherUser])->_real();
+        $statement = StatementFactory::createOne(['assignee' => $otherUser]);
 
         $claimedByOthers = $this->invokeProtectedMethod(
             [AdminStatementCrossProcedureSearchResourceType::class, 'isClaimedByOthers'],
@@ -208,7 +208,7 @@ class AdminStatementCrossProcedureSearchResourceTypeTest extends JsonApiTest
     public function testClaimedByOthersIsFalseForUnassignedStatement(): void
     {
         $this->logIn($this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY));
-        $statement = StatementFactory::createOne(['assignee' => null])->_real();
+        $statement = StatementFactory::createOne(['assignee' => null]);
 
         $claimedByOthers = $this->invokeProtectedMethod(
             [AdminStatementCrossProcedureSearchResourceType::class, 'isClaimedByOthers'],
@@ -222,7 +222,7 @@ class AdminStatementCrossProcedureSearchResourceTypeTest extends JsonApiTest
     {
         $currentUser = $this->getUserReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);
         $this->logIn($currentUser);
-        $statement = StatementFactory::createOne(['assignee' => $currentUser])->_real();
+        $statement = StatementFactory::createOne(['assignee' => $currentUser]);
 
         $claimedByOthers = $this->invokeProtectedMethod(
             [AdminStatementCrossProcedureSearchResourceType::class, 'isClaimedByOthers'],

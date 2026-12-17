@@ -28,6 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\Base\AbstractApiTest;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class DemosPlanClaimAPIControllerTest extends AbstractApiTest
 {
     public function testAssignToSelfConfirmsWithPersonalMessage(): void
@@ -104,7 +106,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         $statement = $this->createStatement(null);
 
         // Act
-        $this->sendAssignment($statement, $user, $otherUser->getId(), Response::HTTP_BAD_REQUEST);
+        $this->sendAssignment($statement, $user, $otherUser->getId(), Response::HTTP_UNAUTHORIZED);
 
         // Assert
         self::assertNull($this->reloadStatement($statement)->getAssignee());
@@ -118,7 +120,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         $currentProcedure = $this->createStatement(null)->getProcedure();
 
         // Act
-        $this->sendAssignment($statement, $user, $user->getId(), Response::HTTP_BAD_REQUEST, $currentProcedure);
+        $this->sendAssignment($statement, $user, $user->getId(), Response::HTTP_UNAUTHORIZED, $currentProcedure);
 
         // Assert
         self::assertNull($this->reloadStatement($statement)->getAssignee());
@@ -157,7 +159,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
     private function createStatement(?User $assignee): Statement
     {
         /** @var Procedure $procedure */
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
 
         // Original statements are locked against updates; the list works on their copies.
         $original = StatementFactory::createOne(['procedure' => $procedure]);
@@ -167,7 +169,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
             'procedure' => $procedure,
             'original'  => $original,
             'assignee'  => $assignee,
-        ])->_real();
+        ]);
 
         return $statement;
     }
@@ -192,14 +194,14 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         ]);
         if ($planner) {
             $role = $this->getContainer()->get(RoleHandler::class)->getRoleByCode(RoleInterface::PLANNING_AGENCY_ADMIN);
-            $user->_real()->addDplanrole($role);
-            $user->_save();
+            $user->addDplanrole($role);
+            save($user);
         }
-        $orga->_real()->addUser($user->_real());
-        $orga->_save();
+        $orga->addUser($user);
+        save($orga);
 
         /** @var User $realUser */
-        $realUser = $user->_real();
+        $realUser = $user;
 
         return $realUser;
     }

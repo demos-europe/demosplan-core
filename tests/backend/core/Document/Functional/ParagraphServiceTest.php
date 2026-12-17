@@ -392,6 +392,11 @@ class ParagraphServiceTest extends FunctionalTestCase
         static::assertEquals(2, $maxOrder);
     }
 
+    public function testGetMaxOrderFromElementWithoutParagraphs(): void
+    {
+        static::assertSame(0, $this->sut->getMaxOrderFromElement('00000000-0000-0000-0000-000000000000'));
+    }
+
     public function testCalculateLastOrder()
     {
         $maxOrder = $this->sut->calculateLastOrder(
@@ -661,7 +666,7 @@ class ParagraphServiceTest extends FunctionalTestCase
         $messageArray = $relatedReport->getMessageDecoded(false);
 
         $this->assertParagraphReportEntryMessageKeys($messageArray);
-        $this->assertParagraphReportEntryMessageValues($originParagraph->_real(), $messageArray, $originId);
+        $this->assertParagraphReportEntryMessageValues($originParagraph, $messageArray, $originId);
     }
 
     private function assertParagraphReportEntryMessageKeys(array $messageArray): void

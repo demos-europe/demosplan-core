@@ -191,7 +191,7 @@ class GlobalNewsHandlerTest extends FunctionalTestCase
 
         // check return value
         $this->checkSingleGlobalContentVariables($singleNews);
-        static::assertCount(6, $singleNews['roles']);
+        static::assertCount(7, $singleNews['roles']);
     }
 
     /**

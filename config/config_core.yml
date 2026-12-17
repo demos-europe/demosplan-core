@@ -1,6 +1,6 @@
 parameters:
     container.autowiring.strict_mode: true
-    container.dumper.inline_class_loader: true
+    .container.dumper.inline_class_loader: true
 
     # These parameters are set at build time but defined here for code completion
     demosplan.project_dir: ''

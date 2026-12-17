@@ -11,6 +11,7 @@
 namespace Tests\Core\Import;
 
 use demosplan\DemosPlanCoreBundle\Logic\Import\Statement\ExcelValidationService;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Symfony\Component\Finder\SplFileInfo;
 use Tests\Base\FunctionalTestCase;
 
@@ -263,7 +264,7 @@ class ExcelValidationServiceTest extends FunctionalTestCase
      */
     private function createSplFileInfo(string $filename): SplFileInfo
     {
-        $path = __DIR__.'/res/excel_validation/'.$filename;
+        $path = DemosPlanPath::getTestPath('backend/core/Import/res/excel_validation/').$filename;
 
         if (!file_exists($path)) {
             self::fail("Test file not found: {$path}");

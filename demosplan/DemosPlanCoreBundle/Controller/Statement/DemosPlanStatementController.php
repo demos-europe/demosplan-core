@@ -46,6 +46,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\CountyService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementService;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\LocationReferenceSplit\LocationReferenceSplitService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementHandler;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementListHandlerResult;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementListUserFilter;
@@ -72,6 +73,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\Routing\Attribute\Route;
@@ -138,7 +140,11 @@ class DemosPlanStatementController extends BaseController
             $itemsToExport[] = $requestGet['sId'];
         }
 
-        $file = $this->draftStatementService->generatePdf($draftStatementList, $type, $procedure, $itemsToExport);
+        try {
+            $file = $this->draftStatementService->generatePdf($draftStatementList, $type, $procedure, $itemsToExport);
+        } catch (DraftStatementNotFoundException $e) {
+            throw new NotFoundHttpException($e->getMessage(), $e);
+        }
 
         if ('' === $file->getContent()) {
             throw new RuntimeException('PDF-Export fehlgeschlagen');
@@ -1576,7 +1582,7 @@ class DemosPlanStatementController extends BaseController
      */
     #[DplanPermissions('area_statements')]
     #[Route(path: '/rest/draftStatement/get/{procedureId}/{draftStatementId}', name: 'DemosPlan_statement_get_ajax', options: ['expose' => true])]
-    public function getDraftStatementAjax(DocumentHandler $documentHandler, StatementHandler $statementHandler, string $procedureId, $draftStatementId): JsonResponse
+    public function getDraftStatementAjax(DocumentHandler $documentHandler, LocationReferenceSplitService $locationReferenceSplitService, StatementHandler $statementHandler, string $procedureId, $draftStatementId): JsonResponse
     {
         try {
             $this->draftStatementHandler->assertDraftStatementsAccessible([$draftStatementId], $procedureId);
@@ -1586,7 +1592,7 @@ class DemosPlanStatementController extends BaseController
             $response = [
                 'code'                 => 100,
                 'success'              => true,
-                'draftStatement'       => $draftStatement,
+                'draftStatement'       => $locationReferenceSplitService->appendFields($draftStatement),
                 'hasPlanningDocuments' => $documentHandler->hasProcedureElements($procedureId, $this->currentUser->getUser()->getOrganisationId()),
             ];
 
@@ -1748,6 +1754,7 @@ class DemosPlanStatementController extends BaseController
                 'r_county',
                 'r_represents',
                 'r_location_geometry',
+                LocationReferenceSplitService::LOCATION_REFERENCE_FIELD,
                 'r_location',
                 'r_location_point',
                 'r_location_priority_area_key',

@@ -12,11 +12,14 @@ namespace demosplan\DemosPlanCoreBundle\Controller\Statement;
 
 use Carbon\Carbon;
 use DemosEurope\DemosplanAddon\Contracts\Events\UpdateTagEventInterface;
+use DemosEurope\DemosplanAddon\Contracts\Exceptions\TagImportHeaderExceptionInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\Tag\UpdateTagEvent;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTitleException;
+use demosplan\DemosPlanCoreBundle\Exception\TagImportValidationException;
+use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Logic\FileUploadService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
@@ -39,6 +42,11 @@ use function array_key_exists;
 class DemosPlanStatementTagController extends DemosPlanStatementController
 {
     use CanTransformRequestVariablesTrait;
+
+    /**
+     * Up to this number of invalid rows they are listed in the message, otherwise a general message is shown.
+     */
+    private const MAX_LISTED_INVALID_IMPORT_ROWS = 3;
 
     /**
      * Renders the admin view of a single tag.
@@ -87,7 +95,18 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
             && array_key_exists('r_defaultAssigneeId', $requestPost)) {
             $data['defaultAssigneeId'] = $requestPost['r_defaultAssigneeId'];
         }
-        $statementHandler->handleTagBoilerplate($tag, $data, $procedure);
+        $data['description'] = null;
+        if ($permissions->hasPermission('field_tag_description')
+            && array_key_exists('r_tagDescription', $requestPost)) {
+            $data['description'] = $requestPost['r_tagDescription'];
+        }
+        $isSaved = true;
+        try {
+            $statementHandler->handleTagBoilerplate($tag, $data, $procedure);
+        } catch (ViolationsException $violationsException) {
+            $this->getMessageBag()->addViolationExceptions($violationsException);
+            $isSaved = false;
+        }
         $templateVars = [];
         $tagEntity = $statementHandler->getTag($tag);
         if (null === $tagEntity) {
@@ -98,13 +117,14 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
             return $this->redirectToRoute('DemosPlan_statement_administration_tags', ['procedure' => $procedure]);
         }
         $templateVars['tag'] = $tagEntity;
+        $templateVars['procedureTemplate'] = $tagEntity->getTopic()->getProcedure()->getMaster();
         $templateVars['boilerplates'] = $procedureService->getBoilerplateList($procedure);
         if ($permissions->hasPermission('feature_tag_default_assignee')) {
             $templateVars['authorizedUsers'] = $procedureService->getAuthorizedUsers($procedure)
                 ->sortBy(static fn (User $user): string => $user->getFullname())
                 ->values();
         }
-        if (null !== $data['action']) {
+        if ($isSaved && null !== $data['action']) {
             $this->getMessageBag()->add('confirm', 'confirm.tag.edited');
             $eventDispatcher->dispatch(
                 new UpdateTagEvent($tagEntity->getId()),
@@ -222,20 +242,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
 
         // Check if we need to import tags
         if (array_key_exists('r_import', $requestPost)) {
-            if ('' !== $requestPost['r_importCsv']) {
-                try {
-                    $fileInfo = $fileService->getFileInfoFromFileString($requestPost['r_importCsv']);
-                    $statementHandler->importTags($procedureId, $fileService->getFileContentStream($fileInfo));
-                    $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags');
-                } catch (DuplicatedTagTitleException $e) {
-                    $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
-                } catch (Exception $e) {
-                    $this->getMessageBag()->add('error', 'error.tag.add');
-                    $this->logger->error('error.tag.add', [$e]);
-                }
-            } else {
-                $this->getMessageBag()->add('warning', 'explanation.file.noupload');
-            }
+            $this->importTagsOrAddMessage($fileService, $statementHandler, $procedureId, $requestPost['r_importCsv']);
         }
 
         return $this->redirect(
@@ -244,5 +251,80 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
                 ['procedure' => $procedureId]
             ).'#'.$anchor
         );
+    }
+
+    private function importTagsOrAddMessage(
+        FileService $fileService,
+        StatementHandler $statementHandler,
+        string $procedureId,
+        array|string $fileString,
+    ): void {
+        if ('' === $fileString) {
+            $this->getMessageBag()->add('warning', 'explanation.file.noupload');
+
+            return;
+        }
+
+        try {
+            $fileInfo = $fileService->getFileInfoFromFileString($fileString);
+            $statementHandler->importTags($procedureId, $fileService->getFileContentStream($fileInfo));
+            $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags');
+        } catch (DuplicatedTagTitleException $e) {
+            $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
+        } catch (TagImportHeaderExceptionInterface $e) {
+            // Thrown by core or by an addon, the user gets the unknown column titles
+            $this->addTagImportHeaderMessage($e);
+        } catch (TagImportValidationException $e) {
+            // The reasons are logged by the import, the user only gets the affected rows
+            $this->addTagImportValidationMessage($e);
+        } catch (Exception $e) {
+            $this->getMessageBag()->add('error', 'error.tag.add');
+            $this->logger->error('error.tag.add', [$e]);
+        }
+    }
+
+    private function addTagImportValidationMessage(TagImportValidationException $exception): void
+    {
+        $rowNumbers = $exception->getRowNumbers();
+
+        $this->getMessageBag()->add('error', 'error.import.tag.validation', [
+            'count'    => count($rowNumbers),
+            'rows'     => implode(', ', $rowNumbers),
+            'showRows' => count($rowNumbers) > self::MAX_LISTED_INVALID_IMPORT_ROWS ? 'no' : 'yes',
+        ]);
+    }
+
+    private function addTagImportHeaderMessage(TagImportHeaderExceptionInterface $exception): void
+    {
+        $validColumns = $this->quoteTagImportTitles($exception->getValidColumnTitles());
+
+        if ($exception->hasNoValidColumnTitles()) {
+            $this->getMessageBag()->add('error', 'error.import.tag.header.none', ['validColumns' => $validColumns]);
+
+            return;
+        }
+
+        $unknownColumnTitles = $exception->getUnknownColumnTitles();
+        $suggestions = [];
+        foreach (array_filter($unknownColumnTitles) as $unknownTitle => $suggestedTitle) {
+            $suggestions[] = $this->quoteTagImportTitles([(string) $unknownTitle]).' → '
+                .$this->quoteTagImportTitles([$suggestedTitle]);
+        }
+
+        $this->getMessageBag()->add('error', 'error.import.tag.header.unknown', [
+            'count'          => count($unknownColumnTitles),
+            'columns'        => $this->quoteTagImportTitles(array_map('strval', array_keys($unknownColumnTitles))),
+            'hasSuggestions' => [] === $suggestions ? 'no' : 'yes',
+            'suggestions'    => implode(', ', $suggestions),
+            'validColumns'   => $validColumns,
+        ]);
+    }
+
+    /**
+     * @param list<string> $titles
+     */
+    private function quoteTagImportTitles(array $titles): string
+    {
+        return implode(', ', array_map(static fn (string $title): string => '"'.$title.'"', $titles));
     }
 }

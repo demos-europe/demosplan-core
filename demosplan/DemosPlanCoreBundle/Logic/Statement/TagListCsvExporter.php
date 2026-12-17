@@ -15,6 +15,7 @@ namespace demosplan\DemosPlanCoreBundle\Logic\Statement;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagTopicInterface;
 use DemosEurope\DemosplanAddon\Contracts\Events\TagListCsvExportEventInterface;
+use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Event\Tag\TagListCsvExportEvent;
 use demosplan\DemosPlanCoreBundle\Logic\Export\CsvExporter;
 use League\Csv\Exception as CsvException;
@@ -28,6 +29,7 @@ class TagListCsvExporter
     public function __construct(
         private readonly CsvExporter $csvExporter,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly PermissionsInterface $permissions,
         private readonly TranslatorInterface $translator,
     ) {
     }
@@ -54,12 +56,18 @@ class TagListCsvExporter
 
     private function getColumnsDefinition(): array
     {
-        return [
+        $columnsDefinition = [
             ['key' => 'topic', 'title' => $this->translator->trans('topic')],
             ['key' => 'tagName', 'title' => $this->translator->trans('tag.list.export.column.tag.name')],
             ['key' => 'hasBoilerplate', 'title' => $this->translator->trans('tag.list.export.column.has.boilerplate')],
             ['key' => 'boilerplateText', 'title' => $this->translator->trans('tag.list.export.column.boilerplate.text')],
         ];
+
+        if ($this->permissions->hasPermission('field_tag_description')) {
+            $columnsDefinition[] = ['key' => 'description', 'title' => $this->translator->trans('description')];
+        }
+
+        return $columnsDefinition;
     }
 
     /**
@@ -83,11 +91,17 @@ class TagListCsvExporter
 
     private function getRowValues(TagTopicInterface $tagTopic, TagInterface $tag): array
     {
-        return [
+        $values = [
             $tagTopic->getTitle(),
             $tag->getTitle(),
             $tag->hasBoilerplate() ? 'ja' : 'nein',
             $tag->getBoilerplate()?->getText() ?? '',
         ];
+
+        if ($this->permissions->hasPermission('field_tag_description')) {
+            $values[] = $tag->getDescription() ?? '';
+        }
+
+        return $values;
     }
 }

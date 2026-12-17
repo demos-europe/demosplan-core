@@ -51,19 +51,6 @@ class LoadReportData extends TestFixture implements DependentFixtureInterface
         $manager->persist($reportEntry2);
         $this->setReference('testReportEntry2', $reportEntry2);
 
-        $reportEntry3 = new ReportEntry();
-        $reportEntry3->setIdentifier('testingIdentifier4-444f-123456789d98');
-        $reportEntry3->setCategory('update');
-        $reportEntry3->setGroup('mastertoeb');
-        $reportEntry3->setIncoming('incommingData3');
-        $reportEntry3->setIdentifierType('masterToeb');
-        $reportEntry3->setMessage('message3');
-        $reportEntry3->setUser($this->getReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY));
-        $reportEntry3->setCustomer($customer);
-
-        $manager->persist($reportEntry3);
-        $this->setReference('testReportEntry3', $reportEntry3);
-
         $manager->flush();
     }
 
