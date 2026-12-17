@@ -242,26 +242,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
 
         // Check if we need to import tags
         if (array_key_exists('r_import', $requestPost)) {
-            if ('' !== $requestPost['r_importCsv']) {
-                try {
-                    $fileInfo = $fileService->getFileInfoFromFileString($requestPost['r_importCsv']);
-                    $statementHandler->importTags($procedureId, $fileService->getFileContentStream($fileInfo));
-                    $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags');
-                } catch (DuplicatedTagTitleException $e) {
-                    $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
-                } catch (TagImportHeaderExceptionInterface $e) {
-                    // Thrown by core or by an addon, the user gets the unknown column titles
-                    $this->addTagImportHeaderMessage($e);
-                } catch (TagImportValidationException $e) {
-                    // The reasons are logged by the import, the user only gets the affected rows
-                    $this->addTagImportValidationMessage($e);
-                } catch (Exception $e) {
-                    $this->getMessageBag()->add('error', 'error.tag.add');
-                    $this->logger->error('error.tag.add', [$e]);
-                }
-            } else {
-                $this->getMessageBag()->add('warning', 'explanation.file.noupload');
-            }
+            $this->importTagsOrAddMessage($fileService, $statementHandler, $procedureId, $requestPost['r_importCsv']);
         }
 
         return $this->redirect(
@@ -270,6 +251,36 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
                 ['procedure' => $procedureId]
             ).'#'.$anchor
         );
+    }
+
+    private function importTagsOrAddMessage(
+        FileService $fileService,
+        StatementHandler $statementHandler,
+        string $procedureId,
+        array|string $fileString,
+    ): void {
+        if ('' === $fileString) {
+            $this->getMessageBag()->add('warning', 'explanation.file.noupload');
+
+            return;
+        }
+
+        try {
+            $fileInfo = $fileService->getFileInfoFromFileString($fileString);
+            $statementHandler->importTags($procedureId, $fileService->getFileContentStream($fileInfo));
+            $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags');
+        } catch (DuplicatedTagTitleException $e) {
+            $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
+        } catch (TagImportHeaderExceptionInterface $e) {
+            // Thrown by core or by an addon, the user gets the unknown column titles
+            $this->addTagImportHeaderMessage($e);
+        } catch (TagImportValidationException $e) {
+            // The reasons are logged by the import, the user only gets the affected rows
+            $this->addTagImportValidationMessage($e);
+        } catch (Exception $e) {
+            $this->getMessageBag()->add('error', 'error.tag.add');
+            $this->logger->error('error.tag.add', [$e]);
+        }
     }
 
     private function addTagImportValidationMessage(TagImportValidationException $exception): void
