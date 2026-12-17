@@ -16,6 +16,7 @@ use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureSettings;
 use demosplan\DemosPlanCoreBundle\Entity\Setting;
+use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\CallbackUpdateBehavior;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceType;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\Map\CoordinateJsonConverter;
@@ -26,6 +27,7 @@ use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\ProcedureMapSettingResou
 use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\AvailableProjectionVO;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use EDT\JsonApi\ResourceConfig\Builder\ResourceConfigBuilderInterface;
+use EDT\Wrapping\EntityDataInterface;
 use Webmozart\Assert\Assert;
 
 /**
@@ -52,15 +54,21 @@ class ProcedureMapSettingResourceType extends DplanResourceType
         $configBuilder->id
             ->readable();
 
+        // Runs before the property setters, so it sees both extents of the request together.
+        $configBuilder->addUpdateBehavior(new CallbackUpdateBehavior(
+            function (ProcedureSettings $procedureSettings, EntityDataInterface $entityData): array {
+                $this->validateMapExtentContainsBoundingBox($procedureSettings, $entityData->getAttributes());
+
+                return [];
+            }
+        ));
+
         /*
          * FE sends boundingBox and BE stores it as mapExtent due to legacy reasons
          */
         $configBuilder->boundingBox
             ->updatable([], function (ProcedureSettings $procedureSettings, ?array $boundingBox): array {
                 $procedureSettings->setMapExtent($this->convertStartEndCoordinatesToFlatList($boundingBox));
-
-                // Validate that boundingBox is within mapExtent
-                $this->validateMapExtentContainsBoundingBox($procedureSettings);
 
                 return [];
             })
@@ -74,9 +82,6 @@ class ProcedureMapSettingResourceType extends DplanResourceType
             $configBuilder->mapExtent
                 ->updatable([], function (ProcedureSettings $procedureSettings, ?array $mapExtent): array {
                     $procedureSettings->setBoundingBox($this->convertStartEndCoordinatesToFlatList($mapExtent));
-
-                    // Validate that boundingBox is within mapExtent
-                    $this->validateMapExtentContainsBoundingBox($procedureSettings);
 
                     return [];
                 })
@@ -378,12 +383,23 @@ class ProcedureMapSettingResourceType extends DplanResourceType
 
     /**
      * Validates that the mapExtent (stored as boundingBox in DB) contains
-     * the boundingBox (stored as mapExtent in DB).
+     * the boundingBox (stored as mapExtent in DB), using the requested values
+     * where given and the stored ones otherwise.
+     *
+     * @param array<string, mixed> $requestAttributes
      */
-    protected function validateMapExtentContainsBoundingBox(ProcedureSettings $procedureSettings): void
+    protected function validateMapExtentContainsBoundingBox(ProcedureSettings $procedureSettings, array $requestAttributes): void
     {
-        $mapExtent = $this->coordinateJsonConverter->convertFlatListToCoordinates($procedureSettings->getBoundingBox(), true);
-        $boundingBox = $this->coordinateJsonConverter->convertFlatListToCoordinates($procedureSettings->getMapExtent(), true);
+        if (!array_key_exists('mapExtent', $requestAttributes) && !array_key_exists('boundingBox', $requestAttributes)) {
+            return;
+        }
+
+        $mapExtent = array_key_exists('mapExtent', $requestAttributes)
+            ? $requestAttributes['mapExtent']
+            : $this->coordinateJsonConverter->convertFlatListToCoordinates($procedureSettings->getBoundingBox(), true);
+        $boundingBox = array_key_exists('boundingBox', $requestAttributes)
+            ? $requestAttributes['boundingBox']
+            : $this->coordinateJsonConverter->convertFlatListToCoordinates($procedureSettings->getMapExtent(), true);
 
         $this->mapExtentValidator->validateExtentContainsBoundingBox($mapExtent, $boundingBox);
     }
