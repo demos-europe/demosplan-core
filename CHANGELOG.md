@@ -121,6 +121,13 @@
 - The procedure protocol PDF has a proper document title
 - The Keycloak role Datenerfassung is mapped to the data input role
 
+## v4.69.5 (2026-12-17)
+- Update php 8.4.29
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
 ## v4.69.4 (2026-12-11)
 - Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
 
