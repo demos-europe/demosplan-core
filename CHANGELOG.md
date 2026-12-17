@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Update php 8.4.29
 
 ## v4.77.0 (2026-12-14)
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
