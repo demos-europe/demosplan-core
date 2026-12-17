@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+
+## v4.69.5 (2026-12-17)
 - Update php 8.4.29
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
