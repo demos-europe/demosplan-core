@@ -131,5 +131,18 @@ export default {
       })
     },
   },
+
+  mounted () {
+    // The validate directive marks required fields with options invalid on mount, even when pre-populated
+    if (this.field?.attributes?.isRequired && this.currentValue) {
+      this.$nextTick(() => {
+        const el = this.$el.querySelector('[data-dp-validate-is-valid]')
+
+        if (el) {
+          el.dataset.dpValidateIsValid = 'true'
+        }
+      })
+    }
+  },
 }
 </script>

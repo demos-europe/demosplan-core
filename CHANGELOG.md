@@ -5,15 +5,46 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
-- The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
-  saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
   phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
+- The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.77.0 (2026-12-14)
+- The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
+  saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
+
+## v4.76.0 (2026-12-08)
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
 - Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
   JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
   `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
-- The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
+## v4.75.0 (2026-12-08)
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
+## v4.74.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.74.0 (2026-12-08)
+- The public procedure description can hold up to 10000 characters again
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
 - Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
@@ -54,6 +85,17 @@
 - Uploading large planning documents is more reliable, and documents with very long file names can be imported
 - The procedure protocol PDF has a proper document title
 - The Keycloak role Datenerfassung is mapped to the data input role
+
+## v4.69.4 (2026-12-11)
+- Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
+
+## v4.69.3 (2026-12-08)
+- Text inserted from a recommendation tab now appears in the segment editor right away, not only after saving
+- Large file uploads are sent in chunks of `UPLOAD_CHUNK_SIZE` bytes (default 100 MiB) instead of a single request: the planning document zip import, statement attachments and every upload using the Twig `fileupload()` helper
+- The file reference of a planning document can hold up to 1024 characters (was 256); a document that is still too long is reported as not importable instead of aborting the import with a technical error (ado-58855)
+
+## v4.69.2 (2026-12-07)
+- Security dependency updates
 
 ## v4.69.1 (2026-11-19)
 - Security update: PHP 8.4.28 and nginx 1.30.7

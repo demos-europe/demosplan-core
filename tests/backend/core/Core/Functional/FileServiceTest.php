@@ -230,6 +230,32 @@ class FileServiceTest extends FunctionalTestCase
         static::assertEquals($procedure, $file->getProcedure());
     }
 
+    public function testSaveTemporaryLocalFilesStoresEveryReadableFile(): void
+    {
+        $cacheDir = $this->getContainer()->getParameter('kernel.cache_dir');
+        $fs = new Filesystem();
+        $fs->dumpFile($cacheDir.'/batch-a.txt', 'file a');
+        $fs->dumpFile($cacheDir.'/batch-b.txt', 'file b');
+        /** @var Procedure $procedure */
+        $procedure = $this->fixtures->getReference(LoadProcedureData::TESTPROCEDURE);
+
+        $stored = $this->sut->saveTemporaryLocalFiles([
+            '##a'       => ['path' => $cacheDir.'/batch-a.txt', 'name' => 'a.txt'],
+            '##missing' => ['path' => $cacheDir.'/batch-missing.txt', 'name' => 'missing.txt'],
+            '##b'       => ['path' => $cacheDir.'/batch-b.txt', 'name' => 'b.txt'],
+        ], $procedure->getId());
+
+        static::assertSame(['##a', '##b'], array_keys($stored));
+        foreach (['##a' => 'file a', '##b' => 'file b'] as $key => $contents) {
+            $file = $this->sut->get($stored[$key]->getId());
+            static::assertSame('text/plain', $file->getMimetype());
+            static::assertEquals($procedure, $file->getProcedure());
+            static::assertSame($contents, $this->sut->getContent($file));
+        }
+        static::assertFileDoesNotExist($cacheDir.'/batch-a.txt');
+        static::assertFileDoesNotExist($cacheDir.'/batch-b.txt');
+    }
+
     public function testSaveFileFromUploadedFileWithUserId()
     {
         $globalConfig = self::getContainer()->get(GlobalConfigInterface::class);

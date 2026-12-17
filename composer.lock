@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8f3eeaad58e51dd891f6b14c35ea317c",
+    "content-hash": "7e323dcc63151cbdc70240ebc9a4caff",
     "packages": [
         {
             "name": "ankitpokhrel/tus-php",
@@ -1713,16 +1713,16 @@
         },
         {
             "name": "demos-europe/demosplan-addon",
-            "version": "v0.88",
+            "version": "v0.89",
             "source": {
                 "type": "git",
                 "url": "https://github.com/demos-europe/demosplan-addon.git",
-                "reference": "62e2cda7a9ac0cb9e48113f1b8b92f9e275f5c55"
+                "reference": "cc9e86a30303e9f422147db31091a41ebec65811"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/demos-europe/demosplan-addon/zipball/62e2cda7a9ac0cb9e48113f1b8b92f9e275f5c55",
-                "reference": "62e2cda7a9ac0cb9e48113f1b8b92f9e275f5c55",
+                "url": "https://api.github.com/repos/demos-europe/demosplan-addon/zipball/cc9e86a30303e9f422147db31091a41ebec65811",
+                "reference": "cc9e86a30303e9f422147db31091a41ebec65811",
                 "shasum": ""
             },
             "require": {
@@ -1790,9 +1790,9 @@
             ],
             "description": "This is the base package for all demosplan addons",
             "support": {
-                "source": "https://github.com/demos-europe/demosplan-addon/tree/v0.88"
+                "source": "https://github.com/demos-europe/demosplan-addon/tree/v0.89"
             },
-            "time": "2026-12-04T08:30:47+00:00"
+            "time": "2026-12-15T08:47:34+00:00"
         },
         {
             "name": "demos-europe/edt-access-definitions",
@@ -2098,6 +2098,31 @@
                 "source": "https://github.com/demos-europe/edt-queries/tree/0.28.0"
             },
             "time": "2026-04-17T12:01:43+00:00"
+        },
+        {
+            "name": "demos-europe/ocx",
+            "version": "0.1.5",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/demos-europe/ocx.git",
+                "reference": "c997963bdcdf77727bedb986081665dbce2ba73b"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/demos-europe/ocx/zipball/c997963bdcdf77727bedb986081665dbce2ba73b",
+                "reference": "c997963bdcdf77727bedb986081665dbce2ba73b",
+                "shasum": ""
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0 AND CC-BY-4.0"
+            ],
+            "description": "Open Consultation Exchange: JSON Schemas and OpenAPI description (data only)",
+            "support": {
+                "source": "https://github.com/demos-europe/ocx/tree/0.1.5",
+                "issues": "https://github.com/demos-europe/ocx/issues"
+            },
+            "time": "2026-12-04T07:46:38+00:00"
         },
         {
             "name": "doctrine/annotations",

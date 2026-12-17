@@ -24,6 +24,13 @@ services:
         # Must run after the filter extension (-16) so addOrderBy() appends, not replaces.
         - { name: api_platform.doctrine.orm.query_extension.collection, priority: -20 }
 
+    demosplan\DemosPlanCoreBundle\Api\Statement\Extension\StatementDeterministicOrderExtension:
+        # StatementDoctrineAccessExtension is autoconfigured (see above); this one needs a priority.
+        autoconfigure: false
+        tags:
+        # Must run after the filter extension (-16) so addOrderBy() appends, not replaces.
+        - { name: api_platform.doctrine.orm.query_extension.collection, priority: -20 }
+
     demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\AssigneeOrUnassignedFilter:
         tags:
         - { name: api_platform.filter }
@@ -473,6 +480,11 @@ services:
         arguments:
             $client: '@old_sound_rabbit_mq.demos_plan_import_rpc'
         lazy: true
+
+    demosplan\DemosPlanCoreBundle\Logic\File\ConcurrentFileWriter:
+        arguments:
+            $s3Adapter: '@demosplan.s3_adapter'
+            $filesSource: '%env(FILES_SOURCE)%'
 
     demosplan\DemosPlanCoreBundle\Logic\JsonApiActionService: ~
 

@@ -14,6 +14,7 @@ use DateTime;
 use demosplan\DemosPlanCoreBundle\Logic\Statistics\MatomoApi;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -62,6 +63,51 @@ class MatomoApiTest extends FunctionalTestCase
         ];
 
         self::assertEquals($expectedResult, $this->sut->getProcedureStatistics($procedure->getId()));
+    }
+
+    public function testGetProcedureStatisticsSkipsRequestWhenMatomoDisabled(): void
+    {
+        $mockClient = new MockHttpClient(static function (): never {
+            self::fail('Matomo must not be requested when it is disabled.');
+        });
+        $sut = $this->createSut($mockClient, false);
+        $procedure = $this->getProcedureReference('testProcedure2');
+
+        self::assertSame([], $sut->getProcedureStatistics($procedure->getId()));
+    }
+
+    public function testGetProcedureStatisticsReturnsEmptyResultWhenMatomoUnreachable(): void
+    {
+        $mockClient = new MockHttpClient(new MockResponse('', ['error' => 'Couldn\'t connect to server']));
+        $sut = $this->createSut($mockClient, true);
+        $procedure = $this->getProcedureReference('testProcedure2');
+
+        self::assertSame([], $sut->getProcedureStatistics($procedure->getId()));
+    }
+
+    public function testGetProcedureStatisticsReturnsEmptyResultOnHttpError(): void
+    {
+        $mockClient = new MockHttpClient(new MockResponse('', ['http_code' => 503]));
+        $sut = $this->createSut($mockClient, true);
+        $procedure = $this->getProcedureReference('testProcedure2');
+
+        self::assertSame([], $sut->getProcedureStatistics($procedure->getId()));
+    }
+
+    private function createSut(MockHttpClient $client, bool $matomoEnabled): MatomoApi
+    {
+        $parameterBag = new ParameterBag([
+            ...self::getContainer()->get(ParameterBagInterface::class)->all(),
+            'piwik_enable' => $matomoEnabled,
+        ]);
+
+        return new MatomoApi(
+            $client,
+            self::getContainer()->get(LoggerInterface::class),
+            $parameterBag,
+            self::getContainer()->get(ProcedureRepository::class),
+            self::getContainer()->get(RouterInterface::class)
+        );
     }
 
     private function buildMockHttpClient()

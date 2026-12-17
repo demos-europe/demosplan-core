@@ -12,6 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Permissions;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\ProcedureInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Permission\PermissionEvaluatorInterface;
@@ -33,6 +34,7 @@ use demosplan\DemosPlanCoreBundle\Logic\ProcedureAccessEvaluator;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
+use demosplan\DemosPlanCoreBundle\Security\ApiToken\ApiTokenContextInterface;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanTools;
 use Exception;
 use InvalidArgumentException;
@@ -133,6 +135,13 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
      * @var array<non-empty-string, ResolvablePermissionCollection> mapping from addon name to permissions
      */
     private array $addonPermissionCollections = [];
+
+    /**
+     * Set per request by {@see \demosplan\DemosPlanCoreBundle\EventListener\ConfigureApiTokenContextListener},
+     * in workers by {@see \demosplan\DemosPlanCoreBundle\Logic\Ocx\OcxWorkerContext}.
+     * When set, a permission is granted only if the user has it and the context allows it.
+     */
+    private ?ApiTokenContextInterface $apiTokenContext = null;
 
     public function __construct(
         AddonRegistry $addonRegistry,
@@ -290,7 +299,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
      */
     protected function setGlobalPermissions(): void
     {
-        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::PLANNING_AGENCY_WORKER, Role::PRIVATE_PLANNING_AGENCY])) {
+        if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::PRIVATE_PLANNING_AGENCY])) {
             $this->enablePermissions([
                 'feature_list_restricted_external_links',
             ]);
@@ -377,7 +386,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             ]);
         }
 
-        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_WORKER, Role::HEARING_AUTHORITY_WORKER])) {         // Fachplaner-Sachbearbeiter GLAUTH Kommune
+        if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::HEARING_AUTHORITY_WORKER])) {         // Fachplaner-Sachbearbeiter GLAUTH Kommune
             $this->enablePermissions([
                 'area_admin_procedures',  // Verfahren verwalten
                 'area_mydata_organisation',  // Organisation sehen
@@ -387,7 +396,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             ]);
         }
 
-        if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::HEARING_AUTHORITY_ADMIN, Role::HEARING_AUTHORITY_WORKER, Role::PLANNING_AGENCY_WORKER, Role::PRIVATE_PLANNING_AGENCY])) {
+        if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::HEARING_AUTHORITY_ADMIN, RoleInterface::HEARING_AUTHORITY_WORKER, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE, RoleInterface::PRIVATE_PLANNING_AGENCY])) {
             // Enable procedure report sections
             $this->enablePermissions([
                 'area_admin_procedures',  // Verfahren verwalten
@@ -413,7 +422,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             ]);
 
             // double role invitable institution and planner
-            if ($this->user->hasAnyOfRoles([Role::PLANNING_AGENCY_ADMIN, Role::PLANNING_AGENCY_WORKER])) { // Fachplaner-Admin oder Fachplaner-Sachbearbeiter
+            if ($this->user->hasAnyOfRoles([RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE])) { // Fachplaner-Admin, -Sachbearbeitung oder -Eingangsbearbeitung
                 $this->disablePermissions([
                     'feature_procedure_filter_internal_phase',  // filter for internal phases in procedure list
                     'feature_procedure_filter_internal_phase_permissionset',  // filter for internal phases permissionset in procedure list
@@ -1114,7 +1123,7 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         if (!$resolvablePermission instanceof ResolvablePermission) {
             throw AccessDeniedException::unknownAddonPermission($permissionName, $addonIdentifier, $this->user);
         }
-        if (!$this->isResolvablePermissionEnabled($resolvablePermission)) {
+        if (!$this->isAddonPermissionGranted($permissionName, $resolvablePermission)) {
             throw AccessDeniedException::missingAddonPermission($permissionName, $addonIdentifier, $this->user);
         }
     }
@@ -1143,7 +1152,19 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
         // addon permission, evaluating via resolver
         $resolvablePermission = $this->getAddonPermission($permissionName, $addonIdentifier);
 
-        return $resolvablePermission instanceof ResolvablePermission && $this->isResolvablePermissionEnabled($resolvablePermission);
+        return $resolvablePermission instanceof ResolvablePermission && $this->isAddonPermissionGranted($permissionName, $resolvablePermission);
+    }
+
+    /**
+     * An API token context restricts addon permissions like core ones: only what it allows passes.
+     */
+    private function isAddonPermissionGranted(string $permissionName, ResolvablePermission $resolvablePermission): bool
+    {
+        if (null !== $this->apiTokenContext && !$this->apiTokenContext->allowsPermission($permissionName)) {
+            return false;
+        }
+
+        return $this->isResolvablePermissionEnabled($resolvablePermission);
     }
 
     public function isPermissionKnown($permissionIdentifier): bool
@@ -1210,6 +1231,9 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
             if ($this->permissions[$permission]->isLoginRequired() && (null === $this->user || !$this->user->isLoggedIn())) {
                 throw new SessionUnavailableException('Für diese Aktion müssen Sie angemeldet sein.', 1001);
             }
+            if (null !== $this->apiTokenContext && !$this->apiTokenContext->allowsPermission($permission)) {
+                throw AccessDeniedException::missingPermission($permission, $this->user);
+            }
         } else {
             // handle guest Exceptions differently as redirects
             // may be different
@@ -1224,6 +1248,20 @@ class Permissions implements PermissionsInterface, PermissionEvaluatorInterface
     public function setProcedure(?ProcedureInterface $procedure): void
     {
         $this->procedure = $procedure;
+    }
+
+    /**
+     * This service is shared, so the context outlives the work it was set for. A worker that sets it
+     * must reset it to null when done, or the next message in the process is checked against it.
+     */
+    public function setApiTokenContext(?ApiTokenContextInterface $context): void
+    {
+        $this->apiTokenContext = $context;
+    }
+
+    public function getApiTokenContext(): ?ApiTokenContextInterface
+    {
+        return $this->apiTokenContext;
     }
 
     /**

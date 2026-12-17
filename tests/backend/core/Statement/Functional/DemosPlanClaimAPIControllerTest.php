@@ -106,7 +106,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         $statement = $this->createStatement(null);
 
         // Act
-        $this->sendAssignment($statement, $user, $otherUser->getId(), Response::HTTP_BAD_REQUEST);
+        $this->sendAssignment($statement, $user, $otherUser->getId(), Response::HTTP_UNAUTHORIZED);
 
         // Assert
         self::assertNull($this->reloadStatement($statement)->getAssignee());
@@ -120,7 +120,7 @@ class DemosPlanClaimAPIControllerTest extends AbstractApiTest
         $currentProcedure = $this->createStatement(null)->getProcedure();
 
         // Act
-        $this->sendAssignment($statement, $user, $user->getId(), Response::HTTP_BAD_REQUEST, $currentProcedure);
+        $this->sendAssignment($statement, $user, $user->getId(), Response::HTTP_UNAUTHORIZED, $currentProcedure);
 
         // Assert
         self::assertNull($this->reloadStatement($statement)->getAssignee());

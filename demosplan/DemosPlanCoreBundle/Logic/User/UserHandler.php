@@ -763,11 +763,12 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     {
         // roles with permission area_admin_procedures: todo: load dynamical
         $rolesOfAreaAdminProcedures = [
-            Role::PLANNING_AGENCY_ADMIN,
-            Role::PRIVATE_PLANNING_AGENCY,
-            Role::PLANNING_AGENCY_WORKER,
-            Role::HEARING_AUTHORITY_ADMIN,
-            Role::HEARING_AUTHORITY_WORKER,
+            RoleInterface::PLANNING_AGENCY_ADMIN,
+            RoleInterface::PRIVATE_PLANNING_AGENCY,
+            RoleInterface::PLANNING_AGENCY_WORKER,
+            RoleInterface::PLANNING_AGENCY_INTAKE,
+            RoleInterface::HEARING_AUTHORITY_ADMIN,
+            RoleInterface::HEARING_AUTHORITY_WORKER,
         ];
         $user = $this->getSingleUser($userId);
         $usersOfOrganisation = $user->getOrga()->getUsers();
