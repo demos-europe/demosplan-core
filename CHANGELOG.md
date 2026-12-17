@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Update php 8.4.29
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
