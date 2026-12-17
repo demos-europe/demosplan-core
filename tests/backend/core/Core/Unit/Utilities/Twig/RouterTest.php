@@ -230,6 +230,16 @@ class RouterTest extends FunctionalTestCase
         $sut->generate('anyRoute', ['procedure' => $procedureId]);
     }
 
+    public function testGenerateKeepsParameterThatIsNoProcedureId(): void
+    {
+        /** @var Router $sut */
+        $sut = self::getContainer()->get(Router::class);
+
+        $url = $sut->generate('DemosPlan_procedure_public_detail', ['procedure' => 'custom-short-url']);
+
+        static::assertStringEndsWith('/custom-short-url', $url);
+    }
+
     public function testProcedureDecodeMatch()
     {
         /** @var Router $sut */

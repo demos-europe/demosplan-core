@@ -14,6 +14,11 @@
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
   also repairs news of procedures created before (DPLAN-18759)
 
+## v4.77.1 (2026-12-17)
+- Update php 8.4.29
+- Opening a short URL of an unknown procedure no longer causes an error
+- The procedure statistics no longer fail when Matomo is disabled or unreachable
+
 ## v4.77.0 (2026-12-14)
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
   saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
