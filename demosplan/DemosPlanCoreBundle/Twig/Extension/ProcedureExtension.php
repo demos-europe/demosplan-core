@@ -423,7 +423,7 @@ class ProcedureExtension extends ExtensionBase
      */
     public function getDaysLeftDays(string $endTimestamp): int
     {
-        return Carbon::yesterday()->diffInDays(Carbon::createFromTimestamp($endTimestamp), false);
+        return (int) Carbon::yesterday()->diffInDays(Carbon::createFromTimestamp($endTimestamp), false);
     }
 
     protected function getDaysLeftString(int $daysLeft): string

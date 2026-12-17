@@ -339,7 +339,7 @@ class FileService implements FileServiceInterface
         foreach ($finder as $file) {
             $fileTime = Carbon::createFromTimestamp($file->getMTime());
             // delete files older than one hour
-            if (1 < Carbon::now()->diffInHours($fileTime)) {
+            if ($fileTime->lt(Carbon::now()->subHour())) {
                 $this->logger->info('Remove old temporary upload file', [$file->getRealPath(), $file->getSize()]);
                 try {
                     $fs->remove($file->getRealPath());

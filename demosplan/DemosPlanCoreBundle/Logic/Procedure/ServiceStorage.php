@@ -1102,7 +1102,7 @@ class ServiceStorage implements ProcedureServiceStorageInterface
             $this->logger->warning('Switch date validation failed: end date is not in the future', [
                 'designatedSwitchEndDate' => $designatedSwitchEndDate->toISOString(),
                 'now'                     => $now->toISOString(),
-                'differenceInMinutes'     => $now->diffInMinutes($designatedSwitchEndDate, false),
+                'differenceInMinutes'     => (int) $now->diffInMinutes($designatedSwitchEndDate, false),
             ]);
 
             $mandatoryErrors[] = [
@@ -1118,7 +1118,7 @@ class ServiceStorage implements ProcedureServiceStorageInterface
             $this->logger->warning('Switch date validation failed: start date is not before end date', [
                 'designatedSwitchDate'    => $designatedSwitchDate->toISOString(),
                 'designatedSwitchEndDate' => $designatedSwitchEndDate->toISOString(),
-                'differenceInMinutes'     => $designatedSwitchDate->diffInMinutes($designatedSwitchEndDate, false),
+                'differenceInMinutes'     => (int) $designatedSwitchDate->diffInMinutes($designatedSwitchEndDate, false),
             ]);
 
             $mandatoryErrors[] = [
