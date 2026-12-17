@@ -1481,6 +1481,12 @@ feature_orga_get:
     label: 'Get organisation data by its ID.'
     loginRequired: false
     parent: [area_manage_orgas, area_manage_orgas_all]
+feature_orga_get_all_of_customer:
+    description: 'Allows the user to fetch data of any organization of the current customer by its ID, additionally to feature_orga_get.'
+    expose: true
+    label: 'Get data of all organisations of the current customer by their ID.'
+    loginRequired: true
+    parent: feature_orga_get
 feature_orga_logo_edit:
     description: 'It is part of the orga-branding functionality, where organisations can pick main colors for the public area and upload logo to be displayed there.'
     expose: true

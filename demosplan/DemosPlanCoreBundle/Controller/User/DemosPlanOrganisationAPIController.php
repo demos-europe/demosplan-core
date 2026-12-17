@@ -86,11 +86,19 @@ class DemosPlanOrganisationAPIController extends APIController
      */
     #[DplanPermissions('feature_orga_get')]
     #[Route(path: '/api/1.0/Orga/{id}', name: 'dplan_api_orga_get', options: ['expose' => true], methods: ['GET'])]
-    public function getAction(CurrentUserService $currentUser, OrgaHandler $orgaHandler, PermissionsInterface $permissions, string $id): APIResponse
-    {
+    public function getAction(
+        CurrentUserService $currentUser,
+        CustomerHandler $customerHandler,
+        OrgaHandler $orgaHandler,
+        OrgaService $orgaService,
+        PermissionsInterface $permissions,
+        string $id,
+    ): APIResponse {
         try {
             if ($permissions->hasPermissions(['area_manage_orgas', 'area_manage_orgas_all'], 'OR')) {
                 $organization = $orgaHandler->getOrga($id);
+            } elseif ($permissions->hasPermission('feature_orga_get_all_of_customer')) {
+                $organization = $this->getOrgaOfCurrentCustomer($customerHandler, $orgaService, $currentUser, $id);
             } else {
                 $user = $currentUser->getUser();
                 $organization = $user->getOrga();
@@ -111,6 +119,24 @@ class DemosPlanOrganisationAPIController extends APIController
 
             return $this->handleApiError($e);
         }
+    }
+
+    /**
+     * Only organisations registered in the current customer are accessible.
+     */
+    private function getOrgaOfCurrentCustomer(
+        CustomerHandler $customerHandler,
+        OrgaService $orgaService,
+        CurrentUserService $currentUser,
+        string $id,
+    ): Orga {
+        foreach ($orgaService->getOrgasInCustomer($customerHandler->getCurrentCustomer()) as $orga) {
+            if ($orga->getId() === $id) {
+                return $orga;
+            }
+        }
+
+        throw AccessDeniedException::missingPermission('feature_orga_get_all_of_customer', $currentUser->getUser());
     }
 
     /**
