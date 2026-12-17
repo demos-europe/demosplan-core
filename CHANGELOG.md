@@ -100,6 +100,12 @@
 - The archive filter of the procedure list no longer depends on the archive permission
 - The procedure protocol PDF has a proper document title
 
+## v4.70.4 (2026-12-17)
+- Update php 8.4.29
+
+## v4.70.3 (2026-12-16)
+- Text inserted from a similar recommendation appears in the segment editor right away, not only after saving
+
 ## v4.70.2 (2026-11-20)
 - The notes on the profile page for setting up two-factor authentication are clearer: they now show that scanning the QR code or entering the TOTP code are alternatives, and that a 6-digit code is expected
 - The segments list keeps the URL filter and the selected columns again
