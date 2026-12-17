@@ -17,8 +17,6 @@
       'fullscreen': isFullscreen,
       'rounded-lg': !isFullscreen
     }"
-    @mouseenter="isHover = true"
-    @mouseleave="isHover = false"
   >
     <div class="flex flex-col justify-start pt-2 pl-2">
       <!-- Negative margins align the id with the segment text and the claim/lock icons; no bottom offset, so the buttons are not clicked by mistake -->
