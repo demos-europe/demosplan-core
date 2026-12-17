@@ -12,9 +12,13 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Api\TagTopic;
 
+use ApiPlatform\Doctrine\Orm\State\CollectionProvider as DoctrineCollectionProvider;
+use ApiPlatform\Doctrine\Orm\State\Options as DoctrineOptions;
+use ApiPlatform\Metadata\CollectionOperationInterface;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use demosplan\DemosPlanCoreBundle\Api\TagTopic\Resource as TagTopicResource;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\TagTopic;
 use demosplan\DemosPlanCoreBundle\Repository\TagTopicRepository;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -25,6 +29,7 @@ class Provider implements ProviderInterface
     public function __construct(
         private readonly AccessChecker $accessChecker,
         private readonly TagTopicRepository $tagTopicRepository,
+        private readonly DoctrineCollectionProvider $doctrineCollectionProvider,
     ) {
     }
 
@@ -34,6 +39,10 @@ class Provider implements ProviderInterface
 
         if (!$this->accessChecker->isAvailable()) {
             throw new AccessDeniedHttpException(sprintf('Access denied: insufficient permissions to access %s', $operation->getShortName()));
+        }
+
+        if ($operation instanceof CollectionOperationInterface) {
+            return $this->provideCollection($operation, $uriVariables, $context);
         }
 
         if (!isset($uriVariables['id'])) {
@@ -51,5 +60,29 @@ class Provider implements ProviderInterface
         }
 
         return TagTopicResource::fromEntity($topic);
+    }
+
+    /**
+     * Fetches the topics via API Platform's Doctrine provider, which also applies sorting and
+     * access control (see {@see Extension\TagTopicDoctrineAccessExtension}).
+     * Pagination is disabled for this operation, so the result is always a plain array.
+     *
+     * @return list<TagTopicResource>
+     */
+    private function provideCollection(Operation $operation, array $uriVariables, array $context): array
+    {
+        $operation = $operation->withStateOptions(new DoctrineOptions(
+            entityClass: TagTopic::class,
+            handleLinks: static function (): void {
+                // handleLinks has to be set or API Platform throws an error, but we don't need it to do anything here.
+            }
+        ));
+
+        $result = $this->doctrineCollectionProvider->provide($operation, $uriVariables, $context);
+        $map = static fn (TagTopic $tagTopic): TagTopicResource => TagTopicResource::fromEntity($tagTopic);
+
+        Assert::isArray($result);
+
+        return array_map($map, $result);
     }
 }
