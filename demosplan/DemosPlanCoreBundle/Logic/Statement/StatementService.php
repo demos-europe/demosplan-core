@@ -3119,7 +3119,7 @@ class StatementService implements StatementServiceInterface
             if ('' === $data['r_submitted_date']) {
                 $data['r_submitted_date'] = Carbon::now()->format('d.m.Y H:i:s');
             } else {
-                $incomingDate = Carbon::createFromTimestamp(strtotime((string) $data['r_submitted_date']));
+                $incomingDate = Carbon::createFromTimestamp(strtotime((string) $data['r_submitted_date']), date_default_timezone_get());
                 $now = Carbon::now();
                 // On CREATE: Enrich which current hour, minute and second, to allow distinct order by submitDate
                 $incomingDate->setTime($now->hour, $now->minute, $now->second);

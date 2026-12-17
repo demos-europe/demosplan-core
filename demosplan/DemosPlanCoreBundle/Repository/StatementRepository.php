@@ -890,7 +890,7 @@ class StatementRepository extends CoreRepository implements ArrayInterface, Obje
         }
 
         if (array_key_exists('submittedDate', $data)) {
-            $date = Carbon::createFromTimestamp(strtotime((string) $data['submittedDate']))->toDateTime();
+            $date = Carbon::createFromTimestamp(strtotime((string) $data['submittedDate']), date_default_timezone_get())->toDateTime();
             if ($date instanceof DateTime) {
                 $statement->setSubmit($date);
             }
