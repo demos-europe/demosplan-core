@@ -1276,15 +1276,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babel/runtime@npm:^7.13.10":
-  version: 7.27.0
-  resolution: "@babel/runtime@npm:7.27.0"
-  dependencies:
-    regenerator-runtime: "npm:^0.14.0"
-  checksum: 10c0/35091ea9de48bd7fd26fb177693d64f4d195eb58ab2b142b893b7f3fa0f1d7c677604d36499ae0621a3703f35ba0c6a8f6c572cc8f7dc0317213841e493cf663
-  languageName: node
-  linkType: hard
-
 "@babel/template@npm:^8.0.0":
   version: 8.0.0
   resolution: "@babel/template@npm:8.0.0"
@@ -2208,9 +2199,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@demos-europe/demosplan-ui@npm:0.41.0":
-  version: 0.41.0
-  resolution: "@demos-europe/demosplan-ui@npm:0.41.0"
+"@demos-europe/demosplan-ui@npm:0.42.0":
+  version: 0.42.0
+  resolution: "@demos-europe/demosplan-ui@npm:0.42.0"
   dependencies:
     "@braintree/sanitize-url": "npm:^7.0.0"
     "@floating-ui/dom": "npm:^1.6.0"
@@ -2258,11 +2249,9 @@ __metadata:
     sortablejs: "npm:^1.15.3"
     tippy.js: "npm:^6.3.7"
     uuid: "npm:^13.0.2"
-    v-tooltip: "npm:2.1.3"
-    vue-click-outside: "npm:^1.1.0"
     vue-multiselect: "npm:^3.1.0"
     vue-sliding-pagination: "npm:^v3.0.1"
-  checksum: 10c0/2c311d4e10413754e4b89adae05f833ab593f3a8672bedb08124221d234bbf775ee0adcc8fb79aa251949389693a655ea395407d3f6ff52020395ebe64205191
+  checksum: 10c0/152d363af10153a8110767be531e3114b8ef31120a555c359fc28ff22dcb833e5df4af147490c26800df4680ff247b4dca1612a222afc9ca9a4888ece4c0d734
   languageName: node
   linkType: hard
 
@@ -6537,7 +6526,7 @@ __metadata:
     "@carbon/icons-vue": "npm:10.130.0"
     "@carbon/vue": "npm:^3.0.27"
     "@cesium/engine": "npm:^26.0.0"
-    "@demos-europe/demosplan-ui": "npm:0.41.0"
+    "@demos-europe/demosplan-ui": "npm:0.42.0"
     "@demos-europe/dp-consent": "npm:^1.3"
     "@efrane/vuex-json-api": "npm:^0.1.3"
     "@eslint/js": "npm:^10.0.1"
@@ -9383,13 +9372,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"popper.js@npm:^1.16.1":
-  version: 1.16.1
-  resolution: "popper.js@npm:1.16.1"
-  checksum: 10c0/1c1a826f757edb5b8c2049dfd7a9febf6ae1e9d0e51342fc715b49a0c1020fced250d26484619883651e097c5764bbcacd2f31496e3646027f079dd83e072681
-  languageName: node
-  linkType: hard
-
 "postcss-attribute-case-insensitive@npm:^7.0.1":
   version: 7.0.1
   resolution: "postcss-attribute-case-insensitive@npm:7.0.1"
@@ -10664,13 +10646,6 @@ __metadata:
   version: 1.4.2
   resolution: "regenerate@npm:1.4.2"
   checksum: 10c0/f73c9eba5d398c818edc71d1c6979eaa05af7a808682749dd079f8df2a6d91a9b913db216c2c9b03e0a8ba2bba8701244a93f45211afbff691c32c7b275db1b8
-  languageName: node
-  linkType: hard
-
-"regenerator-runtime@npm:^0.14.0":
-  version: 0.14.1
-  resolution: "regenerator-runtime@npm:0.14.1"
-  checksum: 10c0/1b16eb2c4bceb1665c89de70dcb64126a22bc8eb958feef3cd68fe11ac6d2a4899b5cd1b80b0774c7c03591dc57d16631a7f69d2daa2ec98100e2f29f7ec4cc4
   languageName: node
   linkType: hard
 
@@ -12210,18 +12185,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"v-tooltip@npm:2.1.3":
-  version: 2.1.3
-  resolution: "v-tooltip@npm:2.1.3"
-  dependencies:
-    "@babel/runtime": "npm:^7.13.10"
-    lodash: "npm:^4.17.21"
-    popper.js: "npm:^1.16.1"
-    vue-resize: "npm:^1.0.1"
-  checksum: 10c0/0b69274b32db69b7b88632b31177555f38614a864ffb25a56c22c1302955e9429b3a489b5a06931cf64abae2680e925c1656f2a35879dc4df36cf9dd1ad226f8
-  languageName: node
-  linkType: hard
-
 "varint@npm:^6.0.0":
   version: 6.0.0
   resolution: "varint@npm:6.0.0"
@@ -12392,13 +12355,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-click-outside@npm:^1.1.0":
-  version: 1.1.0
-  resolution: "vue-click-outside@npm:1.1.0"
-  checksum: 10c0/5312c7ab3cda35d5799f8be2a6977a53ecef7928f80731dd9c842a7d2d158800983bb6547e5f7b208573dd35443843248ae0937594326219cdfa1dfa3f5f693c
-  languageName: node
-  linkType: hard
-
 "vue-component-type-helpers@npm:^2.0.0":
   version: 2.2.8
   resolution: "vue-component-type-helpers@npm:2.2.8"
@@ -12460,17 +12416,6 @@ __metadata:
   version: 3.2.0
   resolution: "vue-multiselect@npm:3.2.0"
   checksum: 10c0/a1a450b1bd1a7532a126aff21b8da98a41e06222c7873788352c1d4ebb92217b43d246974e0c1d473b128feb733b824a6ba03135ee5cc6355aa3d7266011de11
-  languageName: node
-  linkType: hard
-
-"vue-resize@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "vue-resize@npm:1.0.1"
-  dependencies:
-    "@babel/runtime": "npm:^7.13.10"
-  peerDependencies:
-    vue: ^2.6.0
-  checksum: 10c0/77bf38c7250e5dde40b4bfcf27cee9f247309dcc51eb0b8ab2dc6dace4ab5229f8715e9e0e39e5f5dad40c2f6dc53585ce9219bc7df88ca7cfbc159b0d0fd342
   languageName: node
   linkType: hard
 
