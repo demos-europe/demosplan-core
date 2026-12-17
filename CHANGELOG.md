@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Update php 8.4.29
 
 ## v4.70.3 (2026-12-16)
 - Text inserted from a similar recommendation appears in the segment editor right away, not only after saving
