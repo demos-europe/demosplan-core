@@ -61,6 +61,8 @@ use InvalidArgumentException;
  * resource type are the only ones that are technically administratable.
  *
  * @property-read End $login
+ * @property-read End $firstname
+ * @property-read End $lastname
  * @property-read End $email
  * @property-read End $deleted
  * @property-read End $canManageProcedures
