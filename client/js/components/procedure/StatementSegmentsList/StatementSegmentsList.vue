@@ -738,9 +738,21 @@ export default {
     handleHashChange () {
       const hash = globalThis.location.hash.slice(1)
 
-      if (hash === 'recommendation' || hash === 'details') {
+      if (this.isAllowedAction(hash)) {
         this.currentAction = hash
       }
+    },
+
+    /**
+     * The recommendation view needs feature_segment_recommendation_edit, also when reached via link.
+     * @param action {string|null}
+     */
+    isAllowedAction (action) {
+      if (action === 'details') {
+        return true
+      }
+
+      return action === 'recommendation' && hasPermission('feature_segment_recommendation_edit')
     },
 
     hasDraftSegments () {
@@ -811,7 +823,7 @@ export default {
     setInitialAction () {
       const hash = globalThis.location.hash.slice(1)
 
-      if (hash === 'recommendation' || hash === 'details') {
+      if (this.isAllowedAction(hash)) {
         this.currentAction = hash
 
         return
@@ -821,7 +833,7 @@ export default {
       const actionFromParams = this.getActionFromQueryParams(queryParams)
 
       const defaultAction = hasPermission('feature_segment_recommendation_edit') ? 'recommendation' : 'details'
-      const selectedAction = actionFromParams || defaultAction
+      const selectedAction = this.isAllowedAction(actionFromParams) ? actionFromParams : defaultAction
 
       this.currentAction = selectedAction
 

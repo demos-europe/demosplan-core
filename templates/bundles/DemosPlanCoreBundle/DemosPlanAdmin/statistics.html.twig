@@ -339,6 +339,9 @@
                         {% if role == 'RMOPSD' %}
                             {% set roleVal = roleVal ~ "role.fpsb"|trans ~ '\n' %}
                         {% endif %}
+                        {% if role == 'RMOPEB' %}
+                            {% set roleVal = roleVal ~ "role.fpeb"|trans ~ '\n' %}
+                        {% endif %}
                         {% if role == 'RMOPPO' %}
                             {% set roleVal = roleVal ~ "role.fppb"|trans ~ '\n' %}
                         {% endif %}

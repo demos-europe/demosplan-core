@@ -35,6 +35,10 @@
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
 
+## v4.74.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
 ## v4.74.0 (2026-12-08)
 - The public procedure description can hold up to 10000 characters again
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
@@ -44,6 +48,12 @@
 - Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
+- The tag CSV import accepts an optional column `Bearbeiter*in` with the email address of the tag's default
+  assignee. All columns are located by their header, so the column order does not matter. The header row is
+  validated: unknown column titles (with the closest valid title) or no valid title at all abort the import and
+  are shown to the user, there is no fallback to column positions. All assignees are validated before anything
+  is saved: an email that does not belong to a person authorised in the procedure or blueprint aborts the
+  import, and the error lists the affected rows (DPLAN-18221)
 
 ## v4.73.0 (2026-11-25)
 

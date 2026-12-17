@@ -8,7 +8,7 @@
 </license>
 
 <template>
-  <div class="bg-white rounded-lg border border-neutral p-3 mb-2">
+  <div>
     <div class="flex items-baseline gap-1 mb-2">
       <span class="font-bold">{{ Translator.trans('tags') }}</span>
       <span

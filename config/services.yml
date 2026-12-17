@@ -24,6 +24,13 @@ services:
         # Must run after the filter extension (-16) so addOrderBy() appends, not replaces.
         - { name: api_platform.doctrine.orm.query_extension.collection, priority: -20 }
 
+    demosplan\DemosPlanCoreBundle\Api\Statement\Extension\StatementDeterministicOrderExtension:
+        # StatementDoctrineAccessExtension is autoconfigured (see above); this one needs a priority.
+        autoconfigure: false
+        tags:
+        # Must run after the filter extension (-16) so addOrderBy() appends, not replaces.
+        - { name: api_platform.doctrine.orm.query_extension.collection, priority: -20 }
+
     demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\AssigneeOrUnassignedFilter:
         tags:
         - { name: api_platform.filter }

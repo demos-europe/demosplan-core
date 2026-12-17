@@ -74,7 +74,9 @@
                         current-user-id="{{ currentUser.id }}"
                         procedure-id="{{ procedure }}">
                     </dp-dashboard-task-card>
+                {% endif %}
 
+                {% if hasPermission('feature_segmentation_start') %}
                     {# show currently segmentable statements #}
                     {% if templateVars.statementsTotal|default(0) > 0 %}
 
