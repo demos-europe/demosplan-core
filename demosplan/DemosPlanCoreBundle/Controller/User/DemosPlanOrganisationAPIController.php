@@ -130,10 +130,16 @@ class DemosPlanOrganisationAPIController extends APIController
         CurrentUserService $currentUser,
         string $id,
     ): Orga {
-        foreach ($orgaService->getOrgasInCustomer($customerHandler->getCurrentCustomer()) as $orga) {
-            if ($orga->getId() === $id) {
-                return $orga;
-            }
+        $orga = $orgaService->getOrga($id);
+        $currentCustomerId = $customerHandler->getCurrentCustomer()->getId();
+
+        if ($orga instanceof Orga
+            && !$orga->isDeleted()
+            && $orga->getCustomers()->exists(
+                static fn (int $key, CustomerInterface $customer): bool => $customer->getId() === $currentCustomerId
+            )
+        ) {
+            return $orga;
         }
 
         throw AccessDeniedException::missingPermission('feature_orga_get_all_of_customer', $currentUser->getUser());
