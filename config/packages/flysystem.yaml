@@ -6,6 +6,8 @@ flysystem:
         local.storage:
             local:
                 directory: '%fileservice_filepath%'
+                # fallback next to S3: do not create the directory on construction
+                lazy_root_creation: true
         default.storage:
             lazy:
                 source: '%env(FILES_SOURCE)%'
