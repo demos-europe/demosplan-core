@@ -52,7 +52,7 @@ All rights reserved
       >
         <div class="pt-3">
           <p
-            v-if="category.hint"
+            v-if="category.showHint"
             class="m-0 mb-3 text-sm"
           >
             {{ Translator.trans(config.hintTranslationKey) }}
@@ -309,7 +309,7 @@ export default {
         alwaysSearchable: options.alwaysSearchable ?? false,
         appliedQuery: [],
         currentQuery: [],
-        hint: memberOf !== null, // The hint explains the OR logic
+        showHint: memberOf !== null, // The hint explains the OR logic
         id: `${filterDefinition.labelTranslationKey}:${idx}`,
         label: Translator.trans(filterDefinition.labelTranslationKey),
         memberOf,
@@ -360,7 +360,7 @@ export default {
     const buildCustomFieldCategory = ({ fields, id, label, memberOf = null, optionGroupKeys = {} }) => ({
       appliedQuery: getInitialCustomFieldOptionIds(fields),
       currentQuery: getInitialCustomFieldOptionIds(fields),
-      hint: true,
+      showHint: true, // Also for the collection: its options are OR-grouped per field via optionGroupKeys, even without memberOf
       id,
       isCustomField: true,
       label,

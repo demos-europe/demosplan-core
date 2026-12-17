@@ -376,7 +376,7 @@
                   class="block btn--blank o-link--default leading-[2] whitespace-nowrap hover:underline active:underline"
                   data-cy="listStatements:statementVersionHistory"
                   type="button"
-                  @click="showHistory({ externId, id, type: 'statement' }); openSlidebar('versionHistory')"
+                  @click="openVersionHistory({ externId, id })"
                 >
                   {{ Translator.trans('history') }}
                 </button>
@@ -1333,6 +1333,11 @@ export default {
     openSlidebar (panel) {
       this.activeSlidebarPanel = panel
       this.setVersionHistoryOpenState(panel === 'versionHistory')
+    },
+
+    openVersionHistory ({ externId, id }) {
+      this.showHistory({ externId, id, type: 'statement' })
+      this.openSlidebar('versionHistory')
     },
 
     applySearch (term) {
