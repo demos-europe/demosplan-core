@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Update php 8.4.29
 
 ## v4.75.1 (2026-12-15)
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
