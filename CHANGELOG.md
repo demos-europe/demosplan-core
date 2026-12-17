@@ -5,6 +5,8 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+
+## v4.70.4 (2026-12-17)
 - Update php 8.4.29
 
 ## v4.70.3 (2026-12-16)
