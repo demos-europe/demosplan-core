@@ -105,7 +105,7 @@ class FaqResourceTypeTest extends JsonApiTest
                 ],
             ],
             null,
-            Response::HTTP_BAD_REQUEST,
+            Response::HTTP_UNAUTHORIZED,
             []
         );
 

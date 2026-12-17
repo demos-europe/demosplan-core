@@ -7,13 +7,15 @@
 ## UNRELEASED
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
-- The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
-  saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
   phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
 - The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
   also repairs news of procedures created before (DPLAN-18759)
+
+## v4.77.0 (2026-12-14)
+- The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
+  saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
 
 ## v4.76.0 (2026-12-08)
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
@@ -32,6 +34,10 @@
 - Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
+
+## v4.74.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
 
 ## v4.74.0 (2026-12-08)
 - The public procedure description can hold up to 10000 characters again
