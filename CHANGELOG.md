@@ -41,6 +41,9 @@
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
 
+## v4.74.2 (2026-12-17)
+- Update php 8.4.29
+
 ## v4.74.1 (2026-12-15)
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
   also repairs news of procedures created before (DPLAN-18759)
