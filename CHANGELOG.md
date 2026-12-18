@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- The edit tag page offers the addon hook `tag.edit.description` above the description field (DPLAN-18351)
 - Update php 8.4.29
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
