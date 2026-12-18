@@ -165,7 +165,7 @@
                     {{ "instruction"|trans }}
                 </label>
                 <dp-editor
-                    :value="JSON.parse('{{ element.text|default|json_encode|e('js') }}')"
+                    :model-value="JSON.parse('{{ element.text|default|json_encode|e('js') }}')"
                     class="u-mb-0_75"
                     hidden-input="r_text"
                     editor-id="noteText"

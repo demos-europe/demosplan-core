@@ -105,8 +105,8 @@
 
           <dp-editor
             ref="consideration"
-            :value="options.consideration.value"
-            @input="updateConsiderationText"
+            :model-value="options.consideration.value"
+            @update:model-value="updateConsiderationText"
           >
             <template v-slot:modal="modalProps">
               <dp-boiler-plate-modal
@@ -244,9 +244,8 @@
 </template>
 
 <script>
-import { dpApi, DpButton, DpMultiselect, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
+import { dpApi, DpButton, DpEditor, DpMultiselect, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapMutations } from 'vuex'
-import { defineAsyncComponent } from 'vue'
 import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
 import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
 import { v4 as uuid } from 'uuid'
@@ -259,11 +258,7 @@ export default {
     DpButton,
     TextContentRenderer,
     DpMultiselect,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [prefixClassMixin],
