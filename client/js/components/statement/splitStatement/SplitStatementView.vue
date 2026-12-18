@@ -27,6 +27,12 @@
             :message="Translator.trans('last.saved', { date: lastSavedTime })"
             type="info"
           />
+          <dp-inline-notification
+            v-if="!isLoading && segmentationStatus === 'inUserSegmentation' && hasPermission('feature_ai_generated_draft_segments')"
+            :message="Translator.trans('split_statement.ai_suggestions_hint')"
+            class="mt-1 mb-4"
+            type="ai"
+          />
           <h1 class="font-size-h1 align-bottom inline-block u-m-0">
             {{ Translator.trans('statement.do.segment', { id: statementExternId }) }}
           </h1>
