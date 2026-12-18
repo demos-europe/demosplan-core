@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Update php 8.4.29
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
@@ -13,9 +14,21 @@
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
   also repairs news of procedures created before (DPLAN-18759)
 
+## v4.77.1 (2026-12-17)
+- Update php 8.4.29
+- Opening a short URL of an unknown procedure no longer causes an error
+- The procedure statistics no longer fail when Matomo is disabled or unreachable
+
 ## v4.77.0 (2026-12-14)
 - The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
   saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
+
+## v4.76.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.76.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
 
 ## v4.76.0 (2026-12-08)
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
@@ -26,6 +39,13 @@
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
 
+## v4.75.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.75.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before
+
 ## v4.75.0 (2026-12-08)
 - addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
 - Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
@@ -34,6 +54,9 @@
 - Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
+
+## v4.74.2 (2026-12-17)
+- Update php 8.4.29
 
 ## v4.74.1 (2026-12-15)
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
@@ -77,6 +100,12 @@
 - The archive filter of the procedure list no longer depends on the archive permission
 - The procedure protocol PDF has a proper document title
 
+## v4.70.4 (2026-12-17)
+- Update php 8.4.29
+
+## v4.70.3 (2026-12-16)
+- Text inserted from a similar recommendation appears in the segment editor right away, not only after saving
+
 ## v4.70.2 (2026-11-20)
 - The notes on the profile page for setting up two-factor authentication are clearer: they now show that scanning the QR code or entering the TOTP code are alternatives, and that a 6-digit code is expected
 - The segments list keeps the URL filter and the selected columns again
@@ -91,6 +120,13 @@
 - Uploading large planning documents is more reliable, and documents with very long file names can be imported
 - The procedure protocol PDF has a proper document title
 - The Keycloak role Datenerfassung is mapped to the data input role
+
+## v4.69.5 (2026-12-17)
+- Update php 8.4.29
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
 
 ## v4.69.4 (2026-12-11)
 - Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
