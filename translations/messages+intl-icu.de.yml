@@ -3740,6 +3740,7 @@ spellcheck.unavailable: "Die Rechtschreibprüfung ist derzeit nicht verfügbar. 
 split: "Aufteilen"
 split.in.fragments: "In Datensätze aufteilen"
 split.now: "Jetzt aufteilen"
+split_statement.ai_suggestions_hint: "Die Aufteilung in Abschnitte und die Schlagworte sind Vorschläge der KI. Prüfen Sie diese sorgfältig, bevor Sie die Aufteilung abschließen."
 start: "Start"
 state: "Bundesland"
 statement.add.to.cluster: "Stellungnahme einer Gruppe hinzufügen"
