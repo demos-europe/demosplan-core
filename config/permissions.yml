@@ -771,6 +771,15 @@ feature_assign_system_roles:
     label: 'Vergebe Systemrollen wie Support, Redakteur etc. an User'
     loginRequired: true
     parent: feature_assign_roles
+feature_assign_system_roles_non_support:
+    description: |
+        Allows to assign system roles except the support role. Also marks the customer master user that manages
+        the users of the whole customer: accounts that are shared with other customers are protected, i.e. deleting
+        such a user only removes the roles of the current customer and name and email cannot be changed.
+    expose: true
+    label: 'Vergebe Systemrollen wie Redakteur etc. an User, jedoch nicht die Supportrolle'
+    loginRequired: true
+    parent: feature_assign_roles
 feature_auto_logout_warning:
     description: |
         A notification is enabled, reminding the user of the log out that is going to happen automatically in time.
@@ -1476,6 +1485,12 @@ feature_orga_get:
     label: 'Get organisation data by its ID.'
     loginRequired: false
     parent: [area_manage_orgas, area_manage_orgas_all]
+feature_orga_get_all_of_customer:
+    description: 'Allows the user to fetch data of any organization of the current customer by its ID, additionally to feature_orga_get.'
+    expose: true
+    label: 'Get data of all organisations of the current customer by their ID.'
+    loginRequired: true
+    parent: feature_orga_get
 feature_orga_logo_edit:
     description: 'It is part of the orga-branding functionality, where organisations can pick main colors for the public area and upload logo to be displayed there.'
     expose: true

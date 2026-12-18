@@ -39,4 +39,25 @@ class UserRoleInCustomerRepository extends FluentRepository
                 ->getQuery()
                 ->execute();
     }
+
+    /**
+     * Whether the user holds at least one role in a customer other than the given one.
+     *
+     * Queries the database on purpose: it must not initialize the roles of a loaded user, as
+     * {@link self::clearUserRoles()} deletes them without updating an already initialized collection.
+     */
+    public function hasRolesInOtherCustomers(string $userId, string $customerId): bool
+    {
+        $numberOfRoles = $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(relation.id)')
+            ->from(UserRoleInCustomer::class, 'relation')
+            ->where('relation.user = :userId')
+            ->andWhere('relation.customer != :customerId')
+            ->setParameter('userId', $userId)
+            ->setParameter('customerId', $customerId)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return 0 < (int) $numberOfRoles;
+    }
 }

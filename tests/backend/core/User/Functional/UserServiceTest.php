@@ -1148,6 +1148,61 @@ class UserServiceTest extends FunctionalTestCase
         }
     }
 
+    public function testWipeUserSharedWithOtherCustomerWithoutProtectionWipesAccount()
+    {
+        $user = $this->registerTestUserInOtherCustomer();
+        $this->loginTestUser();
+
+        $wipedUser = $this->sut->wipeUser($user->getId());
+
+        static::assertInstanceOf(User::class, $wipedUser);
+        static::assertTrue($wipedUser->isDeleted());
+        static::assertNull($wipedUser->getFirstname());
+        static::assertNull($wipedUser->getPassword());
+    }
+
+    public function testWipeUserSharedWithOtherCustomerWithProtectionKeepsAccount()
+    {
+        $user = $this->registerTestUserInOtherCustomer();
+        $otherCustomer = $this->getCustomerReference('testCustomerBrandenburg');
+        $this->loginTestUser();
+        $this->enablePermissions([UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION]);
+
+        $keptUser = $this->sut->wipeUser($user->getId());
+
+        static::assertInstanceOf(User::class, $keptUser);
+        static::assertFalse($keptUser->isDeleted());
+        static::assertNotNull($keptUser->getFirstname());
+        static::assertNotNull($keptUser->getPassword());
+        $this->getEntityManager()->refresh($keptUser);
+        static::assertCount(0, $keptUser->getDplanroles($this->getCustomerReference('testCustomer')));
+        static::assertGreaterThan(0, $keptUser->getDplanroles($otherCustomer)->count());
+    }
+
+    public function testWipeUserOnlyInCurrentCustomerWithProtectionWipesAccount()
+    {
+        $this->loginTestUser();
+        $this->enablePermissions([UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION]);
+
+        $wipedUser = $this->sut->wipeUser($this->testUser->getId());
+
+        static::assertInstanceOf(User::class, $wipedUser);
+        static::assertTrue($wipedUser->isDeleted());
+    }
+
+    private function registerTestUserInOtherCustomer(): User
+    {
+        $user = $this->testUser;
+        $user->addDplanrole(
+            $this->fixtures->getReference('testRoleFP'),
+            $this->getCustomerReference('testCustomerBrandenburg')
+        );
+        $this->getEntityManager()->persist($user);
+        $this->getEntityManager()->flush();
+
+        return $user;
+    }
+
     public function testWipeUser()
     {
         $userToWipe = $this->testUser = $this->fixtures->getReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY);

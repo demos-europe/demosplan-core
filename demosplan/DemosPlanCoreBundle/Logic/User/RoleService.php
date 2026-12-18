@@ -129,6 +129,11 @@ class RoleService
 
             if ($this->currentUser->hasPermission('feature_assign_system_roles')) {
                 $givableRoles[] = $allRoles[Role::PLATFORM_SUPPORT];
+            }
+
+            if ($this->currentUser->hasPermission('feature_assign_system_roles')
+                || $this->currentUser->hasPermission('feature_assign_system_roles_non_support')
+            ) {
                 $givableRoles[] = $allRoles[Role::CUSTOMER_MASTER_USER];
                 $givableRoles[] = $allRoles[Role::ORGANISATION_ADMINISTRATION];
                 $givableRoles[] = $allRoles[Role::CITIZEN];

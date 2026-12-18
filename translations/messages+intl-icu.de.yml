@@ -1567,6 +1567,8 @@ error.user.password.not.identical: 'Die Eingaben sind nicht identisch.'
 error.user.registration.password: "Bei der Registrierung ist ein Fehler aufgetreten. Bitte wenden Sie sich an den Support."
 error.user.update: "Die/der Nutzer*in {firstName} {lastName} konnte nicht aktualisiert werden."
 error.user.administration.limited.to.own.organisation: "Sie dürfen nur Nutzer der eigenen Organisation verwalten."
+error.user.administration.account.shared.with.other.customers: "Name und E-Mail-Adresse dieses Nutzers können nicht geändert werden, da der Nutzer auch für andere Mandanten registriert ist."
+user.administration.account.shared.with.other.customers.hint: "Der Nutzer ist auch für andere Mandanten registriert. Name und E-Mail-Adresse können nicht geändert werden."
 error.userStory.voting.offline: "Die Punkte vor Ort konnten nicht gespeichert werden."
 error.userStory.voting.reset: "Ihre Bewertung konnte nicht zurückgesetzt werden."
 error.userStory.voting: "Die Bewertung konnte nicht gespeichert werden."

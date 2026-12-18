@@ -32,6 +32,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserSecurityHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\UserResourceConfigBuilder;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\AbstractQuery;
@@ -61,9 +62,12 @@ use InvalidArgumentException;
  * resource type are the only ones that are technically administratable.
  *
  * @property-read End $login
+ * @property-read End $firstname
+ * @property-read End $lastname
  * @property-read End $email
  * @property-read End $deleted
  * @property-read End $canManageProcedures
+ * @property-read End $sharedWithOtherCustomers
  * @property-read End $procedureCreationEnabledForOrga
  * @property-read OrgaResourceType $orga
  * @property-read UserRoleInCustomerResourceType $roleInCustomers
@@ -244,6 +248,14 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         $configBuilder->noPiwik
             ->setReadableByCallable(static fn (User $user): bool => $user->getNoPiwik(), DefaultField::YES)
             ->setSortable();
+
+        // Name and email are account-wide: if the user is also registered on other customers they must not be
+        // changed from here, see {@link self::assertAccountDataEditable()}.
+        $configBuilder->sharedWithOtherCustomers
+            ->setReadableByCallable(
+                fn (User $user): bool => $this->isAccountDataLocked($user),
+                DefaultField::YES
+            );
 
         // Both attributes below are only meaningful to, and only ever rendered for, holders of
         // feature_manage_user_procedure_creation_permission (see DpUserFormFields.vue); keep the read
@@ -444,6 +456,8 @@ final class AdministratableUserResourceType extends DplanResourceType implements
                     throw new InvalidArgumentException('User is only allowed to administrate users of their own organisation.');
                 }
             }
+            // The orga is only known now, after all creation behaviors for relationships have been applied.
+            $this->assertRolesGivable($user, $user->getDplanroles($this->currentCustomerService->getCurrentCustomer())->toArray());
             $attributes = $entityData->getAttributes();
             $user->setLogin($attributes[$this->email->getAsNamesInDotNotation()]);
             $user->setEmail($attributes[$this->email->getAsNamesInDotNotation()]);
@@ -469,6 +483,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
     public function updateEntity(string $entityId, EntityDataInterface $entityData): ModifiedEntity
     {
         $userAttributes = $entityData->getAttributes();
+        $this->assertAccountDataEditable($entityId, $userAttributes);
 
         // Executed once, after the roles relationship (if present in the same request) has already
         // been applied, so the user's final role set is what gets evaluated below.
@@ -624,6 +639,56 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         // messageBag with confirmation has been filled already
     }
 
+    private function isAccountDataLocked(User $user): bool
+    {
+        return $this->currentUser->hasPermission(UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION)
+            && !$this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)
+            && $user->hasRolesInOtherCustomers($this->currentCustomerService->getCurrentCustomer());
+    }
+
+    /**
+     * Name and email belong to the account and thus to all customers the user is registered on.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private function assertAccountDataEditable(string $userId, array $attributes): void
+    {
+        $lockedAttributes = [
+            $this->firstname->getAsNamesInDotNotation(),
+            $this->lastname->getAsNamesInDotNotation(),
+            $this->email->getAsNamesInDotNotation(),
+        ];
+        if ([] === array_intersect($lockedAttributes, array_keys($attributes))) {
+            return;
+        }
+
+        $user = $this->userRepository->find($userId);
+        if ($user instanceof User && $this->isAccountDataLocked($user)) {
+            $this->messageBag->add('error', 'error.user.administration.account.shared.with.other.customers');
+            throw new InvalidArgumentException('Name and email of users registered on other customers must not be changed.');
+        }
+    }
+
+    /**
+     * Only roles the current user is allowed to assign to the orga of the user may be added.
+     *
+     * @param array<int, Role> $roles
+     */
+    private function assertRolesGivable(UserInterface $user, array $roles): void
+    {
+        if ([] === $roles) {
+            return;
+        }
+
+        $orga = $user->getOrga();
+        $givableRoles = $orga instanceof Orga ? $this->getTypes()->getOrgaResourceType()->getAllowedRoles($orga) : [];
+        foreach ($roles as $role) {
+            if (!in_array($role, $givableRoles, true)) {
+                throw new InvalidArgumentException("Role {$role->getCode()} must not be assigned by the current user.");
+            }
+        }
+    }
+
     private function updateRoles(UserInterface $user, array $newRoles): void
     {
         $roles = $user->getDplanroles($this->currentCustomerService->getCurrentCustomer())->toArray();
@@ -642,6 +707,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
         // Add new roles that the user does not already have
         $addedRoles = $this->getAddedRoles($roles, $newRoles);
+        $this->assertRolesGivable($user, $addedRoles);
         foreach ($addedRoles as $role) {
             $user->addDplanrole($role, $this->currentCustomerService->getCurrentCustomer());
         }

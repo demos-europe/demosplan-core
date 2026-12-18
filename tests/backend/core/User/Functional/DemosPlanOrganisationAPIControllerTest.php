@@ -23,6 +23,10 @@ use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\OrgaTypeFactory;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
+use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedException;
+use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
+use demosplan\DemosPlanCoreBundle\Logic\User\CustomerHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use ReflectionMethod;
 use Tests\Base\FunctionalTestCase;
 
@@ -77,6 +81,43 @@ class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
         self::assertSame([], $this->invokeGetAvailableOrgaRoles($orga));
     }
 
+    public function testGetOrgaOfCurrentCustomerReturnsOrgaOfCurrentCustomer(): void
+    {
+        $currentCustomer = $this->getContainer()->get(CustomerHandler::class)->getCurrentCustomer();
+        $orga = $this->acceptOrgaAsType(OrgaTypeInterface::MUNICIPALITY, $currentCustomer);
+
+        self::assertSame($orga->getId(), $this->invokeGetOrgaOfCurrentCustomer($orga->getId())->getId());
+    }
+
+    public function testGetOrgaOfCurrentCustomerDeniesOrgaOfOtherCustomer(): void
+    {
+        $orga = $this->acceptOrgaAsType(OrgaTypeInterface::MUNICIPALITY);
+
+        $this->expectException(AccessDeniedException::class);
+        $this->invokeGetOrgaOfCurrentCustomer($orga->getId());
+    }
+
+    public function testGetOrgaOfCurrentCustomerDeniesUnknownOrga(): void
+    {
+        $this->expectException(AccessDeniedException::class);
+        $this->invokeGetOrgaOfCurrentCustomer('00000000-0000-0000-0000-000000000000');
+    }
+
+    private function invokeGetOrgaOfCurrentCustomer(string $orgaId): Orga
+    {
+        $method = new ReflectionMethod($this->sut, 'getOrgaOfCurrentCustomer');
+        $method->setAccessible(true);
+        $container = $this->getContainer();
+
+        return $method->invoke(
+            $this->sut,
+            $container->get(CustomerHandler::class),
+            $container->get(OrgaService::class),
+            $container->get(CurrentUserService::class),
+            $orgaId
+        );
+    }
+
     private static function assertContainsRoleCode(string $roleCode, array $roles): void
     {
         $roleCodes = array_map(static fn (Role $role): string => $role->getCode(), $roles);
@@ -91,7 +132,7 @@ class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
     private function acceptOrgaAsType(string $orgaTypeName, ?Customer $customer = null): Orga
     {
         $orgaType = OrgaTypeFactory::createOne(['name' => $orgaTypeName]);
-        $orga = OrgaFactory::createOne();
+        $orga = OrgaFactory::createOne(['deleted' => false]);
         $status = OrgaStatusInCustomerFactory::createOne([
             'orga'     => $orga,
             'customer' => $customer ?? $this->customer,
