@@ -14,7 +14,7 @@
     hidden-input="r_send_body"
     :readonly="!editable"
     :toolbar-items="toolbarItems"
-    @input="$emit('emailBody:input', $event)"
+    @update:model-value="$emit('emailBody:input', $event)"
   >
     <template v-slot:modal="modalProps">
       <dp-boiler-plate-modal
@@ -40,20 +40,15 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue'
+import { DpEditor, prefixClassMixin } from '@demos-europe/demosplan-ui'
 import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
-import { prefixClassMixin } from '@demos-europe/demosplan-ui'
 
 export default {
   name: 'AssessmentStatementDetailFinalEmail',
 
   components: {
     DpBoilerPlateModal,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [prefixClassMixin],
