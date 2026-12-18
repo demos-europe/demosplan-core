@@ -18,6 +18,20 @@
     @mouseenter="$emit('mouseenter')"
     @mouseleave="$emit('mouseleave')"
   >
+    <div class="flex items-center justify-between pr-1">
+      <span class="text-muted">
+        {{ Translator.trans('segment') }}
+      </span>
+      <dp-badge
+        v-if="isAiSuggestion"
+        :text="Translator.trans('ai.suggestion')"
+        color="ai"
+        icon="ai"
+        icon-weight="fill"
+        size="small"
+      />
+    </div>
+
     <div class="u-pr-0_25">
       <i
         :title="Translator.trans('tags')"
@@ -101,7 +115,7 @@
 
 <script>
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
-import { DpButton } from '@demos-europe/demosplan-ui'
+import { DpBadge, DpButton } from '@demos-europe/demosplan-ui'
 import { mapGetters } from 'vuex'
 
 export default {
@@ -109,6 +123,7 @@ export default {
 
   components: {
     AddonWrapper,
+    DpBadge,
     DpButton,
   },
 
@@ -162,6 +177,10 @@ export default {
       const assignee = this.assignableUsers.find(user => user.id === this.segment.assigneeId)
 
       return assignee ? assignee.name : ''
+    },
+    
+    isAiSuggestion () {
+      return hasPermission('feature_ai_generated_draft_segments') && this.segment.status !== 'confirmed'
     },
 
     isHighlighted () {
