@@ -19,8 +19,8 @@
             mark: true,
             obscure: hasPermission('feature_obscure_text')
          }"
-        :value="fragmentText"
-        @input="value => updateField('fragmentText', value)">
+        :model-value="fragmentText"
+        @update:model-value="value => updateField('fragmentText', value)">
     </dp-editor>
 
     {# meta #}
