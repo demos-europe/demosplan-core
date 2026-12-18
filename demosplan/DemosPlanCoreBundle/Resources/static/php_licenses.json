@@ -35,6 +35,11 @@
         "website": "https://github.com/demos-europe/demosplan-addon"
     },
     {
+        "license": "Apache-2.0 AND CC-BY-4.0",
+        "package": "demos-europe/ocx",
+        "website": "https://github.com/demos-europe/ocx"
+    },
+    {
         "license": "MIT",
         "package": "doctrine/annotations",
         "website": "https://github.com/doctrine/annotations"
@@ -188,6 +193,11 @@
         "license": "MIT",
         "package": "jms/serializer-bundle",
         "website": "https://github.com/schmittjoh/JMSSerializerBundle"
+    },
+    {
+        "license": "MIT",
+        "package": "justinrainbow/json-schema",
+        "website": "https://github.com/jsonrainbow/json-schema"
     },
     {
         "license": "MIT",
