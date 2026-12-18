@@ -772,6 +772,10 @@ feature_assign_system_roles:
     loginRequired: true
     parent: feature_assign_roles
 feature_assign_system_roles_non_support:
+    description: |
+        Allows to assign system roles except the support role. Also marks the customer master user that manages
+        the users of the whole customer: accounts that are shared with other customers are protected, i.e. deleting
+        such a user only removes the roles of the current customer and name and email cannot be changed.
     expose: true
     label: 'Vergebe Systemrollen wie Redakteur etc. an User, jedoch nicht die Supportrolle'
     loginRequired: true

@@ -71,6 +71,13 @@ use function array_key_exists;
 class UserService implements UserServiceInterface
 {
     /**
+     * Enabled for the customer master user in projects that let it manage the users of the whole customer.
+     * It also protects accounts shared with other customers: deleting such a user only removes the roles of
+     * the current customer and name and email stay locked.
+     */
+    public const SHARED_ACCOUNT_PROTECTION_PERMISSION = 'feature_assign_system_roles_non_support';
+
+    /**
      * The hash function that is being used to generate password hashes.
      */
     private const PW_HASH = 'sha512';
@@ -372,21 +379,25 @@ class UserService implements UserServiceInterface
     /**
      * Overrides the data of the given user.
      *
-     * @param string $entityId - Id of the user to wipe data
+     * If {@link self::isAccountProtectedFromWipe()} applies, the account is kept and the user is only
+     * removed from the current customer.
+     *
+     * @param string|User $entityId - Id of the user to wipe data
      *
      * @return bool|User - updated user
      */
     public function wipeUser($entityId)
     {
         try {
-            $currentCustomer = $this->customerService->getCurrentCustomer();
+            $userId = $entityId instanceof User ? $entityId->getId() : (string) $entityId;
 
-            if ($this->isUserSharedWithOtherCustomers($entityId)) {
-                // The account (name, email, password) also belongs to other customers:
-                // only remove the user from the current customer.
-                $this->userRoleInCustomerRepository->clearUserRoles($entityId, $currentCustomer);
+            if ($this->isAccountProtectedFromWipe($userId)) {
+                $this->userRoleInCustomerRepository->clearUserRoles(
+                    $userId,
+                    $this->customerService->getCurrentCustomer()
+                );
 
-                return $this->userRepository->find($entityId);
+                return $this->userRepository->find($userId);
             }
 
             $user = $this->userRepository
@@ -395,7 +406,7 @@ class UserService implements UserServiceInterface
             // delete all existing user roles
             $this->userRoleInCustomerRepository->clearUserRoles(
                 $entityId,
-                $currentCustomer
+                $this->customerService->getCurrentCustomer()
             );
 
             return $user;
@@ -407,14 +418,17 @@ class UserService implements UserServiceInterface
     }
 
     /**
-     * Whether the user holds roles in any customer other than the current one.
+     * Name, email and password belong to the account and thus to every customer the user is registered on.
+     * Only if the current user holds {@link self::SHARED_ACCOUNT_PROTECTION_PERMISSION}, an account that has
+     * roles in other customers must survive the deletion; otherwise it is wiped as it always was.
      */
-    public function isUserSharedWithOtherCustomers(string $userId): bool
+    public function isAccountProtectedFromWipe(string $userId): bool
     {
-        $user = $this->userRepository->find($userId);
-
-        return $user instanceof User
-            && $user->hasRolesInOtherCustomers($this->customerService->getCurrentCustomer());
+        return $this->permissions->hasPermission(self::SHARED_ACCOUNT_PROTECTION_PERMISSION)
+            && $this->userRoleInCustomerRepository->hasRolesInOtherCustomers(
+                $userId,
+                $this->customerService->getCurrentCustomer()->getId()
+            );
     }
 
     /**

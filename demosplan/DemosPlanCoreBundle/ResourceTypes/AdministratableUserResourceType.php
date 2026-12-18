@@ -32,6 +32,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserSecurityHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\UserResourceConfigBuilder;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\AbstractQuery;
@@ -640,7 +641,8 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
     private function isAccountDataLocked(User $user): bool
     {
-        return !$this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)
+        return $this->currentUser->hasPermission(UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION)
+            && !$this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)
             && $user->hasRolesInOtherCustomers($this->currentCustomerService->getCurrentCustomer());
     }
 

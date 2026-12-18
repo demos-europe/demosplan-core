@@ -878,8 +878,8 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
      */
     public function wipeUserData($userId)
     {
-        // Account-wide data must survive if the user is also registered on other customers.
-        if ($this->userService->isUserSharedWithOtherCustomers((string) $userId)) {
+        // Account-wide data must survive if the account is protected, see UserService::isAccountProtectedFromWipe().
+        if ($this->userService->isAccountProtectedFromWipe((string) $userId)) {
             $removedUser = $this->userService->wipeUser($userId);
 
             return $removedUser instanceof User ? $removedUser : false;
