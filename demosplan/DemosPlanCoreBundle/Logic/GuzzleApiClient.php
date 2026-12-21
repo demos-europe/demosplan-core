@@ -23,8 +23,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 class GuzzleApiClient implements ApiClientInterface
 {
-    public function __construct(private readonly GlobalConfigInterface $globalConfig, private readonly LoggerInterface $logger)
-    {
+    public function __construct(
+        private readonly GlobalConfigInterface $globalConfig,
+        private readonly LoggerInterface $logger,
+        private readonly ApiRequestLogMasker $logMasker,
+    ) {
     }
 
     /**
@@ -40,8 +43,8 @@ class GuzzleApiClient implements ApiClientInterface
         $config = $this->getHttpClientConfig();
         $guzzleClient = new Client($config);
 
-        $this->logger->info('API URL: >'.$url.'<');
-        $this->logger->info('Options: >'.Json::encode($options, JSON_THROW_ON_ERROR).'<');
+        $this->logger->info('API URL: >'.$this->logMasker->maskUrl($url).'<');
+        $this->logger->info('Options: >'.Json::encode($this->logMasker->maskOptions($options), JSON_THROW_ON_ERROR).'<');
         /** @var \GuzzleHttp\Psr7\Response $response */
         $response = $guzzleClient->$method($url, $options);
         $statusCode = $response->getStatusCode();
