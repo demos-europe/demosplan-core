@@ -83,7 +83,7 @@ class DateExtension extends ExtensionBase
         $timestamp = $this->parseInputToTimestamp($timestamp);
 
         if (is_numeric($timestamp)) {
-            $isoDate = Carbon::createFromTimestamp(intval($timestamp));
+            $isoDate = Carbon::createFromTimestamp(intval($timestamp), date_default_timezone_get());
         } else {
             $isoDate = Carbon::parse($timestamp);
         }

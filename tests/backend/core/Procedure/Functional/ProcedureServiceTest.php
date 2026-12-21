@@ -1873,7 +1873,7 @@ Email:',
 
         static::assertCount(1, $entries);
         $message = $entries[0]->getMessageDecoded(false);
-        $loggedDate = Carbon::createFromTimestamp($message['newDesignatedCitizenSwitchDate']);
+        $loggedDate = Carbon::createFromTimestamp($message['newDesignatedCitizenSwitchDate'], date_default_timezone_get());
         $loggedPhase = $message['newDesignatedCitizenPhase'];
 
         static::assertTrue($date4->isSameYear($loggedDate));
