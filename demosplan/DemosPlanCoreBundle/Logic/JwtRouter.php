@@ -10,33 +10,51 @@
 
 namespace demosplan\DemosPlanCoreBundle\Logic;
 
-use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\AiApiUser;
-use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\RouterInterface;
 
-class JwtRouter extends Router
+/**
+ * Adds a JWT for the AI API user to generated URLs.
+ *
+ * Everything else (procedure slugs, path prefix, scheme) is left to the decorated application router.
+ */
+class JwtRouter implements RouterInterface
 {
-    /**
-     * This router decorates Symfony\Bundle\FrameworkBundle\Routing.
-     */
     public function __construct(
-        GlobalConfigInterface $globalConfig,
         private readonly JWTTokenManagerInterface $jwtManager,
-        ProcedureRepository $procedureRepository,
-        RouterInterface $router,
+        private readonly RouterInterface $router,
     ) {
-        parent::__construct($globalConfig, $procedureRepository, $router);
     }
 
-    public function generate($route, $parameters = [], $referenceType = self::ABSOLUTE_URL): string
+    public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_URL): string
     {
-        $apiAuthorization = $this->jwtManager->create(new AiApiUser());
         if (!array_key_exists('jwt', $parameters)) {
-            $parameters['jwt'] = $apiAuthorization;
+            $parameters['jwt'] = $this->jwtManager->create(new AiApiUser());
         }
 
-        return parent::generate($route, $parameters, $referenceType);
+        return $this->router->generate($name, $parameters, $referenceType);
+    }
+
+    public function setContext(RequestContext $context): void
+    {
+        $this->router->setContext($context);
+    }
+
+    public function getContext(): RequestContext
+    {
+        return $this->router->getContext();
+    }
+
+    public function getRouteCollection(): RouteCollection
+    {
+        return $this->router->getRouteCollection();
+    }
+
+    public function match(string $pathinfo): array
+    {
+        return $this->router->match($pathinfo);
     }
 }
