@@ -24,6 +24,13 @@ services:
         # Must run after the filter extension (-16) so addOrderBy() appends, not replaces.
         - { name: api_platform.doctrine.orm.query_extension.collection, priority: -20 }
 
+    demosplan\DemosPlanCoreBundle\Api\Statement\Extension\StatementDeterministicOrderExtension:
+        # StatementDoctrineAccessExtension is autoconfigured (see above); this one needs a priority.
+        autoconfigure: false
+        tags:
+        # Must run after the filter extension (-16) so addOrderBy() appends, not replaces.
+        - { name: api_platform.doctrine.orm.query_extension.collection, priority: -20 }
+
     demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\AssigneeOrUnassignedFilter:
         tags:
         - { name: api_platform.filter }
@@ -474,6 +481,11 @@ services:
             $client: '@old_sound_rabbit_mq.demos_plan_import_rpc'
         lazy: true
 
+    demosplan\DemosPlanCoreBundle\Logic\File\ConcurrentFileWriter:
+        arguments:
+            $s3Adapter: '@demosplan.s3_adapter'
+            $filesSource: '%env(FILES_SOURCE)%'
+
     demosplan\DemosPlanCoreBundle\Logic\JsonApiActionService: ~
 
     # as long at this service is used in commands and symfony < 4.1 this needs to be public
@@ -588,12 +600,6 @@ services:
 
     demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\LoginFormAuthenticator:
         $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapper'
-
-    demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiHHAuthenticator:
-        $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHH'
-
-    demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiHHStaticAuthenticator:
-        $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHHStatic'
 
     demosplan\DemosPlanCoreBundle\Security\Authentication\Authenticator\OsiSHAuthenticator:
         $authenticator: '@demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySH'
@@ -909,7 +915,6 @@ services:
         tags:
             - name: dplan.json_api_transformer
 
-    demosplan\DemosPlanCoreBundle\Logic\Report\MasterPublicAgencyReportEntryFactory: ~
     demosplan\DemosPlanCoreBundle\Logic\Report\OrganisationReportEntryFactory: ~
     demosplan\DemosPlanCoreBundle\Logic\Report\ProcedureReportEntryFactory: ~
 
@@ -1263,17 +1268,6 @@ services:
     demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySHStatic:
         lazy: true
         parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySH
-
-    demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHH:
-        lazy: true
-        parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGateway
-
-    demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHHStatic:
-        lazy: true
-        parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewayHH
-
-    demosplan\DemosPlanCoreBundle\Logic\User\MasterToebService:
-        lazy: true
 
     demosplan\DemosPlanCoreBundle\EventSubscriber\OrganisationUpdateSubscriber:
         tags:

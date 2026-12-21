@@ -25,6 +25,8 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\refresh;
+
 class TwoFactorSetupEnforcerTest extends FunctionalTestCase
 {
     private const FEATURE_ORGA_REQUIREMENT = 'feature_orga_two_factor_required';
@@ -247,7 +249,7 @@ class TwoFactorSetupEnforcerTest extends FunctionalTestCase
     public function testIsDisableLockedForIgnoresOtherUsers(): void
     {
         $this->arrangeUser(['A' => true], true, false);
-        $other = UserFactory::createOne(['totpEnabled' => true, 'authCodeEmailEnabled' => false])->_real();
+        $other = UserFactory::createOne(['totpEnabled' => true, 'authCodeEmailEnabled' => false]);
 
         self::assertFalse($this->sut->isDisableLockedFor($other, TwoFactorSetupEnforcer::METHOD_TOTP));
     }
@@ -301,12 +303,12 @@ class TwoFactorSetupEnforcerTest extends FunctionalTestCase
                 'name'              => (string) $name,
                 'deleted'           => false,
                 'twoFactorRequired' => $twoFactorRequired,
-                'users'             => [$user->_real()],
+                'users'             => [$user],
             ]);
         }
-        $user->_refresh();
+        refresh($user);
 
-        $this->logIn($user->_real());
+        $this->logIn($user);
         $this->enablePermissions([self::FEATURE_ORGA_REQUIREMENT, self::FEATURE_2FA]);
         if ([] !== $disabledPermissions) {
             $this->disablePermissions($disabledPermissions);
@@ -315,6 +317,6 @@ class TwoFactorSetupEnforcerTest extends FunctionalTestCase
             $this->resolver->markSetupPending($this->session);
         }
 
-        return $user->_real();
+        return $user;
     }
 }

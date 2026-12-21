@@ -62,7 +62,7 @@ class ImageLinkConverterTest extends FunctionalTestCase
             ['text' => '<p>Clear text and this is <dp-obscure>obscure</dp-obscure> text</p>']
         );
         $expectedSegmentText = '<p>Clear text and this is ███████ text</p>';
-        $result = $this->sut->convert($segment->_real(), $segment->getId(), false, true);
+        $result = $this->sut->convert($segment, $segment->getId(), false, true);
 
         static::assertSame($expectedSegmentText, $result->getText());
     }
@@ -169,7 +169,7 @@ class ImageLinkConverterTest extends FunctionalTestCase
     public function testConvertWithImgFormInSegmentText(): void
     {
         /** @var Segment $segment */
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $img1 = '<img class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
             '" src="path/to/image1.jpg" alt="Darstellung_Stell_001">';
         $img2 = '<img class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
@@ -218,7 +218,7 @@ class ImageLinkConverterTest extends FunctionalTestCase
 
         $sut = $this->createSutWithMockedFileService($fileService, $imageOptimizer);
 
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $link = '<a class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
             '" href="path/to/image1.jpg">Darstellung_Stell_001</a>';
         $segment->setText('<p>'.$link.self::AND_SEPARATOR.$link.'</p>');
@@ -248,7 +248,7 @@ class ImageLinkConverterTest extends FunctionalTestCase
 
         $sut = $this->createSutWithMockedFileService($fileService, $imageOptimizer);
 
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $goodLink = '<a class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
             '" href="path/to/goodhash.jpg">Darstellung_Stell_001</a>';
         $badLink = '<a class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
@@ -276,13 +276,13 @@ class ImageLinkConverterTest extends FunctionalTestCase
         $link = '<a class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
             '" href="path/to/image1.jpg">Darstellung_Stell_001</a>';
 
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $segment->setText('<p>'.$link.'</p>');
         $segment->setRecommendation('<p>no images here</p>');
         $sut->convert($segment, 'statement123');
         $sut->reset();
 
-        $segment2 = SegmentFactory::createOne()->_real();
+        $segment2 = SegmentFactory::createOne();
         $segment2->setText('<p>'.$link.'</p>');
         $segment2->setRecommendation('<p>no images here</p>');
         $sut->convert($segment2, 'statement456');
@@ -302,7 +302,7 @@ class ImageLinkConverterTest extends FunctionalTestCase
     private function createTestSegment(): Segment
     {
         /** @var Segment $segment */
-        $segment = SegmentFactory::createOne()->_real();
+        $segment = SegmentFactory::createOne();
         $link1 = '<a class="'.HtmlHelper::LINK_CLASS_FOR_DARSTELLUNG_STELL.
             '" href="path/to/image1.jpg">Darstellung_Stell_001</a>';
         $link2 = '<a href="path/to/image2.jpg">image2</a>';

@@ -313,7 +313,7 @@
               multiple
               :options="tags"
               track-by="id"
-              @input="sortSelected('tags', 'title')"
+              @update:model-value="sortSelected('tags', 'title')"
             >
               <template v-slot:option="{ props }">
                 <span v-if="props.option.$isLabel">
@@ -432,6 +432,7 @@ import {
   DpAccordion,
   DpButtonRow,
   DpDatepicker,
+  DpEditor,
   DpInput,
   DpLabel,
   DpMultiselect,
@@ -443,7 +444,6 @@ import {
   hasOwnProp,
 } from '@demos-europe/demosplan-ui'
 import dayjs from 'dayjs'
-import { defineAsyncComponent } from 'vue'
 import SimilarStatementSubmitters from '@DpJs/components/procedure/Shared/SimilarStatementSubmitters/SimilarStatementSubmitters.vue'
 import { v4 as uuid } from 'uuid'
 
@@ -471,11 +471,7 @@ export default {
     DpRadio,
     DpSelect,
     DpTextArea,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpUploadFiles,
     SimilarStatementSubmitters,
   },

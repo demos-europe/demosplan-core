@@ -238,7 +238,6 @@
                                     max-date="{{ 'now'|date('d.m.Y') }}"
                                     :min-date="values.authoredDate"
                                     name="r_submitted_date"
-                                    value="{{ app.request.get('r_submitted_date') }}"
                                     v-model="values.submittedDate"></dp-datepicker>
                             </div>
                             <div class="u-1-of-4 layout__item">
@@ -254,7 +253,6 @@
                                     id="r_authored_date"
                                     :max-date="values.submittedDate ? values.submittedDate : '{{ 'now'|date('d.m.Y') }}'"
                                     name="r_authored_date"
-                                    value="{{ app.request.get('r_authored_date') }}"
                                     v-model="values.authoredDate"></dp-datepicker>
                             </div>
                             <div class="u-1-of-4 layout__item">
@@ -358,7 +356,7 @@
                         data-cy="submitterForm:elements"
                         :options="elements"
                         track-by="id"
-                        @input="selectedElement => checkForParagraphsAndFiles(selectedElement)">
+                        @update:model-value="selectedElement => checkForParagraphsAndFiles(selectedElement)">
                         <template v-slot:option="{ props }">
                             {% verbatim %}{{ props.option.title }}{% endverbatim %}
                         </template>
@@ -437,7 +435,7 @@
                                     multiple
                                     :options="counties"
                                     track-by="id"
-                                    @input="sortSelected('counties')">
+                                    @update:model-value="sortSelected('counties')">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -471,7 +469,7 @@
                                     multiple
                                     :options="municipalities"
                                     track-by="id"
-                                    @input="sortSelected('municipalities')">
+                                    @update:model-value="sortSelected('municipalities')">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -501,7 +499,7 @@
                                     multiple
                                     :options="priorityAreas"
                                     track-by="id"
-                                    @input="sortSelected('priorityAreas')">
+                                    @update:model-value="sortSelected('priorityAreas')">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -532,7 +530,7 @@
                             multiple
                             :options="tags"
                             track-by="id"
-                            @input="sortSelected('tags')">
+                            @update:model-value="sortSelected('tags')">
                             <template v-slot:option="{ props }">
                                 <span v-if="props.option.$isLabel">
                                 {% verbatim %}{{ props.option.$groupLabel }}{% endverbatim %}
@@ -559,7 +557,7 @@
                             required>
                         </dp-label>
                         <dp-editor
-                            :value="values.text"
+                            :model-value="values.text"
                             class="o-form__control-tiptap u-mb-0_75"
                             hidden-input="r_text"
                             data-cy="submitterForm:statementText"

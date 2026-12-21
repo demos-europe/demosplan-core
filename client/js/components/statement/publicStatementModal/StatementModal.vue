@@ -231,9 +231,9 @@
               mark: true,
               strikethrough: true
             }"
-            :value="formData.r_text || ''"
+            :model-value="formData.r_text || ''"
             hidden-input="r_text"
-            @input="val => setStatementData({r_text: val})"
+            @update:model-value="val => setStatementData({r_text: val})"
           />
         </div>
         <div
@@ -884,6 +884,7 @@ import {
   CleanHtml,
   dpApi,
   DpCheckbox,
+  DpEditor,
   DpInlineNotification,
   DpInput,
   DpLabel,
@@ -969,11 +970,7 @@ export default {
     DpMultistepNav,
     DpProgressBar,
     DpRadio,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpUploadFiles,
     FormGroupCitizenOrInstitution: defineAsyncComponent(() => import('./formGroups/FormGroupCitizenOrInstitution.vue')),
     FormGroupCountyReference: defineAsyncComponent(() => import('./formGroups/FormGroupCountyReference.vue')),

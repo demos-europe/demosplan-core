@@ -97,7 +97,6 @@
     {% endfor %}
 
     <dp-basic-settings
-        plis-id="{{ proceduresettings.plisId|default }}"
         procedure-external-desc="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}"
         init-procedure-name="{{ proceduresettings.name|default( 'notspecified'|trans ) }}"
         init-procedure-external-name="{{ proceduresettings.externalName|default( 'notspecified'|trans ) }}"
@@ -124,6 +123,7 @@
             authUsersOptions,
             handleAutoSwitchPhaseUpdate,
             interfaceCharLimits,
+            isInterfaceAddonLoaded,
             selectAllAuthUsers,
             setInterfaceAddonLoaded,
             setInterfaceWarningModalRef,
@@ -433,11 +433,20 @@
                                             <label class="inline-block u-mb-0" for="counter_oeb_desc_input">
                                                 {{ "procedure.description.public"|trans }}
                                             </label>
-                                            {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
-                                                helpText: 'text.procedure.description.wizard'|trans,
-                                                cssClasses:'mb-1',
-                                                showPlainHint: true
-                                            } %}
+                                            <template v-if="isInterfaceAddonLoaded">
+                                                {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                    helpText: 'text.procedure.description.wizard.interface'|trans,
+                                                    cssClasses:'mb-1',
+                                                    showPlainHint: true
+                                                } %}
+                                            </template>
+                                            <template v-else>
+                                                {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                    helpText: 'text.procedure.description.wizard'|trans,
+                                                    cssClasses:'mb-1',
+                                                    showPlainHint: true
+                                                } %}
+                                            </template>
 
                                             <dp-editor
                                                 id="counter_oeb_desc_input"
@@ -445,8 +454,8 @@
                                                 data-cy="procedureInfo:procedureDescriptionPublic"
                                                 data-dp-validate-error-fieldname="{{ 'procedure.description.public'|trans }}"
                                                 :toolbar-items="{ linkButton: true, listButtons: false }"
-                                                :maxlength="interfaceCharLimits.externalDesc"
-                                                value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
+                                                :maxlength="10000"
+                                                model-value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
                                             </dp-editor>
                                         </div>
                                     {% endblock oeb_desc %}
@@ -494,7 +503,7 @@
                                             data-dp-validate-error-fieldname="{{ 'public.participation.contact'|trans }}"
                                             :toolbar-items="{ linkButton: true, listButtons: false }"
                                             :maxlength="2000"
-                                            value="{{ proceduresettings.publicParticipationContact|default((hasPermission('feature_require_procedure_contact_person') ? '' : 'notspecified')|trans ) }}"
+                                            model-value="{{ proceduresettings.publicParticipationContact|default((hasPermission('feature_require_procedure_contact_person') ? '' : 'notspecified')|trans ) }}"
                                             {% if hasPermission('feature_require_procedure_contact_person') %}required{% endif %}>
                                         </dp-editor>
                                     </div>
@@ -606,7 +615,7 @@
                                             showPlainHint: true
                                         } %}
                                         <dp-editor
-                                            value="{{ proceduresettings.settings.links|default }}"
+                                            model-value="{{ proceduresettings.settings.links|default }}"
                                             hidden-input="r_links"
                                             ref="r_links"
                                             :toolbar-items="{ linkButton: true }" >

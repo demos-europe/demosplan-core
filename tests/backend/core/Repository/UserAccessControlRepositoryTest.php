@@ -24,7 +24,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\Repository\UserAccessControlRepository;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
 
 class UserAccessControlRepositoryTest extends FunctionalTestCase
 {
@@ -33,10 +32,10 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
      */
     protected $sut;
 
-    private User|Proxy|null $testUser;
-    private User|Proxy|null $testUser2;
-    private Orga|Proxy|null $testOrga;
-    private Customer|Proxy|null $testCustomer;
+    private ?User $testUser;
+    private ?User $testUser2;
+    private ?Orga $testOrga;
+    private ?Customer $testCustomer;
     private ?Role $testRole;
     private ?RoleHandler $roleHandler;
 
@@ -61,16 +60,16 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $permission2 = 'feature_procedure_planning_area_match';
 
         $userAccessControl1 = new UserAccessControl();
-        $userAccessControl1->setUser($this->testUser->_real());
-        $userAccessControl1->setOrganisation($this->testOrga->_real());
-        $userAccessControl1->setCustomer($this->testCustomer->_real());
+        $userAccessControl1->setUser($this->testUser);
+        $userAccessControl1->setOrganisation($this->testOrga);
+        $userAccessControl1->setCustomer($this->testCustomer);
         $userAccessControl1->setRole($this->testRole);
         $userAccessControl1->setPermission($permission1);
 
         $userAccessControl2 = new UserAccessControl();
-        $userAccessControl2->setUser($this->testUser->_real());
-        $userAccessControl2->setOrganisation($this->testOrga->_real());
-        $userAccessControl2->setCustomer($this->testCustomer->_real());
+        $userAccessControl2->setUser($this->testUser);
+        $userAccessControl2->setOrganisation($this->testOrga);
+        $userAccessControl2->setCustomer($this->testCustomer);
         $userAccessControl2->setRole($this->testRole);
         $userAccessControl2->setPermission($permission2);
 
@@ -80,9 +79,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
 
         // Act
         $permissions = $this->sut->getPermissionsByUserAndRoles(
-            $this->testUser->_real(),
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testUser,
+            $this->testOrga,
+            $this->testCustomer,
             [$this->testRole]
         );
 
@@ -102,9 +101,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $differentOrga = OrgaFactory::createOne();
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($differentOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($differentOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
@@ -113,9 +112,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
 
         // Act - Query for different organization
         $permissions = $this->sut->getPermissionsByUserAndRoles(
-            $this->testUser->_real(),
-            $this->testOrga->_real(), // Different org than the permission
-            $this->testCustomer->_real(),
+            $this->testUser,
+            $this->testOrga, // Different org than the permission
+            $this->testCustomer,
             [$this->testRole]
         );
 
@@ -130,9 +129,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $differentCustomer = CustomerFactory::createOne();
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($differentCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($differentCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
@@ -141,9 +140,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
 
         // Act - Query for different customer
         $permissions = $this->sut->getPermissionsByUserAndRoles(
-            $this->testUser->_real(),
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(), // Different customer than the permission
+            $this->testUser,
+            $this->testOrga,
+            $this->testCustomer, // Different customer than the permission
             [$this->testRole]
         );
 
@@ -158,16 +157,16 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $permission2 = 'feature_procedure_planning_area_match';
 
         $userAccessControl1 = new UserAccessControl();
-        $userAccessControl1->setUser($this->testUser->_real());
-        $userAccessControl1->setOrganisation($this->testOrga->_real());
-        $userAccessControl1->setCustomer($this->testCustomer->_real());
+        $userAccessControl1->setUser($this->testUser);
+        $userAccessControl1->setOrganisation($this->testOrga);
+        $userAccessControl1->setCustomer($this->testCustomer);
         $userAccessControl1->setRole($this->testRole);
         $userAccessControl1->setPermission($permission1);
 
         $userAccessControl2 = new UserAccessControl();
-        $userAccessControl2->setUser($this->testUser2->_real()); // Different user
-        $userAccessControl2->setOrganisation($this->testOrga->_real());
-        $userAccessControl2->setCustomer($this->testCustomer->_real());
+        $userAccessControl2->setUser($this->testUser2); // Different user
+        $userAccessControl2->setOrganisation($this->testOrga);
+        $userAccessControl2->setCustomer($this->testCustomer);
         $userAccessControl2->setRole($this->testRole);
         $userAccessControl2->setPermission($permission2);
 
@@ -176,12 +175,12 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $this->getEntityManager()->flush();
 
         // Act
-        $permissions = $this->sut->findByUser($this->testUser->_real());
+        $permissions = $this->sut->findByUser($this->testUser);
 
         // Assert - Should only return permissions for testUser
         self::assertCount(1, $permissions);
         self::assertSame($permission1, $permissions[0]->getPermission());
-        self::assertSame($this->testUser->_real(), $permissions[0]->getUser());
+        self::assertSame($this->testUser, $permissions[0]->getUser());
     }
 
     public function testPermissionExists(): void
@@ -190,9 +189,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $permission = 'feature_statement_bulk_edit';
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
@@ -202,17 +201,17 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         // Act & Assert
         self::assertTrue($this->sut->permissionExists(
             $permission,
-            $this->testUser->_real(),
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testUser,
+            $this->testOrga,
+            $this->testCustomer,
             $this->testRole
         ));
 
         self::assertFalse($this->sut->permissionExists(
             'non_existent_permission',
-            $this->testUser->_real(),
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testUser,
+            $this->testOrga,
+            $this->testCustomer,
             $this->testRole
         ));
     }
@@ -223,9 +222,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $permission = 'feature_statement_bulk_edit';
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
@@ -234,15 +233,15 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
 
         // Act
         $grants = $this->sut->findByOrgaCustomerPermissionAndRoles(
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testOrga,
+            $this->testCustomer,
             $permission,
             [$this->testRole->getCode()]
         );
 
         // Assert
         self::assertCount(1, $grants);
-        self::assertSame($this->testUser->_real(), $grants[0]->getUser());
+        self::assertSame($this->testUser, $grants[0]->getUser());
     }
 
     public function testFindByOrgaCustomerPermissionAndRolesFiltersByRoleCode(): void
@@ -252,9 +251,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $differentRole = $this->roleHandler->getUserRolesByCodes([RoleInterface::PUBLIC_AGENCY_WORKER])[0];
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($this->testOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($this->testOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($differentRole);
         $userAccessControl->setPermission($permission);
 
@@ -263,8 +262,8 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
 
         // Act - query only for testRole, not the role the grant was actually created with
         $grants = $this->sut->findByOrgaCustomerPermissionAndRoles(
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testOrga,
+            $this->testCustomer,
             $permission,
             [$this->testRole->getCode()]
         );
@@ -280,9 +279,9 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
         $differentOrga = OrgaFactory::createOne();
 
         $userAccessControl = new UserAccessControl();
-        $userAccessControl->setUser($this->testUser->_real());
-        $userAccessControl->setOrganisation($differentOrga->_real());
-        $userAccessControl->setCustomer($this->testCustomer->_real());
+        $userAccessControl->setUser($this->testUser);
+        $userAccessControl->setOrganisation($differentOrga);
+        $userAccessControl->setCustomer($this->testCustomer);
         $userAccessControl->setRole($this->testRole);
         $userAccessControl->setPermission($permission);
 
@@ -291,8 +290,8 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
 
         // Act - query for testOrga, not the orga the grant was actually created for
         $grants = $this->sut->findByOrgaCustomerPermissionAndRoles(
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testOrga,
+            $this->testCustomer,
             $permission,
             [$this->testRole->getCode()]
         );
@@ -305,8 +304,8 @@ class UserAccessControlRepositoryTest extends FunctionalTestCase
     {
         // Act
         $grants = $this->sut->findByOrgaCustomerPermissionAndRoles(
-            $this->testOrga->_real(),
-            $this->testCustomer->_real(),
+            $this->testOrga,
+            $this->testCustomer,
             'feature_statement_bulk_edit',
             []
         );

@@ -69,8 +69,7 @@ abstract class AbstractApiTest extends FunctionalTestCase
             ->afterInstantiate(static function (User $user): void {
                 $user->setProfileCompleted(true);
             })
-            ->create()
-            ->_real();
+            ->create();
     }
 
     protected function initializeUser(User $user): string

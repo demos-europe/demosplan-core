@@ -90,7 +90,7 @@ class StatementHandlerTagDescriptionTest extends FunctionalTestCase
             'topic'       => $topic,
             'title'       => self::TAG_TITLE,
             'description' => $description,
-        ])->_real();
+        ]);
     }
 
     /**

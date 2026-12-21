@@ -105,7 +105,7 @@
             data-cy="searchProcedureMapForm:sort"
             label="title"
             track-by="value"
-            @input="setValueAndSubmitForm($event, 'sort')"
+            @update:model-value="setValueAndSubmitForm($event, 'sort')"
           />
         </div>
       </template>
@@ -131,7 +131,7 @@
           group-values="options"
           label="title"
           track-by="value"
-          @input="setValueAndSubmitForm($event, 'municipalCode')"
+          @update:model-value="setValueAndSubmitForm($event, 'municipalCode')"
         />
       </div>
 
@@ -153,10 +153,10 @@
             :data-cy="'searchProcedureMapForm:' + filter.name"
             :name="filter.name"
             :options="filter.options"
-            :value="getSelectedFilterOption(filter)"
+            :model-value="getSelectedFilterOption(filter)"
             label="label"
             track-by="value"
-            @input="onFilterChange($event, filter.name)"
+            @update:model-value="onFilterChange($event, filter.name)"
           />
         </div>
       </template>

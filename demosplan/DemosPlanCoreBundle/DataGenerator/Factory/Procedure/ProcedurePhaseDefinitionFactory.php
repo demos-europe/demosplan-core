@@ -13,22 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure;
 
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedurePhaseDefinition;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<ProcedurePhaseDefinition>
- *
- * @method        ProcedurePhaseDefinition|Proxy     createOne(array $attributes = [])
- * @method static ProcedurePhaseDefinition|Proxy     first(string $sortedField = 'id')
- * @method static ProcedurePhaseDefinition|Proxy     last(string $sortedField = 'id')
- * @method static ProcedurePhaseDefinition|Proxy     random(array $attributes = [])
- * @method static ProcedurePhaseDefinition|Proxy     randomOrCreate(array $attributes = [])
- * @method static ProcedurePhaseDefinition[]|Proxy[] all()
- * @method static ProcedurePhaseDefinition[]|Proxy[] createMany(int $number, array|callable $attributes = [])
- * @method static ProcedurePhaseDefinition[]|Proxy[] findBy(array $attributes)
+ * @extends PersistentObjectFactory<ProcedurePhaseDefinition>
  */
-final class ProcedurePhaseDefinitionFactory extends PersistentProxyObjectFactory
+final class ProcedurePhaseDefinitionFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

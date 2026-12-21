@@ -184,7 +184,7 @@ class ProcedureNewsServiceTest extends FunctionalTestCase
         static::assertArrayHasKey('deleteDate', $result);
         static::assertTrue($this->isCurrentTimestamp($result['deleteDate']));
 
-        static::assertCount(7, $result['roles']);
+        static::assertCount(8, $result['roles']);
         $singleRole = $result['roles'][0];
         static::assertArrayHasKey('ident', $singleRole);
         static::assertArrayHasKey('code', $singleRole);
@@ -249,7 +249,7 @@ class ProcedureNewsServiceTest extends FunctionalTestCase
 
         // Citizens should be included in Group Guest for news
         // @see 64842a3ee6337234c
-        static::assertCount(7, $singleNews['roles']);
+        static::assertCount(8, $singleNews['roles']);
         $singleRole = $singleNews['roles'][0];
         static::assertArrayHasKey('ident', $singleRole);
         static::assertArrayHasKey('code', $singleRole);
