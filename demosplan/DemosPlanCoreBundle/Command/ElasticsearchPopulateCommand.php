@@ -15,6 +15,7 @@ use demosplan\DemosPlanCoreBundle\Application\DemosPlanKernel;
 use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use EFrane\ConsoleAdditions\Batch\Batch;
 use Enqueue\ElasticaBundle\Persister\QueuePagerPersister;
+use FOS\ElasticaBundle\Persister\InPlacePagerPersister;
 use Illuminate\Support\Collection;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -49,34 +50,63 @@ class ElasticsearchPopulateCommand extends CoreCommand
     public function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        // The multi-worker populate relies on the enqueue elastica bundle. If it is not installed,
-        // advise to use the plain fos:elastica:populate command instead.
-        if (!class_exists(QueuePagerPersister::class)) {
+
+        $this->elasticsearchIndexingPoolSize = (int) ($input->getOption('workers')
+            ?? $this->parameterBag->get('elasticsearch_populate_workers'));
+
+        // Queue consumers do not free their memory between pages, so only use them for several workers.
+        $useQueue = $this->elasticsearchIndexingPoolSize > 1;
+        if ($useQueue && !class_exists(QueuePagerPersister::class)) {
             $io->error(
-                'This command does not work without the enqueue elastica bundle. Please use the fos:elastica:populate command instead.'
+                'Populating with several workers needs the enqueue elastica bundle. Please use --workers=1 instead.'
             );
 
             return Command::FAILURE;
         }
 
-        $projectPath = DemosPlanPath::getProjectPath();
+        $this->resetIndex($output);
 
-        $this->elasticsearchIndexingPoolSize = $this->parameterBag->get('elasticsearch_populate_workers');
-        if (null !== $input->getOption('workers')) {
-            $this->elasticsearchIndexingPoolSize = $input->getOption('workers');
+        if ($useQueue) {
+            // Start the consumers only after the reset, right before populating. Spawning them earlier
+            // would boot a second, leaked set of worker processes.
+            $this->startWorkers($output);
         }
 
+        $exitCode = $this->populate($useQueue ? QueuePagerPersister::NAME : InPlacePagerPersister::NAME, $output);
+
+        if ($useQueue) {
+            $this->stopWorkers($output);
+        }
+
+        if (0 !== $exitCode) {
+            $io->error(sprintf(
+                'Elasticsearch populate failed with exit code %d. Run fos:elastica:populate to see the error.',
+                $exitCode
+            ));
+
+            return Command::FAILURE;
+        }
+
+        $output->writeln('Elasticsearch populate finished');
+
+        return Command::SUCCESS;
+    }
+
+    protected function resetIndex(OutputInterface $output): void
+    {
         $output->writeln('Reset elasticsearch index');
 
         Batch::create($this->getApplication(), $output)
             ->add('fos:elastica:reset')
             ->run();
+    }
 
-        // Start the consumers only after the reset, right before populating. Spawning them earlier
-        // would boot a second, leaked set of worker processes (see startWorkers()).
-        $this->startWorkers($input, $output);
-
-        $output->writeln('Start populating the Elasticsearch index');
+    /**
+     * @return int exit code of the populate process
+     */
+    protected function populate(string $pagerPersister, OutputInterface $output): int
+    {
+        $output->writeln(sprintf('Start populating the Elasticsearch index (%s persister)', $pagerPersister));
 
         // display some progress bar to indicate process advancement
         $progressBar = new ProgressBar($output);
@@ -87,7 +117,7 @@ class ElasticsearchPopulateCommand extends CoreCommand
                 \PHP_BINARY,
                 $this->getCurrentProjectConsole(),
                 'fos:elastica:populate',
-                '--pager-persister=queue',
+                '--pager-persister='.$pagerPersister,
                 '--no-debug',
                 '--env=prod',
             ],
@@ -98,7 +128,7 @@ class ElasticsearchPopulateCommand extends CoreCommand
         $populateProcess->disableOutput();
         $populateProcess->setTimeout(0);
 
-        $populateProcess->run(static function () use ($progressBar) {
+        $exitCode = $populateProcess->run(static function () use ($progressBar) {
             $progressBar->advance();
         });
 
@@ -107,10 +137,7 @@ class ElasticsearchPopulateCommand extends CoreCommand
         // add another newline, $progressBar->finish() sometimes messes up the output
         $output->writeln('');
 
-        $this->stopWorkers($output);
-        $output->writeln('Elasticsearch populate finished');
-
-        return Command::SUCCESS;
+        return $exitCode;
     }
 
     protected function startIndexWorker(): void
@@ -148,16 +175,9 @@ class ElasticsearchPopulateCommand extends CoreCommand
         });
     }
 
-    protected function startWorkers(InputInterface $input, OutputInterface $output): void
+    protected function startWorkers(OutputInterface $output): void
     {
         $output->writeln('Starting index workers');
-
-        $this->elasticsearchIndexingPoolSize = $this->parameterBag->get(
-            'elasticsearch_populate_workers'
-        );
-        if (null !== $input->getOption('workers')) {
-            $this->elasticsearchIndexingPoolSize = $input->getOption('workers');
-        }
 
         $this->startIndexWorker();
     }

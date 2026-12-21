@@ -13,6 +13,8 @@
 - The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
   also repairs news of procedures created before (DPLAN-18759)
+- `dplan:elasticsearch:populate` populates in process instead of via the queue when only one worker is configured, and
+  returns an error when populating fails
 
 ## v4.77.1 (2026-12-17)
 - Update php 8.4.29
