@@ -36,7 +36,7 @@ final class PlaceFactory extends PersistentObjectFactory
             'name'        => self::faker()->text(255),
             'procedure'   => ProcedureFactory::new(),
             'solved'      => self::faker()->boolean(),
-            'sortIndex'   => self::faker()->randomNumber(),
+            'sortIndex'   => self::faker()->unique()->numberBetween(1000, 999_999_999),
         ];
     }
 
