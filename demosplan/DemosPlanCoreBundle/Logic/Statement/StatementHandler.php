@@ -2468,6 +2468,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         $topicColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_TOPIC);
         $tagColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_TAG);
         $assigneeColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_ASSIGNEE);
+        $descriptionColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_DESCRIPTION);
         $useBoilerplateColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_USE_BOILERPLATE);
         $boilerplateColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_BOILERPLATE);
 
@@ -2482,6 +2483,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 'boilerplate'    => null === $boilerplateColumn ? '' : ($dataset[$boilerplateColumn] ?? ''),
                 // The header is row 1 of the spreadsheet, so the first data row is row 2
                 'rowNumber'      => $index + 2,
+                'description'    => null === $descriptionColumn ? '' : trim($dataset[$descriptionColumn] ?? ''),
             ];
         }
 
