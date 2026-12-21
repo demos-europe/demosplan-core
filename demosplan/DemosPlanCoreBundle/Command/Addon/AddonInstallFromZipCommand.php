@@ -152,6 +152,9 @@ class AddonInstallFromZipCommand extends CoreCommand
 
         $this->copyAndUnzipFileIfNecessary($output, $reinstall);
 
+        // uses local file, no need for flysystem
+        $originalComposerJson = file_get_contents($this->addonsDirectory.'composer.json');
+
         try {
             $packageDefinition = $this->loadPackageDefinition();
 
@@ -174,12 +177,14 @@ class AddonInstallFromZipCommand extends CoreCommand
                 ->run();
         } catch (Exception $e) {
             $output->error($e->getMessage());
+            $this->restoreComposerJson($originalComposerJson, $output);
 
             return Command::FAILURE;
         }
 
         if (0 !== $composerReturn) {
             $output->error('Composer commands failed! This is most likely due to a conflict in dependency versions. Please check manually!');
+            $this->restoreComposerJson($originalComposerJson, $output);
 
             return Command::FAILURE;
         }
@@ -354,9 +359,16 @@ class AddonInstallFromZipCommand extends CoreCommand
         return $loader->load($composerJsonArray);
     }
 
+    private function restoreComposerJson(string $originalComposerJson, SymfonyStyle $output): void
+    {
+        // local file is valid, no need for flysystem
+        file_put_contents($this->addonsDirectory.'composer.json', $originalComposerJson);
+        $output->info('addons/composer.json was reset to its state before the installation. '.
+            'To see the dependency conflict, run `composer bin addons update --prefer-lowest -a -o`');
+    }
+
     /**
-     * Adds the addon name and version to the required part of the composer.json in case
-     * the addon is not already present there.
+     * Sets the addon name and version in the required part of the composer.json.
      *
      * @throws JsonException
      */
@@ -372,15 +384,12 @@ class AddonInstallFromZipCommand extends CoreCommand
         // uses local file, no need for flysystem
         $composerContent = Json::decodeToArray(file_get_contents($this->addonsDirectory.'composer.json'));
 
-        if (!array_key_exists('require', $composerContent)
-            || !array_key_exists($addonName, $composerContent['require'])) {
-            $composerContent['require'][$addonName] = $addonVersion;
-            // local file is valid, no need for flysystem
-            file_put_contents(
-                $this->addonsDirectory.'composer.json',
-                Json::encode($composerContent, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)
-            );
-        }
+        $composerContent['require'][$addonName] = $addonVersion;
+        // local file is valid, no need for flysystem
+        file_put_contents(
+            $this->addonsDirectory.'composer.json',
+            Json::encode($composerContent, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)
+        );
     }
 
     public function checkReinstall(PackageInterface $packageDefinition, bool $reinstall): void
