@@ -12,10 +12,10 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\DependencyInjection\Compiler;
 
-use RuntimeException;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Dumper\YamlDumper;
+use Symfony\Component\Filesystem\Filesystem;
 
 use function file_put_contents;
 
@@ -33,9 +33,7 @@ class DumpYmlContainerPass implements CompilerPassInterface
         $logsDir = $container->getParameter('kernel.logs_dir');
         $outputFilename = $logsDir.'/container.yml';
 
-        if (!is_dir($logsDir) && !mkdir($logsDir, 0o777, true) && !is_dir($logsDir)) {
-            throw new RuntimeException(sprintf('Could not create log directory "%s".', $logsDir));
-        }
+        (new Filesystem())->mkdir($logsDir);
 
         // local file is valid, no need for flysystem
         file_put_contents($outputFilename, $yamlDumper->dump());
