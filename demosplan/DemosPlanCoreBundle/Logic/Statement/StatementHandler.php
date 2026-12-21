@@ -70,6 +70,7 @@ use demosplan\DemosPlanCoreBundle\Exception\ProcedurePublicationException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementFragmentNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementNameTooLongException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementNotFoundException;
+use demosplan\DemosPlanCoreBundle\Exception\TagImportDescriptionTooLongException;
 use demosplan\DemosPlanCoreBundle\Exception\TagNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\TagTopicNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
@@ -140,6 +141,8 @@ use function is_string;
 class StatementHandler extends CoreHandler implements StatementHandlerInterface
 {
     use RefreshElasticsearchIndexTrait;
+
+    private const MAX_TAG_DESCRIPTION_LENGTH = 1000;
 
     /** @var DraftStatementService */
     protected $draftStatementService;
@@ -2368,6 +2371,8 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         // Validate the assignees of all rows before anything is persisted
         $assignees = $this->tagImportAssigneeResolver->resolveAssignees($newTags, $procedureId);
 
+        $this->assertDescriptionLengths($newTags);
+
         // Create objects
         $lastTopic = null;
 
@@ -2529,6 +2534,10 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         }
     }
 
+    /**
+     * A filled description overwrites the current one of an existing tag.
+     * An empty cell means "no information", so the current description is kept.
+     */
     private function applyImportedDescriptionToExistingTag(Tag $tag, ?string $importedDescription): void
     {
         if (null === $importedDescription || '' === $importedDescription) {
@@ -2537,6 +2546,33 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
 
         $this->tagService->setDescription($tag, $importedDescription);
     }
+
+    /**
+     * Aborts the import before anything is persisted if a description exceeds the maximum length.
+     *
+     * @throws TagImportDescriptionTooLongException
+     */
+    private function assertDescriptionLengths(array $newTags): void
+    {
+        $errors = [];
+
+        foreach ($newTags as $tagData) {
+            $length = mb_strlen($tagData['description'] ?? '');
+
+            if ($length > self::MAX_TAG_DESCRIPTION_LENGTH) {
+                $errors[] = [
+                    'row'    => $tagData['rowNumber'],
+                    'tag'    => $tagData['tag'],
+                    'length' => $length,
+                ];
+            }
+        }
+
+        if ([] !== $errors) {
+            throw new TagImportDescriptionTooLongException($errors);
+        }
+    }
+
 
     /**
      * Add Municipalities, Counties, tags and/or PriorityArea if not already exists on
