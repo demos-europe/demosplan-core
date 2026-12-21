@@ -1,12 +1,12 @@
 /**
- * (c) 2010-present DEMOS E-Partizipation GmbH.
+ * (c) 2010-present DEMOS plan GmbH.
  *
  * This file is part of the package demosplan,
  * for more information see the license file.
  *
  * All rights reserved
  */
-import SearchModal from '@DpJs/components/statement/assessmentTable/SearchModal/SearchModal'
+import SearchModal from '@DpJs/components/statement/assessmentTable/SearchModal/SearchModal.vue'
 import shallowMountWithGlobalMocks from '@DpJs/VueConfigLocal'
 
 import { vi } from 'vitest'

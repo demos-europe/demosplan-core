@@ -26,7 +26,9 @@ use DemosEurope\DemosplanAddon\Contracts\Services\ProcedureServiceInterface;
 use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use demosplan\DemosPlanCoreBundle\Application\DemosPlanKernel;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
+use demosplan\DemosPlanCoreBundle\Entity\File;
 use demosplan\DemosPlanCoreBundle\Entity\Location;
+use demosplan\DemosPlanCoreBundle\Entity\News\News;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateCategory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\BoilerplateGroup;
@@ -54,7 +56,6 @@ use demosplan\DemosPlanCoreBundle\Exception\CriticalConcernException;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidDataException;
-use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\ProcedureNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
@@ -105,10 +106,11 @@ use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\BoilerplateVO;
 use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\ProcedureFormData;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\TransactionRequiredException;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\Contracts\ClauseFunctionInterface;
@@ -183,6 +185,7 @@ class ProcedureService implements ProcedureServiceInterface
         private readonly BoilerplateGroupRepository $boilerplateGroupRepository,
         private readonly BoilerplateRepository $boilerplateRepository,
         private readonly BoilerplateUsageRepository $boilerplateUsageRepository,
+        private readonly BoilerplateTextChangePropagator $boilerplateTextChangePropagator,
         ContentService $contentService,
         private readonly CurrentUserInterface $currentUser,
         private readonly CustomerService $customerService,
@@ -210,7 +213,6 @@ class ProcedureService implements ProcedureServiceInterface
         private readonly ParagraphRepository $paragraphRepository,
         Permissions $permissions,
         private readonly PlaceRepository $placeRepository,
-        private readonly Plis $plis,
         private readonly PrepareReportFromProcedureService $prepareReportFromProcedureService,
         private readonly ProcedureAccessEvaluator $procedureAccessEvaluator,
         private readonly ProcedureDeletionLogService $procedureDeletionLogService,
@@ -419,89 +421,7 @@ class ProcedureService implements ProcedureServiceInterface
             $inData['customer'] = $this->customerService->getCurrentCustomer();
         }
 
-        if ($this->currentUser->hasAllPermissions('feature_use_plis', 'feature_use_xplanbox')) {
-            // bei nonJS ist r_name nicht vorhanden
-            $hasName = \array_key_exists('r_name', $inData) && '' !== (string) $inData['r_name'];
-
-            // set publicProcedureParticipationEnabled flag to false
-            $inData['r_publicParticipationPublicationEnabled'] = 0;
-
-            try {
-                if (!$hasName) {
-                    $inData = $this->checkProcedureDataNoJS($inData);
-                }
-            } catch (Exception) {
-                // Probleme beim LGV, Verfahren sollen auch ohne Startkartenausschnitt angelegt werden können
-            }
-        }
-
         return $inData;
-    }
-
-    /**
-     * May add the `plisProcedures` field to the given array depending on the current permission.
-     *
-     * @param array<string, mixed> $templateVars
-     *
-     * @return array<string, mixed> the given array, potentially enriched with `plisProcedures`
-     *
-     * @throws UserNotFoundException
-     */
-    public function setPlisInTemplateVars(array $templateVars): array
-    {
-        if ($this->currentUser->hasPermission('feature_use_plis')) {
-            // Frage die LGV PLIS-Datenbank ab, was für Verfahren angelegt sind
-            try {
-                $templateVars['plisProcedures'] = $this->plis->getLgvPlisProcedureList();
-            } catch (Exception) {
-                $templateVars['plisProcedures'] = [];
-            }
-        }
-
-        return $templateVars;
-    }
-
-    /**
-     * Überprüfe, ob die notwendigen Infos Planungsanlass und Startkartenausschnitt gesetzt sind
-     * und rufe sie ggf ab.
-     *
-     * @param array<string, mixed> $inData
-     *
-     * @throws Exception
-     */
-    protected function checkProcedureDataNoJS(array $inData): array
-    {
-        if (\array_key_exists('r_name', $inData) && '' === $inData['r_name']) {
-            $planungsanlass = $this->plis->getLgvPlisPlanningcause(
-                $inData['r_plisId']
-            );
-            if (isset($planungsanlass['planungsanlass'])) {
-                $inData['r_externalDesc'] = $planungsanlass['planungsanlass'];
-            }
-            $procedureList = $this->plis->getLgvPlisProcedureList();
-            $inData['r_name'] = $this->getPlisProcedureName($procedureList, $inData);
-        }
-
-        return $inData;
-    }
-
-    /**
-     * @param array<int, array{procedureName: string, uuid: string}> $procedureList
-     * @param array<string, mixed>                                   $inData
-     *
-     * @throws MessageBagException
-     */
-    protected function getPlisProcedureName(array $procedureList, array $inData): string
-    {
-        foreach ($procedureList as $procedure) {
-            if ($procedure['uuid'] == $inData['r_plisId']) {
-                return $procedure['procedureName'];
-            }
-        }
-
-        $this->messageBag->add('error', 'error.plis.no.procedure');
-
-        throw new Exception('Kein Verfahren zur PlisId '.$inData['r_plisId'].' gefunden');
     }
 
     protected function getElementsService(): ElementsService
@@ -871,6 +791,7 @@ class ProcedureService implements ProcedureServiceInterface
         $blueprintId = $data['copymaster'] ?? null;
         $blueprintId = $blueprintId instanceof Procedure ? $blueprintId->getId() : $blueprintId;
         $lock = null;
+        $doctrineConnection = $this->entityManager->getConnection();
 
         try {
             if (null !== $blueprintId) {
@@ -896,7 +817,6 @@ class ProcedureService implements ProcedureServiceInterface
             }
             // Wrap creation of procedure in a transaction to be able to validate the whole procedure
             // including subentities
-            $doctrineConnection = $this->entityManager->getConnection();
             $doctrineConnection->beginTransaction();
 
             $newProcedure = $this->procedureRepository->add($data);
@@ -966,9 +886,25 @@ class ProcedureService implements ProcedureServiceInterface
             return $newProcedure;
         } catch (Exception $e) {
             $this->logger->warning('Create Procedure failed Message: ', [$e]);
+            $this->rollBackOpenTransactions($doctrineConnection);
             throw $e;
         } finally {
             $lock?->release();
+        }
+    }
+
+    /**
+     * Leave no transaction open after a failed creation, even if a savepoint rollback already failed.
+     */
+    private function rollBackOpenTransactions(Connection $connection): void
+    {
+        while ($connection->isTransactionActive()) {
+            try {
+                $connection->rollBack();
+            } catch (Throwable $rollbackException) {
+                $this->logger->warning('Rollback after failed procedure creation failed: ', [$rollbackException]);
+                break;
+            }
         }
     }
 
@@ -1538,7 +1474,7 @@ class ProcedureService implements ProcedureServiceInterface
         try {
             $boilerplateCategory = $this->boilerplateCategoryRepository->findOneBy(['procedure' => $procedureId, 'title' => $category]);
 
-            return $boilerplateCategory instanceof BoilerplateCategory ? $boilerplateCategory->getBoilerplates()->toArray() : [];
+            return $boilerplateCategory instanceof BoilerplateCategory ? $boilerplateCategory->getBoilerplatesExcludingPendingDeletion() : [];
         } catch (Exception $e) {
             throw new HttpException($e->getCode(), $e->getMessage(), $e);
         }
@@ -1607,15 +1543,38 @@ class ProcedureService implements ProcedureServiceInterface
     }
 
     /**
-     * Removes a boilerplate object from the database.
+     * Flags a boilerplate for deletion (DPLAN-18271). The row itself is not removed here:
+     * materializing this boilerplate's content into every one of its usages could be slow
+     * for a heavily-used boilerplate, and this method must not risk a request timeout.
+     * A recurring background job ({@see BoilerplateDeletionService})
+     * picks up flagged rows, materializes and deletes them.
      *
      * @param string $boilerplateId
      *
      * @throws Exception
      */
-    public function deleteBoilerplate($boilerplateId): bool
+    public function prepareBoilerplateDeletion($boilerplateId): bool
     {
-        return $this->boilerplateRepository->delete($boilerplateId);
+        $boilerplate = $this->boilerplateRepository->get($boilerplateId);
+        if (null === $boilerplate) {
+            return false;
+        }
+
+        $boilerplate->setPendingDeletion(true);
+        $this->entityManager->persist($boilerplate);
+        $this->entityManager->flush();
+
+        return true;
+    }
+
+    /**
+     * @see BoilerplateRepository::findPendingDeletion()
+     *
+     * @return Boilerplate[]
+     */
+    public function getBoilerplatesPendingDeletion(int $limit): array
+    {
+        return $this->boilerplateRepository->findPendingDeletion($limit);
     }
 
     /**
@@ -1653,6 +1612,9 @@ class ProcedureService implements ProcedureServiceInterface
 
     /**
      * Loads a specific boilerplateentry from the DB and edit this text and/or title.
+     *
+     * Does NOT propagate a changed text: recommendations using the boilerplate get no version or
+     * history entry and are not reindexed. Use {@see updateBoilerplateVO()} to change the text.
      *
      * @param string $boilerplateId - Identify the boilerplate, which is to be updated
      * @param array  $data          - Contains the keys and values, which are to be updated
@@ -2234,6 +2196,7 @@ class ProcedureService implements ProcedureServiceInterface
             $boilerplate->setVerified($boilerplateVO->getVerified());
         }
 
+        $oldText = $boilerplate->getText();
         $boilerplate->setTitle($boilerplateVO->getTitle());
         $boilerplate->setText($boilerplateVO->getText());
 
@@ -2252,6 +2215,11 @@ class ProcedureService implements ProcedureServiceInterface
         if (null !== $boilerplateVO->getGroupId()) {
             $group = $this->boilerplateGroupRepository->get($boilerplateVO->getGroupId());
             $boilerplate->setGroup($group);
+        }
+
+        // recommendations using this boilerplate render its new text, so they need history entries and reindexing
+        if ($oldText !== $boilerplate->getText()) {
+            return $this->boilerplateTextChangePropagator->saveAndPropagate($boilerplate, $oldText);
         }
 
         return $this->boilerplateRepository->updateObject($boilerplate);
@@ -2368,21 +2336,11 @@ class ProcedureService implements ProcedureServiceInterface
     }
 
     /**
-     * Records that the given boilerplate was inserted into the recommendation
-     * of the segment identified by `$segmentId`. Idempotent per
-     * boilerplate/segment pair.
-     *
-     * @return bool whether the segment was valid (exists and belongs to the procedure)
-     */
-    public function addBoilerplateUsage(Boilerplate $boilerplate, string $segmentId, string $procedureId): bool
-    {
-        return 0 < $this->addBoilerplateUsages($boilerplate, [$segmentId], $procedureId);
-    }
-
-    /**
      * Records that the given boilerplate was inserted into the recommendations
-     * of the segments identified by `$segmentIds`. Only segments that exist and
-     * belong to the procedure are recorded. Idempotent per boilerplate/segment pair.
+     * of the segments identified by `$segmentIds` (bulk edit). Only segments that
+     * exist and belong to the procedure are recorded. Idempotent per
+     * boilerplate/segment pair. Single edits no longer record usages here: their
+     * usage rows are reconciled from the tags in the saved text (DPLAN-18271).
      *
      * @param array<int, mixed> $segmentIds
      *
@@ -2412,28 +2370,80 @@ class ProcedureService implements ProcedureServiceInterface
     }
 
     /**
-     * Segments whose recommendation the given boilerplate was inserted into,
-     * prepared for display on the boilerplate edit page. Returns an empty array
+     * Statements/Segments whose recommendation the given boilerplate was inserted
+     * into, prepared for display on the boilerplate edit page. Returns an empty array
      * for unsaved boilerplates or when the current user may not list usages.
      *
-     * @return array<int, array{externId: string, segmentId: string, statementId: string}>
+     * `statementId` is the top-level Statement the recommendation belongs to: for a
+     * Segment usage that's its parent statement; for a plain top-level Statement usage
+     * (DPLAN-18271 widened this relation to allow both) that's the statement itself.
+     * Plain statements have no workflow place, so `placeId`/`placeName` are null and
+     * `locked` is false for them.
+     *
+     * @return array<int, array{
+     *     id: string,
+     *     type: 'segment'|'statement',
+     *     externId: string,
+     *     statementId: string,
+     *     assigneeName: string|null,
+     *     placeId: string|null,
+     *     placeName: string|null,
+     *     locked: bool,
+     *     recommendation: string,
+     * }>
      *
      * @throws Exception
      */
-    public function getBoilerplateUsagesForDisplay(string $boilerplateId): array
+    public function getBoilerplateUsagesForDisplay(string $boilerplateId, string $procedureId): array
     {
         if ('new' === $boilerplateId || !$this->permissions->hasPermission('feature_boilerplate_usage_list')) {
             return [];
         }
 
+        // The edit route only authorizes the procedure in the URL; a boilerplate id from elsewhere must not leak its rows.
+        if (null === $this->getBoilerplateOfProcedure($boilerplateId, $procedureId)) {
+            return [];
+        }
+
+        // Without the project-wide lock feature a locked place has no effect, so don't display it as locked.
+        $lockFeatureEnabled = $this->permissions->hasPermission('feature_segment_lock_by_workflow_place');
+
         return array_map(
-            static fn (BoilerplateUsage $usage): array => [
-                'externId'    => $usage->getSegment()->getExternId(),
-                'segmentId'   => $usage->getSegment()->getId(),
-                'statementId' => $usage->getSegment()->getParentStatementOfSegment()->getId(),
-            ],
+            static function (BoilerplateUsage $usage) use ($lockFeatureEnabled): array {
+                $statementOrSegment = $usage->getStatementOrSegment();
+                $segment = $statementOrSegment instanceof Segment ? $statementOrSegment : null;
+                $place = $segment?->getPlace();
+
+                return [
+                    'id'             => $statementOrSegment->getId(),
+                    'type'           => null === $segment ? 'statement' : 'segment',
+                    'externId'       => $statementOrSegment->getExternId(),
+                    'statementId'    => $segment?->getParentStatementOfSegment()->getId() ?? $statementOrSegment->getId(),
+                    'assigneeName'   => $statementOrSegment->getAssignee()?->getFullname(),
+                    'placeId'        => $place?->getId(),
+                    'placeName'      => $place?->getName(),
+                    'locked'         => $lockFeatureEnabled && true === $place?->isLocked(),
+                    'recommendation' => $statementOrSegment->getRecommendation(),
+                ];
+            },
             $this->boilerplateUsageRepository->getUsagesForBoilerplate($boilerplateId)
         );
+    }
+
+    /**
+     * Number of statements/segments whose recommendation uses the given boilerplate. Not
+     * permission-gated, unlike {@see getBoilerplateUsagesForDisplay()}: saving a changed text
+     * rewrites all of them, so the confirmation must not depend on who may list them.
+     *
+     * @throws Exception
+     */
+    public function getBoilerplateUsageCount(string $boilerplateId, string $procedureId): int
+    {
+        if ('new' === $boilerplateId || null === $this->getBoilerplateOfProcedure($boilerplateId, $procedureId)) {
+            return 0;
+        }
+
+        return $this->boilerplateUsageRepository->countUsagesForBoilerplate($boilerplateId);
     }
 
     /**
@@ -2849,6 +2859,30 @@ class ProcedureService implements ProcedureServiceInterface
     }
 
     /**
+     * @throws InvalidDataException|Throwable
+     */
+    private function copyNewsRelatedFiles(Procedure $newProcedure): void
+    {
+        /** @var News[] $newsList */
+        $newsList = $this->newsRepository->findBy(['pId' => $newProcedure->getId()]);
+        foreach ($newsList as $news) {
+            if ('' !== $news->getPdf()) {
+                $newFile = $this->fileService->createCopyOfFile($news->getPdf(), $newProcedure->getId());
+                if ($newFile instanceof File) {
+                    $news->setPdf($newFile->getFileString());
+                }
+            }
+            if ('' !== $news->getPicture()) {
+                $newFile = $this->fileService->createCopyOfFile($news->getPicture(), $newProcedure->getId());
+                if ($newFile instanceof File) {
+                    $news->setPicture($newFile->getFileString());
+                }
+            }
+        }
+        $this->newsRepository->updateObjects($newsList);
+    }
+
+    /**
      * @param array<string, mixed> $data
      *
      * @throws ORMException
@@ -2885,6 +2919,7 @@ class ProcedureService implements ProcedureServiceInterface
 
         // copy news:
         $this->newsRepository->copy($blueprintId, $newProcedure->getId());
+        $this->copyNewsRelatedFiles($newProcedure);
 
         // copy elements
         $this->elementsService->copy($blueprintId, $newProcedure);

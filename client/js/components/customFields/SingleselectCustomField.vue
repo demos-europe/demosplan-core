@@ -52,13 +52,14 @@ All rights reserved
     <dp-multiselect
       :id="`custom-field-${field.id}`"
       :data-dp-validate-error-fieldname="field.attributes.name"
+      :disabled="disabled"
       :options="(field.attributes?.options || []).filter(opt => opt != null)"
       :placeholder="Translator.trans('choose')"
       :required="field.attributes.isRequired"
-      :value="currentValue"
+      :model-value="currentValue"
       label="label"
       track-by="id"
-      @input="handleUpdate"
+      @update:model-value="handleUpdate"
     />
   </div>
 </template>
@@ -78,6 +79,12 @@ export default {
   mixins: [prefixClassMixin],
 
   props: {
+    disabled: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+
     field: {
       type: Object,
       required: true,
@@ -123,6 +130,19 @@ export default {
         value: newValue?.id ?? null,
       })
     },
+  },
+
+  mounted () {
+    // The validate directive marks required fields with options invalid on mount, even when pre-populated
+    if (this.field?.attributes?.isRequired && this.currentValue) {
+      this.$nextTick(() => {
+        const el = this.$el.querySelector('[data-dp-validate-is-valid]')
+
+        if (el) {
+          el.dataset.dpValidateIsValid = 'true'
+        }
+      })
+    }
   },
 }
 </script>

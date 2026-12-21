@@ -69,7 +69,7 @@
 
     <!-- Import Jobs List -->
     <div
-      v-if="hasPermission('area_statement_segmentation')"
+      v-if="hasPermission('feature_segments_import_excel')"
       class="u-mt-2"
     >
       <h2>{{ Translator.trans('import.jobs.list') }}</h2>
@@ -83,7 +83,7 @@
 
 <script>
 import { DpRadio, DpUploadFiles, getFileTypes, hasAnyPermissions } from '@demos-europe/demosplan-ui'
-import SegmentImportJobList from '../SegmentImportJobList'
+import SegmentImportJobList from '../SegmentImportJobList.vue'
 
 export default {
   name: 'ExcelImport',

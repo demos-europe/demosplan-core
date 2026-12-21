@@ -129,11 +129,10 @@
 </template>
 
 <script>
-import { dpApi, DpButton, DpLoading, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
+import { dpApi, DpButton, DpEditor, DpLoading, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
 import { Base64 } from 'js-base64'
-import { defineAsyncComponent } from 'vue'
-import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal'
-import HeightLimit from '@DpJs/components/statement/HeightLimit'
+import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
+import HeightLimit from '@DpJs/components/statement/HeightLimit.vue'
 
 export default {
   name: 'EditableText',
@@ -143,11 +142,7 @@ export default {
     DpButton,
     HeightLimit,
     DpLoading,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [prefixClassMixin],
@@ -318,6 +313,24 @@ export default {
       this.fullTextLoaded = false
     },
 
+    /**
+     * Called by the parent once the entity is saved; field is the key returned by the save request
+     * @param field {String}
+     */
+    syncSavedText (field) {
+      if (field !== this.fieldKey) {
+        return
+      }
+
+      if (this.fullTextFetchRoute !== '') {
+        this.update(() => {
+          this.isEditing = false
+        }, true)
+      } else if (this.isShortened === false) {
+        this.shortText = this.fullText
+      }
+    },
+
     transformObscureTag (value) {
       this.transformedText = value
     },
@@ -419,19 +432,6 @@ export default {
     }
 
     this.uneditedFullText = this.shortText
-
-    // Update texts after entity save
-    this.$root.$on('entityTextSaved:' + this.entityId, (updatedData) => {
-      if (updatedData.entityId === this.entityId && updatedData.field === this.fieldKey) {
-        if (this.fullTextFetchRoute !== '') {
-          this.update(() => {
-            this.isEditing = false
-          }, true)
-        } else if (this.fullTextFetchRoute === '' && this.isShortened === false) {
-          this.shortText = this.fullText
-        }
-      }
-    })
   },
 }
 </script>

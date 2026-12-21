@@ -5,9 +5,301 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Update php 8.4.29
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
+- Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
+  phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
+- The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.77.1 (2026-12-17)
+- Update php 8.4.29
+- Opening a short URL of an unknown procedure no longer causes an error
+- The procedure statistics no longer fail when Matomo is disabled or unreachable
+
+## v4.77.0 (2026-12-14)
+- The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
+  saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
+
+## v4.76.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.76.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.76.0 (2026-12-08)
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
+## v4.75.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.75.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before
+
+## v4.75.0 (2026-12-08)
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
+## v4.74.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.74.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.74.0 (2026-12-08)
+- The public procedure description can hold up to 10000 characters again
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+- The tag CSV import accepts an optional column `Bearbeiter*in` with the email address of the tag's default
+  assignee. All columns are located by their header, so the column order does not matter. The header row is
+  validated: unknown column titles (with the closest valid title) or no valid title at all abort the import and
+  are shown to the user, there is no fallback to column positions. All assignees are validated before anything
+  is saved: an email that does not belong to a person authorised in the procedure or blueprint aborts the
+  import, and the error lists the affected rows (DPLAN-18221)
+
+## v4.73.0 (2026-11-25)
+
+## v4.72.0 (2026-11-25)
+- production image: PHP 8.4.28 and nginx 1.30.7 (November 2026 security releases)
+
+## v4.71.0 (2026-11-24)
+
+### Added
+- The statement list shows a version history for statements
+- Custom fields can be displayed in the statement list, either in their own column or combined in one shared column with tooltip (configurable per custom field)
+- The location reference (Ortsbezug) of a statement can be stored separately from the drawn geometry (feature permission `feature_diplankarte_split_location_reference`); a statement can be submitted with only a location reference
+- Keycloak role "Datenerfassung" is mapped to the data input role
+- The export modal's tag filter only shows tags that are in use
 
 ### Changed
+- The map libraries run in an updated version, so the layer switcher accordions and search work again
+- Customer URLs generated outside of requests (e.g. in emails and account deletion links) use the configured project domain; `customer_url_keep_context_host` keeps the current host for single-host instances
+
+### Fixed
+- The archive filter of the procedure list no longer depends on the archive permission
+- The procedure protocol PDF has a proper document title
+
+## v4.70.4 (2026-12-17)
+- Update php 8.4.29
+
+## v4.70.3 (2026-12-16)
+- Text inserted from a similar recommendation appears in the segment editor right away, not only after saving
+
+## v4.70.2 (2026-11-20)
+- The notes on the profile page for setting up two-factor authentication are clearer: they now show that scanning the QR code or entering the TOTP code are alternatives, and that a 6-digit code is expected
+- The segments list keeps the URL filter and the selected columns again
+
+## v4.70.1 (2026-11-19)
+- Security update: PHP 8.4.28 and nginx 1.30.7
+- The statement list has a version history that also shows changes to custom fields
+- The PDF import no longer shows the box review step; a notice asks to check the recognized text, and a link opens the document with the recognized text areas
+
+## v4.70.0 (2026-11-16)
+- Custom fields are displayed in the statement list
+- Uploading large planning documents is more reliable, and documents with very long file names can be imported
+- The procedure protocol PDF has a proper document title
+- The Keycloak role Datenerfassung is mapped to the data input role
+
+## v4.69.5 (2026-12-17)
+- Update php 8.4.29
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.69.4 (2026-12-11)
+- Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
+
+## v4.69.3 (2026-12-08)
+- Text inserted from a recommendation tab now appears in the segment editor right away, not only after saving
+- Large file uploads are sent in chunks of `UPLOAD_CHUNK_SIZE` bytes (default 100 MiB) instead of a single request: the planning document zip import, statement attachments and every upload using the Twig `fileupload()` helper
+- The file reference of a planning document can hold up to 1024 characters (was 256); a document that is still too long is reported as not importable instead of aborting the import with a technical error (ado-58855)
+
+## v4.69.2 (2026-12-07)
+- Security dependency updates
+
+## v4.69.1 (2026-11-19)
+- Security update: PHP 8.4.28 and nginx 1.30.7
+
+## v4.69.0 (2026-11-13)
+- Organisations get a read-only technical name from the identity provider, stored as `Orga::$technicalName` (JSON:API 2.0
+  attribute `Orga.technicalName`) next to the editable name (`Orga::$name`). Only the Keycloak OZG login
+  (`/connect/keycloak_ozg`) writes it: it sets both names when it creates the organisation, updates only the technical
+  name on every later login and leaves an edited name untouched. The technical name of existing organisations stays empty
+  until a user of the organisation logs in again. All other logins (gateways, generic Keycloak) are unchanged.
+  Showing the technical name needs the new permission `field_organisation_technical_name`; no role holds it by default,
+  projects must grant it explicitly. With it the organisation forms show it read-only as "Technischer Name" below the
+  editable "Offizieller Name", with a dash while it is unknown; without it the forms look as before (DPLAN-18443)
+- Editing the organisation types and showing the customer (Bundesland) of an organisation
+  are gated by the new permissions `feature_orga_registration_status_edit` and `field_organisation_customer`;
+  projects must grant them explicitly, `CUSTOMER_MASTER_USER` no longer holds them by default (DPLAN-18505)
+- Organisations can be marked as requiring two-factor authentication for their users (DPLAN-17501)
+- When an organisation requires two-factor authentication (feature permission `feature_orga_two_factor_required`),
+  its users without a second factor are sent to their profile page after login and cannot use any other part of the
+  application until a factor is set up; imprint and data protection stay reachable. Sessions that started before the
+  requirement was switched on stay valid until the next login (DPLAN-17433)
+- Setting up a second factor is recorded in the report (DPLAN-17433)
+- While an organisation requires two-factor authentication, the last second factor of a user cannot be disabled on the
+  profile page (DPLAN-17433)
+
+- Large file uploads are sent in chunks of `UPLOAD_CHUNK_SIZE` bytes (default 100 MiB) instead of a single request: the planning document zip import, statement attachments and every upload using the Twig `fileupload()` helper
+- The file reference of a planning document can hold up to 1024 characters (was 256); a document that is still too long is reported as not importable instead of aborting the import with a technical error (ado-58855)
+- Node.js 24.22.1 for the image build, CI and `engines` (October 2026 security release)
+- `MailService` implements the new `MailServiceInterface` of the contract layer, so addons can queue mails
+- composer.json declares every PHP extension the application needs (adds apcu, exif, pcntl, pdo_mysql; drops soap, posix), so a missing extension fails the image build
+- production image: PHP extensions bcmath, bz2, calendar, ffi, gettext, mysqli, shmop, soap, sysvmsg, sysvsem, sysvshm and xsl removed; compiler toolchain removed from the fpm image (~220 MB smaller)
+- The institution resources `InvitedToeb`, `InvitableToeb` (JSON:API 2.0) and `InvitableInstitution` (API Platform 3.0) expose the attribute `hasActiveUsers`: true if the organisation has a non-deleted user with an institution role in the current customer
+- The lists of invitable institutions (institution tags page, "add institution" list of a procedure) include every organisation that is accepted as public agency in the current customer, also if none of its users holds an institution role. Such an organisation can be added to a procedure
+
+### Added
+- new Bookmarks feature for the segments list, allowing users to create, save, update, and switch between different views
+- new functionality for creating and managing scheduled synopsis exports
+- addons can add entries to the menus with a `menus.yml` in their `config` directory
+- menu entries can name the `addon` they belong to, so their permissions are looked up in the permissions of that addon
+- `path_params` of a menu entry can contain fixed values, e.g. `hookName: 'some.hook'`
+- new generic page `/addon/page/{hookName}` (`DemosPlan_addon_page`) that shows the components an addon provides for a hook, for users who may see that hook
+- addons can cancel saving an organisation, e.g. to ask for a confirmation first
+- The statement details page shows the custom fields of a statement in a new section, where they can be viewed and edited (DPLAN-17933)
+
+## v4.68.1 (2026-11-19)
+- production image: PHP 8.4.28 and nginx 1.30.7 (November 2026 security releases)
+
+## v4.68.0 (2026-11-12)
+
+## v4.67.1 (2026-11-19)
+- production image: PHP 8.4.28 and nginx 1.30.7 (November 2026 security releases)
+
+## v4.67.0 (2026-11-06)
+
+## v4.66.1 (2026-11-19)
+- production image: PHP 8.4.28 and nginx 1.30.7 (November 2026 security releases)
+
+## v4.66.0 (2026-11-05)
+- Node.js 24.22.1 for the image build, CI and `engines` (October 2026 security release)
+- `MailService` implements the new `MailServiceInterface` of the contract layer, so addons can queue mails
+- composer.json declares every PHP extension the application needs (adds apcu, exif, pcntl, pdo_mysql; drops soap, posix), so a missing extension fails the image build
+- production image: PHP extensions bcmath, bz2, calendar, ffi, gettext, mysqli, shmop, soap, sysvmsg, sysvsem, sysvshm and xsl removed; compiler toolchain removed from the fpm image (~220 MB smaller)
+- The institution resources `InvitedToeb`, `InvitableToeb` (JSON:API 2.0) and `InvitableInstitution` (API Platform 3.0) expose the attribute `hasActiveUsers`: true if the organisation has a non-deleted user with an institution role in the current customer
+- The lists of invitable institutions (institution tags page, "add institution" list of a procedure) include every organisation that is accepted as public agency in the current customer, also if none of its users holds an institution role. Such an organisation can be added to a procedure
+
+## v4.65.0 (2026-10-22)
+
+### Added
+- Custom fields filter are now applied to segments export
+- Custom fields are added to the segments' list filter side panel (version without filter count)
+- The boilerplate edit page lists the segments that use the boilerplate in the recommendation text, with assignee, workflow step and the current recommendation text
+- Specific branches of an addon can be installed
+
+## v4.64.2 (2026-11-12)
+
+### Fixed
+- Asynchronous exports now use the organisation that was selected when the export was started
+
+## v4.64.1 (2026-11-09)
+
+### Fixed
+- Exporting statements as a ZIP file no longer aborts when a statement has several original PDF files
+
+## v4.64.0 (2026-10-21)
+- bump contract layer demosplan-addon to v0.83
+- depends on contract layer >= v0.83
+- new SegmentTagsChangedEvent implements new interface added to contract layer in v0.83
+
+## v4.63.0 (2026-10-08)
+
+## v4.62.1 (2026-10-22)
+
+## v4.62.0 (2026-10-08)
+
+## v4.61.5 (2026-11-04)
+
+### Fixed
+- Links in the daily mail about newly assigned sections now point to the customer of the procedure instead of the host the mail job runs with, and a user with assigned sections in several customers receives one mail per customer
+- While the spell check is unavailable, an info hint is shown instead of an error message for every failed check
+
+## v4.61.4 (2026-10-21)
+
+### Changed
+- PHP updated to version 8.4.27
+
+### Fixed
+- Setting a password via the link in the password recovery or invitation mail now shows a message and keeps the form open when the chosen password was used recently, instead of silently redirecting to the login page without saving it
+
+## v4.61.3 (2026-09-30)
+
+### Added
+- The right to create procedures can now be granted to individual users of an organization, instead of to all Fachplanung-Admins and Anhörungsbehörde-Admins at once
+
+### Fixed
+- Splitting a statement no longer fails with an error message when an assignable user has no name set
+- Deleting a user's personal data now also removes them as the default assignee of tags
+
+## v4.61.2 (2026-09-23)
+
+### Fixed
+- Grouped DOCX/ODT and ZIP exports from the statement list no longer time out for procedures with many statements; the file downloads once it is ready
+- Segments exports with many images are much smaller, and their temporary files no longer fill up the disk
+
+## v4.61.1 (2026-09-21)
+
+### Fixed
+- Bulk-loading statement segments by ID failed with a server error when filtering by procedure
+
+## v4.61.0 (2026-09-21)
+
+### Added
+- A system-wide notice banner can be configured to inform users of maintenance windows or other announcements
+- Tags can now be viewed and edited directly while writing a response, without switching views
+- The public procedure list can now display a pictogram's alt text and copyright information
+- Statement exports can now include the names of associated areas and their tags
+
+### Fixed
+- Forwarding a statement for review no longer fails with a validation error when it has comments
+- Large procedure exports (PDF, ODT, ZIP) no longer time out for procedures with many statements
+- Removing a tag from the response editor no longer leaves its selection checkbox stuck as checked
+- The PDF import option was missing from the procedure import screen and is now shown again
+- Finalizing statements no longer fails due to unconfirmed segment marks
+- Global GIS layers are now scoped to their own customer
+- Maximum email attachment size for the final decision email reduced to a sane limit
+
+### Added
+- The segments list can be exported as Excel or CSV, respecting the currently applied filters, search term and column selection. The submitting organisation is now shown as an "Organisation" column, replacing the address column. (DPLAN-18217)
+
+## v4.60.0 (2026-09-09)
+
+## v4.59.0 (2026-09-09)
+- uses TagListCsvExportEventInterface
+- dpends on demosplan-addon version >= v0.82
+
+### Changed
+- Moves segments' list inline filter to a slide bar
 - api-platform upgraded from 3.4 to 4.3; 3.4.x is blocked by security advisories. Two options in `config/packages/api_platform.yaml` changed: `keep_legacy_inflector` no longer exists in v4 and was removed, and `validator.legacy_query_parameter_validation` is now `validator.query_parameter_validation` (same behaviour; deprecated in 4.2, removal in 5.0). Projects overriding either option must adjust them, otherwise the container fails to compile with an "Unrecognized option" error.
+
+### Added
+- The right to create procedures can now be granted to individual users with the Fachplanung-Admin or Anhörungsbehörde-Admin
+  role via a checkbox in the user administration form. Alternatively, the right can be activated for all users with those roles in
+  organization settings
 
 ### New dependencies
 - `symfony/type-info ^7.4` — required by api-platform 4.3 and pulled in transitively. It installs alongside Symfony 6.4 without a framework upgrade: the component has no 6.x release, so Symfony Flex exempts it from the `extra.symfony.require: "6.*.*"` constraint rather than filtering it out. No explicit root require is needed.
@@ -17,12 +309,24 @@
 ### Changed
 - Requires `demos-europe/demosplan-addon` ^0.79, and every release from this one on does. The saved filter combinations of the assessment table were renamed `UserFilterSet` → `Bookmark`: entity, database table, repository, service and resource type, and in the contract layer `BookmarkInterface`, `BookmarkPath`, `Paths::bookmark()` and `BaseBookmarkResourceConfigBuilder`. Addons referring to any of the old names have to be updated. The table is renamed by an included migration, so no manual step is needed.
 ### Added
+- Organisation administrators and support can reset the two-factor authentication of a user in the user administration, for cases where access to the second factor was lost. The reset only removes the second factor and can never activate it for someone else. Every reset is recorded in the report so it stays traceable who reset it for whom.
 - Statements can now be imported from a CSV file, in addition to the existing Excel import. The import runs as a background job; files with more than 3,000 rows, a duplicate Eingangsnummer, or an oversized statement text are rejected with a clear error instead of importing only part of the file. (DPLAN-18247)
+- The nightly maintenance now checks the stored files against the file entries in the database and writes the result to the log: entries whose file is missing from the storage, stored files no entry refers to, files kept at an unexpected path, and files that survived their deletion. The check only reads; `dplan:file:audit-consistency` runs it on demand.
 
 ### Fixed
 - Downloading the result of a background export works for large archives. The file is sent to the browser piece by piece instead of being held in memory as a whole, which could abort the download.
 - Copies of a statement are no longer silently dropped when an assessment table export is imported. The export carries a reference to the statement each row originates from, so every copy arrives, and re-importing the same export adds only what is not there yet.
 - The reminder mail about ending segment deadlines lists every segment, also when several of them share an ID.
+
+## v4.57.2 (2026-09-17)
+
+### Fixed
+- Forwarding a statement to another user for review no longer fails with a validation error when the statement has comments
+
+## v4.57.1 (2026-09-15)
+
+### Fixed
+- Finalizing segmented statements no longer fails when unclassified or invalid segment markers are left over
 
 ## v4.57.0 (2026-08-19)
 
@@ -63,6 +367,22 @@
 
 ## v4.53.0 (2026-07-30)
 
+## v4.52.3 (2026-11-19)
+
+### Changed
+- PHP updated to version 8.4.28
+- Container image: nginx updated to version 1.30.7 (official image, runs unprivileged)
+
+### Security
+- Disable PHP `session.upload_progress` in the production image (mitigation for PHP session handling vulnerabilities)
+
+## v4.52.2 (2026-09-15)
+
+### Added
+- Pictogram alt text and copyright are now shown on the public procedure list
+
+## v4.52.1 (2026-09-05)
+
 ## v4.52.0 (2026-07-29)
 
 ### Added
@@ -94,6 +414,7 @@
 - Institution coordinators without a second organisation email address are now redirected to the welcome page until they provide it.
 
 ## v4.49.0 (2026-07-15)
+
 ## v4.48.0 (2026-07-07)
 
 ### Added
@@ -396,12 +717,12 @@
 ### Added
 - Enable GetFeatureInfo requests for visible WMS layers in the map
 - Add `FileService::saveBinaryFileContent()` method to save binary file content directly without manual temporary file handling
-  - Accepts filename, binary content, and optional filename prefix
-  - Automatically handles temporary file creation and cleanup using Symfony Filesystem (`dumpFile()` and `deleteLocalFile()`)
-  - Supports virus checking and procedure/user association
-  - Useful for saving already-decoded base64 content from external sources
-  - Validates filename is not empty
-  - Sanitizes filename using existing `sanitizeFileName()` method
+    - Accepts filename, binary content, and optional filename prefix
+    - Automatically handles temporary file creation and cleanup using Symfony Filesystem (`dumpFile()` and `deleteLocalFile()`)
+    - Supports virus checking and procedure/user association
+    - Useful for saving already-decoded base64 content from external sources
+    - Validates filename is not empty
+    - Sanitizes filename using existing `sanitizeFileName()` method
 - Add `FileWriteException` for dedicated file write error handling
 
 ### Changed
@@ -439,6 +760,8 @@
 - Fix missing form fields in procedure basic settings
 - Add anonymous voters column to statement XLSX export
 
+## v4.26.1 (2026-04-30)
+## v4.26.0 (2025-11-07)
 ## v4.25.0 (2025-11-06)
 
 ## v4.24.1 (2025-12-24)
@@ -456,9 +779,14 @@
 ## v4.24.0 (2025-11-06)
 - Detect Company Department from OzgKeycloak token and assign it to user
 
-## v4.23.0 (2025-10-22)
-## v4.21.0 (2025-10-22)
+## v4.22.1 (2025-10-30)
+- Fix Textbaustein checkbox disappearing bug by removing cascade delete from BoilerplateCategory relations
+- Detect Company Department from OzgKeycloak token and assign it to user
 
+## v4.23.0 (2025-10-22)
+## v4.22.0 (2025-10-22)
+## v4.21.0 (2025-10-22)
+## v4.20.0 (2025-10-09)
 ## v4.18.1 (2025-10-16)
 ## v4.18.0 (2025-10-13)
 
@@ -595,6 +923,7 @@
 - Update Elasticsearch to version 8
 - Export Original Statements as csv in the Statement List
 
+## v4.2.0 (2025-05-22)
 ## v4.1.0 (2025-05-21)
 ## v4.0.0 (2025-05-21)
 - Update to symfony 6.4

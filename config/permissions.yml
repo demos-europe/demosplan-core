@@ -308,12 +308,6 @@ area_manage_departments:
     label: 'manage departments page'
     loginRequired: true
     parent: area_manage
-area_manage_mastertoeblist:
-    description: 'Displays a page to manage the Mastertöb-List'
-    expose: true
-    label: 'manage Mastertöbliste page'
-    loginRequired: true
-    parent: area_manage
 area_manage_orgadata:
     description: 'allows the user to edit the data for its own organisation'
     label: 'edit data for its own organisation'
@@ -354,10 +348,6 @@ area_map_participation_area:
     expose: true
     label: 'Planzeichnung in der Beteiligungsebene'
     loginRequired: false
-area_merge_mastertoeblist:
-    description: 'Shows a page to merge the mastertöb-list into organisation'
-    label: 'page to merge Mastertöblist in organisations'
-    loginRequired: true
 area_mydata:
     description: 'displays the personal data page for the user'
     label: 'my data page'
@@ -396,6 +386,9 @@ area_organisations:
     loginRequired: true
     parent: area_admin
 area_organisations_applications_manage:
+    description: |-
+        Shows the pending organisation applications and the edit button in the organisation list;
+        editing the organisation types needs feature_orga_registration_status_edit.
     expose: true
     label: 'This permission is limited to viewing organisations and managing their customer application.'
     loginRequired: true
@@ -454,10 +447,6 @@ area_public_participation:
     expose: true
     label: 'public participation area'
     loginRequired: false
-area_report_mastertoeblist:
-    description: 'Displays a page with the changes (report) of the master töb list'
-    label: 'Master-TöB-List report'
-    loginRequired: true
 area_report_invitable_institutionlistchanges:
     label: 'Anzeige in der Liste der teilnehmenden Institutionen'
     description: 'Zeige die Institution in der Liste der teilnehmenden Institutionen an'
@@ -527,10 +516,11 @@ area_statement_fragments_department_archive:
     parent: area_statement_fragment
 area_statement_segmentation:
     description: |-
-        Statements can be split into multiple (so called) segments using a special
-        workflow providing one statement after another to be segmented.
+        Segments of statements are available: segment list, segments in the statement
+        details, "my tasks" and the segment status charts. Splitting a statement into
+        segments needs `feature_segmentation_start`.
     expose: true
-    label: 'Allow to create segments from statements'
+    label: 'Allow to work with segments of statements'
     loginRequired: true
 area_statements:
     label: 'Stell. Entwuerfe'
@@ -583,15 +573,15 @@ area_terms_of_use:
     expose: true
     label: 'Permission to enable a terms of use page'
     loginRequired: false
-area_use_mastertoeblist:
-    description: |-
-        This is related to "area_manage_mastertoeblist". If the user has no admin permissions,
-        they can only use the mastertöbList, and not edit
-    expose: true
-    label: 'use Mastertöbliste'
-    loginRequired: true
 feature_2fa:
+    expose: true
     label: 'Allow two-factor authentication'
+    loginRequired: true
+feature_orga_two_factor_required:
+    description: |-
+        Feature permission for the per-organisation two-factor authentication requirement.
+        Users of organisations with the flag are forced to set up 2FA at login. Requires feature_2fa.
+    label: 'Zwei-Faktor-Pflicht pro Organisation erzwingen'
     loginRequired: true
 feature_admin_assessmenttable_export_docx:
     label: 'Abwägungstabelle in Docx-Format exportieren'
@@ -610,6 +600,12 @@ feature_admin_assessmenttable_export_potential_areas_xlsx:
 feature_admin_assessmenttable_export_statement_generic_xlsx:
     label: 'Enable Excel Export'
     description: 'Permission to enable excel export for statement(s) with all data from assessmenttable.'
+    expose: true
+    loginRequired: true
+    parent: feature_admin
+feature_admin_scheduled_xlsx_export:
+    label: 'Enable Scheduled Excel Export'
+    description: 'Permission to configure, view, edit and delete a regularly recurring excel export for statement(s) with all data from assessmenttable.'
     expose: true
     loginRequired: true
     parent: feature_admin
@@ -730,11 +726,6 @@ feature_alternative_newsletter:
     expose: false
     label: 'Usage of an external service to provide newsletters instead of the internal one.'
     loginRequired: false
-feature_assessmenttable_special_sorting:
-    description: 'Introduces a special (nested) sort type of assessment table for HH to be used for presentations/discussions with authorities (politicians).'
-    label: 'Special sort type for HH'
-    loginRequired: true
-    parent: feature_assessmenttable
 feature_assessmenttable_export:
     label: 'Gibt an ob aus der Abwägungstabelle exportiert (Word, PDF, Drucken, ...) werden kann, oder nicht'
     loginRequired: true
@@ -937,6 +928,16 @@ feature_department_edit:
     label: 'edit department'
     loginRequired: true
     parent: feature_department
+feature_map_oaf:
+    description: 'Enhance the map with OGC API for Features (OAF) layers'
+    label: 'Display oaf map layer'
+    expose: true
+    loginRequired: false
+feature_diplankarte_split_location_reference:
+    description: 'Diplankarte sends the location as two values (point and location reference): stored together in the polygon column, returned as two separate fields when a draft statement is loaded'
+    label: 'Diplankarte: split statement location into point and location reference'
+    expose: true
+    loginRequired: false
 feature_display_customer_names:
     description: 'In the orga edit details page some of the info displayed relates to the orga''s customers. With this permission we decide whether it will be shown or not.'
     expose: true
@@ -1244,19 +1245,6 @@ feature_json_rpc_post:
     expose: true
     label: 'Allows accessing the generic JSON:RPC post action.'
     loginRequired: false
-feature_keep_street_on_anonymize:
-    description: |-
-        In some cases it is considered sufficient to keep the street name when the GDPR consent of a statement is
-        revoked and thus the statement data being anonymized (assuming the street number will be removed).
-        A special case are street names without a street number/(an empty street number field). These are either
-        A) old data, where the user had only one field to enter the street name and street number and thus the
-        street number field is now emtpy or B) an adress with a street name but no street number. In both cases
-        the street name will be anonymized if the street number field is empty, even if this permission
-        is enabled to not jeapardize the anomyzation.
-    expose: false
-    label: 'If enabled the street will not be anonymized.'
-    loginRequired: false
-    parent: feature_statement_gdpr_consent
 feature_layer_groups_alternate_visibility:
     description: |-
         Activate feature to show only layers from one category simultaneously.
@@ -1271,6 +1259,14 @@ feature_manage_procedure_creation_permission:
     label: 'Permission to enable orga to create procedures.'
     loginRequired: true
     parent: [area_manage_orgas, area_manage_orgas_all]
+feature_manage_user_procedure_creation_permission:
+    description: |-
+        Allows the user to grant or revoke the right to create procedures for individual users
+        with an admin role, while the organization-wide grant is disabled
+    expose: true
+    label: 'Permission to grant procedure creation to individual users'
+    loginRequired: true
+    parent: area_manage_users
 feature_map_attribution:
     description: |-
         Restrict the access to edit the public map copyright/attribution (in the admin area)
@@ -1393,11 +1389,8 @@ feature_map_wmts:
     label: 'Nutze WMTS in der Karte'
     loginRequired: true
     parent: area_map_participation_area
-feature_mastertoeblist:
-    description: 'If enabled the user has the masterToeb as existing Orga to select predefined Töbs from the Gateway'
-    label: 'activate Mastertöbliste'
-    loginRequired: true
 feature_new_statement:
+    expose: true
     label: 'Stell. verfassen'
     loginRequired: true
     parent: feature_statement
@@ -1432,6 +1425,14 @@ feature_obscure_text:
     description: 'Transform text to obscure and the other way round (show previously obscured text).'
     expose: true
     label: 'Activate obscure function'
+    loginRequired: true
+feature_ocx_intake_response:
+    description: 'Allows an external system to write responses (Abwägung) into existing statements of a procedure via the OCX intake API.'
+    label: 'Receive responses via OCX'
+    loginRequired: true
+feature_ocx_intake_statement:
+    description: 'Allows an external system to create statements in a procedure via the OCX intake API.'
+    label: 'Receive statements via OCX'
     loginRequired: true
 feature_optional_tag_propagation:
     description: 'If this feature is disabled the propagation will be done automatically. If it is enabled the user can control the propagation on a case to case basis.'
@@ -1486,6 +1487,14 @@ feature_orga_registration:
     expose: true
     label: 'Allow organizations to register by themselves'
     loginRequired: false
+feature_orga_registration_status_edit:
+    description: |-
+        Allows the user to set the organisation types (permissions of an organisation in the customer),
+        for example municipality or hearing authority.
+    expose: true
+    label: 'edit organisation types'
+    loginRequired: true
+    parent: [area_manage_orgas, area_manage_orgas_all]
 feature_orga_slug:
     description: 'An orga slug is an URL part chosen by a user. The URL can be used to filter procedures to show by their corresponding orga. This feature enables everything regarding orga slugs: Showing/creating them (for editing: feature_orga_slug_edit). Using them in redirects.'
     expose: true
@@ -1737,11 +1746,6 @@ feature_procedure_export_include_segments:
     expose: false
     label: 'Procedure export with segments'
     loginRequired: true
-feature_procedure_external_desc_crop:
-    description: 'Crop external procedure description'
-    label: 'Crop external procedure description'
-    loginRequired: false
-    parent: area_main_procedures
 feature_procedure_filter_any:
     description: 'Enables filtering the procedure list in public_index.'
     label: 'May use filter in procedure list'
@@ -1800,6 +1804,25 @@ feature_procedure_planning_area_match:
     expose: true
     label: 'Check, if statement and map reference belong to the same planning area'
     loginRequired: false
+feature_procedure_read_only_filter:
+    description: |-
+        Shows the "only active procedures" switch in the admin procedure list, which hides or
+        reveals read-only (archived) procedures. Does not allow archiving or reactivating, that
+        requires feature_procedure_read_only_toggle.
+    expose: true
+    label: 'Filter read-only procedures in the procedure list'
+    loginRequired: true
+    parent: area_admin_procedures
+feature_procedure_read_only_toggle:
+    description: |-
+        Allows to switch a procedure into a read-only (archived) state and back, from the
+        admin procedure list. Inside a read-only procedure the permission set is reduced to
+        the outside-procedure baseline plus a read allowlist; this permission is granted
+        globally (procedure-list scope) so it survives that reduction.
+    expose: true
+    label: 'Set procedures to read-only and reactivate them'
+    loginRequired: true
+    parent: area_admin_procedures
 feature_procedure_preview:
     description: 'Show procedure preview for Fachplaner Admin before procedure is published, to know what it will look like.'
     label: 'Show preview of precedures'
@@ -1861,6 +1884,12 @@ feature_procedure_require_location:
     label: 'Procedure has to be geolocalized'
     loginRequired: false
     parent: area_main_procedures
+feature_procedure_submitter_export:
+    description: 'Download the submitter list of a procedure as XLSX.'
+    expose: true
+    label: 'Export the list of submitters of a procedure'
+    loginRequired: true
+    parent: area_admin_submitters
 feature_procedure_single_document_upload_zip:
     description: 'allows to upload Zip-Files for a procedure in addition to the general allowed filetypes'
     label: 'allows to upload Zip-Files for a procedure in addition to the general allowed filetypes'
@@ -1944,7 +1973,7 @@ feature_public_index_map:
     label: 'Hat public index eine Karte?'
     loginRequired: false
 feature_public_index_map_fit_bounds:
-    descriptipon: |-
+    description: |-
         By default the public_index map view is set to a specified zoom level and coordinate.
         When activating this permission, the map will be fitted to the bounds of the coordinates of all procedures,
         which is the same behavior that is always triggered when filtering the procedure list.
@@ -2024,6 +2053,39 @@ feature_enable_recommendation_versions:
     expose: true
     label: 'Enables recommendation version display and export.'
     loginRequired: true
+feature_segment_edit:
+    description: |-
+        Allows editing a segment: its text, tags, place, assignee (claim) and parent
+        statement relation. Kept separate from `feature_json_api_statement_segment`,
+        which only grants read access to segments and must stay available on its own
+        (e.g. read-only procedures).
+    expose: true
+    label: 'Edit segments (text, tags, place, assignee)'
+    loginRequired: true
+    parent: area_statement_segmentation
+feature_segment_delete:
+    description: 'Delete a single segment of a statement from within a procedure.'
+    expose: true
+    label: 'Delete segments'
+    loginRequired: true
+    parent: area_statement_segmentation
+feature_segmentation_role_hint:
+    description: |-
+        Shows the split action in the statement list as disabled, with a hint that the
+        role Fachplanung-Eingangsbearbeitung is needed. For users who could split if they
+        had that role; without `feature_segmentation_start` the action stays disabled.
+    expose: true
+    label: 'Hint at the role needed to split statements'
+    loginRequired: true
+    parent: area_statement_segmentation
+feature_segmentation_start:
+    description: |-
+        Claim a statement, enter the segmentation editor and save or confirm its draft
+        segments (`dplan_drafts_list_claim`, `dplan_drafts_list_edit`, drafts-list API).
+        Works without `area_statement_segmentation`, which gates the segment list.
+    expose: true
+    label: 'Split a statement into segments'
+    loginRequired: true
 feature_segment_polygon_read:
     description: |-
         Allows read-access to the statementSegment polygon property via StatementSegmentResourceType
@@ -2066,24 +2128,36 @@ feature_segments_import_excel:
     label: 'Generate segments (with corresponding statements) from uploaded excel file'
     loginRequired: true
     parent: area_statement_segmentation, area_admin_import
-feature_segments_manualsort:
-    description: |-
-        Shows the sorting dropdown on the procedure-wide segment list, allowing the
-        list to be sorted by deadline. The feature is not yet fully implemented and
-        must not be enabled on production instances.
+feature_segments_list_export_csv:
+    description: 'Permission to enable CSV export of the segment list of a procedure, with the columns selected by the user.'
     expose: true
-    label: 'Allows sorting the segment list by deadline.'
+    label: 'Enable CSV export of segment list'
     loginRequired: true
-    parent: area_statement_segmentation
+feature_segments_list_export_xlsx:
+    description: 'Permission to enable Excel export of the segment list of a procedure, with the columns selected by the user.'
+    expose: true
+    label: 'Enable Excel export of segment list'
+    loginRequired: true
 feature_segments_of_statement_list:
     description: |-
         The list will contain segments of a specific statement only. Additional
         JSON:API permissions will be needed.
         This permission is also used for a kind of "statement detail view"!
         (Which includes a list of segments of the current statement.)
+        View-only: exporting from this view needs
+        `feature_segments_of_statement_list_export` in addition.
     expose: false
     label: 'Allows access to a view showing the segments of a specific statement.'
     loginRequired: true
+feature_segments_of_statement_list_export:
+    description: |-
+        Allows exporting (DOCX/XLSX/CSV) from the statement-specific segment view/list
+        that `feature_segments_of_statement_list` grants access to. Kept separate so the
+        view can stay accessible without also allowing exports (e.g. read-only procedures).
+    expose: true
+    label: 'Allows exporting from the statement-specific segment view.'
+    loginRequired: true
+    parent: feature_segments_of_statement_list
 feature_send_assigned_task_notification_email:
     description: |-
         Creates e-mails for users with a summary of all segments assigned to them in the last 24 hours for a given customer.
@@ -2186,6 +2260,16 @@ feature_statement_assignment:
     label: 'Statements can only be modified by one user at the time'
     loginRequired: true
     parent: feature_statement
+feature_statement_claim:
+    description: |-
+        Allows a statement to be claimed/unclaimed (assigned to the current user) from the
+        statement list. Kept separate from `feature_statement_assignment`, which is granted
+        outside any procedure context and therefore cannot be used on its own to gate a
+        procedure-scoped write action.
+    expose: true
+    label: 'Claim or unclaim a statement'
+    loginRequired: true
+    parent: area_admin_statement_list
 feature_statement_bulk_edit:
     description: 'In assessment table, if this feature is active, after selecting multiple statements, appears menu with options to edit them in batch.'
     label: 'Allows changes of multiple statements at once'
@@ -2430,6 +2514,19 @@ feature_statements_custom_fields:
     expose: true
     label: 'Allow statement fields in public view'
     loginRequired: false
+feature_statements_custom_fields_column_display:
+    description: |-
+        Allows to choose whether a custom field of statements is shown in the collective column
+        or as a separate column of the statement list.
+    expose: true
+    label: 'Column display of custom fields in the statement list'
+    loginRequired: true
+feature_statements_custom_fields_required:
+    description: |-
+        Allows to change whether a custom field of statements is required when it is created or edited.
+    expose: true
+    label: 'Required option of custom fields of statements'
+    loginRequired: true
 feature_statements_draft_delete:
     expose: true
     label: 'Stell. Entwuerfe Loeschen'
@@ -2700,9 +2797,6 @@ feature_spellcheck:
     expose: true
     label: 'Enables spellcheck via LanguageTool'
     loginRequired: false
-feature_switchorga:
-    label: 'Organisation Fachplanung und Institution wechseln'
-    loginRequired: true
 feature_tag_default_assignee:
     description: |-
         Allows linking a default assignee to a tag. The assignee can be managed in the tag
@@ -2722,15 +2816,6 @@ feature_use_data_input_orga:
     description: 'Enable possibility to input statements for helping orgas'
     label: 'Are helping data input orgas enabled in this project?'
     loginRequired: false
-feature_use_plis:
-    description: 'Fetch procedure bounding box from external service plis'
-    expose: true
-    label: 'Fetch procedure bounding box from external service plis'
-    loginRequired: true
-feature_use_xplanbox:
-    description: 'Fetch procedure bounding box from external service xplanbo'
-    label: 'Fetch procedure bounding box from external service xplanbox'
-    loginRequired: true
 feature_user_add:
     description: 'allows the user to create a new user'
     expose: true
@@ -2759,11 +2844,6 @@ feature_user_list:
     label: 'fetch users from the API route.'
     loginRequired: true
 # Only needed for user list in one specific project
-feature_user_list_extended:
-    description: 'Allows the current user to fetch an extended list of users the current user is allowed to see from the JSON:API route.'
-    expose: true
-    label: 'fetch extended list of users from the API route.'
-    loginRequired: true
 feature_xplan_defaultlayers:
     label: 'Benutze vordefinierte XPlanLayer'
     expose: true
@@ -2841,6 +2921,12 @@ field_organisation_contact_person:
     label: 'Ansprechpartner des Verfahrensträger'
     loginRequired: false
     parent: field_organisation
+field_organisation_customer:
+    description: 'Shows the customer (Bundesland) of an organisation in the organisation form.'
+    expose: true
+    label: 'Bundesland der Organisation anzeigen'
+    loginRequired: true
+    parent: field_organisation
 field_organisation_email2_cc:
     expose: true
     label: 'Ansprechpartner des Verfahrensträger'
@@ -2872,6 +2958,20 @@ field_organisation_phone:
     label: 'Telefon des Verfahrensträger'
     loginRequired: false
     parent: field_organisation
+field_organisation_technical_name:
+    description: |-
+        Shows the technical name of an organisation (the official name delivered by the identity provider)
+        read-only next to its editable name in the organisation form.
+    expose: true
+    label: 'Technischen Namen der Organisation anzeigen'
+    loginRequired: true
+    parent: field_organisation
+field_organisation_two_factor_required:
+    description: 'Allows the user to force two-factor authentication for all users of an organisation'
+    expose: true
+    label: 'Zwei-Faktor-Authentifizierung für Organisationen verpflichtend setzen'
+    loginRequired: true
+    parent: [area_manage_orgas, area_manage_orgas_all]
 field_organisations_custom_fields:
     expose: true
     label: 'Anzeige der eigenen Werte für Custom Fields der Organisation'
@@ -3230,6 +3330,14 @@ field_submit_anonymous_statements:
     label: 'Allow anonymous statements'
     loginRequired: true
     expose: true
+field_tag_description:
+    description: |-
+        Allows viewing and editing the optional description of a tag in the tag administration.
+        The description provides context about the tag's meaning for AI-assisted tagging.
+    expose: true
+    label: 'Show and edit tag description'
+    loginRequired: true
+    parent: area_admin_statements_tag
 field_vote_advice_docx:
     description: 'Show Abwägungsvorschlag (vote advice) in all docx exports'
     label: 'Show the vote advice (the short, predefined text, not the editable one) in the Docx exports'

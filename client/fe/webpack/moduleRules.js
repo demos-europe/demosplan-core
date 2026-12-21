@@ -101,11 +101,6 @@ const postCssPlugins = [
 const moduleRules =
   [
     {
-      test: /\.css$/,
-      use: [MiniCssExtractPlugin.loader],
-      exclude: [/client\/css\/(tailwind|preflight)\.css/],
-    },
-    {
       test: /\.scss$/,
       use: [
         MiniCssExtractPlugin.loader,
@@ -181,6 +176,15 @@ const moduleRules =
       },
     },
     {
+      // Vue 3 libraries break in @vue/compat's Vue 2 mode (v-model renamed, click listeners dropped)
+      test: /\.m?js$/,
+      // Add every Vue library the map uses (e.g. @formkit/vue if @diplanung/style/formkit gets used)
+      include: /node_modules[\\/](@diplanung[\\/](karten|style)|@oruga-ui[\\/]oruga-next)[\\/]/,
+      resolve: {
+        alias: { vue: resolveDir('./client/js/lib/vue/vueWithVue3Mode.js') },
+      },
+    },
+    {
       test: /\.(js|ts)$/,
       include: transpiledModules,
       exclude: [
@@ -189,6 +193,18 @@ const moduleRules =
       use: {
         loader: 'babel-loader',
       },
+    },
+    {
+      /*
+       * Masterportalapi ships raw ESM source but declares "type": "commonjs" since 2.63.0,
+       * which makes webpack parse it as strict CJS. Force ESM parsing instead of running it
+       * through babel-loader: babel would rewrite its internal `import`s to `require`, which
+       * makes dependencies with dual ESM/CJS "exports" conditions (e.g. ol-mapbox-style)
+       * resolve to their legacy CJS build instead of the ESM one, breaking at runtime
+       */
+      test: /\.js$/,
+      include: resolveDir('node_modules/@masterportal/masterportalapi/src'),
+      type: 'javascript/esm',
     },
     {
       test: /\.js$/,

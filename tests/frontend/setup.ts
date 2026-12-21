@@ -11,17 +11,16 @@
  * Global vitest setup — registers global vue test utils plugins,
  * components, directives, and globalProperties
  */
+import { compatConfig } from '@DpJs/lib/vue/compatConfig'
 import { config } from '@vue/test-utils'
 import { configureCompat } from 'vue'
 import lscache from 'lscache'
 import { vi } from 'vitest'
 
 configureCompat({
+  ...compatConfig,
   ATTR_FALSE_VALUE: 'suppress-warning',
   COMPONENT_V_MODEL: 'suppress-warning',
-  CONFIG_WHITESPACE: 'suppress-warning',
-  CUSTOM_DIR: 'suppress-warning',
-  RENDER_FUNCTION: false,
   WATCH_ARRAY: 'suppress-warning',
 })
 
@@ -46,14 +45,20 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   }))
 }
 
-const { DpMultiselect, DpObscure } = await import('@demos-europe/demosplan-ui')
-const { VTooltip } = await import('v-tooltip')
+const { DpMultiselect, DpObscure, Tooltip } = await import('@demos-europe/demosplan-ui')
 
 const Translator = { trans: vi.fn((key: string) => key) }
 const Routing = { generate: vi.fn((key: string) => key) }
 const dplan: DplanGlobal = {
   procedureId: '',
-  notify: vi.fn(),
+  notify: {
+    notify: vi.fn(),
+    remove: vi.fn(),
+    info: vi.fn(),
+    confirm: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+  },
   settings: {
     debug: false,
     publicCSSClassPrefix: 'dp-',
@@ -90,7 +95,7 @@ config.global.components = {
   DpMultiselect,
 }
 config.global.directives = {
-  tooltip: VTooltip,
+  tooltip: Tooltip,
 }
 config.global.config = {
   globalProperties: {

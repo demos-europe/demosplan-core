@@ -10,6 +10,7 @@
 
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Controller\Base\BaseController;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
@@ -36,6 +37,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Statement\StatementService;
 use demosplan\DemosPlanCoreBundle\Logic\User\AddressBookEntryService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
+use demosplan\DemosPlanCoreBundle\Logic\User\TwoFactorSetupEnforcer;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
@@ -157,9 +159,10 @@ class DemosPlanUserController extends BaseController
         // Institutions-Sachbearbeitung und FachplanerSachbearbeitung werden nicht reingelassen
         $isSachbearbeiterOnly = false;
         // Is it a worker(*Sachbearbeiter) without admin role?
-        if (in_array(Role::PLANNING_AGENCY_WORKER, $userRoles)
-            || in_array(Role::PUBLIC_AGENCY_WORKER, $userRoles)
-            || in_array(Role::HEARING_AUTHORITY_WORKER, $userRoles)) {
+        if (in_array(RoleInterface::PLANNING_AGENCY_WORKER, $userRoles)
+            || in_array(RoleInterface::PLANNING_AGENCY_INTAKE, $userRoles)
+            || in_array(RoleInterface::PUBLIC_AGENCY_WORKER, $userRoles)
+            || in_array(RoleInterface::HEARING_AUTHORITY_WORKER, $userRoles)) {
             $this->getLogger()->info('Welcomepage isSachbearbeiterOnly FP');
             $isSachbearbeiterOnly = true;
         }
@@ -350,12 +353,14 @@ class DemosPlanUserController extends BaseController
         CurrentUserService $currentUser,
         ContentService $contentService,
         UserHandler $userHandler,
+        TwoFactorSetupEnforcer $twoFactorSetupEnforcer,
         string $title = 'user.profile',
     ) {
         $templateVars = [];
         $userId = $currentUser->getUser()->getId();
         $user = $userHandler->getSingleUser($userId);
         $templateVars['user'] = $user;
+        $templateVars['twoFactorSetup'] = $twoFactorSetupEnforcer->getSetupState();
 
         // get User settings
         $templateVars['emailNotificationReleasedStatement'] = false;
@@ -412,8 +417,6 @@ class DemosPlanUserController extends BaseController
     }
 
     /**
-     * @return RedirectResponse|Response
-     *
      * @throws MessageBagException
      */
     #[DplanPermissions('feature_citizen_registration')]
@@ -522,14 +525,13 @@ class DemosPlanUserController extends BaseController
     /**
      * Speichere Nutzerdaten.
      *
-     * @return RedirectResponse|Response
-     *
      * @throws MessageBagException
      */
     #[DplanPermissions('area_portal_user')]
     #[Route(path: '/user/edit', name: 'DemosPlan_user_edit')]
-    public function editUser(CurrentUserService $currentUser, ContentService $contentService, MailService $mailService, Request $request, UserHandler $userHandler): RedirectResponse
+    public function editUser(CurrentUserService $currentUser, ContentService $contentService, MailService $mailService, Request $request, UserHandler $userHandler, TwoFactorSetupEnforcer $twoFactorSetupEnforcer): RedirectResponse
     {
+        $redirectAfterSetup = false;
         try {
             $userBefore = $currentUser->getUser();
             // Store status before update to compare it to the status after the update
@@ -561,6 +563,11 @@ class DemosPlanUserController extends BaseController
                 }
 
                 $this->getMessageBag()->add('confirm', 'confirm.user.saved');
+
+                if ($twoFactorSetupEnforcer->completeSetupIfDone()) {
+                    $this->getMessageBag()->add('confirm', 'confirm.2fa.setup.done');
+                    $redirectAfterSetup = true;
+                }
             }
 
             $data = [
@@ -573,7 +580,8 @@ class DemosPlanUserController extends BaseController
             $this->getMessageBag()->add('error', 'error.save');
         }
 
-        return $this->redirectToRoute('DemosPlan_user_portal');
+        // A user who just completed the required two-factor setup is released to the start page
+        return $this->redirectToRoute($redirectAfterSetup ? 'core_home_loggedin' : 'DemosPlan_user_portal');
     }
 
     /**

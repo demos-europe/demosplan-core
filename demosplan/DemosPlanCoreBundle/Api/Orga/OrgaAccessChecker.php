@@ -48,7 +48,6 @@ class OrgaAccessChecker
             'area_manage_orgas',
             'area_manage_orgas_all',
             'area_organisations',
-            'area_report_mastertoeblist',
             'feature_organisation_user_list'
         ) && !$this->currentUser->hasAnyPermissions('feature_organisation_own_users_list');
 

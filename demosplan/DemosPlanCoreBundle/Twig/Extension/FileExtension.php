@@ -12,6 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Twig\Extension;
 
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Twig\Environment;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
@@ -26,8 +27,15 @@ class FileExtension extends ExtensionBase
      */
     protected $fileService;
 
-    public function __construct(ContainerInterface $container, private readonly Environment $twig, FileService $fileService)
-    {
+    public function __construct(
+        ContainerInterface $container,
+        private readonly Environment $twig,
+        FileService $fileService,
+        #[Autowire('%upload_chunk_size%')]
+        private readonly int|string $uploadChunkSize = 'Infinity',
+        #[Autowire('%tus_max_upload_size%')]
+        private readonly int $tusMaxUploadSize = 0,
+    ) {
         parent::__construct($container);
         $this->fileService = $fileService;
     }
@@ -121,18 +129,18 @@ class FileExtension extends ExtensionBase
     }
 
     /**
-     * @param string $fieldName
-     * @param null   $fieldLabel
-     * @param string $type
-     * @param string $label
-     * @param int    $maxfiles
-     * @param bool   $multiInstance
-     * @param string $fieldHint
-     * @param bool   $required
-     * @param string $callback
-     * @param string $chunksize
-     * @param int    $maxFileSize
-     * @param bool   $omitCssClassPrefix
+     * @param string          $fieldName
+     * @param null            $fieldLabel
+     * @param string          $type
+     * @param string          $label
+     * @param int             $maxfiles
+     * @param bool            $multiInstance
+     * @param string          $fieldHint
+     * @param bool            $required
+     * @param string          $callback
+     * @param string|int|null $chunksize          defaults to the configured upload chunk size
+     * @param int             $maxFileSize
+     * @param bool            $omitCssClassPrefix
      *
      * @return string
      *
@@ -150,15 +158,14 @@ class FileExtension extends ExtensionBase
         $fieldHint = '',
         $required = false,
         $callback = '',
-        $chunksize = 'Infinity',
+        $chunksize = null,
         $maxFileSize = 0,
         $omitCssClassPrefix = true,
     ) {
         $elementId = $fieldName.'-'.str_replace('.', '', uniqid('', true));
 
-        // Do not allow to pass a value higher that the value found in php.ini
-        $maxFileSizeFromPhpIni = $this->convertPhpiniShorthandvaluesToBytes(ini_get('upload_max_filesize'));
-        $maxFileSize = $maxFileSize > 0 ? min($maxFileSize, $maxFileSizeFromPhpIni) : $maxFileSizeFromPhpIni;
+        $serverLimit = $this->getServerUploadLimit();
+        $maxFileSize = $maxFileSize > 0 ? min($maxFileSize, $serverLimit) : $serverLimit;
 
         $data = [
             'element_id'              => $elementId,
@@ -173,11 +180,21 @@ class FileExtension extends ExtensionBase
             'label'                   => $label,
             'maxfiles'                => $maxfiles,
             'type'                    => $type,
-            'chunksize'               => $chunksize,
+            'chunksize'               => $chunksize ?? $this->uploadChunkSize,
             'maxfilesize'             => $maxFileSize,
             'omit_css_class_prefix'   => $omitCssClassPrefix,
         ];
 
         return $this->twig->render('@DemosPlanCore/Extension/fileupload.html.twig', $data);
+    }
+
+    /**
+     * Uploads go through tus, so its limit applies in addition to php.ini.
+     */
+    public function getServerUploadLimit(): int
+    {
+        $phpIniLimit = (int) $this->convertPhpiniShorthandvaluesToBytes(ini_get('upload_max_filesize'));
+
+        return $this->tusMaxUploadSize > 0 ? min($phpIniLimit, $this->tusMaxUploadSize) : $phpIniLimit;
     }
 }

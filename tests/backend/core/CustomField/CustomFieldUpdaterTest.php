@@ -23,9 +23,12 @@ use demosplan\DemosPlanCoreBundle\Entity\CustomFields\CustomFieldConfiguration;
 use demosplan\DemosPlanCoreBundle\Repository\CustomFieldConfigurationRepository;
 use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldUpdater;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Enum\CustomFieldSupportedEntity;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Base\UnitTestCase;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class CustomFieldUpdaterTest extends UnitTestCase
 {
@@ -46,7 +49,7 @@ class CustomFieldUpdaterTest extends UnitTestCase
         // Arrange
         $procedure = ProcedureFactory::createOne();
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color1')->create();
 
         $entityId = $customField1->getId();
@@ -60,12 +63,49 @@ class CustomFieldUpdaterTest extends UnitTestCase
         static::assertEquals('Updated Field Name', $result->getName());
     }
 
+    public function testUpdateCustomFieldSetsIsRequiredOnSingleSelect(): void
+    {
+        // Arrange
+        $procedure = ProcedureFactory::createOne();
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->withRelatedTargetEntity(CustomFieldSupportedEntity::statement->value)
+            ->asRadioButton('Decision', options: ['Yes', 'No'])->create();
+
+        // Act
+        $result = $this->sut->updateCustomField($customField->getId(), ['isRequired' => true]);
+
+        // Assert
+        static::assertTrue($result->getRequired());
+    }
+
+    public function testUpdateCustomFieldDoesNotChangeIsSeparateColumn(): void
+    {
+        // Arrange
+        $procedure = ProcedureFactory::createOne();
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->asRadioButton('Color1')->create();
+        $repository = $this->getContainer()->get(CustomFieldConfigurationRepository::class);
+        $configuration = $repository->find($customField->getId());
+        $separateColumnField = clone $configuration->getConfiguration();
+        $separateColumnField->setSeparateColumn(false);
+        $configuration->setConfiguration($separateColumnField);
+        $repository->updateObject($configuration);
+
+        // Act
+        $result = $this->sut->updateCustomField($customField->getId(), ['isSeparateColumn' => true]);
+
+        // Assert
+        static::assertFalse($result->isSeparateColumn());
+    }
+
     public function testUpdateCustomFieldWithValidOptionsUpdate(): void
     {
         // Arrange
         $procedure = ProcedureFactory::createOne();
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton(options: ['yellow', 'green'])->create();
 
         $updatedOptionId = $customField->getConfiguration()->getOptions()[0]->getId();
@@ -98,7 +138,7 @@ class CustomFieldUpdaterTest extends UnitTestCase
         // Arrange
         $procedure = ProcedureFactory::createOne();
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->asRadioButton('Color1', options: ['green', 'yellow'])->create();
 
         $option1 = $customField->getConfiguration()->getOptions()[0];
@@ -133,6 +173,12 @@ class CustomFieldUpdaterTest extends UnitTestCase
                 'labelOption2'          => 'New label',
                 'expectedErrorMessage'  => 'Option labels must be unique',
             ],
+            'duplicateOptionLabelsWithSurroundingWhitespace' => [
+                'optionId1'             => null,
+                'labelOption1'          => 'New label',
+                'labelOption2'          => '  New label ',
+                'expectedErrorMessage'  => 'Option labels must be unique',
+            ],
             'invalidOptionId' => [
                 'optionId1'             => 'non-existent-id',
                 'labelOption1'          => 'Yellow',
@@ -142,13 +188,95 @@ class CustomFieldUpdaterTest extends UnitTestCase
         ];
     }
 
+    /**
+     * Labels that end with the digit of their list position must not be treated as duplicates.
+     */
+    #[DataProvider('distinctLabelsDataProvider')]
+    public function testUpdateCustomFieldAcceptsDistinctLabels(string $labelOption1, string $labelOption2): void
+    {
+        // Arrange
+        $procedure = ProcedureFactory::createOne();
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->asRadioButton('Color1', options: ['green', 'yellow'])->create();
+
+        $options = $customField->getConfiguration()->getOptions();
+        $attributes['options'] = [
+            ['id' => $options[0]->getId(), 'label' => $labelOption1],
+            ['id' => $options[1]->getId(), 'label' => $labelOption2],
+        ];
+
+        // Act
+        $result = $this->sut->updateCustomField($customField->getId(), $attributes);
+
+        // Assert
+        $labels = array_map(static fn ($option) => $option->getLabel(), $result->getOptions());
+        static::assertSame([$labelOption1, $labelOption2], $labels);
+    }
+
+    public static function distinctLabelsDataProvider(): array
+    {
+        return [
+            'numericLabelEndingWithItsIndex'   => ['4', '41'],
+            'sameLabelsInReversedOrder'        => ['41', '4'],
+            'textLabelEndingWithItsIndex'      => ['x', 'x1'],
+        ];
+    }
+
+    public function testDeletingAnOptionTrimsItFromMultiSelectValuesOfSegments(): void
+    {
+        // Arrange
+        $procedure = ProcedureFactory::createOne();
+        $customField = CustomFieldConfigurationFactory::new()
+            ->withRelatedProcedure($procedure)
+            ->withRelatedTargetEntity('SEGMENT')
+            ->asMultiSelect('Topics', options: ['Option1', 'Option2', 'Option3'])
+            ->create();
+
+        $customFieldId = $customField->getId();
+        [$option1, $option2, $option3] = $customField->getConfiguration()->getOptions();
+
+        $valuesBySegment = [
+            'both'      => [$option1->getId(), $option2->getId()], // Option1 deleted, Option2 remains
+            'onlyOne'   => [$option1->getId()],                    // Nothing remains
+            'untouched' => [$option2->getId(), $option3->getId()], // Nothing deleted
+        ];
+        $segments = [];
+        foreach ($valuesBySegment as $key => $value) {
+            $customFieldValue = new CustomFieldValue();
+            $customFieldValue->setId($customFieldId);
+            $customFieldValue->setValue($value);
+            $list = new CustomFieldValuesList();
+            $list->addCustomFieldValue($customFieldValue);
+
+            $segments[$key] = SegmentFactory::createOne();
+            $segments[$key]->setCustomFields($list);
+            save($segments[$key]);
+        }
+
+        // Act - Delete Option1 only
+        $this->sut->updateCustomField($customFieldId, ['options' => [
+            ['id' => $option2->getId(), 'label' => $option2->getLabel()],
+            ['id' => $option3->getId(), 'label' => $option3->getLabel()],
+        ]]);
+
+        // Assert
+        $segmentRepo = $this->getContainer()->get(SegmentRepository::class);
+        $valueOf = static fn (string $key) => $segmentRepo->find($segments[$key]->getId())
+            ->getCustomFields()?->findById($customFieldId)?->getValue();
+
+        self::assertSame([$option2->getId()], $valueOf('both'));
+        self::assertNull($valueOf('onlyOne'));
+        self::assertSame([$option2->getId(), $option3->getId()], $valueOf('untouched'));
+    }
+
     public function testDeleteCustomFieldOptionsCallsRemoveOptionUsagesWithMultipleSegments(): void
     {
         // Arrange - Create custom field with 3 options for SEGMENT target entity
         $targetEntityClass = 'SEGMENT';
         $procedure = ProcedureFactory::createOne();
         $customField = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity($targetEntityClass)
             ->asRadioButton('TestField', options: ['Option1', 'Option2', 'Option3', 'Option4'])
             ->create();
@@ -186,23 +314,23 @@ class CustomFieldUpdaterTest extends UnitTestCase
         // Add custom field values to segments
         $customFieldsList1 = new CustomFieldValuesList();
         $customFieldsList1->addCustomFieldValue($customFieldValue1);
-        $segment1->_real()->setCustomFields($customFieldsList1);
-        $segment1->_save();
+        $segment1->setCustomFields($customFieldsList1);
+        save($segment1);
 
         $customFieldsList2 = new CustomFieldValuesList();
         $customFieldsList2->addCustomFieldValue($customFieldValue2);
-        $segment2->_real()->setCustomFields($customFieldsList2);
-        $segment2->_save();
+        $segment2->setCustomFields($customFieldsList2);
+        save($segment2);
 
         $customFieldsList3 = new CustomFieldValuesList();
         $customFieldsList3->addCustomFieldValue($customFieldValue3);
-        $segment3->_real()->setCustomFields($customFieldsList3);
-        $segment3->_save();
+        $segment3->setCustomFields($customFieldsList3);
+        save($segment3);
 
         $customFieldsList4 = new CustomFieldValuesList();
         $customFieldsList4->addCustomFieldValue($customFieldValue4);
-        $segment4->_real()->setCustomFields($customFieldsList4);
-        $segment4->_save();
+        $segment4->setCustomFields($customFieldsList4);
+        save($segment4);
 
         // Verify all segments have custom field values before deletion
         $segmentRepo = $this->getContainer()->get(SegmentRepository::class);
@@ -272,15 +400,15 @@ class CustomFieldUpdaterTest extends UnitTestCase
     {
         // Arrange
         $procedure = ProcedureFactory::createOne();
-        $statementOriginal = StatementFactory::createOne(['procedure' => $procedure->_real()]);
+        $statementOriginal = StatementFactory::createOne(['procedure' => $procedure]);
         StatementFactory::createOne(
             [
-                'procedure' => $procedure->_real(),
-                'original'  => $statementOriginal->_real(),
+                'procedure' => $procedure,
+                'original'  => $statementOriginal,
             ]);
 
         $customField1 = CustomFieldConfigurationFactory::new()
-            ->withRelatedProcedure($procedure->_real())
+            ->withRelatedProcedure($procedure)
             ->withRelatedTargetEntity('STATEMENT')
             ->asMultiSelect('Color1')->create();
 

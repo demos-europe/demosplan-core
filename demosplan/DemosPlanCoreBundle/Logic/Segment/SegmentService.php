@@ -26,9 +26,11 @@ use demosplan\DemosPlanCoreBundle\Logic\TransactionService;
 use demosplan\DemosPlanCoreBundle\Repository\SegmentRepository;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityNotFoundException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 
+#[AsAlias(SegmentServiceInterface::class)]
 class SegmentService extends CoreService implements SegmentServiceInterface
 {
     public function __construct(

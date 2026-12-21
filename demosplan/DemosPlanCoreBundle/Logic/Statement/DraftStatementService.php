@@ -28,6 +28,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatementVersion;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\DraftStatementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
@@ -41,6 +42,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Map\MapService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\StatementReportEntryFactory;
+use demosplan\DemosPlanCoreBundle\Logic\Statement\LocationReferenceSplit\LocationReferenceSplitService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\Workflow\ProfilerService;
 use demosplan\DemosPlanCoreBundle\Repository\DraftStatementRepository;
@@ -60,9 +62,9 @@ use demosplan\DemosPlanCoreBundle\ValueObject\FileInfo;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\DraftStatementResult;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\PdfFile;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
 use EDT\DqlQuerying\ConditionFactories\DqlConditionFactory;
 use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
@@ -157,6 +159,7 @@ class DraftStatementService
         private readonly ProfilerService $profilerService,
         private readonly CustomFieldValueCreator $customFieldValueCreator,
         private readonly CustomFieldDisplayResolver $customFieldDisplayResolver,
+        private readonly LocationReferenceSplitService $locationReferenceSplitService,
     ) {
         $this->currentUser = $currentUser;
         $this->elementsService = $elementsService;
@@ -873,7 +876,11 @@ class DraftStatementService
 
                 $filenameSuffix = $this->translator->trans('export.filenames.statement.single.suffix');
                 // Die Stellungnahme kann nicht übergeben werden, rufe sie ab
-                $statement = $this->getSingleDraftStatement($itemsToExport[0]);
+                $statementId = (string) ($itemsToExport[0] ?? '');
+                $statement = '' === $statementId ? null : $this->getSingleDraftStatement($statementId);
+                if (null === $statement) {
+                    throw DraftStatementNotFoundException::createFromId($statementId);
+                }
                 $statement = $this->attachResolvedCustomFields($statement, $procedureId);
                 $templateVars['statement'] = $statement;
                 $itemsToExport = null;
@@ -1185,7 +1192,13 @@ class DraftStatementService
             return null;
         }
         $statementAttributes = $draftStatement->getStatementAttributes();
+        $hasCustomFields = $draftStatement instanceof DraftStatement;
+        $customFields = $hasCustomFields ? $draftStatement->getCustomFields() : null;
         $draftStatement = $this->entityHelper->toArray($draftStatement);
+        if ($hasCustomFields) {
+            // toArray() reflects on the object's class, which skips private properties of a Doctrine proxy's parent class
+            $draftStatement['customFields'] = $customFields;
+        }
         if ($draftStatement['phaseDefinition'] instanceof ProcedurePhaseDefinition) {
             $draftStatement['phaseDefinition'] = $this->entityHelper->toArray($draftStatement['phaseDefinition']);
         }
@@ -1377,13 +1390,10 @@ class DraftStatementService
      * Ruft die unveränderten freigegebenen Stellungnahmen eines Nutzers ab.
      *
      * @param string      $procedureId
-     * @param array       $filters
      * @param string      $search
      * @param array|null  $sort            deprecated
      * @param User        $user
      * @param string|null $manualSortScope
-     *
-     * @return array DraftStatementVersionList
      *
      * @throws Exception
      */
@@ -2038,8 +2048,9 @@ class DraftStatementService
         // in 3 Fällen wird r_location == point übergeben: Ortsbezug, Vorranggebietsauswahl und Ortseinzeichung
         if (array_key_exists('r_location', $data) && 'point' === $data['r_location']) {
             // Punkteinzeichnung
-            if (array_key_exists('r_location_geometry', $data) && '' !== (string) $data['r_location_geometry']) {
-                $statement['polygon'] = $data['r_location_geometry'];
+            $polygon = $this->locationReferenceSplitService->extractGeometry($data);
+            if ('' !== $polygon) {
+                $statement['polygon'] = $polygon;
             }
 
             // Vorranggebiet
@@ -2073,6 +2084,13 @@ class DraftStatementService
     public function extractCustomFields(array $data, array $statement, string $procedureId): array
     {
         if (!$this->currentUser->hasPermission('feature_statements_custom_fields')) {
+            return $statement;
+        }
+
+        // A negative report carries no custom field values, so required fields don't apply to it
+        if (array_key_exists('r_isNegativeReport', $data) && '1' === (string) $data['r_isNegativeReport']) {
+            $statement[CustomFieldPropertyName::columnName->value] = new CustomFieldValuesList();
+
             return $statement;
         }
 
@@ -2172,11 +2190,13 @@ class DraftStatementService
 
     private function attachResolvedCustomFields(array $statement, string $procedureId): array
     {
-        if ($this->currentUser->hasPermission('feature_statements_custom_fields')
-            && $statement['customFields'] instanceof CustomFieldValuesList
+        $customFields = $statement['customFields'] ?? null;
+
+        if ($customFields instanceof CustomFieldValuesList
+            && $this->currentUser->hasPermission('feature_statements_custom_fields')
         ) {
             $statement['resolvedCustomFields'] = $this->customFieldDisplayResolver->resolveForDisplay(
-                $statement['customFields'],
+                $customFields,
                 CustomFieldSupportedEntity::procedure,
                 $procedureId,
                 CustomFieldSupportedEntity::statement

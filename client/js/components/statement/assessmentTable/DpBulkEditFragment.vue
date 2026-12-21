@@ -69,7 +69,7 @@
             :custom-label="option => `${option.name} ${option.id === currentUserId ? '(Sie)' : ''}`"
             :options="users"
             track-by="id"
-            @input="() => {options.newAssignee.isValid() ? $refs.newAssignee.$el.querySelector(options.newAssignee.elementToReceiveErrorBorder).classList.remove('border--error') : null}"
+            @update:model-value="() => {options.newAssignee.isValid() ? $refs.newAssignee.$el.querySelector(options.newAssignee.elementToReceiveErrorBorder).classList.remove('border--error') : null}"
           >
             <template v-slot:option="{ props }">
               {{ props.option.name }} {{ props.option.id === currentUserId? ` (Sie)` : '' }}
@@ -105,8 +105,8 @@
 
           <dp-editor
             ref="consideration"
-            :value="options.consideration.value"
-            @input="updateConsiderationText"
+            :model-value="options.consideration.value"
+            @update:model-value="updateConsiderationText"
           >
             <template v-slot:modal="modalProps">
               <dp-boiler-plate-modal
@@ -244,11 +244,10 @@
 </template>
 
 <script>
-import { dpApi, DpButton, DpMultiselect, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
+import { dpApi, DpButton, DpEditor, DpMultiselect, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapMutations } from 'vuex'
-import { defineAsyncComponent } from 'vue'
-import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal'
-import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer'
+import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
+import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
 import { v4 as uuid } from 'uuid'
 
 export default {
@@ -259,11 +258,7 @@ export default {
     DpButton,
     TextContentRenderer,
     DpMultiselect,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [prefixClassMixin],

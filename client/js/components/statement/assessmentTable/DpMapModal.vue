@@ -28,6 +28,7 @@
     >
       <dp-ol-map-layer-vector
         zoom-to-drawing
+        name="drawing"
         :features="drawing"
       />
     </dp-ol-map>
@@ -43,8 +44,8 @@ export default {
 
   components: {
     DpModal,
-    DpOlMap: defineAsyncComponent(() => import('@DpJs/components/map/map/DpOlMap')),
-    DpOlMapLayerVector: defineAsyncComponent(() => import('@DpJs/components/map/map/DpOlMapLayerVector')),
+    DpOlMap: defineAsyncComponent(() => import('@DpJs/components/map/map/DpOlMap.vue')),
+    DpOlMapLayerVector: defineAsyncComponent(() => import('@DpJs/components/map/map/DpOlMapLayerVector.vue')),
   },
 
   mixins: [prefixClassMixin],
@@ -86,12 +87,6 @@ export default {
       this.drawingData = drawingData
       this.$refs.mapModal.toggle()
     },
-  },
-
-  mounted () {
-    this.$root.$on('toggleMapModal', (drawingData) => {
-      this.toggleModal(drawingData)
-    })
   },
 }
 </script>

@@ -53,7 +53,7 @@ Hopefully in the future we will be able to refactor this and write it in a corre
 
 <script>
 import { DpLoading, hasOwnProp } from '@demos-europe/demosplan-ui'
-import Fragment from './Fragment'
+import Fragment from './Fragment.vue'
 import { mapGetters } from 'vuex'
 
 export default {
@@ -160,14 +160,6 @@ export default {
     hasOwnProp (obj, prop) {
       return hasOwnProp(obj, prop)
     },
-  },
-
-  created () {
-    //  Sync contents of child components on save
-    this.$root.$on('fragment:saved', data => {
-      this.$refs.considerationAdvice.content = data.considerationAdvice
-      this.$refs.history.load()
-    })
   },
 }
 </script>

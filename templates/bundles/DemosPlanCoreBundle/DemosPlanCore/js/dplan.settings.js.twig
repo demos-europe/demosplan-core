@@ -12,6 +12,7 @@ window.dplan = {
         debug               : Boolean({{ app.debug|default(0) }}),
         maxUploadSize       : {{ maxUploadSize|default(0) }},
         publicCSSClassPrefix: "{{ omitPublicCSSClassPrefix|default ? '' : publicCSSClassPrefix|default }}",
+        uploadChunkSize     : {{ upload_chunk_size|default('Infinity') }},
         spellcheck          : {
             enabled: Boolean({{ hasPermission('feature_spellcheck')|default(0) }})
         },
@@ -35,6 +36,7 @@ window.dplan = {
         roles: "{{ currentUser.roles|default([])|json_encode }}"
     },
     sentryDsn               : "{{ sentry_dsn|default }}",
+    sentryTracesSampleRate  : {{ sentry_traces_sample_rate_frontend|default(0) }},
     csrfToken               : "{{ csrf_token('csrf')|json_encode }}",
     expirationTimestamp     : {{ expirationTimestamp|default(0) }},
 

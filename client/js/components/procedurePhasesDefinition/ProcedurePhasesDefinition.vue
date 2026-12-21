@@ -152,10 +152,10 @@ All rights reserved
                   :allow-empty="false"
                   :data-cy="`procedurePhases:editPermissionSet:${phase.id}`"
                   :options="permissionSetOptions"
-                  :value="findPermissionSetOption(draftCoreRowValue.permissionSet)"
+                  :model-value="findPermissionSetOption(draftCoreRowValue.permissionSet)"
                   label="label"
                   track-by="value"
-                  @input="option => updateCoreRowValue('permissionSet', option?.value)"
+                  @update:model-value="option => updateCoreRowValue('permissionSet', option?.value)"
                 />
 
                 <span v-else>{{ phase.permissionSetLabel }}</span>
@@ -315,7 +315,7 @@ import {
   DpSelect,
   dpValidateMixin,
 } from '@demos-europe/demosplan-ui'
-import AddonWrapper from '@DpJs/components/addon/AddonWrapper'
+import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
 import loadAddonComponents from '@DpJs/lib/addon/loadAddonComponents'
 
 export default {

@@ -1,5 +1,5 @@
 /**
- * (c) 2010-present DEMOS E-Partizipation GmbH.
+ * (c) 2010-present DEMOS plan GmbH.
  *
  * This file is part of the package demosplan,
  * for more information see the license file.
@@ -10,7 +10,7 @@
 import shallowMountWithGlobalMocks from '@DpJs/VueConfigLocal'
 
 // Component to test
-import SubmitterComponent from '@DpJs/components/statement/statement/DpAutofillSubmitterData'
+import SubmitterComponent from '@DpJs/components/statement/statement/DpAutofillSubmitterData.vue'
 
 // Test data which is defined in Twig
 import Submitters from './fixtures/DpAutofillSubmitterData.json'

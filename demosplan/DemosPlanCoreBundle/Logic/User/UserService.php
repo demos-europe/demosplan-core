@@ -12,6 +12,7 @@ namespace demosplan\DemosPlanCoreBundle\Logic\User;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaStatusInCustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use DemosEurope\DemosplanAddon\Contracts\Services\UserServiceInterface;
@@ -19,13 +20,11 @@ use demosplan\DemosPlanCoreBundle\Entity\Branding;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
-use demosplan\DemosPlanCoreBundle\Entity\User\OrgaStatusInCustomer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Entity\User\UserPasswordHistory;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteAddressesOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteDraftStatementsOfDepartmentException;
-use demosplan\DemosPlanCoreBundle\Exception\CouldNotDetachMasterToebOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotWipeDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicateGwIdException;
@@ -50,9 +49,9 @@ use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
 use demosplan\DemosPlanCoreBundle\ValueObject\TestUserValueObject;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\CustomerResourceInterface;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\OrgaUsersPair;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\Persistence\ManagerRegistry;
 use DOMDocument;
 use Exception;
@@ -86,11 +85,6 @@ class UserService implements UserServiceInterface
     protected $permissions;
 
     /**
-     * @var MasterToebService
-     */
-    protected $serviceMasterToeb;
-
-    /**
      * @var DraftStatementService
      */
     protected $draftStatementService;
@@ -114,7 +108,6 @@ class UserService implements UserServiceInterface
         DraftStatementService $draftStatementService,
         private readonly EntityHelper $entityHelper,
         private readonly GlobalConfigInterface $globalConfig,
-        MasterToebService $serviceMasterToeb,
         private readonly MessageBagInterface $messageBag,
         private readonly OrgaRepository $orgaRepository,
         OrgaService $orgaService,
@@ -137,7 +130,6 @@ class UserService implements UserServiceInterface
         $this->draftStatementService = $draftStatementService;
         $this->orgaService = $orgaService;
         $this->permissions = $permissions;
-        $this->serviceMasterToeb = $serviceMasterToeb;
     }
 
     /**
@@ -507,29 +499,21 @@ class UserService implements UserServiceInterface
      *
      * @param string $orgaId
      * @param array  $data
-     * @param bool   $updateMasterToeb
      *
      * @return Orga
      *
      * @throws Exception
      */
-    public function updateOrga($orgaId, $data, $updateMasterToeb = false)
+    public function updateOrga($orgaId, $data)
     {
         try {
             /** @var Orga $orgaBefore */
             $orgaBefore = $this->orgaRepository->find($orgaId);
             $currentCustomer = $this->customerService->getCurrentCustomer();
             $showListBefore = $orgaBefore->getShowlistForCustomer($currentCustomer);
-            $emailBefore = $orgaBefore->getEmail2();
-            $emailCCBefore = $orgaBefore->getCcEmail2();
+            $twoFactorRequiredBefore = $orgaBefore->isTwoFactorRequired();
 
-            // Throw exception if update would lead to duplicate gwId
-            if (array_key_exists('gwId', $data) && $data['gwId'] != $orgaBefore->getGwId()) {
-                $existingGwIdOrga = $this->orgaRepository->findBy(['gwId' => $data['gwId']]);
-                if (!is_null($existingGwIdOrga) && [] !== $existingGwIdOrga) {
-                    throw new DuplicateGwIdException();
-                }
-            }
+            $this->assertGwIdStaysUnique($orgaBefore, $data);
 
             if (array_key_exists('slug', $data)
                 && !$this->permissions->hasPermission('feature_orga_slug')) {
@@ -557,32 +541,8 @@ class UserService implements UserServiceInterface
             $orga = $this->orgaService->updateOrgaNotifications($orga, $data);
             $orga = $this->orgaService->updateOrgaSubmissionType($orga, $data);
 
-            // Update des Eintrags in der MasterTöbListe
-            if ($updateMasterToeb && $this->permissions->hasPermission('feature_mastertoeblist')) {
-                try {
-                    $masterToebEntry = $this->serviceMasterToeb->getMasterToebByOrgaId($orgaId);
-                    $masterToebUpdate = [];
-                    if (isset($data['email2']) && $data['email2'] != $emailBefore) {
-                        $masterToebUpdate['email'] = $data['email2'];
-                    }
-                    if (isset($data['ccEmail2']) && $data['ccEmail2'] != $emailCCBefore) {
-                        $masterToebUpdate['ccEmail'] = $data['ccEmail2'];
-                    }
-                    if ([] !== $masterToebUpdate && !is_null($masterToebEntry)) {
-                        $this->serviceMasterToeb->updateMasterToeb($masterToebEntry->getIdent(), $masterToebUpdate);
-                    }
-                } catch (Exception $e) {
-                    $this->logger->error('Update MasterToeb after OrgaUpdate failed ', [$e]);
-                }
-            }
-            try {
-                $data['name'] = $orga->getName();
-                $this->orgaService->addReport($orga->getId(), $data, $showListBefore);
-            } catch (ViolationsException $e) {
-                $this->logger->warning('Add Report in updateOrga() failed due to Violation: ', [$e, $e->getViolationsAsStrings()]);
-            } catch (Exception $e) {
-                $this->logger->warning('Add Report in updateOrga() failed Message: ', [$e]);
-            }
+            $data['name'] = $orga->getName();
+            $this->addOrgaUpdateReport($orga, $data, $showListBefore, $twoFactorRequiredBefore);
 
             return $orga;
         } catch (DuplicateGwIdException $e) {
@@ -599,6 +559,32 @@ class UserService implements UserServiceInterface
         } catch (Exception $e) {
             $this->logger->error('Fehler bem Update der Orga: ', [$e]);
             throw $e;
+        }
+    }
+
+    /**
+     * @throws DuplicateGwIdException
+     */
+    private function assertGwIdStaysUnique(Orga $orgaBefore, array $data): void
+    {
+        if (!array_key_exists('gwId', $data) || $data['gwId'] == $orgaBefore->getGwId()) {
+            return;
+        }
+
+        $existingGwIdOrga = $this->orgaRepository->findBy(['gwId' => $data['gwId']]);
+        if (!is_null($existingGwIdOrga) && [] !== $existingGwIdOrga) {
+            throw new DuplicateGwIdException();
+        }
+    }
+
+    private function addOrgaUpdateReport(Orga $orga, array $data, bool $showListBefore, bool $twoFactorRequiredBefore): void
+    {
+        try {
+            $this->orgaService->addReport($orga->getId(), $data, $showListBefore, $twoFactorRequiredBefore);
+        } catch (ViolationsException $e) {
+            $this->logger->warning('Add Report in updateOrga() failed due to Violation: ', [$e, $e->getViolationsAsStrings()]);
+        } catch (Exception $e) {
+            $this->logger->warning('Add Report in updateOrga() failed Message: ', [$e]);
         }
     }
 
@@ -1162,26 +1148,6 @@ class UserService implements UserServiceInterface
     }
 
     /**
-     * Detaches all masterToeb entries of an department.
-     *
-     * @param Department $department The department, whose masterToeb entries will be detached
-     *
-     * @throws CouldNotDetachMasterToebOfDepartmentException
-     */
-    public function detachMasterToebOfDepartment(Department $department)
-    {
-        try {
-            $masterToeb = $this->serviceMasterToeb->getMasterToebByDepartmentId($department->getId());
-
-            if (null !== $masterToeb) {
-                $this->serviceMasterToeb->updateMasterToeb($masterToeb->getIdent(), ['department' => null]);
-            }
-        } catch (Exception $e) {
-            throw new CouldNotDetachMasterToebOfDepartmentException('', 0, $e);
-        }
-    }
-
-    /**
      * Delete unreleased and not submitted draftStatements of the given user.
      *
      * @param string $userId - Indicates the user whose draftStatements will be deleted
@@ -1490,7 +1456,7 @@ class UserService implements UserServiceInterface
 
     public function getTestUsers($testPassword): IlluminateCollection
     {
-        return collect($this->getAllActiveUsers())
+        return collect($this->userRepository->findActiveUsersWithPasswordInCustomer($this->customerService->getCurrentCustomer()))
             ->filter(function (User $user) use ($testPassword) {
                 if (!$this->getValidUser($user->getLogin() ?? '') instanceof User) {
                     return false;
@@ -1529,7 +1495,6 @@ class UserService implements UserServiceInterface
     {
         $testUserXml = match ($project) {
             'bimschgsh', 'bobsh', 'planfestsh', 'robobsh' => UserMapperDataportGatewaySHStatic::AVAILABLE_USER,
-            'bobhh'                                       => UserMapperDataportGatewayHHStatic::AVAILABLE_USER,
             default                                       => [],
         };
 
@@ -1581,7 +1546,7 @@ class UserService implements UserServiceInterface
     {
         $mailAddresses = [];
         /** @var Orga $orga */
-        foreach ($customer->getOrgas([OrgaStatusInCustomer::STATUS_ACCEPTED]) as $orga) {
+        foreach ($customer->getOrgas([OrgaStatusInCustomerInterface::STATUS_ACCEPTED]) as $orga) {
             /** @var User $user */
             foreach ($orga->getUsers() as $user) {
                 // ensure that user is registered in current customer

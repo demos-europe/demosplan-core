@@ -125,8 +125,8 @@
           class="mt-4"
           :label="Translator.trans('public.participation.contact')"
           :hint="Translator.trans('explanation.public.participation.contact')"
+          :model-value="publicParticipationContact"
           name="r_publicParticipationContact"
-          :value="publicParticipationContact"
         />
 
         <dp-checkbox
@@ -185,7 +185,7 @@ import {
   DpSelect,
   DpTextArea,
 } from '@demos-europe/demosplan-ui'
-import DpEmailList from '@DpJs/components/procedure/basicSettings/DpEmailList'
+import DpEmailList from '@DpJs/components/procedure/basicSettings/DpEmailList.vue'
 
 export default {
   name: 'NewBlueprintForm',

@@ -8,10 +8,15 @@
 </license>
 
 <template>
-  <div class="flex space-inline-s">
+  <div
+    class="flex space-inline-s"
+    @focusin="$emit('searchFocus') /* Discard unapplied changes in the filter slidebar on searchbar focus */"
+  >
     <div class="relative">
       <dp-search-field
+        :key="searchFieldKey"
         data-cy="customSearch:currentSearchTerm"
+        :init-search-term="currentSearchTerm"
         :placeholder="Translator.trans('searchterm')"
         @search="term => handleSearch(term)"
         @reset="$emit('reset')"
@@ -152,6 +157,7 @@ export default {
     'changeFields',
     'reset',
     'search',
+    'searchFocus',
   ],
 
   data () {
@@ -159,6 +165,7 @@ export default {
       currentSearchTerm: this.searchTerm,
       fields: [],
       isLoading: true,
+      searchFieldKey: 0,
       explanations: [
         {
           title: Translator.trans('search.options'),
@@ -179,6 +186,15 @@ export default {
   computed: {
     storeSelection () {
       return this.localStorageKey !== ''
+    },
+  },
+
+  watch: {
+    searchTerm (newValue) {
+      if (this.currentSearchTerm !== newValue) {
+        this.currentSearchTerm = newValue
+        this.searchFieldKey++
+      }
     },
   },
 

@@ -204,6 +204,13 @@ parameters:
     addon_repository_token: '%env(ADDON_REPOSITORY_TOKEN)%'
     addon_repository_url: 'https://addons.demos-plan.de'
 
+    # largest accepted manifest or entries part of an OCX delivery, in bytes
+    ocx_max_body_size: 52428800
+    # largest accepted OCX attachment, in bytes; attachments are spooled to disk, not held in memory
+    ocx_max_attachment_size: 2147483648
+    # OCX intake requests per API user and minute
+    ocx_rate_limit: 600
+
     # MySQL Default Settings
     database_driver: "pdo_mysql"
     database_host: "localhost"
@@ -274,6 +281,9 @@ parameters:
 
     # caching. When apcu is not available use "filesystem"
     cache_doctrine: "filesystem"
+    # backend of cache.app: "filesystem" or "redis" (needs CACHE_REDIS_DSN)
+    cache_app: "filesystem"
+    env(CACHE_REDIS_DSN): "redis://localhost:6379"
 
     # Logging
     symfony_loglevel: "info"
@@ -288,6 +298,9 @@ parameters:
     # percentage of requests to trace performance. 0 = none, 1.0 = 100%
     sentry_traces_sample_rate: 0
     sentry_profiles_sample_rate: 0
+    # separate rate for the browser SDK, so the backend can run at 1.0 while
+    # the frontend stays low
+    sentry_traces_sample_rate_frontend: 0
 
     # OpenTelemetry OTLP endpoint for logs and traces
     # Set to empty string to disable, or e.g. "http://otel-collector:4318" to enable
@@ -333,6 +346,15 @@ parameters:
 
     # TUS resumable upload cache TTL in seconds (how long incomplete uploads are remembered)
     tus_cache_ttl: 604800  # 1 week
+
+    # Directory for resumable uploads while they are in progress, must not be served by the web server
+    tus_upload_dir: '%kernel.project_dir%/var/tus-uploads'
+
+    # Maximum total size of a single resumable upload in bytes, set via env TUS_MAX_UPLOAD_SIZE
+    tus_max_upload_size: '%env(int:TUS_MAX_UPLOAD_SIZE)%'
+
+    # Chunk size in bytes for large file uploads in the browser
+    upload_chunk_size: '%env(int:UPLOAD_CHUNK_SIZE)%'
 
     # Karten
 
@@ -401,6 +423,8 @@ parameters:
     map_getfeatureinfo_url2_v3_layer: ""
     map_getfeatureinfo_url2_v4: ""
     map_getfeatureinfo_url2_v4_layer: ""
+    # WMS used to check whether a clicked coordinate lies in the procedure's planning area
+    map_getfeatureinfo_url_planning_area: ""
 
     # Should information from Destatis and OpengeoDB be used?
     # Information about Datasources could be found in
@@ -556,13 +580,6 @@ parameters:
     #### project specific settings
 
 
-    ## Bobhh
-    # #refactor: Could soon be deleted when procedures in bobhh are always created via cockpit
-    lgv_plis_base_url: ''
-    lgv_xplanbox_base_url: ''
-    # #refactor: could be removed, intranet user may use internet now
-    gateway_url_intern: ''
-    xplan_layer_base_url: ''
     # Enables communication to XTA message broker
     # XBauleitplanung plugin will fetch messages from the XTA inbox (thus emptying it) and
     # try to create procedures from the messages
@@ -583,9 +600,13 @@ parameters:
     # Define which areas of the platform are subject to orga branding
     orga_branded_routes: []
 
-    # Used to communicate the platform url for a specific customer
-    # #refactor: is this used at all?
+    # Base domain of the customer hosts (<customer>.<project_domain>), used for customer urls
+    # outside of a request
     project_domain: ''
+
+    # true for instances that serve all customers on one host (e.g. stage), so customer urls
+    # outside of a request keep the router host instead of a host per customer
+    customer_url_keep_context_host: false
 
     # Default subdomain to be used, in case in the url there is none or more than one. Represents the Customer/Mandant.
     subdomain: sh

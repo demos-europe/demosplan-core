@@ -80,7 +80,6 @@ use demosplan\DemosPlanCoreBundle\Logic\User\AddressBookEntryService;
 use demosplan\DemosPlanCoreBundle\Logic\User\BrandingService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
-use demosplan\DemosPlanCoreBundle\Logic\User\MasterToebService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
 use demosplan\DemosPlanCoreBundle\Repository\EntitySyncLinkRepository;
@@ -101,9 +100,9 @@ use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\ToBy;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\TransactionRequiredException;
 use EDT\DqlQuerying\SortMethodFactories\SortMethodFactory;
 use Exception;
@@ -225,6 +224,18 @@ class DemosPlanProcedureController extends BaseController
         }
     }
 
+    #[DplanPermissions('area_demosplan')]
+    #[Route(
+        path: '/{shortUrlPrefix}/{slug}',
+        name: 'core_procedure_slug_any_case',
+        requirements: ['shortUrlPrefix' => '[pP][lL][aA][nN]'],
+        priority: -1
+    )]
+    public function procedureSlugAnyCase(string $slug): RedirectResponse
+    {
+        return $this->redirectToRoute('core_procedure_slug', ['slug' => $slug], Response::HTTP_MOVED_PERMANENTLY);
+    }
+
     /**
      * Übersicht über das Verfahren.
      *
@@ -285,7 +296,7 @@ class DemosPlanProcedureController extends BaseController
             $this->getLogger()->warning('Could not get StatementFragments by Status ', [$e]);
         }
 
-        if ($this->permissions->hasPermission('area_statement_segmentation')) {
+        if ($this->permissions->hasPermission('feature_segmentation_start')) {
             $currentUser = $currentUserService->getUser();
             $templateVars['segmentableStatement'] = $statementService->getSegmentableStatement(
                 $procedureId,
@@ -419,8 +430,8 @@ class DemosPlanProcedureController extends BaseController
 
         // collect for each status their priority aggregations
         // therefore several Elasticsearch requests needs to be fired
-        // Permission 'area_statement_segmentation' is required for the "Splitting statement box" in the dashboard.
-        if (!$permissions->hasPermissions(['feature_statements_statistic_state_and_priority', 'area_statement_segmentation'], 'OR')) {
+        // the total count is needed for the "Splitting statement box" in the dashboard
+        if (!$permissions->hasPermissions(['feature_statements_statistic_state_and_priority', 'area_statement_segmentation', 'feature_segmentation_start'], 'OR')) {
             return null;
         }
 
@@ -614,7 +625,6 @@ class DemosPlanProcedureController extends BaseController
                 'r_master',
                 'r_mapExtent',
                 'r_name',
-                'r_plisId',
                 'r_procedure_type',
                 'r_publicParticipationContact',
                 'r_startdate',
@@ -749,7 +759,6 @@ class DemosPlanProcedureController extends BaseController
         );
 
         $templateVars['breadcrumb'] = $breadcrumb;
-        $templateVars = $this->procedureService->setPlisInTemplateVars($templateVars);
 
         // Formulardaten verarbeiten
         $inData = $this->prepareIncomingData($request, 'new');
@@ -849,7 +858,6 @@ class DemosPlanProcedureController extends BaseController
         );
 
         $templateVars['breadcrumb'] = $breadcrumb;
-        $templateVars = $this->procedureService->setPlisInTemplateVars($templateVars);
 
         // Formulardaten verarbeiten
         $inData = $this->prepareIncomingData($request, 'new');
@@ -919,69 +927,6 @@ class DemosPlanProcedureController extends BaseController
                 'templateVars' => $templateVars,
                 'title'        => $translator->trans('procedure.master.new', [], 'page-title'),
                 'form'         => $form,
-            ]
-        );
-    }
-
-    /**
-     * TöB hinzufügen Liste.
-     *
-     * @param string $procedure
-     *
-     * @return RedirectResponse|Response
-     *
-     * @throws Exception
-     */
-    #[DplanPermissions(['area_main_procedures', 'area_admin_invitable_institution'])]
-    #[Route(path: '/verfahren/{procedure}/einstellungen/benutzer/hinzufuegen/mastertoeblist', name: 'DemosPlan_procedure_member_add_mastertoeblist', options: ['expose' => true])]
-    public function administrationNewMemberListMastertoeblist(
-        CurrentProcedureService $currentProcedureService,
-        MasterToebService $masterToebService,
-        Request $request,
-        ServiceStorage $serviceStorage,
-        $procedure,
-    ) {
-        // Storage initialisieren
-        $requestPost = $request->request->all();
-
-        if (\array_key_exists('orga_add', $requestPost)) {
-            $addorgas = $requestPost['orga_add'];
-            $storageResult = $serviceStorage->addOrgaToProcedureHandler($procedure, $addorgas);
-
-            if (true === $storageResult) {
-                $this->getMessageBag()->add('confirm', 'confirm.invitable_institutions.added');
-
-                return new RedirectResponse(
-                    $this->generateUrl(
-                        'DemosPlan_procedure_member_index',
-                        ['procedure' => $procedure]
-                    )
-                );
-            }
-
-            $this->getMessageBag()->add('warning', 'warning.invitable_institution.not.added');
-        }
-
-        $templateVars = [];
-        // Template Variable aus Storage Ergebnis erstellen(Output)
-        $masterToebOrgas = $masterToebService->getMasterToebs(true);
-        $procedureOrgaIds = $currentProcedureService->getProcedureWithCertainty()->getOrganisationIds();
-
-        // Stelle nur die Orgas dar, die noch nicht zugewiesen sind
-        foreach ($masterToebOrgas as $masterToebOrga) {
-            if (!\in_array($masterToebOrga['oId'], $procedureOrgaIds, true)) {
-                $templateVars['orgas'][] = $masterToebOrga;
-            }
-        }
-
-        $template = '@DemosPlanCore/DemosPlanProcedure/administration_new_member_list_mastertoeblist.html.twig';
-
-        return $this->render(
-            $template,
-            [
-                'templateVars' => $templateVars,
-                'title'        => 'procedure.public.agency.add',
-                'procedure'    => $procedure,
             ]
         );
     }
@@ -2527,17 +2472,19 @@ class DemosPlanProcedureController extends BaseController
         );
         $form->handleRequest($request);
 
-        $confirmMessage = 'confirm.boilerplate.edited';
+        // boilerplateId is set to 'new' via route defaults if the value in form is empty
+        // string comparison for readable urls
+        $confirmMessage = 'new' === $boilerplateId ? 'confirm.boilerplate.created' : 'confirm.boilerplate.edited';
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var BoilerplateVO $boilerplate */
             $boilerplate = $form->getData();
-            // boilerplateId is set to 'new' via route defaults if the value in form is empty
-            // string comparison for readable urls
-            if ('new' === $boilerplateId) {
-                $updatedBoilerplate = $procedureService->addBoilerplateVO($procedure, $boilerplate);
-                $confirmMessage = 'confirm.boilerplate.created';
-            } else {
-                $updatedBoilerplate = $procedureService->updateBoilerplateVO($boilerplate);
+            $updatedBoilerplate = $this->saveBoilerplate($procedure, $boilerplateId, $boilerplate);
+
+            if (!$updatedBoilerplate instanceof Boilerplate) {
+                // leave the edit view: after a failed flush the entity manager may be closed
+                $this->getMessageBag()->add('error', 'error.save');
+
+                return $this->redirectToRoute('DemosPlan_procedure_boilerplate_list', ['procedure' => $procedure]);
             }
         }
 
@@ -2557,6 +2504,49 @@ class DemosPlanProcedureController extends BaseController
             ]);
         }
 
+        $boilerplateCategories = $this->getBoilerplateCategoriesOrEmpty($procedure);
+        $boilerplateGroups = $procedureService->getBoilerplateGroups($procedure);
+
+        return $this->render(
+            '@DemosPlanCore/DemosPlanProcedure/administration_edit_boilerplate.html.twig',
+            [
+                'form'                         => $form,
+                'boilerplateCategories'        => $boilerplateCategories,
+                'boilerplateGroupsOfProcedure' => $boilerplateGroups,
+                'boilerplateUsages'            => $this->procedureService->getBoilerplateUsagesForDisplay($boilerplateId, $procedure),
+                'boilerplateUsageCount'        => $this->procedureService->getBoilerplateUsageCount($boilerplateId, $procedure),
+                'selectedGroup'                => '',
+                'title'                        => 'procedure.boilerplate.edit',
+                'procedure'                    => $procedure,
+                'verified'                     => $verified,
+                'bluePrintIsTarget'            => $isBluePrintTarget,
+            ]
+        );
+    }
+
+    /**
+     * Saves a new or an existing boilerplate.
+     *
+     * @return Boilerplate|null null if saving failed
+     */
+    private function saveBoilerplate(string $procedure, string $boilerplateId, BoilerplateVO $boilerplate): ?Boilerplate
+    {
+        try {
+            return 'new' === $boilerplateId
+                ? $this->procedureService->addBoilerplateVO($procedure, $boilerplate)
+                : $this->procedureService->updateBoilerplateVO($boilerplate);
+        } catch (Exception $e) {
+            $this->logger->error('Could not save boilerplate', ['boilerplateId' => $boilerplateId, 'exception' => $e]);
+
+            return null;
+        }
+    }
+
+    /**
+     * Categories the user may choose from in the edit view; an empty list if they cannot be loaded.
+     */
+    private function getBoilerplateCategoriesOrEmpty(string $procedure): array
+    {
         $includeNewsCategory = $this->permissions->hasPermission('area_news');
         $includeEmailCategory = $this->permissions->hasPermissions(
             [
@@ -2570,38 +2560,21 @@ class DemosPlanProcedureController extends BaseController
         );
 
         try {
-            $boilerplateCategories = $procedureService->getBoilerplateCategoryList(
+            return $this->procedureService->getBoilerplateCategoryList(
                 $procedure,
                 $includeNewsCategory,
                 $includeEmailCategory
             );
         } catch (Exception $e) {
             $this->logger->error('Failed to load boilerplate categories', [$procedure, $e]);
-            $boilerplateCategories = [];
-        }
-        $boilerplateGroups = $procedureService->getBoilerplateGroups($procedure);
 
-        return $this->render(
-            '@DemosPlanCore/DemosPlanProcedure/administration_edit_boilerplate.html.twig',
-            [
-                'form'                         => $form,
-                'boilerplateCategories'        => $boilerplateCategories,
-                'boilerplateGroupsOfProcedure' => $boilerplateGroups,
-                'boilerplateUsages'            => $this->procedureService->getBoilerplateUsagesForDisplay($boilerplateId),
-                'selectedGroup'                => '',
-                'title'                        => 'procedure.boilerplate.edit',
-                'procedure'                    => $procedure,
-                'verified'                     => $verified,
-                'bluePrintIsTarget'            => $isBluePrintTarget,
-            ]
-        );
+            return [];
+        }
     }
 
     /**
      * @param string $procedure
      * @param string $boilerplateGroupId
-     *
-     * @return RedirectResponse|Response
      *
      * @throws Exception
      */
@@ -2734,7 +2707,7 @@ class DemosPlanProcedureController extends BaseController
     {
         $boilerplateToDelete = $this->procedureService->getBoilerplate($boilerplateId);
         $title = null === $boilerplateToDelete ? '' : $boilerplateToDelete->getTitle();
-        $successfully = $this->procedureService->deleteBoilerplate($boilerplateId);
+        $successfully = $this->procedureService->prepareBoilerplateDeletion($boilerplateId);
         if ($successfully) {
             $this->getMessageBag()->add(
                 'confirm',
@@ -2754,6 +2727,7 @@ class DemosPlanProcedureController extends BaseController
     protected function handleDeleteBoilerplateGroup(
         string $boilerplateGroupId,
     ) {
+        /** @var ArrayCollection<int, Boilerplate> $boilerplatesOfGroupToDelete */
         $boilerplatesOfGroupToDelete = new ArrayCollection();
         $boilerplateGroupToDelete = $this->procedureService->getBoilerplateGroup($boilerplateGroupId);
         $title = '';
@@ -2765,9 +2739,8 @@ class DemosPlanProcedureController extends BaseController
         }
 
         $successfully = $this->procedureService->deleteBoilerplateGroup($boilerplateGroupToDelete);
-        /** @var Boilerplate $boilerplate */
         foreach ($boilerplatesOfGroupToDelete as $boilerplate) {
-            $successfully = $successfully && $this->procedureService->deleteBoilerplate($boilerplate->getId());
+            $successfully = $successfully && $this->procedureService->prepareBoilerplateDeletion($boilerplate->getId());
         }
         if ($successfully) {
             $this->getMessageBag()->add(
@@ -2805,6 +2778,7 @@ class DemosPlanProcedureController extends BaseController
     protected function handleDeleteBoilerplateGroups(
         array $boilerplateGroupIds,
     ) {
+        /** @var ArrayCollection<int, Boilerplate> $boilerplatesOfGroupsToDelete */
         $boilerplatesOfGroupsToDelete = new ArrayCollection();
         foreach ($boilerplateGroupIds as $boilerplateGroupId) {
             $boilerplateGroup = $this->procedureService->getBoilerplateGroup($boilerplateGroupId);
@@ -2817,9 +2791,8 @@ class DemosPlanProcedureController extends BaseController
             }
         }
         $allDeleted = $this->procedureService->deleteBoilerplateGroupsByIds($boilerplateGroupIds);
-        /** @var Boilerplate $boilerplate */
         foreach ($boilerplatesOfGroupsToDelete as $boilerplate) {
-            $allDeleted = $allDeleted && $this->procedureService->deleteBoilerplate($boilerplate->getId());
+            $allDeleted = $allDeleted && $this->procedureService->prepareBoilerplateDeletion($boilerplate->getId());
         }
         if ($allDeleted) {
             $this->getMessageBag()->add('confirm', 'confirm.selected.boilerplateGroups.deleted');

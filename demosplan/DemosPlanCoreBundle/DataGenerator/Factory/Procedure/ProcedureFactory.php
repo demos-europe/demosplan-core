@@ -14,31 +14,12 @@ use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\SlugFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureSettings;
-use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<Procedure>
- *
- * @method        Procedure|Proxy                              create(array|callable $attributes = [])
- * @method static Procedure|Proxy                              createOne(array $attributes = [])
- * @method static Procedure|Proxy                              find(object|array|mixed $criteria)
- * @method static Procedure|Proxy                              findOrCreate(array $attributes)
- * @method static Procedure|Proxy                              first(string $sortedField = 'id')
- * @method static Procedure|Proxy                              last(string $sortedField = 'id')
- * @method static Procedure|Proxy                              random(array $attributes = [])
- * @method static Procedure|Proxy                              randomOrCreate(array $attributes = [])
- * @method static ProcedureRepository|ProxyRepositoryDecorator repository()
- * @method static Procedure[]|Proxy[]                          all()
- * @method static Procedure[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static Procedure[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static Procedure[]|Proxy[]                          findBy(array $attributes)
- * @method static Procedure[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static Procedure[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<Procedure>
  */
-class ProcedureFactory extends PersistentProxyObjectFactory
+class ProcedureFactory extends PersistentObjectFactory
 {
     public function __construct(private readonly GlobalConfigInterface $globalConfig)
     {
@@ -52,7 +33,7 @@ class ProcedureFactory extends PersistentProxyObjectFactory
 
     protected function defaults(): array|callable
     {
-        $slug = SlugFactory::createOne()->_real();
+        $slug = SlugFactory::createOne();
 
         return [
             'ars'                                   => self::faker()->text(12),
@@ -73,7 +54,6 @@ class ProcedureFactory extends PersistentProxyObjectFactory
             'municipalCode'                         => self::faker()->countryCode(),
             'name'                                  => 'default Procedure',
             'orgaName'                              => self::faker()->company(),
-            'plisId'                                => self::faker()->uuid(),
             'publicParticipation'                   => true,
             'publicParticipationContact'            => self::faker()->text(255),
             'publicParticipationPublicationEnabled' => false,

@@ -42,19 +42,12 @@ useful info about the component:
           :disabled="Object.keys(selectedElements).length > 0"
           :title="Object.keys(selectedElements).length > 0 ? Translator.trans('unselect.entity.first', {entity: Translator.trans('fragment')}) : false"
         >
-        <v-popover
+        <span
+          v-tooltip="fragmentTooltip"
           class="inline-block u-ml-0_125 weight--bold"
-          placement="top"
-          trigger="hover focus"
         >
           {{ fragment.displayId }}
-          <template v-slot:popover>
-            <div>
-              {{ Translator.trans('fragment.created') }} {{ fragmentCreatedDate }}<br>
-              {{ Translator.trans('fragment.id') }}: {{ fragment.displayId }}<br>
-            </div>
-          </template>
-        </v-popover>
+        </span>
 
         <!-- Navigation for fragment history, delete, assign to other user -->
         <table-card-flyout-menu
@@ -422,14 +415,15 @@ useful info about the component:
 </template>
 
 <script>
-import { dpApi, formatDate, hasOwnProp, VPopover } from '@demos-europe/demosplan-ui'
-import { mapActions, mapGetters, mapState } from 'vuex'
+import { dpApi, formatDate, hasOwnProp } from '@demos-europe/demosplan-ui'
+import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import { Base64 } from 'js-base64'
-import DpClaim from '../DpClaim'
-import DpEditFieldMultiSelect from './DpEditFieldMultiSelect'
-import DpEditFieldSingleSelect from './DpEditFieldSingleSelect'
-import EditableText from './EditableText'
-import TableCardFlyoutMenu from './TableCardFlyoutMenu'
+import DpClaim from '../DpClaim.vue'
+import DpEditFieldMultiSelect from './DpEditFieldMultiSelect.vue'
+import DpEditFieldSingleSelect from './DpEditFieldSingleSelect.vue'
+import EditableText from './EditableText.vue'
+import { escapeHtml } from '@DpJs/lib/shared/escapeHtml'
+import TableCardFlyoutMenu from './TableCardFlyoutMenu.vue'
 
 export default {
   name: 'DpAssessmentFragment',
@@ -440,7 +434,6 @@ export default {
     DpEditFieldSingleSelect,
     EditableText,
     TableCardFlyoutMenu,
-    VPopover,
   },
 
   props: {
@@ -490,6 +483,11 @@ export default {
 
     fragmentCreatedDate () {
       return formatDate(this.fragment.created)
+    },
+
+    fragmentTooltip () {
+      return `${Translator.trans('fragment.created')} ${escapeHtml(this.fragmentCreatedDate)}<br>` +
+        `${Translator.trans('fragment.id')}: ${escapeHtml(this.fragment.displayId)}`
     },
 
     isClaimed () {
@@ -643,6 +641,8 @@ export default {
   methods: {
     ...mapActions('Fragment', ['updateFragmentAction', 'addFragmentToSelectionAction', 'deleteFragmentAction', 'removeFragmentFromSelectionAction', 'setAssigneeAction']),
 
+    ...mapMutations('VersionHistorySlidebar', ['markEntityUpdated']),
+
     deleteFragment (fragmentId) {
       if (dpconfirm(Translator.trans('check.fragment.delete'))) {
         this.deleteFragmentAction({ procedureId: this.procedureId, statementId: this.statement.id, fragmentId })
@@ -746,18 +746,13 @@ export default {
 
           // Update short and full texts in EditableText.vue
           if (field === 'text' || field === 'consideration' || field === 'considerationAdvice') {
-            this.$root.$emit('entityTextSaved:' + this.fragmentId, { entityId: this.fragmentId, field })
+            this.$refs[field]?.syncSavedText(field)
           }
 
           //  Unset loading state of saved field
           if (this.$refs[field]) {
             //  Handle components that use <dp-edit-field>
-            const editFieldComponent = this.$refs[field].$children.find(child => child.$options.name === 'DpEditField')
-
-            if (editFieldComponent) {
-              editFieldComponent.$data.loading = false
-              editFieldComponent.$data.editingEnabled = false
-            }
+            this.$refs[field].finishEditing?.()
 
             //  Handle components that have a loading state by themselves
             if (hasOwnProp(this.$refs[field].$data, 'loading')) {
@@ -776,20 +771,14 @@ export default {
 
         dplan.notify.notify('confirm', Translator.trans('confirm.saved'))
 
-        // Used in DpVersionHistory to update items in version history sidebar
-        this.$root.$emit('entity:updated', this.fragmentId, 'fragment')
+        this.markEntityUpdated(this.fragmentId)
 
         return updatedField
       })
         .catch(e => {
           // Set the correct loading states even if error occurred
           Object.values(this.$refs).forEach(ref => {
-            const editFieldComponent = ref.$children.find(child => child.$options.name === 'DpEditField')
-
-            if (editFieldComponent) {
-              editFieldComponent.$data.loading = false
-              editFieldComponent.$data.editingEnabled = false
-            }
+            ref.finishEditing?.()
 
             //  Handle components that have a loading state by themselves
             if (hasOwnProp(ref.$data, 'loading')) {
@@ -820,7 +809,7 @@ export default {
       this.setAssigneeAction(assigneeData)
         .then(() => {
           this.updatingClaimState = false
-          this.$root.$emit('entity:updated', this.fragment.id, 'fragment')
+          this.markEntityUpdated(this.fragment.id)
 
           if (hasOwnProp(this.fragment.assignee, 'id') && this.fragment.assignee?.id !== this.currentUserId) {
             this.reviewerEditing = false

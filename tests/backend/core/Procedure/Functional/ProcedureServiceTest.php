@@ -19,6 +19,7 @@ use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadProcedureData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadProcedurePhaseDefinitionData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadProcedureTypeData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\BoilerplateFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureSettingsFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Document\Elements;
@@ -549,6 +550,60 @@ class ProcedureServiceTest extends FunctionalTestCase
 
         $this->checkRelatedNews($resultProcedure->getId());
         $this->checkRelatedGis($resultProcedure->getId());
+    }
+
+    public function testAddProcedureKeepsBlueprintPhasesUnchanged(): void
+    {
+        /** @var Procedure $blueprint */
+        $blueprint = $this->fixtures->getReference('masterBlaupause');
+        $blueprintId = $blueprint->getId();
+        $phaseSnapshot = static fn (Procedure $procedure): array => [
+            'internalId'         => $procedure->getPhaseObject()->getId(),
+            'internalDefinition' => $procedure->getPhaseObject()->getPhaseDefinition()->getId(),
+            'internalStart'      => $procedure->getPhaseObject()->getStartDate()->getTimestamp(),
+            'internalEnd'        => $procedure->getPhaseObject()->getEndDate()->getTimestamp(),
+            'internalIteration'  => $procedure->getPhaseObject()->getIteration(),
+            'externalId'         => $procedure->getPublicParticipationPhaseObject()->getId(),
+            'externalDefinition' => $procedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getId(),
+            'externalStart'      => $procedure->getPublicParticipationPhaseObject()->getStartDate()->getTimestamp(),
+            'externalEnd'        => $procedure->getPublicParticipationPhaseObject()->getEndDate()->getTimestamp(),
+        ];
+        $blueprintPhasesBefore = $phaseSnapshot($blueprint);
+
+        $internalDefinition = $this->fixtures->getReference(LoadProcedurePhaseDefinitionData::TEST_INTERNAL_CONFIGURATION_PHASE_DEFINITION);
+        $externalDefinition = $this->fixtures->getReference(LoadProcedurePhaseDefinitionData::TEST_EXTERNAL_PARTICIPATION_PHASE_DEFINITION);
+        $resultProcedure = $this->sut->addProcedureEntity(
+            [
+                'copymaster'                         => $blueprintId,
+                'desc'                               => '',
+                'startDate'                          => '01.02.2031',
+                'endDate'                            => '28.02.2031',
+                'publicParticipationStartDate'       => '01.03.2031',
+                'publicParticipationEndDate'         => '31.03.2031',
+                'phase_iteration'                    => 3,
+                'externalName'                       => 'testBlueprintPhases',
+                'name'                               => 'testBlueprintPhases',
+                'master'                             => false,
+                'orgaId'                             => $this->testProcedure->getOrgaId(),
+                'orgaName'                           => $this->testProcedure->getOrga()->getName(),
+                'phaseDefinition'                    => $internalDefinition,
+                'publicParticipationPhaseDefinition' => $externalDefinition,
+                'procedureType'                      => $this->getReferenceProcedureType(LoadProcedureTypeData::BRK),
+            ],
+            $this->fixtures->getReference(LoadUserData::TEST_USER_PLANNER_AND_PUBLIC_INTEREST_BODY)->getId()
+        );
+
+        static::assertNotSame($blueprintPhasesBefore['internalId'], $resultProcedure->getPhaseObject()->getId());
+        static::assertNotSame($blueprintPhasesBefore['externalId'], $resultProcedure->getPublicParticipationPhaseObject()->getId());
+        static::assertSame($internalDefinition->getId(), $resultProcedure->getPhaseObject()->getPhaseDefinition()->getId());
+        static::assertSame($externalDefinition->getId(), $resultProcedure->getPublicParticipationPhaseObject()->getPhaseDefinition()->getId());
+        static::assertSame('2031-02-01', $resultProcedure->getPhaseObject()->getStartDate()->format('Y-m-d'));
+        static::assertSame('2031-03-31', $resultProcedure->getPublicParticipationPhaseObject()->getEndDate()->format('Y-m-d'));
+        static::assertSame(3, $resultProcedure->getPhaseObject()->getIteration());
+
+        $this->getEntityManager()->clear();
+        $reloadedBlueprint = $this->sut->getProcedure($blueprintId);
+        static::assertSame($blueprintPhasesBefore, $phaseSnapshot($reloadedBlueprint));
     }
 
     public function testCopyTagsFromBlueprint(): void
@@ -2761,6 +2816,32 @@ Email:',
 
         $boilerplates = $this->sut->getBoilerplatesOfCategory($testProcedureId, 'consideration');
         static::assertEquals($exprectedBoilerplates, $boilerplates);
+    }
+
+    /**
+     * DPLAN-18271: a boilerplate awaiting async deletion is, conceptually, already gone —
+     * getBoilerplatesOfCategory() feeds the email/news-notes boilerplate pickers and must
+     * not keep offering one the user just deleted until the background purge job runs.
+     */
+    public function testGetBoilerplatesOfCategoryExcludesPendingDeletion(): void
+    {
+        $entityManager = self::getContainer()->get('doctrine.orm.entity_manager');
+        $procedure = ProcedureFactory::createOne();
+
+        $category = new BoilerplateCategory();
+        $category->setProcedure($procedure);
+        $category->setTitle('excludesPendingDeletionCategory');
+        $entityManager->persist($category);
+
+        $liveBoilerplate = BoilerplateFactory::createOne(['procedure' => $procedure]);
+        $pendingDeletionBoilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'pendingDeletion' => true]);
+        $category->addBoilerplate($liveBoilerplate);
+        $category->addBoilerplate($pendingDeletionBoilerplate);
+        $entityManager->flush();
+
+        $boilerplates = $this->sut->getBoilerplatesOfCategory($procedure->getId(), 'excludesPendingDeletionCategory');
+
+        static::assertSame([$liveBoilerplate], $boilerplates);
     }
 
     /**

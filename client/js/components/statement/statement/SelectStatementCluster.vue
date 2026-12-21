@@ -41,7 +41,7 @@
       :custom-label="option =>`${option.externId ? option.externId : ''} ${option.name ? option.name : ''}`"
       :options="clusterList"
       track-by="id"
-      @input="closeMultiselect"
+      @update:model-value="closeMultiselect"
     >
       <template v-slot:option="{ props }">
         <strong>{{ props.option.externId ? props.option.externId : '' }}</strong>
@@ -86,7 +86,7 @@
 
 <script>
 import { DpMultiselect, hasOwnProp } from '@demos-europe/demosplan-ui'
-import DpClaim from '../DpClaim'
+import DpClaim from '../DpClaim.vue'
 import { mapActions } from 'vuex'
 
 export default {

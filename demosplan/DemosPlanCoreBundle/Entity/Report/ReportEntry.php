@@ -42,8 +42,8 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const GROUP_PARAGRAPH = 'paragraph';
     final public const GROUP_ELEMENT = 'element';
     final public const GROUP_STATEMENT = 'statement';
-    final public const GROUP_MASTER_PUBLIC_AGENCY = 'mastertoeb';
     final public const GROUP_ORGA = 'orga';
+    final public const GROUP_USER = 'user';
 
     final public const CATEGORY_ADD = 'add';
     final public const CATEGORY_ANONYMIZE_META = 'anonymizeMeta';
@@ -59,7 +59,10 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const CATEGORY_MERGE = 'merge';
     final public const CATEGORY_MOVE = 'move';
     final public const CATEGORY_ORGA_SHOWLIST_CHANGE = 'orgaShowlistChange';
+    final public const CATEGORY_ORGA_TWO_FACTOR_REQUIRED_CHANGE = 'orgaTwoFactorRequiredChange';
     final public const CATEGORY_REGISTER_INVITATION = 'register_invitation';
+    final public const CATEGORY_RESET_TWO_FACTOR = 'resetTwoFactor';
+    final public const CATEGORY_SETUP_TWO_FACTOR = 'setupTwoFactor';
     final public const CATEGORY_STATEMENT_SYNC_INSOURCE = 'syncStatementSourceCategory';
     final public const CATEGORY_STATEMENT_SYNC_INTARGET = 'syncStatementTargetCategory';
     final public const CATEGORY_UPDATE = 'update';
@@ -71,8 +74,8 @@ class ReportEntry extends CoreEntity implements UuidEntityInterface, ReportEntry
     final public const IDENTIFIER_TYPE_PROCEDURE_PHASE_DEFINITION = 'procedurePhaseDefinition';
     final public const IDENTIFIER_TYPE_STATEMENT = 'statement';
     final public const IDENTIFIER_TYPE_FINAL_MAIL = 'finalMail';
-    final public const IDENTIFIER_TYPE_MASTER_PUBLIC_AGENCY = 'masterToeb';
     final public const IDENTIFIER_TYPE_ORGANISATION = 'orga';
+    final public const IDENTIFIER_TYPE_USER = 'user';
 
     /**
      * @var string|null

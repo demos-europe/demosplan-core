@@ -84,6 +84,7 @@ All rights reserved
     <component
       :is="getComponentForType(resolvedDefinition.attributes.fieldType)"
       v-else-if="mergedField"
+      :disabled="disabled"
       :field="mergedField"
       :mode="mode"
       :show-label="showLabel"
@@ -132,6 +133,12 @@ export default {
       default: null,
     },
 
+    disabled: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+
     enableToggle: {
       type: Boolean,
       required: false,
@@ -145,6 +152,16 @@ export default {
         // The id must exist and be a non-empty string
         return val?.id && typeof val.id === 'string' && val.id.length > 0
       },
+    },
+
+    /**
+     * Renders the field as optional regardless of its isRequired flag,
+     * e.g. while the surrounding form doesn't need this input
+     */
+    ignoreRequired: {
+      type: Boolean,
+      required: false,
+      default: false,
     },
 
     isActiveEdit: {
@@ -258,8 +275,12 @@ export default {
         return null
       }
 
+      const definition = this.ignoreRequired ?
+        { ...this.resolvedDefinition, attributes: { ...this.resolvedDefinition.attributes, isRequired: false } } :
+        this.resolvedDefinition
+
       return {
-        ...this.resolvedDefinition,
+        ...definition,
         value: this.transformValueForRenderer(rawValue),
       }
     },

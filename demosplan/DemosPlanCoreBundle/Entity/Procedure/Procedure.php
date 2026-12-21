@@ -59,15 +59,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ProcedureTemplateConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_TEMPLATE})
- *
- * @ProcedureTypeConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_ALL_INCLUDED})
- *
- * @ProcedureMasterTemplateConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE})
- *
- * @ProcedureAllowedSegmentsConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE})
- */
+#[ProcedureTemplateConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_TEMPLATE])]
+#[ProcedureTypeConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_ALL_INCLUDED])]
+#[ProcedureMasterTemplateConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE])]
+#[ProcedureAllowedSegmentsConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE])]
 #[ORM\Table(name: '_procedure')]
 #[ORM\Entity(repositoryClass: ProcedureRepository::class)]
 class Procedure extends SluggedEntity implements ProcedureInterface
@@ -153,12 +148,6 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     protected $externId = '';
 
     /**
-     * @var string
-     */
-    #[ORM\Column(name: '_p_plis_id', type: 'string', length: 36, nullable: false, options: ['fixed' => true, 'default' => ''])]
-    protected $plisId = '';
-
-    /**
      * @var bool
      *
      * @deprecated Will be removed once the phase key system is fully replaced by ProcedurePhaseDefinition.
@@ -172,6 +161,13 @@ class Procedure extends SluggedEntity implements ProcedureInterface
      */
     #[ORM\Column(name: '_p_deleted', type: 'boolean', nullable: false, options: ['default' => false])]
     protected $deleted = false;
+
+    /**
+     * A read-only procedure stays reachable for reference but cannot be modified any more.
+     * Enforced via Permissions::setProcedurePermissions().
+     */
+    #[ORM\Column(name: 'read_only', type: 'boolean', nullable: false, options: ['default' => false])]
+    protected bool $readOnly = false;
 
     // improve: use blueprint/template instead of master
     /**
@@ -739,30 +735,6 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     }
 
     /**
-     * Set pPlisId.
-     *
-     * @param string $plisId
-     *
-     * @return Procedure
-     */
-    public function setPlisId($plisId)
-    {
-        $this->plisId = $plisId;
-
-        return $this;
-    }
-
-    /**
-     * Get pPlisId.
-     *
-     * @return string
-     */
-    public function getPlisId()
-    {
-        return $this->plisId;
-    }
-
-    /**
      * Set deleted.
      *
      * @param bool $deleted
@@ -794,6 +766,18 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     public function isDeleted()
     {
         return \filter_var($this->deleted, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public function isReadOnly(): bool
+    {
+        return $this->readOnly;
+    }
+
+    public function setReadOnly(bool $readOnly): Procedure
+    {
+        $this->readOnly = $readOnly;
+
+        return $this;
     }
 
     /**
@@ -1544,6 +1528,16 @@ class Procedure extends SluggedEntity implements ProcedureInterface
         return $this->settings->getPictogram();
     }
 
+    public function getPictogramAltText(): string
+    {
+        return $this->settings->getPictogramAltText();
+    }
+
+    public function getPictogramCopyright(): string
+    {
+        return $this->settings->getPictogramCopyright();
+    }
+
     /**
      * @return Collection<int, NotificationReceiver>
      */
@@ -1631,7 +1625,7 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     {
         $planningOfficeIds = [];
 
-        /** @var Orga[] $planningOffices */
+        /** @var Collection<int, Orga> $planningOffices */
         $planningOffices = $this->getPlanningOffices();
         foreach ($planningOffices as $organisation) {
             $planningOfficeIds[] = $organisation->getId();

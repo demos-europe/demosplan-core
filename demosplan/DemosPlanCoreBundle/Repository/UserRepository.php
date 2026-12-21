@@ -16,6 +16,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
 use DemosEurope\DemosplanAddon\Contracts\Repositories\UserRepositoryInterface;
 use demosplan\DemosPlanCoreBundle\Entity\CoreEntity;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
 use demosplan\DemosPlanCoreBundle\Entity\User\Address;
 use demosplan\DemosPlanCoreBundle\Entity\User\AiApiUser;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
@@ -41,14 +42,16 @@ use Exception;
 use Illuminate\Support\Collection;
 use LogicException;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 /**
  * @template-extends CoreRepository<User>
  */
+#[AsAlias(UserRepositoryInterface::class)]
 class UserRepository extends CoreRepository implements ArrayInterface, ObjectInterface, PasswordUpgraderInterface, UserRepositoryInterface
 {
     /**
@@ -56,10 +59,12 @@ class UserRepository extends CoreRepository implements ArrayInterface, ObjectInt
      */
     final public const LOGIN_LIST_CACHE_DURATION = 43200;
 
+    public const LOGIN_LIST_CACHE_TAG = 'login_list';
+
     private const WHERE_NOT_DELETED = 'u.deleted = false';
 
     public function __construct(
-        private readonly CacheInterface $cache,
+        private readonly TagAwareCacheInterface $cache,
         DqlConditionFactory $dqlConditionFactory,
         ManagerRegistry $registry,
         SortMethodFactory $sortMethodFactory,
@@ -555,6 +560,15 @@ class UserRepository extends CoreRepository implements ArrayInterface, ObjectInt
              */
             $this->invalidateCachedLoginList();
 
+            // the row is kept, so the ON DELETE SET NULL of Tag::$defaultAssignee never applies
+            $em->createQueryBuilder()
+                ->update(Tag::class, 'tag')
+                ->set('tag.defaultAssignee', 'NULL')
+                ->where('tag.defaultAssignee = :user')
+                ->setParameter('user', $user)
+                ->getQuery()
+                ->execute();
+
             $em->persist($user);
             $em->flush();
         } catch (Exception $e) {
@@ -576,6 +590,30 @@ class UserRepository extends CoreRepository implements ArrayInterface, ObjectInt
             ->getResult();
 
         return array_shift($users);
+    }
+
+    /**
+     * Non-deleted users with a password whose orga is registered in the given customer.
+     *
+     * @return list<User>
+     */
+    public function findActiveUsersWithPasswordInCustomer(CustomerInterface $customer): array
+    {
+        return $this->createQueryBuilder('u')
+            ->select('DISTINCT u')
+            ->innerJoin('u.orga', 'o')
+            ->innerJoin('o.statusInCustomers', 'sic')
+            ->where('u.deleted = :deleted')
+            ->andWhere('u.password IS NOT NULL')
+            ->andWhere("u.password <> ''")
+            ->andWhere('u.id <> :anonymousId')
+            ->andWhere('sic.customer = :customer')
+            ->setParameter('deleted', false)
+            ->setParameter('anonymousId', User::ANONYMOUS_USER_ID)
+            ->setParameter('customer', $customer)
+            ->orderBy('u.lastname', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     /**
@@ -742,7 +780,7 @@ class UserRepository extends CoreRepository implements ArrayInterface, ObjectInt
      */
     private function invalidateCachedLoginList(): void
     {
-        $this->cache->delete(self::LOGIN_LIST_CACHE_DURATION);
+        $this->cache->invalidateTags([self::LOGIN_LIST_CACHE_TAG]);
     }
 
     private function applyCriteriaFilters(array $criteria, QueryBuilder $qb): QueryBuilder

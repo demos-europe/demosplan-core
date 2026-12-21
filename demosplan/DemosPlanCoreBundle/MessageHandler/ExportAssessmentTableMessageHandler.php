@@ -14,13 +14,14 @@ namespace demosplan\DemosPlanCoreBundle\MessageHandler;
 
 use DateTime;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\AssessmentTableExportJob;
-use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobContextRestorer;
+use demosplan\DemosPlanCoreBundle\Logic\AsyncJobContextRestorer;
 use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobFailureReason;
 use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobStatusWriter;
 use demosplan\DemosPlanCoreBundle\Logic\Export\ExportResponseFileStore;
 use demosplan\DemosPlanCoreBundle\Logic\FileResponseGenerator\FileResponseGeneratorStrategy;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\AssessmentTableExporterStrategy;
 use demosplan\DemosPlanCoreBundle\Message\ExportAssessmentTableMessage;
+use demosplan\DemosPlanCoreBundle\Tools\SessionLockReleaser;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -45,7 +46,7 @@ class ExportAssessmentTableMessageHandler
     public function __construct(
         private readonly AssessmentTableExporterStrategy $assessmentExporter,
         private readonly EntityManagerInterface $entityManager,
-        private readonly ExportJobContextRestorer $contextRestorer,
+        private readonly AsyncJobContextRestorer $contextRestorer,
         private readonly ExportJobFailureReason $failureReason,
         private readonly ExportJobStatusWriter $statusWriter,
         private readonly ExportResponseFileStore $fileStore,
@@ -64,6 +65,7 @@ class ExportAssessmentTableMessageHandler
             return;
         }
 
+        $this->logger->info('Assessment table export started', ['jobId' => $message->getJobId(), 'format' => $message->getExportFormat(), 'procedureId' => $message->getProcedureId()]);
         $job->setStatus(AssessmentTableExportJob::STATUS_PROCESSING);
         $job->setModifiedDate(new DateTime());
         $this->entityManager->flush();
@@ -78,7 +80,8 @@ class ExportAssessmentTableMessageHandler
             $this->contextRestorer->restore(
                 $message->getUserId(),
                 $message->getCustomerId(),
-                $message->getProcedureId()
+                $message->getProcedureId(),
+                $message->getOrganisationId()
             );
 
             $file = $this->assessmentExporter->export($message->getExportFormat(), $message->getParameters());
@@ -95,6 +98,7 @@ class ExportAssessmentTableMessageHandler
             $job->setFileHash($storedFile->getFileHash());
             $job->setFileName($storedFile->getFileName());
             $job->setStatus(AssessmentTableExportJob::STATUS_COMPLETED);
+            $this->logger->info('Assessment table export completed', ['jobId' => $message->getJobId(), 'format' => $message->getExportFormat(), 'procedureId' => $message->getProcedureId()]);
         } catch (Throwable $e) {
             $this->logger->error('Asynchronous assessment table export failed', ['jobId' => $message->getJobId(), 'exception' => $e]);
             $job->setStatus(AssessmentTableExportJob::STATUS_FAILED);
@@ -116,6 +120,7 @@ class ExportAssessmentTableMessageHandler
         }
         $request = new Request();
         $request->setSession($session);
+        SessionLockReleaser::markSynthetic($request);
         $this->requestStack->push($request);
     }
 }

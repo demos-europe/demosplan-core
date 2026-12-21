@@ -43,9 +43,7 @@ use UnexpectedValueException;
 
 use function in_array;
 
-/**
- * @UserWithMatchingDepartmentInOrgaConstraint()
- */
+#[UserWithMatchingDepartmentInOrgaConstraint]
 #[ORM\Table(name: '_user')]
 #[ORM\UniqueConstraint(name: '_u_gw_id', columns: ['_u_gw_id'])]
 #[ORM\UniqueConstraint(name: '_u_login', columns: ['_u_login'])]
@@ -53,7 +51,7 @@ use function in_array;
 class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactorInterface
 {
     public const HEARING_AUTHORITY_ROLES = [RoleInterface::HEARING_AUTHORITY_ADMIN, RoleInterface::HEARING_AUTHORITY_WORKER];
-    public const PLANNING_AGENCY_ROLES = [RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER];
+    public const PLANNING_AGENCY_ROLES = [RoleInterface::PLANNING_AGENCY_ADMIN, RoleInterface::PLANNING_AGENCY_WORKER, RoleInterface::PLANNING_AGENCY_INTAKE];
     public const PUBLIC_AGENCY_ROLES = [RoleInterface::PUBLIC_AGENCY_COORDINATION, RoleInterface::PUBLIC_AGENCY_WORKER];
     public const CUSTOMER_MASTER_USER_ROLE = [RoleInterface::CUSTOMER_MASTER_USER];
     /**
@@ -290,19 +288,6 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
     protected $rolesAllowed = [];
 
     /**
-     * Reference to another User Entity that is combined with this user but represents the same
-     * person in another context. Use case is that one "real world" user might act in different
-     * organisations in dplan and may be able to switch between these organisations.
-     * As one user might belong only to one organisation another "twin" user is needed to fulfill
-     * this purpose.
-     *
-     * @var AddonUserInterface|null
-     */
-    #[ORM\JoinColumn(referencedColumnName: '_u_id', nullable: true)]
-    #[ORM\OneToOne(targetEntity: User::class, cascade: ['persist'])]
-    protected $twinUser;
-
-    /**
      * The {@link ProcedureInterface} entities this user was manually authorized for.
      *
      * @var Collection<int, ProcedureInterface>
@@ -498,7 +483,9 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
      */
     public function setEmail($email)
     {
-        $this->email = $email;
+        // Surrounding whitespace must never be persisted: the login column is a fixed-length CHAR that
+        // drops trailing spaces while the email column keeps them, which breaks the password-edit token.
+        $this->email = is_string($email) ? trim($email) : $email;
 
         return $this;
     }
@@ -510,7 +497,8 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
 
     public function setLogin(?string $login): void
     {
-        $this->login = $login;
+        // See setEmail(): the login is part of the password-edit token and must equal its stored value.
+        $this->login = null === $login ? null : trim($login);
     }
 
     /**
@@ -780,6 +768,7 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
         $plannerRoles = [
             RoleInterface::PLANNING_AGENCY_ADMIN,
             RoleInterface::PLANNING_AGENCY_WORKER,
+            RoleInterface::PLANNING_AGENCY_INTAKE,
             RoleInterface::PRIVATE_PLANNING_AGENCY,
             RoleInterface::HEARING_AUTHORITY_ADMIN, // very similar to PLANNING_AGENCY_ADMIN (T27236#645613)
             RoleInterface::HEARING_AUTHORITY_WORKER, // very similar to PLANNING_AGENCY_WORKER (T27236#645613)
@@ -1338,23 +1327,6 @@ class User implements AddonUserInterface, TotpTwoFactorInterface, EmailTwoFactor
     public function setRolesAllowed($roles): void
     {
         $this->rolesAllowed = $roles;
-    }
-
-    public function getTwinUser(): ?AddonUserInterface
-    {
-        return $this->twinUser;
-    }
-
-    public function hasTwinUser(): bool
-    {
-        return null !== $this->twinUser;
-    }
-
-    public function setTwinUser(?AddonUserInterface $twinUser): AddonUserInterface
-    {
-        $this->twinUser = $twinUser;
-
-        return $this;
     }
 
     /**

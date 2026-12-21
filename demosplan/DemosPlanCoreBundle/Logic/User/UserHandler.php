@@ -34,7 +34,6 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteAddressesOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotDeleteDraftStatementsOfDepartmentException;
-use demosplan\DemosPlanCoreBundle\Exception\CouldNotDetachMasterToebOfDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CouldNotWipeDepartmentException;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\DepartmentNotFoundException;
@@ -63,9 +62,9 @@ use demosplan\DemosPlanCoreBundle\Validator\PasswordValidator;
 use demosplan\DemosPlanCoreBundle\ValueObject\Procedure\EmailAddressVO;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\User\CustomerResourceInterface;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Exception;
 use Illuminate\Support\Collection;
 use LogicException;
@@ -78,7 +77,6 @@ use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Regex;
 use Symfony\Component\Validator\ConstraintViolationInterface;
-use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
@@ -156,7 +154,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
         private readonly FileService $fileService,
         private readonly GlobalConfigInterface $globalConfig,
         MailService $mailService,
-        private readonly MasterToebService $masterToebService,
         MessageBagInterface $messageBag,
         OrgaHandler $orgaHandler,
         OrgaService $orgaService,
@@ -766,11 +763,12 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     {
         // roles with permission area_admin_procedures: todo: load dynamical
         $rolesOfAreaAdminProcedures = [
-            Role::PLANNING_AGENCY_ADMIN,
-            Role::PRIVATE_PLANNING_AGENCY,
-            Role::PLANNING_AGENCY_WORKER,
-            Role::HEARING_AUTHORITY_ADMIN,
-            Role::HEARING_AUTHORITY_WORKER,
+            RoleInterface::PLANNING_AGENCY_ADMIN,
+            RoleInterface::PRIVATE_PLANNING_AGENCY,
+            RoleInterface::PLANNING_AGENCY_WORKER,
+            RoleInterface::PLANNING_AGENCY_INTAKE,
+            RoleInterface::HEARING_AUTHORITY_ADMIN,
+            RoleInterface::HEARING_AUTHORITY_WORKER,
         ];
         $user = $this->getSingleUser($userId);
         $usersOfOrganisation = $user->getOrga()->getUsers();
@@ -1169,7 +1167,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             }
             $data = $this->validateActivationInfo($data);
 
-            return $this->userService->updateOrga($orgaId, $data, true);
+            return $this->userService->updateOrga($orgaId, $data);
         } catch (DuplicateSlugException $e) {
             $this->getMessageBag()->add('error', 'error.organisation.duplicated.slug', ['slug' => $e->getDuplicatedSlug()]);
         } catch (ViolationsException) {
@@ -1297,7 +1295,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     }
 
     /**
-     * @return array
+     * @return array|null
      */
     protected function handleSaveAllDepartments(ParameterBag $requestData)
     {
@@ -1314,17 +1312,21 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             } catch (Exception) {
                 $this->logger->error("Failed updating Department {$ident}.");
 
-                return $this->getSession()->getFlashBag()->set(
+                $this->getSession()->getFlashBag()->set(
                     'error',
                     'Die Abteilung konnte nicht aktualisiert werden!'
                 );
+
+                return null;
             }
         }
 
-        return $this->getSession()->getFlashBag()->set(
+        $this->getSession()->getFlashBag()->set(
             'confirm',
             $this->translator->trans('confirm.all.changes.saved')
         );
+
+        return null;
     }
 
     /**
@@ -1810,7 +1812,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             }
 
             // if one of the related departments have a user, return false
-            /** @var Department[] $departments */
+            /** @var Collection<int, Department> $departments */
             $departments = $organisation->getDepartments();
             foreach ($departments as $department) {
                 if ($requiredRelationsAreSolved && !$department->getUsers()->isEmpty()) {
@@ -1824,14 +1826,12 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
                 $successfulDeletedAddresses = $this->orgaService->deleteAddressesOfOrga($organisationId);
                 $successfulDeletedDraftStatements = $this->draftStatementService->deleteDraftStatementsOfOrga($organisationId);
                 $successfulRemovedSettings = $this->contentService->deleteSettingsOfOrga($organisationId);
-                $successfulDeletedMasterToebs = $this->masterToebService->detachMasterToebOfOrga($organisationId);
-                $successfulDeletedMasterToebMail = $this->procedureService->deleteInstitutionMailOfOrga($organisationId);
+                $successfulDeletedInstitutionMail = $this->procedureService->deleteInstitutionMailOfOrga($organisationId);
 
                 if ($successfulRemovedSettings
                     && $successfulDeletedAddresses
                     && $successfulDeletedDraftStatements
-                    && $successfulDeletedMasterToebs
-                    && $successfulDeletedMasterToebMail
+                    && $successfulDeletedInstitutionMail
                     && $successfulDeletedDepartments) {
                     $result = $this->orgaService->wipeOrganisation($organisationId);
                     if ($result instanceof Orga) {
@@ -1897,7 +1897,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             if ($department->getUsers()->isEmpty()) {
                 $this->userService->deleteAddressesOfDepartment($department);
                 $this->userService->deleteDraftStatementsOfDepartment($department);
-                $this->userService->detachMasterToebOfDepartment($department);
 
                 return $this->userService->wipeDepartment($department);
             }
@@ -1907,8 +1906,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             $this->logger->error('Fehler beim Löschen der Adressen: ', [$e]);
         } catch (CouldNotDeleteDraftStatementsOfDepartmentException $e) {
             $this->logger->error('Fehler beim Löschen der draftStatements: ', [$e]);
-        } catch (CouldNotDetachMasterToebOfDepartmentException $e) {
-            $this->logger->error('Fehler beim Lösen des Departments vom masterToeb Eintrage: ', [$e]);
         } catch (CouldNotWipeDepartmentException $e) {
             $this->logger->error('Fehler beim Löschen der Abteilung: ', [$e]);
         } catch (Exception $e) {
@@ -2170,13 +2167,37 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     }
 
     /**
-     * Ensures access_control records exist for all ACCEPTED org types.
+     * Snapshot of which customers currently have each procedure-creation orga type ACCEPTED.
+     * Take it before mutating the orga and pass it to {@see ensureAccessControl()} so only
+     * types accepted by that mutation get the org-wide grant.
+     *
+     * @return array<string, list<string>> orga type name => accepted customer IDs
+     */
+    public function getAcceptedCustomerIdsByProcedureCreationType(Orga $orga): array
+    {
+        $result = [];
+        foreach (array_keys(self::ORGA_TYPE_TO_PROCEDURE_CREATION_ROLE) as $orgaType) {
+            $result[$orgaType] = array_map(
+                static fn (Customer $c): string => $c->getId(),
+                $orga->getCustomersByActivationStatus($orgaType, OrgaStatusInCustomerInterface::STATUS_ACCEPTED)
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Ensures access_control records exist for ACCEPTED org types.
      * Works for both create (direct ACCEPTED) and update (PENDING→ACCEPTED or direct ACCEPTED).
      * Safe to call multiple times — duplicates are handled by the unique constraint in AccessControlService.
      *
-     * @param Customer|null $customer if provided, only process this customer; if null, process all customers
+     * @param Customer|null               $customer                      if provided, only process this customer; if null, process all customers
+     * @param array<string, list<string>> $previouslyAcceptedCustomerIds customers that were already ACCEPTED per orga type
+     *                                                                   before the current change. Those are skipped because the
+     *                                                                   admin may have revoked the org-wide grant on purpose, and a
+     *                                                                   type accepted on top of them inherits that decision
      */
-    public function ensureAccessControl(Orga $orga, ?Customer $customer): void
+    public function ensureAccessControl(Orga $orga, ?Customer $customer, array $previouslyAcceptedCustomerIds = []): void
     {
         foreach (self::ORGA_TYPE_TO_PROCEDURE_CREATION_ROLE as $orgaType => $roleCode) {
             $acceptedCustomers = $orga->getCustomersByActivationStatus(
@@ -2191,7 +2212,17 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
                 );
             }
 
+            $skipIds = $previouslyAcceptedCustomerIds[$orgaType] ?? [];
+            $acceptedCustomers = array_filter(
+                $acceptedCustomers,
+                static fn (Customer $c) => !in_array($c->getId(), $skipIds, true)
+            );
+
             foreach ($acceptedCustomers as $acceptedCustomer) {
+                if (!$this->isOrgaWideProcedureCreationEnabledForPreviousTypes($orga, $acceptedCustomer, $previouslyAcceptedCustomerIds)) {
+                    continue;
+                }
+
                 $this->accessControlService->addPermissionToGivenRole($orga, $acceptedCustomer, $roleCode);
                 $this->logger->info('Ensured access_control record', [
                     'orga'     => $orga->getName(),
@@ -2201,6 +2232,37 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
                 ]);
             }
         }
+    }
+
+    /**
+     * The org-wide checkbox is a single toggle for all procedure-creation types of an orga, so a type
+     * accepted later has to inherit its current state. True when no type was accepted before (default on)
+     * or when at least one previously accepted type still holds the grant.
+     *
+     * @param array<string, list<string>> $previouslyAcceptedCustomerIds
+     */
+    private function isOrgaWideProcedureCreationEnabledForPreviousTypes(
+        Orga $orga,
+        Customer $customer,
+        array $previouslyAcceptedCustomerIds,
+    ): bool {
+        $previousRoleCodes = [];
+        foreach (self::ORGA_TYPE_TO_PROCEDURE_CREATION_ROLE as $orgaType => $roleCode) {
+            if (in_array($customer->getId(), $previouslyAcceptedCustomerIds[$orgaType] ?? [], true)) {
+                $previousRoleCodes[] = $roleCode;
+            }
+        }
+
+        if ([] === $previousRoleCodes) {
+            return true;
+        }
+
+        return $this->accessControlService->permissionExist(
+            AccessControlService::CREATE_PROCEDURES_PERMISSION,
+            $orga,
+            $customer,
+            $previousRoleCodes
+        );
     }
 
     /**
@@ -2217,6 +2279,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
                 'city', 'competence', 'copy', 'copySpec', 'cssvars', 'email2', 'emailNotificationEndingPhase',
                 'emailNotificationNewStatement', 'houseNumber', 'name', 'phone', 'postalcode', 'registrationStatuses',
                 'showlist', 'showlistChangeReason', 'showname', 'street', 'url', 'imprint', 'dataProtection',
+                Orga::TWO_FACTOR_REQUIRED,
             ];
             foreach ($keyArray as $key) {
                 if (isset($data['attributes'][$key])) {
@@ -2275,7 +2338,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             $dataPermissionChecked['imprint'] = $data['imprint'];
         }
 
-        if ($this->permissions->hasPermission('area_organisations_applications_manage')
+        if ($this->permissions->hasPermission('feature_orga_registration_status_edit')
             && isset($data['registrationStatuses'])
         ) {
             $dataPermissionChecked['registrationStatuses'] = $data['registrationStatuses'];
@@ -2287,12 +2350,24 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
             $dataPermissionChecked['styling'] = $data['styling'];
         }
 
+        if ($this->permissions->hasPermission('field_organisation_two_factor_required')
+            && isset($data[Orga::TWO_FACTOR_REQUIRED])
+        ) {
+            $dataPermissionChecked[Orga::TWO_FACTOR_REQUIRED] = $data[Orga::TWO_FACTOR_REQUIRED];
+        }
+
         // if the user may edit all fields, then assume that all non-explicitly checked changes are allowed
         if (in_array(true, [
             $this->permissions->hasPermission('feature_orga_edit_all_fields'),
             $this->permissions->hasPermission('area_manage_orgadata'),
         ], true)) {
+            $mayEditRegistrationStatuses = isset($dataPermissionChecked['registrationStatuses']);
             $dataPermissionChecked = $data;
+
+            // the organisation types require their own permission, "all fields" does not cover them
+            if (!$mayEditRegistrationStatuses) {
+                unset($dataPermissionChecked['registrationStatuses']);
+            }
         }
 
         return $dataPermissionChecked;
@@ -2310,14 +2385,13 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     private function validateEmailAddress(Orga $currentOrga, string $emailAddress, int $mandatoryErrors): int
     {
         $currentSubdomain = $this->customerService->getCurrentCustomer()->getSubdomain();
-        $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
 
-        if ($currentOrga->hasType(OrgaType::PUBLIC_AGENCY, $currentSubdomain) && 0 < $validator->validate($emailAddress, [new NotBlank()])->count()) {
+        if ($currentOrga->hasType(OrgaType::PUBLIC_AGENCY, $currentSubdomain) && 0 < $this->validator->validate($emailAddress, [new NotBlank()])->count()) {
             $this->getMessageBag()->add('error', 'error.missing.emailAddress');
             ++$mandatoryErrors;
         }
 
-        if (0 < $validator->validate($emailAddress, [new Email()])->count()) {
+        if (0 < $this->validator->validate($emailAddress, [new Email()])->count()) {
             $this->getMessageBag()->add('error', 'error.email.invalid');
             ++$mandatoryErrors;
         }
@@ -2330,8 +2404,7 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
      */
     private function validateSlugName(string $slugName, int $mandatoryErrors): int
     {
-        $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
-        if (0 < $validator->validate($slugName, [new Length(['min' => 0, 'max' => 250])])->count()) {
+        if (0 < $this->validator->validate($slugName, [new Length(['min' => 0, 'max' => 250])])->count()) {
             $this->getMessageBag()->add('error', 'error.length.slugName', ['count' => 250]);
             ++$mandatoryErrors;
         }

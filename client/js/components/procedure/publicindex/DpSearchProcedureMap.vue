@@ -105,7 +105,7 @@
             data-cy="searchProcedureMapForm:sort"
             label="title"
             track-by="value"
-            @input="setValueAndSubmitForm($event, 'sort')"
+            @update:model-value="setValueAndSubmitForm($event, 'sort')"
           />
         </div>
       </template>
@@ -131,7 +131,7 @@
           group-values="options"
           label="title"
           track-by="value"
-          @input="setValueAndSubmitForm($event, 'municipalCode')"
+          @update:model-value="setValueAndSubmitForm($event, 'municipalCode')"
         />
       </div>
 
@@ -153,10 +153,10 @@
             :data-cy="'searchProcedureMapForm:' + filter.name"
             :name="filter.name"
             :options="filter.options"
-            :value="getSelectedFilterOption(filter)"
+            :model-value="getSelectedFilterOption(filter)"
             label="label"
             track-by="value"
-            @input="onFilterChange($event, filter.name)"
+            @update:model-value="onFilterChange($event, filter.name)"
           />
         </div>
       </template>
@@ -259,6 +259,19 @@ export default {
     initSearchTerm: {
       type: String,
       default: '',
+    },
+
+    /**
+     * The server already rendered the list with the default filters, so no initial reload is needed.
+     */
+    isInitialListFiltered: {
+      type: Boolean,
+      default: false,
+    },
+
+    initialProcedureCount: {
+      type: Number,
+      default: 0,
     },
 
     municipalities: {
@@ -385,7 +398,7 @@ export default {
     fitToBounds () {
       setTimeout(() => {
         if (window.markersLayer.getLayers().length > 0) {
-          const bounds = window.markersLayer.getBounds().pad(0.2)
+          const bounds = window.markersLayer.getBounds().pad(0.1)
 
           window.map.fitBounds(bounds)
 
@@ -602,6 +615,12 @@ export default {
     if (this.displayArsFilterHeader) {
       this.form.ars = this.countyCode
       this.form.municipalCode = this.municipalCode
+    }
+
+    if (this.isInitialListFiltered && !this.displayArsFilterHeader) {
+      this.resultCount = this.initialProcedureCount > 0 ? Translator.trans('following') : Translator.trans('none.neutral')
+
+      return
     }
 
     this.submitForm()

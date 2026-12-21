@@ -13,17 +13,26 @@ namespace demosplan\DemosPlanCoreBundle\Repository;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 
 /**
  * @template-extends CoreRepository<Customer>
  */
 class CustomerRepository extends CoreRepository
 {
+    /**
+     * @throws CustomerNotFoundException
+     */
     public function findCustomerById(string $id): Customer
     {
-        return $this->find($id);
+        $customer = $this->find($id);
+
+        if (!$customer instanceof Customer) {
+            throw CustomerNotFoundException::noId($id);
+        }
+
+        return $customer;
     }
 
     /**

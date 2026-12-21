@@ -63,7 +63,7 @@
                             :multiple="true"
                             :options="agencies"
                             track-by="id"
-                            @input="sortSelected('Agencies')">
+                            @update:model-value="sortSelected('Agencies')">
                             <template v-slot:option="{ props }">
                                 {% verbatim %}{{ props.option.name }}{% endverbatim %}
                             </template>
@@ -95,7 +95,7 @@
                             :options="authUsers"
                             :selection-controls="true"
                             track-by="id"
-                            @input="sortSelected('AuthUsers')"
+                            @update:model-value="sortSelected('AuthUsers')"
                             @selectAll="selectAllAuthUsers"
                             @deselectAll="unselectAllAuthUsers">
                             <template v-slot:option="{ props }">
@@ -119,7 +119,7 @@
                     data-cy="newProcedureForm:internalNote"
                     name="r_desc"
                     :reduced-height="true"
-                    value="{% if proceduresettings.desc is defined %}{{ proceduresettings.desc }}{% else %}{{ 'notspecified'|trans }}{% endif %}"
+                    model-value="{% if proceduresettings.desc is defined %}{{ proceduresettings.desc }}{% else %}{{ 'notspecified'|trans }}{% endif %}"
                 >
                 </dp-text-area>
 
@@ -209,7 +209,7 @@
                         {{ "linkbox"|trans }}
                     </label>
                     <dp-editor
-                        value="{{ proceduresettings.settings.links|default() }}"
+                        model-value="{{ proceduresettings.settings.links|default() }}"
                         hidden-input="r_links"
                         ref="r_links"
                         :toolbar-items="{ linkButton: true }" >
@@ -224,7 +224,7 @@
                         </p>
                     </label>
                     <dp-editor
-                        value="{{ proceduresettings.publicParticipationContact|default( "notspecified"|trans ) }}"
+                        model-value="{{ proceduresettings.publicParticipationContact|default( "notspecified"|trans ) }}"
                         hidden-input="r_publicParticipationContact"
                         :toolbar-items="{ listButtons: false }">
                     </dp-editor>

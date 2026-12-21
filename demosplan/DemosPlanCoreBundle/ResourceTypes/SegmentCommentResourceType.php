@@ -14,6 +14,7 @@ namespace demosplan\DemosPlanCoreBundle\ResourceTypes;
 
 use DemosEurope\DemosplanAddon\EntityPath\Paths;
 use DemosEurope\DemosplanAddon\ResourceConfigBuilder\BaseSegmentCommentResourceConfigBuilder;
+use demosplan\DemosPlanCoreBundle\Api\StatementSegment\AccessChecker;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Segment;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\SegmentComment;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceType;
@@ -42,6 +43,7 @@ final class SegmentCommentResourceType extends DplanResourceType
 {
     public function __construct(
         protected readonly SegmentCommentRepository $segmentCommentRepository,
+        private readonly AccessChecker $segmentAccessChecker,
     ) {
     }
 
@@ -57,13 +59,14 @@ final class SegmentCommentResourceType extends DplanResourceType
 
     public function isAvailable(): bool
     {
-        return $this->currentUser->hasPermission('feature_segment_comment_create');
+        return $this->currentUser->hasPermission('feature_segment_comment_create')
+            || $this->currentUser->hasPermission('feature_segment_comment_list_on_segment');
     }
 
     protected function getAccessConditions(): array
     {
         // if a segment can be accessed then all its comments can be read
-        return [];
+        return $this->segmentAccessChecker->getAccessConditions(['segment']);
     }
 
     public function isCreateAllowed(): bool

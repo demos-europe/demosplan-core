@@ -35,7 +35,7 @@ class OriginalStatementExporterTest extends FunctionalTestCase
     public function testExportOriginalStatementsWithEmptyArray(): void
     {
         $procedure = ProcedureFactory::createOne();
-        $result = $this->sut->exportOriginalStatements([], $procedure->_real());
+        $result = $this->sut->exportOriginalStatements([], $procedure);
 
         /** @var PhpWord $phpWord */
         $phpWord = $result->getPhpWord();
@@ -59,18 +59,18 @@ class OriginalStatementExporterTest extends FunctionalTestCase
     {
         $procedure = ProcedureFactory::createOne();
         $statement1 = StatementFactory::createOne([
-            'procedure' => $procedure->_real(),
+            'procedure' => $procedure,
             'text'      => 'First statement content',
             'externId'  => 'STMT-001',
         ]);
         $statement2 = StatementFactory::createOne([
-            'procedure' => $procedure->_real(),
+            'procedure' => $procedure,
             'text'      => 'Second statement content',
             'externId'  => 'STMT-002',
         ]);
 
-        $statements = [$statement1->_real(), $statement2->_real()];
-        $result = $this->sut->exportOriginalStatements($statements, $procedure->_real());
+        $statements = [$statement1, $statement2];
+        $result = $this->sut->exportOriginalStatements($statements, $procedure);
 
         /** @var PhpWord $phpWord */
         $phpWord = $result->getPhpWord();

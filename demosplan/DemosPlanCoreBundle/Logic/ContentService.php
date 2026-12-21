@@ -23,8 +23,8 @@ use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Repository\ContentRepository;
 use demosplan\DemosPlanCoreBundle\Repository\SettingRepository;
 use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\TransactionRequiredException;
 use Exception;
 use InvalidArgumentException;
@@ -430,17 +430,6 @@ class ContentService
             case 'globalFeatureInfoUrlProxyEnabled':
                 $putData = [
                     'content' => (string) $data['content'],
-                ];
-                $settingExists = true;
-                break;
-                /*
-                 * Timestamp wann das Protokoll der Änderungen der Mastertöbliste von
-                 * dem User das letzte mal gesehen wurde
-                 */
-            case 'reportMastertoebRead':
-                $putData = [
-                    'content' => (string) $data['content'],
-                    'userId'  => $data['userId'],
                 ];
                 $settingExists = true;
                 break;

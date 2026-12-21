@@ -2,73 +2,107 @@
 # you can also use `php app/console lint:yaml $filename ` for a general yaml check
 2fa: "Zwei-Faktor-Authentifizierung"
 2fa.email: "Authentifizierung per Email"
-2fa.email.activate: 'Um die Zwei-Faktor-Authentifizierung per Email zu aktivieren, wurde Ihnen ein Code an Ihre Email-Adresse gesendet. Bitte prüfen Sie Ihr Postfach und geben Sie diesen bitte ein und speichern Sie das Formular. Sollte der Token abgelaufen sein, <a href="{link}">lassen Sie sich den aktuellen Code erneut an Ihre Email-Adresse senden</a>'
+2fa.email.activate: 'Um die Zwei-Faktor-Authentifizierung per Email zu aktivieren, wurde Ihnen ein Code an Ihre Email-Adresse gesendet. Bitte prüfen Sie Ihr Postfach und geben Sie diesen bitte ein und speichern Sie das Formular. Sollte der Token abgelaufen sein, <a href="{link}">lassen Sie sich den aktuellen Code erneut an Ihre Email-Adresse senden.</a>'
 2fa.email.activated: 'Die Zwei-Faktor-Authentifizierung per Email ist <strong>aktiviert</strong>. Um sie zu deaktivieren geben Sie bitte einen aktuellen Code ein und speichern Sie das Formular. <a href="{link}">Neuen Code an Ihre Email-Adresse senden</a>'
 2fa.email.enable.explanation: 'Um die Zwei-Faktor-Authentifizierung per Email zu nutzen, müssen Sie diese zunächst aktivieren.'
 2fa.email.enable: 'Zwei-Faktor-Authentifizierung per Email aktivieren'
-2fa.totp.code: "TOTP Code"
-2fa.totp.code.qr: "TOTP QR Code"
-2fa.totp.activate.explanation: "Bitte scannen Sie den folgenden Code in einer entsprechenden App wie den Google Authenticator, FreeOTP oder anderen. Alternativ können Sie den unten stehenden sog. TOTP Code in einen Passwortmanager wie KeepassXC eingeben, um die Einmalcodes generieren zu lassen."
-2fa.totp.activate: "Um die Zwei-Faktor-Authentifizierung zu aktivieren, geben Sie bitte einen aktuellen Code ein und speichern Sie das Formular"
+2fa.totp.activate.explanation.setupInstructions: "Scannen Sie den folgenden QR-Code mit einer Authenticator-App wie dem Google Authenticator oder FreeOTP <strong>oder</strong> geben Sie den unten stehenden TOTP-Code in Ihrer App bzw. in einem Passwortmanager wie KeePassXC ein. Sie benötigen nur einen der beiden Wege."
+2fa.totp.activate: "Ihre App zeigt anschließend einen 6-stelligen Code an. Geben Sie diesen Code in das folgende Feld ein und speichern Sie das Formular, um die Zwei-Faktor-Authentifizierung zu aktivieren."
 2fa.totp.activated: "Die Zwei-Faktor-Authentifizierung ist <strong>aktiviert</strong>. Um sie zu deaktivieren, geben Sie bitte einen aktuellen Code ein und speichern Sie das Formular"
+2fa.totp.code: "TOTP Code"
+2fa.totp.code.explanation: "nur für die Eingabe in Ihrer App"
+2fa.totp.code.qr: "TOTP QR Code"
+2fa.totp.code.placeholder: "z. B. 123456"
+2fa.totp.codeFromApp: "6-stelliger Code aus Ihrer App"
 2fa.totp.enable.explanation: "Um die Zwei-Faktor-Authentifizierung zu nutzen, müssen Sie diese zunächst aktivieren."
 2fa.totp.enable: "Zwei-Faktor-Authentifizierung per App aktivieren"
 2fa.code: "Zwei-Faktor-Authentifizierungscode"
+2fa.disable.locked.hint: >-
+    Ihre Organisation verlangt eine Zwei-Faktor-Authentifizierung. Dieser Faktor kann deshalb nicht deaktiviert werden.
+    Um zu wechseln, richten Sie zuerst einen anderen Faktor ein.
 2fa.email.subject: 'Zwei-Faktor-Authentifizierung für Ihr {projectName} Konto'
+2fa.qr.code: "QR-Code"
+2fa.reset: "Zwei-Faktor-Authentifizierung zurücksetzen"
+2fa.reset.confirm: "Soll die Zwei-Faktor-Authentifizierung für {name} wirklich zurückgesetzt werden? Der Nutzer kann sich danach allein mit Passwort anmelden und die Zwei-Faktor-Authentifizierung neu einrichten."
+2fa.reset.hint: "Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiviert. Setzen Sie sie zurück, falls der Zugriff auf den zweiten Faktor verloren gegangen ist."
+2fa.reset.success: "Die Zwei-Faktor-Authentifizierung wurde zurückgesetzt."
+2fa.required.badge: "2FA verpflichtend"
+2fa.required.bulk.explanation: "Legen Sie fest, ob sich Nutzer*innen dieser Organisationen mit einer Zwei-Faktor-Authentifizierung anmelden müssen."
+2fa.required.change: "Zwei-Faktor-Authentifizierung festlegen"
+2fa.required.filter.without: "Nur Organisationen ohne 2FA-Pflicht anzeigen"
+2fa.required.hint: "Wenn “Verpflichtend” ausgewählt ist, müssen sich alle Nutzer*innen dieser Organisation mit einer Zwei-Faktor-Authentifizierung einloggen. Ist noch kein zweiter Faktor eingerichtet, werden Nutzer*innen beim nächsten Login automatisch zur Einrichtung weitergeleitet."
+2fa.required.label: "Zwei-Faktor-Authentifizierung (2FA) für diese Organisation"
+2fa.required.mandatory: "Verpflichtend"
+2fa.required.mandatory.hint: "Nutzer*innen müssen sich mit einem zweiten Faktor anmelden. Die Einrichtung startet beim nächsten Login automatisch."
+2fa.required.mixed.hint: "In der Auswahl befinden sich Organisationen mit unterschiedlichen Einstellungen für die Zwei-Faktor-Authentifizierung. Die von Ihnen gewählte Option gilt anschließend für alle ausgewählten Organisationen."
+2fa.required.optional: "Nicht verpflichtend"
+2fa.required.optional.hint: "Nutzer*innen müssen sich nicht mit einem zweiten Faktor anmelden."
+2fa.required.update.failed: "Die Zwei-Faktor-Authentifizierung konnte für {count, plural, one {eine Organisation} other {# Organisationen}} nicht geändert werden."
+2fa.required.updated: "Die Zwei-Faktor-Authentifizierung wurde für {count, plural, one {eine Organisation} other {# Organisationen}} geändert."
+2fa.setup.required.hint: >-
+    Ihre Organisation {orgaName} verlangt eine Zwei-Faktor-Authentifizierung. Bitte richten Sie unten einen zweiten
+    Faktor ein (Authenticator-App oder Code per E-Mail). Erst dann können Sie die Anwendung nutzen. Bei Rückfragen
+    wenden Sie sich an die Administration Ihrer Organisation.
 2fa.email.login.explanation: '<p class="weight--normal">Sollten Sie nach kurzer Zeit keine Email bekommen haben, brechen Sie den Vorgang bitte ab und melden sich erneut an. Bei der Anmeldung wird automatisch eine Email an die im System hinterlegte Adresse verschickt.</p>'
 abort: "Abbrechen"
 abort.and.back: "Abbrechen und zurück"
 about.introduction: >-
-    <p>Wenn räumliche Entwicklungen geplant oder vorbereitet werden, berührt das viele Interessengruppen.  Verschiedene
-    Planwerke werden auf allen Ebenen der Verwaltung - vom Bund bis zu den Kommunen - ausgearbeitet und sind, abhängig
-    vom Plangeber, unterschiedlich in ihren inhaltlichen Schwerpunkten. Eine Aufgabe der behördlichen Planung ist,
-    wesentliche Interessen abzuwägen, Konflikte zwischen verschiedenen Bereichen zu minimieren und Flächen bestmöglich
-    zu nutzen.</p>
+    <p>Wenn räumliche Entwicklungen geplant oder vorbereitet werden, berührt das viele Interessengruppen. Verschiedene
+    Planwerke werden auf allen Ebenen der Verwaltung – vom Bund bis zu den Kommunen – ausgearbeitet. Je nach Plangeber
+    unterscheiden sie sich in ihren inhaltlichen Schwerpunkten. Eine Aufgabe der behördlichen Planung ist es, die für
+    die Planung relevanten Konflikte zwischen verschiedenen Bereichen zu minimieren und eine nachhaltige
+    Raumentwicklung zu unterstützen.</p>
 
-    <p>Darum darf die Öffentlichkeit sowie Träger öffentlicher Belange (TöB) bei den Planungen mitreden. Bei
-    landesweiten Planungen sind weitere Institutionen, wie zum Beispiel Umwelt- und Naturschutzvereinigungen, je nach
-    Planungsanlass ebenfalls aufgefordert Stellung zu nehmen.</p>
+    <p>Darum können sich die Öffentlichkeit sowie Träger öffentlicher Belange (TöB) bzw. öffentliche Stellen an den
+    Planungen beteiligen.</p>
 
-    <p>Die Beteiligung in der Bauleitplanung steht im Baugesetzbuch. In einem festgelegten Zeitraum werden Stellungnahmen
-    der Öffentlichkeit und TöB gesammelt und von der zuständigen Sachbearbeitung ausgewertet. Die Inhalte der Stellungnahmen
-    müssen bei der Abwägung aller Belange aufgenommen und adressiert werden, bevor die Bebauungs- und Flächennutzungspläne
-    verabschiedet werden.</p>
+    <p>Zur Öffentlichkeit gehören neben einzelnen Personen auch Verbände, Vereinigungen und Organisationen, die zusammen
+    als sogenannte „organisierte Öffentlichkeit“ bezeichnet werden. Sie können im Rahmen der jeweiligen gesetzlichen
+    Beteiligungsmöglichkeiten Stellungnahmen zu den Planungen abgeben.</p>
 
-    <p>Das Raumordnungsgesetz, ergänzt um die entsprechenden Landesplanungsgesetze, sieht eine Beteiligung der
-    Öffentlichkeit sowie die in ihren Belangen berührten öffentlichen Stellen an raumordnerischen Verfahren vor. Hierzu
-    zählen z.B. Raumordnungspläne des Landes oder des Bundes, Regionalpläne, sowie Raumordnungsverfahren.</p>
+    <p><strong>DiPlanBeteiligung ist eine Plattform, auf der Sie Ihr Recht zur Stellungnahme online wahrnehmen
+    können.</strong></p>
 
-    <p>Bei einem Planfeststellungsverfahren nach dem Verwaltungsverfahrensgesetz handelt es sich um ein Genehmigungsverfahren
-    für größere Vorhaben in der Infrastruktur. Das können z.B. Straßen, Eisenbahnen, Stadtbahnen, Flugplätze,
-    Hoch-/Höchstspannungsleitungen des Stromnetzes, Deponien oder auch Gewässerausbauten sein. Diese berühren bei ihrer
-    Erstellung eine große Menge an öffentlichen wie auch zumeist eine Vielzahl an Interessen des privaten Lebens. Alle
-    betroffenen Behörden, deren Aufgabenbereiche hier berührt werden, sind zur Stellungnahme aufgefordert.</p>
+    <p>Die Plattform unterstützt die digitale Durchführung unterschiedlicher Planungs- und Genehmigungsverfahren in der
+    Beteiligungsphase, beispielsweise in der Bauleitplanung, Raumordnung oder Planfeststellung, und kann um weitere
+    Verfahrensarten ergänzt werden.</p>
 
-    <p><strong>DiPlanBeteiligung ist eine Plattform, auf der Sie Ihr Recht zur Mitsprache online wahrnehmen können.</strong></p>
+    <p>Die Beteiligung in der Bauleitplanung schreibt das Baugesetzbuch vor. Innerhalb einer festgelegten Frist werden
+    Stellungnahmen/Einwendungen der Öffentlichkeit und der TöB gesammelt und von der zuständigen Sachbearbeitung
+    ausgewertet. Die eingegangenen Stellungnahmen sind bei der Abwägung aller relevanten Belange zu berücksichtigen,
+    bevor die Bebauungs- und Flächennutzungspläne verabschiedet werden.</p>
 
-    <p>Die planenden Behörden laden öffentliche Bekanntmachungen, Unterlagen und Pläne über DiPlanBeteiligung hoch. Die
-    Öffentlichkeit und TöB können sich z.B. über geplante städtebauliche Entwicklungen und andere Vorhaben in den Behörden
-    informieren und Stellungnahmen einreichen.</p>
+    <p>Das Raumordnungsgesetz, ergänzt um die entsprechende landesrechtliche Gesetzgebung, sieht eine Beteiligung der
+    Öffentlichkeit sowie der in ihren Belangen berührten öffentlichen Stellen an raumordnerischen Verfahren vor. Hierzu
+    zählen beispielsweise Verfahren zur Aufstellung, Fortschreibung oder Änderung von Raumordnungsplänen auf Bundes-,
+    Landes- und regionaler Ebene sowie Raumverträglichkeitsprüfungen für einzelne raumbedeutsame Vorhaben.</p>
 
-    <p>DiPlanBeteiligung ist ein gemeinsames Projekt der Freien und Hansestadt Hamburg und dem Bund in Zusammenarbeit
-    mit den Bundesländern Berlin und Bremen. Es wurde im Rahmen des Onlinezugangsgesetz gefördert und weiterentwickelt.
-    Der Funktionsumfang wird in den folgenden Monaten um Beteiligungen an der Raumordnung und Anhörungen im Zuge von
-    Planfeststellungsverfahren schrittweise erweitert. Auch sind Beteiligungen im Rahmen der Landschaftsplanung und bei
-    Verfahren nach dem  Bundes-Immissionsschutzgesetz vorgesehen.</p>
+    <p>Bei einem Planfeststellungsverfahren nach dem Verwaltungsverfahrensgesetz handelt es sich um ein
+    Genehmigungsverfahren mit Konzentrationswirkung für größere Infrastrukturvorhaben. Die Regelungen des
+    Verwaltungsverfahrensgesetzes werden dabei durch die jeweiligen Fachgesetze ergänzt. Das können z. B. Straßen,
+    Eisenbahnen, Stadtbahnen, Flugplätze, Wasserstoff-, Erdgas- sowie Hoch-/Höchstspannungsleitungen des Stromnetzes,
+    Deponien oder auch Gewässerausbauten sein. Diese Vorhaben berühren regelmäßig sowohl öffentliche Belange als auch
+    eine Vielzahl privater Interessen. Die betroffene Öffentlichkeit sowie die TöB werden beteiligt und können im
+    Rahmen des Verfahrens Einwendungen bzw. Stellungnahmen einreichen.</p>
 
-    <p>Eine bundesweite Übersicht über alle raumbezogenen Planwerke und formalen Beteiligungsverfahren des Baugesetzbuches
-    sowie perspektivisch der Raumordnung und Planfeststellung finden Sie in unserem
+    <p>DiPlanBeteiligung ist Teil der Plattform DiPlanung, die von der Freien und Hansestadt Hamburg gemeinsam mit den
+    mitnutzenden Ländern innerhalb des „Verwaltungsabkommens über die Zusammenarbeit bei der Digitalisierung im Bereich
+    Planen und Bauen“ entwickelt und betrieben wird. DiPlanung wurde im Rahmen des Onlinezugangsgesetzes gefördert und
+    weiterentwickelt.</p>
+
+    <p>Eine länderübergreifende Übersicht über alle veröffentlichten raumbezogenen Planwerke sowie formellen
+    Beteiligungsverfahren des Baugesetzbuches, der Raumordnung und Planfeststellung finden Sie im
     <a class="o-link--external" href="{diplanportalurl}" target="_blank" rel="noopener">DiPlanPortal</a>.
     </p>
 
-    <p>DiPlanBeteiligung ist als freie Software unter der Open-Source-Lizenz für die Europäische Union
-    „European Union Public License“ (EUPL) auf der Open CoDE Plattform der öffentlichen Verwaltung bereitgestellt
+    <p>Der Quellcode von DiPlanBeteiligung wird unter der European Union Public Licence (EUPL) auf der
+    OpenCodE-Plattform der öffentlichen Verwaltung bereitgestellt:
     <a class="o-link--external" href="https://gitlab.opencode.de/diplanung/" target="_blank" rel="noopener">
     DiPlanung · GitLab (opencode.de)</a>.
     </p>
 
-    <p>DiPlanBeteiligung ist eine Software-Komponente der DiPlanung-Produktfamilie. Mehr Informationen zur DiPlanung finden Sie
-    <a class="o-link--external" href="https://diplanung.de/" target="_blank" rel="noopener">hier</a>.
+    <p>DiPlanBeteiligung ist eine Software-Komponente der DiPlanung-Produktfamilie.
+    <a class="o-link--external" href="https://diplanung.de/" target="_blank" rel="noopener">Mehr Informationen zur DiPlanung</a>
     </p>
 about.project: "Über demosplan"
 accept: "Übernehmen"
@@ -284,10 +318,29 @@ boilerplates.edit: "Textbausteine bearbeiten"
 boilerplate.existing: "Vorhandener Textbaustein"
 boilerplate.generate: "Neuer Textbaustein"
 boilerplate.insert: "Textbaustein einfügen"
+boilerplate.link.dissolve: "Verknüpfung lösen"
+boilerplate.link.dissolve.confirm: "Wenn Sie den Textbaustein „{title}“ bearbeiten, wird die Verknüpfung zum Original gelöst. Künftige Änderungen am Textbaustein wirken sich dann nicht mehr auf diese Abschnitte aus."
+boilerplate.link.dissolved: "Verknüpfung zu „{title}“ gelöst."
+boilerplate.link.exists: "Dieser Textbaustein wurde bereits in die Erwiderung eingefügt."
+boilerplate.materialized.in.recommendation: "Der Textbaustein „{title}“ wurde gelöscht; sein Inhalt wurde in die Erwiderung übernommen:"
 boilerplate.none: "Kein Textbaustein"
 boilerplate.none.defined: "Keine Textbausteine definiert."
 boilerplate.none.generated: "Keine Textbausteine angelegt"
-boilerplate.usage.headline: "In folgenden Abschnitten verwendet"
+boilerplate.usage.confirm.button: "Änderung übernehmen"
+boilerplate.usage.confirm.hint.after: "“ verwendet wird."
+boilerplate.usage.confirm.hint.before: |
+    {count, plural,
+        =1 { Die Änderung betrifft den Abschnitt, in dem der Textbaustein „ }
+        other { Die Änderung betrifft alle # Abschnitte, in denen der Textbaustein „ }
+    }
+boilerplate.usage.confirm.title: |
+    {count, plural,
+        =1 { Änderung für einen Abschnitt übernehmen? }
+        other { Änderung für # Abschnitte übernehmen? }
+    }
+boilerplate.usage.filter.locked: "Nur gesperrte Abschnitte anzeigen"
+boilerplate.usage.headline: "Verknüpfte Abschnitte ({count}):"
+boilerplate.usage.headline.locked: "Verknüpfte Abschnitte ({count}), davon {lockedCount} gesperrt:"
 boilerplate.usage.none: "Dieser Textbaustein wird aktuell in keinem Abschnitt verwendet."
 boilerplate.use: "(Textbaustein verwenden)"
 boilerplate: "Textbaustein"
@@ -424,7 +477,6 @@ check.fragment.delete: "Sind Sie sicher, dass Sie den Datensatz löschen möchte
 check.fragment.save: "Wenn Sie die Bearbeitung dieses Datensatzes abschliessen, können Sie die Bearbeitung nicht wieder aufnehmen."
 check.item.delete: "Sind Sie sicher, dass Sie dieses Element löschen möchten?"
 check.items.marked.delete: "Sind Sie sicher, dass Sie alle markierten Elemente löschen möchten?"
-check.mastertoeb.delete: "Sind Sie sicher, dass Sie diesen Eintrag löschen möchten?"
 check.mail.result: >-
     Sind Sie sicher, dass Sie die Informationen über das Abwägungsergebnis versenden möchten?
     {sentTo}
@@ -434,6 +486,7 @@ check.mail.result.citizenAndVoters: "Die E-Mail geht an die/den Einreichende*n u
 check.mail.result.institutions: "Die E-Mail geht an die einreichende Institutions-Koordination und die von der Institution hinterlegte E-Mail-Adresse für die Beteiligung."
 check.master.invitable_institution.delete: "Wollen Sie diese Organisation wirklich löschen? Der Vorgang kann nicht mehr rückgängig gemacht werden."
 check.invitable_institutions.marked.delete: "Sind Sie sicher, dass Sie die markierten Institutionen aus Ihrem Verfahren löschen möchten?"
+check.organisations.delete: "Sind Sie sicher, dass Sie {count, plural, one {die ausgewählte Organisation} other {die # ausgewählten Organisationen}} löschen möchten?"
 check.release.delete: "Sind Sie sicher, dass Sie dieses Release und alle dazugehörigen User Stories löschen möchten?"
 check.sign_language_video.saved: "Sie haben Ihr Video zur Gebärdensprache nicht gespeichert. Möchten Sie dennoch fortfahren?"
 check.sort.reset: "Sind Sie sicher, dass Sie Ihre manuelle Reihenfolge zurücksetzen möchten?"
@@ -490,6 +543,8 @@ cluster.release: "Gruppe auflösen"
 cluster: "Gruppe"
 cluster.name: "Gruppenname"
 column.selection.reset: "Spaltenauswahl zurücksetzen"
+columns: "Spalten"
+columns.all: "Alle Spalten"
 comment.add: "Kommentar hinzufügen"
 comment.add.to_segment: "Kommentar zum Abschnitt {segmentExternId} hinzufügen"
 comments: "Kommentare"
@@ -497,6 +552,7 @@ competence: "Zuständigkeit"
 competence.explanation: "Erläuterung der Zuständigkeit"
 configuration: "Konfiguration"
 configure: "Konfigurieren"
+confirm.2fa.setup.done: "Die Zwei-Faktor-Authentifizierung ist eingerichtet."
 confirm.abort.submission: "Aktuelle Bearbeitung abbrechen und neu hinzugefügte Objekte löschen?"
 confirm.addressBookEntry.created: "E-Mail-Adressbucheintrag wurde erfolgreich erstellt."
 confirm.addressBookEntry.deleted: "E-Mail-Adressbucheintrag wurde erfolgreich gelöscht."
@@ -607,6 +663,8 @@ confirm.segment.deleted: "Der Abschnitt wurde erfolgreich gelöscht."
 confirm.segment.queued: "Der Versand per E-Mail war erfolgreich."
 confirm.segmented.statement: "Die Stellungnahme wurde erfolgreich aufgeteilt."
 confirm.segments.imported.from.xlsx: "{countStatements} Stellungnahmen mit {countSegments} Abschnitten wurden aus {fileName} importiert."
+confirm.scheduledExport.created: "Der geplante Synopsenexport wurde erfolgreich erstellt."
+confirm.scheduledExport.deleted: 'Der geplante Synopsenexport wurde erfolgreich gelöscht.'
 confirm.import.queued: "Import für Datei \"{fileName}\" wurde in die Warteschlange gestellt (Job-ID: {jobId}). Die Verarbeitung erfolgt automatisch im Hintergrund."
 confirm.selected.boilerplates.deleted: "Die ausgewählten Textbausteine wurden gelöscht."
 confirm.selected.boilerplateGroups.deleted: "Die ausgewählten Gruppen wurden gelöscht."
@@ -615,6 +673,7 @@ confirm.single.statement.copied: "Die Stellungnahme wurde kopiert. Sie befinden 
 confirm.sort.saved: "Die manuelle Reihenfolge wurde gespeichert."
 confirm.statement.anonymized: "Ihre personenbezogenen Daten wurden von der Stellungnahme {externId} entfernt."
 confirm.statement.assignment.assigned: "Die Stellungnahme wurde Ihnen erfolgreich zugewiesen."
+confirm.statement.assignment.assigned.to: "Die Stellungnahme wurde {name} zugewiesen."
 confirm.statement.assignment.changed: "Die Zuweisung der Stellungnahme wurde erfolgreich geändert."
 confirm.statements.assignment.changed: "Die Zuweisung der Stellungnahmen wurde erfolgreich geändert."
 confirm.statement.assignment.unassigned: "Die Stellungnahme wurde erfolgreich freigegeben."
@@ -864,6 +923,14 @@ county: "Kreis"
 created: "Erstellt"
 create.note: "Notiz anlegen"
 current.online.participation: "<strong>Aktuelle</strong> Online-Beteiligungen"
+custom.fields.chip.tooltip: "Feld: {name}"
+custom.fields.chips.show.more: "+{count} weitere Zusatzattribute anzeigen"
+custom.fields.collection: "Zusatzattribute"
+custom.fields.display: "Darstellung in der Stellungnahmenliste"
+custom.fields.display.collection: "In Sammelspalte"
+custom.fields.display.collection.explanation: "Werte erscheinen kompakt in einer gemeinsamen Spalte."
+custom.fields.display.separate: "In eigener Spalte anzeigen"
+custom.fields.display.separate.explanation: "Das Feld bekommt eine eigene Tabellenspalte und ist in der Spaltenauswahl einzeln an- und abwählbar."
 custom.fields.edit.info: "Hier können Sie die konfigurierbaren Felder für dieses Verfahren anpassen."
 custom.fields.edit.info.entities: "Hier können Sie die konfigurierbaren Felder anpassen, die an {entities} verfügbar sind."
 custom.fields.submitter.info: "Weitere Angaben der einreichenden Person oder Institution"
@@ -934,6 +1001,7 @@ deactivated: "Deaktiviert"
 deadline: "Bearbeitungsfrist"
 deadline.processing.until: "Bearbeitungsfrist bis"
 delete: "Löschen"
+delete.entity: "{entity} löschen"
 delete.history: "Versionsverlauf löschen"
 delete.history.description: "Beim Verschieben der Stellungnahme bleibt der Versionsverlauf erhalten und ist dementsprechend in dem Zielverfahren einsehbar. Falls der Versionsverlauf beim Verschieben der Stellungnahme gelöscht werden soll, können Sie das hier angeben. Dieser Vorgang kann nicht rückgängig gemacht werden."
 delete.pdf: "PDF löschen"
@@ -978,6 +1046,7 @@ document.reference.delete: "Dokumentbezug entfernen"
 document.title: "Titel des PDF-Dokuments"
 documents: "Dokumente"
 documents.attach: "Dokumente anhängen"
+documents.email.attach.info: "Bitte beachten Sie, dass große Dateianhänge den E-Mail-Versand beeinträchtigen können."
 documents.saved: "Gespeicherte Dokumente"
 docx.export.anonymous.landscape: "Docx Exp. o.N. (Querformat)"
 docx.export.anonymous: "Docx Exp. ohne Namen"
@@ -1015,6 +1084,7 @@ drawing.configurations: "Einstellungen der Planzeichnung"
 drawing.download: "Planzeichnung herunterladen"
 drawing.edit: "Planzeichnung bearbeiten"
 drawing.explanation: "Planzeichenerklärung"
+drawing.explanation.download: "Planzeichenerklärung herunterladen"
 drawing.explanation.upload: 'Planzeichenerklärung hochladen'
 drawing.explanation.uploaded: 'Planzeichenerklärung ist hochgeladen'
 drawing.gislayer.edit: "Planzeichnung: Kartenebene editieren"
@@ -1061,12 +1131,14 @@ element: "Element"
 element.add: "Element hinzufügen"
 element.assign: "Bezug zu Planungsdokument hinzufügen..."
 element.assigned: "Bezug zu Planungsdokument"
+element.autoswitch.datetime: "Zeitpunkt der Umstellung"
 element.delete: "Element entfernen"
 element.notassigned: "Es ist kein Bezug zu einem Planungsdokument festgelegt."
 element.selected: "Ausgewähltes Element"
 element.state.autoswitch: "Status der Kategorie automatisch auf \"{state}\" umstellen"
 element.state.publish: "Kategorien sofort veröffentlichen."
 elementimport: "Import der Planungsdokumente"
+elementimport.processing: "Datei wird geprüft …"
 elements.assigned: "Bezug zu Planungsdokumenten"
 elements.bulk.edit: "Planungsdokumente bearbeiten"
 elements.bulk.edit.change.state.confirmation: "Der Status der ausgewählten Planungsdokumente wird am <strong>{datetime}</strong> auf den Status <strong>\"{state}\"</strong> umgestellt."
@@ -1140,6 +1212,8 @@ email.subject.procedure.subscription: "Planverfahren bei demosplan in der Beteil
 email.subject.procedure: "Stellungnahme zur Kenntnis - {procedure_name}"
 email.subject.public.confirm: "Ihre Stellungnahme zum Verfahren {procedure_name} ist eingegangen"
 email.subject.segment.deadline.reminder: "Erinnerung an Ihre Bearbeitungsfrist - {date}"
+email.subject.scheduled.export.completed: "Ihr geplanter Excel-Export steht zum Download bereit"
+email.subject.scheduled.export.failed: "Ihr geplanter Excel-Export konnte nicht erstellt werden"
 email.subject.reviewer.admin.orga.new.fragment: "Information über Zuweisung eines Datensatzes in demosplan"
 email.subject.reviewer.admin.orga.reassign.fragment: "Information über Zurückweisung eines Datensatzes in demosplan"
 email.subject.orga.new: "Neue zu prüfende Organisation"
@@ -1189,6 +1263,7 @@ error.2fa.code.invalid: "Der eingegebene Code ist ungültig."
 error.404.title: "Seite nicht gefunden"
 error.404: "Unter dem angefragten Pfad {path} wurde kein Inhalt gefunden."
 error.404.action: "Zurück zur <a href=\"{homepage}\">Startseite</a>."
+error.field.invalid: "Die Eingabe im Feld \"{name}\" ist ungültig."
 error.tag.add: "Das Schlagwort konnte nicht angelegt werden. Ein Fehler ist beim Speichern aufgetreten"
 error.annotated.statement.not.ready.to.confirm: "Das Dokument kann nicht bestätigt werden."
 error.annotated.statement.not.ready.to.review: "Das Dokument ist noch nicht bereit zur Überprüfung."
@@ -1321,8 +1396,12 @@ error.news.text.toolong: "Der Mitteilungstext ist zu lang. Bitte kürzen Sie ihn
 error.news.description.toolong: "Der Kurztext für die Mitteilung ist zu lang. Bitte kürzen Sie ihn."
 error.map.getcapabilities: "Fehler beim Abruf der Layerdaten. Ist die URL korrekt eingegeben?"
 error.map.getfeatureinfo.request.failed: "Die Sachdatenabfrage ist fehlgeschlagen."
+error.map.layer.oaf.missing.collections: "Bitte stellen Sie sicher, dass die URL '/collections/' enthält."
+error.map.layer.oaf.collections.end: "Die URL darf nicht mit '/collections/' enden. Bitte fügen Sie einen Sammlungsnamen an."
+error.map.layer.oaf.metadata.fetch: "Fehler beim Abrufen der OAF-Metadaten. Bitte überprüfen Sie die URL."
 error.map.layer.projections.none: "Die Projektionen der URL ({projectionsFromSource}) stehen nicht zur Verfügung. (Verfügbare Projektionen: {availableProjectionsFromSystem})"
 error.map.layer.service.unknown: "Der angegebene Service ist ungültig: {service}. Bitte wählen Sie den Service unter \"Typ\" aus und entfernen Sie die Angabe des Services aus der URL."
+error.map.layer.missing.service: "Bitte stellen Sie sicher, dass die URL einen SERVICE-Parameter enthält (z.B. ?SERVICE=WMS)."
 error.map.viewport.outside_extent: "Der Startkartenausschnitt muss vollständig innerhalb der Kartenbegrenzung liegen."
 warning.map.getcapabilities.of.layer: "Fehler beim Abruf der Layerdaten des Layers \"{layerName}\"."
 error.master.generate: "Bitte eine Blaupause anlegen."
@@ -1349,7 +1428,6 @@ error.organisation.not.created: "Die neue Organisation konnte nicht gespeichert 
 error.organisation.not.deleted: "Die ausgewählte Organisation konnte nicht gelöscht werden"
 error.organisation.not.existent: "Ausgewählte Organisation wurde nicht gefunden"
 error.organisation.not.selected: "Es wurden keine zwei Organisationen ausgewählt"
-error.organisation.not.switched: "Die Organisation konnte nicht gewechselt werden"
 error.organisation.of.user.not.found: "Es konnte keine Organisation zum/-r Nutzer*in gefunden werden."
 error.organisation.selection.invalid: "Sie gehören nicht zu der ausgewählten Organisation."
 error.organisation.selection.missing: "Bitte wählen Sie eine Organisation aus."
@@ -1363,7 +1441,9 @@ error.phase: "Bitte wählen Sie eine Phase."
 error.procedure.create: "Das Verfahren konnte nicht erstellt werden."
 error.procedure.onDelete: "Beim Löschen ist ein Fehler aufgetreten."
 error.procedure.deleted.noselection: "Bitte wählen Sie etwas zum Löschen aus."
+error.procedure.deleted.read.only: "Folgende Verfahren sind archiviert und können nicht gelöscht werden: {procedureNames}. Bitte heben Sie die Archivierung zuerst auf oder nehmen Sie sie aus der Auswahl."
 error.procedure.export.noselection: "Bitte wählen Sie die zu exportierenden Verfahren."
+error.procedure.export.read.only: "Folgende Verfahren sind archiviert und können nicht exportiert werden: {procedureNames}. Bitte heben Sie die Archivierung zuerst auf oder nehmen Sie sie aus der Auswahl."
 error.procedure.name: "Bitte Verfahrensnamen eintragen."
 error.procedure.permissions: "Lassen Sie sich von Ihrem Master-User die Rolle Institutions-Koordination oder Institutions-Sachbearbeitung zuweisen, um in Verfahren anderer Verfahrensträger Stellungnahmen anlegen zu können."
 error.procedure_phase_definition.delete.referenced: "Der Verfahrensschritt {phase} kann nicht gelöscht werden, da er in einem oder mehreren Verfahren verwendet wird."
@@ -1384,6 +1464,10 @@ error.save.email: "Die E-Mail-Adresse konnte nicht gespeichert werden."
 error.save.organisation: "Leider ist beim Speichern der Organisation {organisationName} ein Fehler aufgetreten."
 error.save.organisation.slug.bulk: "Der gleiche Direktlink zu Verfahren kann nicht für mehrere Organisationen verwendet werden"
 error.savedFilterSet.deleted: "Die Filterkombination konnte nicht gelöscht werden."
+error.scheduledExport.dayOfMonth.required: "Für einen monatlichen Synopsenexport muss ein Tag des Monats angegeben werden."
+error.scheduledExport.not.found: "Der geplante Synopsenexport konnte nicht gefunden werden."
+error.scheduledExport.procedure.missing: "Für den geplanten Synopsenexport konnte kein Verfahren ermittelt werden."
+error.scheduledExport.weekday.required: "Für einen wöchentlichen Synopsenexport muss ein Wochentag angegeben werden."
 error.segment.bulk.contains.locked: "{count, plural, one {Der Abschnitt konnte nicht bearbeitet werden, da er gesperrt ist} other {Die Abschnitte konnten nicht bearbeitet werden, da # gesperrte enthalten sind}}."
 error.segment.empty.text: "Bitte fügen Sie dem Abschnitt einen Text hinzu. Der Abschnitt kann ohne Inhalt nicht gespeichert werden."
 error.segment.locked.by.place: "Der Abschnitt ist gesperrt."
@@ -1492,7 +1576,10 @@ error.worksheet.name: "Bitte wählen Sie einen gültigen Titel ({expectedTitles}
 error.wrong.selected.importer: "Sie haben die Option Stellungnahmen importieren genutzt um Abschnitte zu importieren. Bitte wählen Sie die korrekte Option aus und importieren Sie Ihre Datei erneut."
 error.wrong.password: "Falsches Passwort"
 error: "Fehler"
+error.import.tag.header.none: "In der ersten Zeile der Import-Datei wurde keine gültige Spaltenüberschrift gefunden. Bitte passen Sie die Datei an und verwenden Sie die gültigen Überschriften: {validColumns}. Eine Vorlage finden Sie in der Beispieldatei auf dieser Seite."
+error.import.tag.header.unknown: "Die Import-Datei enthält {count, plural, one {eine unbekannte Spaltenüberschrift} other {unbekannte Spaltenüberschriften}}: {columns}{hasSuggestions, select, yes { (ähnliche gültige Überschrift: {suggestions})} other {}}. Bitte korrigieren Sie {count, plural, one {sie} other {diese}}. Gültig sind: {validColumns}."
 error.import.tag.name.taken: "Das Schlagwort {tagTitle} konnte dem Thema {topicName} nicht hinzugefügt werden, es wurde bereits einem anderen Thema zugeordnet"
+error.import.tag.validation: "Validierungsfehler in der Import-Datei: In der Spalte Bearbeiter*in steht {showRows, select, yes {eine} other {in mehreren Zeilen eine}} E-Mail-Adresse, die keiner im Verfahren freigeschalteten Person zugeordnet ist{showRows, select, yes { ({count, plural, one {Zeile} other {Zeilen}} {rows})} other {}}."
 error.internal: "Ein interner Fehler ist aufgetreten"
 # evaluation used?
 evaluating: "Auswertung"
@@ -1729,11 +1816,14 @@ export.anonymous: "Anonymisiert"
 export.anonymous.hint: "Der Export erfolgt ohne Namen."
 export.censored.citizen: "Ohne Einreichendendaten der Öffentlichkeit"
 export.censored.institution: "Ohne Einreichendendaten der Institutionen"
+export.columns.selected: "Ausgewählte Spalten"
 export.compact: "Querformat (kompakt)"
 export.csv: "CSV-Datei"
 export.csv.hint: "Bitte beachten Sie: Darstellungen aus Stellungnahmen oder Erwiderungen werden nicht im CSV-Export angezeigt."
 export.data: "Zu exportierende Daten"
 export.datasheet: "Export mit Datenblatt"
+export.done: "Der Export wurde erstellt. Der Download startet automatisch."
+export.processing: "Der Export wird im Hintergrund vorbereitet. Der Download startet automatisch, sobald er fertig ist."
 export.docx.anonymous: "DOCX (ohne Namen)"
 export.docx.censored: "DOCX-Datei (anonymisiert)"
 export.docx.compact.anonymous: "DOCX (anonymisiert)"
@@ -1757,6 +1847,7 @@ export.image.load.error: "Bild konnte nicht geladen werden"
 export.pageLayout: "Seitenlayout"
 export.landscape: "Querformat"
 export.landscape.fragments: "Querformat (mit Datensätzen)"
+export.landscape.prioritization_structure: "Querformat (mit Priorisierung und Gliederung)"
 export.newPagePerStatement: "Seitenumbruch nach jeder Stellungnahme einfügen"
 export.numbered_statements: "Nummeriert"
 export.options: "Exportoptionen"
@@ -1764,8 +1855,12 @@ export.pdf.anonymous: "PDF (anonymisiert)"
 export.pdf: "PDF"
 export.portrait: "Hochformat"
 export.portrait.fragments: "Hochformat (mit Datensätzen)"
-export.portrait.prioritization_structure: "Hochformat (mit Priorisierung und Gliederung)"
 export.potentialAreas: "Potenzialflächen"
+export.segments: "Abschnitte exportieren"
+export.segments.count: "{count, plural, one {# Abschnitt exportieren} other {# Abschnitte exportieren}}"
+export.segments.filter.applied: "Angewendete Filter"
+export.segments.column.hint: "Der Export enthält die Spalten und Zeilen, die aktuell in der Abschnittsliste ausgewählt sind."
+export.selection.manual: "Manuelle Auswahl"
 export.settings.hint: "Wählen Sie aus, welche Daten im Export der Stellungnahmen in der Abwägungstabelle enthalten sein sollen. Die Einstellungen betreffen nur den DOCX-Export."
 export.statements: "Stellungnahmen exportieren"
 export.statements.zip: "Stellungnahmen als einzelne DOCX-Dateien"
@@ -1783,11 +1878,44 @@ export.verb: "Exportieren"
 export.xls: "XLS"
 export.xlsx: "XLSX"
 export.xlsx.hint: "Bitte beachten Sie: Darstellungen aus Stellungnahmen oder Erwiderungen werden nicht im Excel-Export angezeigt."
+export.xlsx.scheduled: "Geplante Synopsenexporte"
+export.xlsx.scheduled.active: "{number} aktive Synopsenexporte"
+export.xlsx.scheduled.add: "Geplanten Synopsenexport anlegen"
+export.xlsx.scheduled.edit: "Geplanten Synopsenexport bearbeiten"
+export.xlsx.scheduled.empty: "Aktuell haben Sie keine geplanten Synopsenexporte."
+export.xlsx.scheduled.delete: "Geplanten Synopsenexport löschen"
+export.xlsx.scheduled.hint: "Sie können diesen Export automatisch in einem festen Intervall erstellen lassen. Nach jeder Ausführung erhalten Sie eine E-Mail mit einem Downloadlink zur aktuellen Datei."
+export.xlsx.scheduled.description: "Der geplante Synopsenexport wird als Excel-Datei mit den aktuell gewählten Filtern und Einstellungen angelegt und zum gewählten Termin automatisch erstellt. Sie erhalten den Downloadlink per E-Mail."
+export.xlsx.scheduled.frequency: "Häufigkeit"
+export.xlsx.scheduled.frequency.daily: "Täglich"
+export.xlsx.scheduled.frequency.weekly: "Wöchentlich"
+export.xlsx.scheduled.frequency.weekday: "Wochentag"
+export.xlsx.scheduled.frequency.monthly: "Monatlich"
+export.xlsx.scheduled.frequency.dayOfMonth: "Tag des Monats"
+export.xlsx.scheduled.frequency.monthly.everyMonth: "{frequency}, am {day} Tag des Monats"
+export.xlsx.scheduled.frequency.monthly.selectedDay: "Am {selectedDay}. Tag jedes Monats"
+export.xlsx.scheduled.manage: "Geplante Synopsenexporte verwalten"
+export.xlsx.scheduled.next: "Nächster Export"
+export.xlsx.scheduled.title: "Geplanten Synopsenexport anlegen"
+export.xlsx.scheduled.download.heading: "Download Ihres geplanten Exports"
+export.xlsx.scheduled.download.starting: "Ihr Download wird in Kürze automatisch gestartet."
+export.xlsx.scheduled.download.manual_trigger: "Download starten"
+export.xlsx.scheduled.download.manual_start_text: "Falls der Download nicht automatisch beginnt, können Sie diesen manuell starten."
+export.xlsx.scheduled.download.from_type: "Vom Typ"
+export.xlsx.scheduled.download.type.xlsx: "Microsoft Excel (Open XML)"
+export.xlsx.scheduled.download.from: "Von"
+export.xlsx.scheduled.download.available_until: "Diese Datei ist bis zum {date} verfügbar und wird danach automatisch gelöscht."
+export.xlsx.scheduled.download.failed: "Dieser Downloadlink kann nicht geöffnet werden. Möglicherweise ist er abgelaufen, wurde nicht vollständig übernommen oder ist nicht für Ihr Benutzerkonto bestimmt."
+export.xlsx.scheduled.download.failed.heading: "Link nicht verfügbar"
+export.xlsx.scheduled.download.failed.hint: "Öffnen Sie den Link direkt aus der ursprünglichen Benachrichtigungs-E-Mail. Besteht das Problem weiterhin, kontaktieren Sie bitte den Support."
+export.xlsx.scheduled.download.expired: "Der Export wurde nach Ablauf der Aufbewahrungsfrist automatisch vom Server entfernt."
+export.xlsx.scheduled.download.expired.heading: "Diese Datei ist nicht mehr verfügbar"
 export.zip: "ZIP"
 export.zip.censored: "Einzelne DOCX-Dateien (anonymisiert)"
 export.info: "Export-Informationen"
 export.user: "Export ausgelöst von "
 export.filter.applied: "Angewendete Schlagwort-Filter"
+export.filters.applied: "Angewendete Filter"
 export.filter.tags.none: "Dieser Export ist nicht nach Schlagworten gefiltert."
 export.filter.tags.names: "Die Namen der gefilterten Schlagworte lauten: {names}"
 export.filter.topics.none: "Dieser Export ist nicht nach Themen von Schlagworten gefiltert."
@@ -1837,6 +1965,7 @@ file.new: "Datei neu"
 file.attached: "Angehängte Datei"
 files: "Dateien"
 filter: "Filter"
+filter.none: "Ohne Filter"
 filter.active: "Aktive Filter"
 filter.active.remove: "Aktive Filter entfernen"
 filter.apply: "Filter anwenden"
@@ -2063,6 +2192,7 @@ hint.show: "Hinweis einblenden"
 history: "Versionsverlauf"
 hits: "Treffer"
 home: "Startseite"
+home.navigate: "Zur Startseite"
 id: "ID"
 id.plural: "IDs"
 id.statement: "Stn.-ID"
@@ -2132,7 +2262,6 @@ information.edit: "Informationen bearbeiten"
 information.short: "Kurzinfo"
 information.short.empty: "Zu diesem Verfahren wurde keine Kurzinfo hinterlegt."
 informations: "Informationen"
-information.pin: "Informationen anheften"
 initial_extent: "Startkartenausschnitt"
 initial_extent.not.set: 'Sie haben noch keinen Startkartenausschnitt festgesetzt.'
 input.text.maxlength: "Der eingegebene Text kann bis zu {maxlength} Zeichen lang sein. Es sind noch <input class=\"o-char-count\" disabled value=\"{maxlength}\" id=\"{id}\"> Zeichen verfügbar."
@@ -2168,17 +2297,16 @@ invitable_institution.list.change: "Änderungen Institutionen-Liste"
 invitable_institution.list.show: "Anzeige in Institutionen-Liste"
 invitable_institution.list.show.text: "Die Organisation wird in der landesweiten Institutionen-Liste angezeigt."
 invitable_institution.master.gatewayGroup: "GW-Gruppe"
-invitable_institution.master.merge: "Institutionen zusammenführen"
 invitable_institution.master.organisations.new: "Neu angelegte Organisationen"
-invitable_institutions.master.organisations.master_toeb_list: "Eintrag aus Master-TöB-Liste"
 invitable_institution.master.report.nounread: "Keine Änderungen seit dem letzten Protokollaufruf."
 invitable_institution.master.report.unread: "Neue Änderungen von Institutionen in ihren Organisationen"
-invitable_institution.master.report: "Änderungen Master-TöB-Liste"
-invitable_institution.master: "Master-TöB-Liste"
 invitable_institution.participation: "Institutionsbeteiligung"
 invitable_institution.unregistered.administer: "Unregistrierte Institutionen verwalten"
 invitable_institution.unregistered.administer.explanation: "Hier können Sie Institutionen, die bisher nicht registriert sind, eintragen und verwalten."
 invitable_institution.unregistered.invite: "Unregistrierte Institutionen einladen"
+invitable_institution.users.active.none: "Keine aktiven Institutions-Nutzer*innen"
+invitable_institution.users.active.none.hint.invitable: "In dieser Institution gibt es derzeit keine Nutzer*innen, die mit einer Institutionsrolle angemeldet sind. Sie können die Organisation trotzdem zur Beteiligung einladen."
+invitable_institution.users.active.none.hint.invited: "Diese Institution hat derzeit keine Nutzer*innen im System. Die Organisation wird trotzdem eingeladen und bekommt eine Einladungsmail an die Beteiligungs-E-Mail-Adresse gesendet."
 invitable_institutions: "Institutionen"
 invitable_institutions.added.none: "Sie haben noch keine Institutionen hinzugefügt."
 invitable_institutions.email.explanation: "Verfassen Sie hier eine E-Mail, um Institutionen zur Beteiligung am Verfahren einzuladen."
@@ -2202,6 +2330,7 @@ item.delete: "Element löschen"
 item.edit: "Element bearbeiten"
 item.lockedForSelection: "Element kann nicht ausgewählt werden"
 item.lockedForSelection.cluster: "Eine Gruppe kann nicht erneut gruppiert werden."
+item.lockedForSelection.placeholder: "Eine in ein anderes Verfahren verschobene Stellungnahme kann nicht ausgewählt werden."
 item.lockedForSelection.segmented: "Diese Stellungnahme kann nicht gruppiert werden, da sie bereits aufgeteilt wurde."
 item.lockedForSelection.sharedStatement: "Die Stellungnahme kann nicht ausgewählt oder bearbeitet werden, da sie bereits für den Vorhabenträger freigegeben wurde."
 items.marked.delete: "Markierte Elemente löschen"
@@ -2244,8 +2373,8 @@ layer: "Kartenebene"
 layers: "Layer"
 layout.info: '<br><b>Hinweis zu Darstellungen:</b><br>Darstellungen werden im Text referenziert und direkt unter der zugehörigen Stellungnahme oder Einwendung angezeigt. Der Verweis im Text enthält die jeweilige Stellungnahme-ID sowie den Typ: „Stel" (Stellungnahme/Einwendung) oder „Erw" (Erwiderung) und eine Nummerierung (z.B. M12_Darstellung_Erw_001). Mit einem Klick auf den Verweis können Sie direkt zur Darstellung springen.'
 legend: "Legende"
-legend.download: "Legende herunterladen"
 legend.not_available: "Legende nicht verfügbar"
+legend.none_for_visible_layers: "Für die eingeblendeten Kartenebenen ist keine Legende verfügbar."
 like: "Unterstützung"
 liked.by: "Unterstützt von"
 liked.by.persons: |
@@ -2346,13 +2475,12 @@ map.hint.set.to.default: "Sie können ihn bei Bedarf auf den Standardtext zurüc
 map.hint.warning.tooshort: "Der Kartenhinweis darf nicht kürzer als {minLength} Zeichen und nicht länger als {maxLength} Zeichen sein."
 map.hint.warning.toolong: "Der Kartenhinweis darf nicht länger als {maxLength} Zeichen sein."
 map.import.bounds.error: "Der Startkartenausschnitt für das Verfahren konnte NICHT erfolgreich importiert werden, das Verfahren kann nicht angelegt werden!"
-map.import.bounds.success: "Der Startkartenausschnitt für das Verfahren wurde erfolgreich importiert."
-map.import.bounds.warning: "Der Startkartenausschnitt für das Verfahren konnte nicht importiert werden."
 map.instructions: "Hinweise zur Kartenbenutzung"
 map.interactive: "Interaktive Karte"
 map.interactive.pointer.needed: "Um die Karte zu benutzen, ist eine Maus oder ein äquivalentes Eingabegerät erforderlich."
 map.interactive.public.index.aria.hint: "An dieser Stelle befindet sich eine interaktive Karte mit der visuellen Darstellung aller Beteiligungsverfahren. Die folgende Tabelle spiegelt diese ebenso wieder."
 map.layer.name.hint: "Geben Sie hier den Namen des Layers (Kartenebene) ein, der angezeigt werden soll."
+map.layer.oaf.projection.detected: "Die Projektion {projection} wurde automatisch aus den Metadaten erkannt."
 map.mainpage.settings: "Einstellungen zur Karte auf der Startseite"
 map.measure.remove: "Messungen entfernen"
 map.mini: "Minimap"
@@ -2420,7 +2548,6 @@ masters.administrate: "Blaupausen verwalten"
 master.select: "Blaupause {name} auswählen"
 master.select.hint: "Wählen Sie eine Blaupause aus, um ihre Einstellungen in das neue Verfahren zu übernehmen."
 master.toeb.list: "Master TöB-Liste"
-master.toeb.list.export.file: "masterToebListe"
 matrixset.no.supported.projections: "Für das ausgewählte Matrix-Set gibt es keine unterstützten Projektionen."
 max_extent: "Kartenbegrenzung"
 max_extent.not.set: 'Sie haben noch keine Kartenbegrenzung festgesetzt.'
@@ -2465,6 +2592,7 @@ name.first.invalid: "Der Vorname konnte nicht verarbeitet werden."
 name.last: "Nachname"
 name.last.invalid: "Der Nachname konnte nicht verarbeitet werden."
 name.legal: "Offizieller Name"
+name.technical: "Technischer Name"
 name: "Name"
 negative: "Ablehnend"
 new: "Neu"
@@ -2513,6 +2641,7 @@ notspecified: "k.A."
 nr: "Nr."
 warning.not.obscured.text.in.fragment: "Bitte beachten Sie, dass die Schwärzung des Textes nicht auf den Text in den Datensätzen übertragen wird. Gegebenenfalls müssen auch dort sensible Daten geschwärzt werden."
 warning.not.obscured.text.in.statement: "Bitte beachten Sie, dass die Schwärzung des Textes nicht auf den Text in der Stellungnahme übertragen wird. Gegebenenfalls müssen auch dort sensible Daten geschwärzt werden."
+obscure.title: "Dieser Text wurde als geschwärzt markiert, um Datenschutzrichtlinien zu entsprechen."
 oeb.about.landuseplanning: "Öffentlichkeitsbeteiligung - Was ist Bauleitplanung?"
 oeb.about.project: "Öffentlichkeitsbeteiligung - Wie funktioniert demosplan?"
 of.Statement.belonging.to.Procedure: 'der Stellungnahmen zum Verfahren'
@@ -2526,6 +2655,7 @@ option.add: "Option hinzufügen"
 option.delete: "Option entfernen"
 option.empty: "-"
 options: "Optionen"
+or: "oder"
 orga.edit: "Organisation bearbeiten"
 organisation.add.new: "Neue Organisation anlegen"
 organisation.add: "Organisation hinzufügen"
@@ -2569,6 +2699,7 @@ organisations: "Organisationen"
 organisations.all: "Alle Organisationen"
 organisations.pending: "Angefragte Organisationen"
 organisations.pending.none: "Aktuell keine freizuschaltenden Organisationen vorhanden"
+organisations.selected: "{count} {count, plural, one {Organisation ist} other {Organisationen sind}} ausgewählt"
 organisationsanduser: "Organisationen und Benutzer*innen"
 orgaType.invitable_institution: "Institution"
 orgaType.planningagency: "Planungsbüro"
@@ -2859,6 +2990,17 @@ procedure.accessible: "Verfahren mit Zugriff"
 procedure.administer: "Verfahren verwalten"
 procedure.agency: "Verfahrensträger"
 procedure.agency.imprint: "Impressum der Verfahrensträger"
+procedure.archive: "Archivieren"
+procedure.archive.confirm.text: "Das Verfahren „{procedureName}“ wird archiviert und kann anschließend von allen Rollen im Verfahren nur noch eingesehen und nicht mehr bearbeitet werden. Der Vorgang wird im Protokoll dokumentiert."
+procedure.archive.confirm.title: "Verfahren archivieren?"
+procedure.archive.filter.active: "Nur aktive Verfahren anzeigen"
+procedure.archive.undo: "Archivierung aufheben"
+procedure.archive.undo.confirm.text: "Die Archivierung des Verfahrens „{procedureName}“ wird aufgehoben. Es kann anschließend von allen Rollen im Verfahren wieder bearbeitet werden. Der Vorgang wird im Protokoll dokumentiert."
+procedure.archive.undo.confirm.title: "Archivierung aufheben?"
+procedure.archived: "Archiviert"
+procedure.archived.hint.segments: "Bearbeitung, Exporte und Zuweisungen sind deaktiviert. Filter und Spaltenauswahl können weiterhin angepasst werden."
+procedure.archived.hint.statements: "Sie wurden zur Stellungnahmenliste weitergeleitet, weil das Dashboard archivierter Verfahren nicht verfügbar ist. Bearbeitung, Exporte und Zuweisungen sind deaktiviert."
+procedure.archived.hint.title: "Dieses Verfahren ist archiviert."
 procedure.all: "Alle Planverfahren"
 procedure.by.phase.invitable_institutions: |
     {count, plural,
@@ -2871,6 +3013,21 @@ procedure.by.phase.public: |
         other {# Verfahren nach Phase (Öffentlichkeit)}
     }
 procedure.canCreate: 'Kommune oder Planungsbüro darf Verfahren anlegen'
+procedure.canCreate.confirmDisable.header: 'Berechtigung deaktivieren?'
+procedure.canCreate.confirmDisable.message: "Die Berechtigung, Verfahren anzulegen, ist in dieser Organisation bisher allen Nutzenden mit der Rolle Fachplanung-Admin bzw. Anhörungsbehörde-Admin zugewiesen.\nWenn Sie diese Berechtigung deaktivieren, können Sie sie einzelnen Nutzenden in der Nutzendenverwaltung erteilen. Möchten Sie fortfahren?"
+procedure.canCreate.confirmEnable.header: 'Berechtigung aktivieren?'
+procedure.canCreate.confirmEnable.message: "Die Berechtigung, Verfahren anzulegen, ist in dieser Organisation möglicherweise nur einzelnen Personen mit der Rolle Fachplanung-Admin bzw. Anhörungsbehörde-Admin zugewiesen.\nWenn Sie die Berechtigung für alle Nutzenden der Organisation mit der Rolle Fachplanung-Admin bzw. Anhörungsbehörde-Admin aktivieren, können Sie sie einzelnen Nutzenden nicht mehr entziehen. Möchten Sie fortfahren?"
+procedure.canCreate.confirmToggle.continue: 'Fortfahren'
+procedure.canManage: 'Darf Verfahren anlegen'
+procedure.canManage.hint.disabledForOrga: 'Die Berechtigung, Verfahren anzulegen, ist in dieser Organisation nicht für alle Nutzenden mit der Rolle Fachplanung-Admin bzw. Anhörungsbehörde-Admin aktiviert. Aktivieren Sie diese Option, um dieser Person das Recht individuell zu erteilen.'
+procedure.canManage.hint.enabledForOrga: 'Die Berechtigung, Verfahren anzulegen, ist für alle Nutzenden dieser Organisation mit der Rolle Fachplanung-Admin bzw. Anhörungsbehörde-Admin aktiviert. Um nur einzelnen Nutzenden die Berechtigung zu erteilen, kontaktieren Sie das Support-Team.'
+procedure.canManage.orga.none: 'Aktuell hat niemand in dieser Organisation die Berechtigung, Verfahren anzulegen. Sie können die Berechtigung für einzelne Nutzende mit der Rolle Fachplanung-Admin bzw. Anhörungsbehörde-Admin in der Nutzendenverwaltung erteilen.'
+procedure.canManage.orga.users: 'Nutzende mit der Berechtigung, Verfahren anzulegen:'
+procedure.canManage.orga.users.more: |
+    {count, plural,
+        one {# weitere Person anzeigen}
+        other {# weitere Personen anzeigen}
+    }
 procedure.description.expand: "\"Planungsanlass\" beim Seitenaufruf ausgeklappt darstellen"
 procedure.create: "Neues Verfahren anlegen"
 procedure.created: "Verfahren angelegt"
@@ -2922,6 +3079,7 @@ procedure.mail.submitters.write: "E-Mail an alle Einreichenden verfassen"
 procedure.template.fields: "Aus der hier gewählten Blaupause werden folgende Felder übernommen: {fields}."
 procedure.testmail.submitters.send: "Test-E-Mail an {email} versenden"
 procedure.testmail.submitters.help: "Bitte schicken Sie vor dem Versenden der Nachricht an alle Einreichenden eine Test-E-Mail an Ihre hinterlegte persönliche E-Mail-Adresse. Nachdem Sie diese E-Mail überprüft haben, können Sie über diese Seite die E-Mail an alle Einreichenden versenden."
+procedure.titlepage.printed: "Ausgedruckt am {date}"
 procedure.notifyCountry.setEmails.invalidEmail: "Bitte geben Sie nur gültige E-Mail-Adressen ein."
 procedure.notifyCountry.setEmails.invalidEmail.notSaved: "E-Mail-Adresse ungültig, wurde beim Speichern ausgelassen."
 procedure.phase.autoswitch.enddate: "Neues Enddatum:"
@@ -3259,6 +3417,8 @@ role.fpa.abbr: "FP-A"
 role.fpa: "Fachplanung-Admin"
 role.fpfb.abbr: "FP-FB"
 role.fpfb: "Fachplanung-Fachbehörde"
+role.fpeb.abbr: "FP-EB"
+role.fpeb: "Fachplanung-Eingangsbearbeitung"
 role.fpmu.abbr: "FP-MU"
 role.fpmu: "Fachplanung-Masteruser"
 role.fppb.abbr: "FP-PB"
@@ -3284,6 +3444,7 @@ save.and.close: "Speichern und schließen"
 save.and.return.to.list: "Speichern und zurück"
 save.anyway: "Trotzdem speichern"
 save: "Speichern"
+save.changes: "Änderungen speichern"
 save.leave: "Speichern und verlassen"
 saving.data: "Daten werden gespeichert"
 search.all.procedures: "In allen Verfahren suchen"
@@ -3316,6 +3477,7 @@ search.special.characters.description: |
 search.submitter: "Einreichende suchen"
 search.submitter.cross.procedures.hint: "Sie können über mehrere Verfahren nach Einreichenden von Stellungnahmen suchen. Es werden nur Verfahren durchsucht, auf die Sie Zugriff haben. Die Suchergebnisse werden direkt unterhalb des jeweiligen Verfahrensnamens aufgelistet und zeigen alle zugehörigen Stellungnahmen der einreichenden Person. Über das Papierkorb-Symbol einer Stellungnahme können Sie diese bei Bedarf direkt löschen."
 search.submitter.hint: "Sie können über mehrere Verfahren nach Einreichenden von Stellungnahmen suchen. Es werden nur Verfahren durchsucht, auf die Sie Zugriff haben. In der Ergebnisliste werden die Verfahren aufgelistet, in denen Ihre Suche Ergebnisse produziert hat. Durch einen Klick gelangen Sie zu dem jeweiligen Verfahren. Dort können Sie erneut nach den Einreichenden suchen, um die jeweiligen Stellungnahmen zu finden."
+search.term: "Suchbegriff"
 search.text: "Text durchsuchen"
 search.three.signs: "Suchen (mindestens 3 Zeichen eingeben)..."
 search.users: "Nutzende durchsuchen"
@@ -3325,6 +3487,7 @@ searchterm: "Suchbegriff"
 section.zoom: "Ausschnitt zoomen"
 see: "Ansehen"
 segment: "Abschnitt"
+segment.actions: "Aktionen für Abschnitt {id}"
 segment.claim.success: "Der Abschnitt wurde Ihnen erfolgreich zugewiesen."
 segment.claim.fail: "Der Abschnitt konnte Ihnen nicht zugewiesen werden."
 segment.confirm.suggestion: "Vorschlag als Abschnitt übernehmen"
@@ -3344,6 +3507,7 @@ segment.recommendation.edit: "Erwiderung bearbeiten"
 segment.recommendation.bulk.single.only: "Erwiderungsvorschläge sind nur bei Auswahl eines einzelnen Abschnitts verfügbar."
 segment.recommendation.insert.similar: "Ähnliche Erwiderungen einfügen"
 segment.recommendation.none: "Es ist noch keine Erwiderung vorhanden."
+segment.recommendation.none.lock.hint: "Dieser Abschnitt hat noch keine Erwiderung. Nach dem Speichern wird er gesperrt und kann nur von der Fachplanungsadministration entsperrt werden."
 segment.recommendation.other.procedure: "Erwiderung aus Verfahren"
 segment.recommendation.paste: "in Erwiderung übernehmen"
 segment.save: "Abschnitt speichern"
@@ -3359,7 +3523,10 @@ segment.send.via.mail.add.attachments.hint: "Folgende Reihenfolge wird in der Ma
 segment.sent.via.mail: "Abschnitt per Mail gesendet"
 segment.sent.via.mail.value: "Gesendet an: {recipient} | Nachricht: {message}"
 segment.tags: "Schlagworte"
+segment.tags.add: "Schlagwort hinzufügen"
+segment.tags.no.match: "Keine Suchtreffer. Neue Schlagworte können in der <a href=\"{url}\" target=\"_blank\" rel=\"noopener noreferrer\">Schlagwortverwaltung</a> angelegt werden."
 segment.tags.none: "Diesem Abschnitt wurden keine Schlagworte zugewiesen."
+segment.tags.none.assigned: "Noch keine Schlagworte vergeben."
 segment.text: "Abschnittstext"
 segment.text.attach: "Abschnittstext anhängen"
 segment.unlock: "Abschnitt zur Bearbeitung freigeben?"
@@ -3386,6 +3553,8 @@ segments.bulk.edit.place.add: "Bearbeitungsschritt ändern..."
 segments.bulk.edit.place.assigned.description: "Die ausgewählten Abschnitte werden auf folgenden Bearbeitungsschritt geändert:"
 segments.bulk.edit.place.assigned.error: "Folgender Bearbeitungsschritt konnte bei {count} Abschnitten <em>nicht geändert werden</em>:"
 segments.bulk.edit.place.assigned.success: "Folgender Bearbeitungsschritt wurde bei {count} Abschnitten <em>geändert</em>:"
+segments.bulk.edit.place.locked.no.recommendation.headline: "{count, plural, one {Betroffener Abschnitt ohne Erwiderung:} other {Betroffene Abschnitte ohne Erwiderung ({count}):}}"
+segments.bulk.edit.place.locked.no.recommendation.hint: "Der ausgewählte Bearbeitungsschritt hat den Status „Abgeschlossen“. Nach dem Anwenden der Aktion werden auch Abschnitte ohne Erwiderung gesperrt."
 segments.bulk.edit.segments.assigned.error: "Bei der Zuweisung der Abschnitte ist ein Fehler aufgetreten."
 segments.bulk.edit.segments.assigned.success: "Die Zuweisung der Abschnitte wurde erfolgreich geändert."
 segments.bulk.edit.tags.add: "Schlagworte hinzufügen..."
@@ -3444,9 +3613,12 @@ segments.copy.clipboard.success: |
         =1 {Der Abschnitt wurde erfolgreich kopiert.}
         other {Die Abschnitte wurden erfolgreich kopiert.}
     }
+segments.export.date: "Export Abschnitte vom {date}"
+segments.export.date.filtered: "Teilexport Abschnitte vom {date}"
 segments.export.filter.tags.only: "Nur Abschnitte mit folgenden Schlagworten"
 segments.export.pagination: "Seite {PAGE} von {NUMPAGES}"
 segments.export.segment.id: "Abschnitts-ID"
+segments.export.sheet.title: "Abschnittsliste"
 segments.export.statement.export.date: "Synopse vom {date}"
 segments.export.statement.export.custom: "Synopse {customHeaderText}"
 segments.export.statement.export.date.filtered: "Teilexport Synopse vom {date}"
@@ -3466,6 +3638,30 @@ segments.recommendations.oracle: "Vorschläge zu inhaltlicher Ähnlichkeit"
 segments.recommendations.oracle.none: "Zu diesem Abschnitt konnten keine ähnlichen Abschnitte mit Erwiderung gefunden werden."
 segments.recommendations.tags: "Vorschläge zu Schlagworten"
 segments.recommendations.tags.none: "Da für diesen Abschnitt keine Schlagworte hinterlegt sind, können keine Erwiderungs-Vorschläge angezeigt werden."
+segments.view.default: "Standardansicht"
+segments.view.default.description: "Spalten: ID, Text, Bearbeitungsfrist, Schritt · ohne Filter"
+segments.view.name: "Name der Ansicht"
+segments.view.name.tooltip: "In der Ansicht gespeichert werden: Spaltenauswahl, Spaltenreihenfolge und angewendete Filter"
+segments.view.new.save: "Neue Ansicht speichern"
+segments.view.saved: "Gespeicherte Ansichten"
+segments.bookmarks.default: "Standardansicht"
+segments.bookmarks.default.changed.title: "Die Ansicht wurde geändert."
+segments.bookmarks.default.description: "Spalten: ID, Text, Bearbeitungsfrist, Schritt · ohne Filter"
+segments.bookmarks.default.not.overwritable: "Da die Standardansicht nicht überschreibbar ist, speichern Sie die Änderungen als neue Ansicht oder verwerfen Sie sie."
+segments.bookmarks.name: "Name der Ansicht"
+segments.bookmarks.name.tooltip: "In der Ansicht gespeichert werden: Spaltenauswahl, Spaltenreihenfolge und angewendete Filter"
+segments.bookmarks.new.save: "Neue Ansicht speichern"
+segments.bookmarks.none.saved: "Bisher ist noch keine eigene Ansicht gespeichert. Passen Sie Filter oder Spalten an, um Ihre Konfiguration als neue Ansicht zu speichern."
+segments.bookmarks.saved: "Gespeicherte Ansichten"
+segments.bookmarks.unsaved.changes.hide: "Ungespeicherte Änderungen ausblenden"
+segments.bookmarks.unsaved.changes.message: "Sie können die Änderungen übernehmen oder als neue Ansicht speichern."
+segments.bookmarks.unsaved.changes.show: "Ungespeicherte Änderungen anzeigen"
+segments.bookmarks.unsaved.changes.title: "{name} hat ungespeicherte Änderungen."
+segments.bookmarks.changes.discard: "Verwerfen"
+segments.bookmarks.save.as.new: "Als neue Ansicht speichern"
+segments.bookmarks.changes.apply: "Änderungen übernehmen"
+segments.bookmarks.summary.columns.of.total: "{count} von {total} Spalten"
+segments.bookmarks.view: "Ansicht"
 items.selected.multi.page: |
     {count, plural,
         =1 { Ein Element ausgewählt (u.U. nicht auf Seite 1). }
@@ -3474,6 +3670,7 @@ items.selected.multi.page: |
 select.all: "Alle auswählen"
 select.all.on.page: "Alle auf dieser Seite auswählen"
 selection.group: "Auswahl gruppieren"
+selection.hide: "Auswahl ausblenden"
 selection.no: "Keine Auswahl"
 selection.show: "Auswahl anzeigen"
 selection.tags.discard: "Textauswahl und Schlagworte verwerfen"
@@ -3509,19 +3706,27 @@ sort.date.descending: "Datum absteigend"
 sort.deadline.descending: "Bearbeitungsfrist absteigend"
 sort.deadline.ascending: "Bearbeitungsfrist aufsteigend"
 sort.enddate: "Bald endend"
+sort.externId.ascending: "ID aufsteigend"
+sort.externId.descending: "ID absteigend"
 sort.internId.ascending: "Eingangsnummer aufsteigend"
 sort.internId.descending: "Eingangsnummer absteigend"
 sort.location: "A-Z nach Orten"
 sort.organisation: "Nach Verfahrensträger"
 sort.organisation.ascending: "Organisation aufsteigend"
 sort.organisation.descending: "Organisation absteigend"
+sort.place.ascending: "Bearbeitungsschritt aufsteigend"
+sort.place.descending: "Bearbeitungsschritt absteigend"
 sort.phase: "Nach Verfahrensschritten"
+sort.plandocument.ascending: "Planungsdokument aufsteigend"
+sort.plandocument.descending: "Planungsdokument absteigend"
 sort.procedurename: "A-Z Name des Verfahrens"
 sort.procedurename.desc: "Z-A Name des Verfahrens"
 sort.save.label: "Manuelle Reihenfolge der Stellungnahmen festlegen"
 sort.save: "Manuelle Reihenfolge speichern"
 sort.set: "Manuelle Reihenfolge gesetzt"
 sort.startdate: "Neue zuerst"
+sort.submitName.ascending: "Einreicher*in aufsteigend"
+sort.submitName.descending: "Einreicher*in absteigend"
 sort: "Manuelle Reihenfolge"
 sortation.direction: "Reihenfolge"
 sortation.elements: "Sortiert nach Planungsdokumenten"
@@ -3531,6 +3736,7 @@ sortation.sortby: "Sortierkriterium"
 sortation.tag: "Sortiert nach Schlagworten"
 sortation: "Sortierung"
 sorting: "Sortieren"
+spellcheck.unavailable: "Die Rechtschreibprüfung ist derzeit nicht verfügbar. Ihre Eingaben werden dadurch nicht beeinträchtigt."
 split: "Aufteilen"
 split.in.fragments: "In Datensätze aufteilen"
 split.now: "Jetzt aufteilen"
@@ -3615,6 +3821,7 @@ statement.continue: "Weiter zur Stellungnahme..."
 statement.copy: "In Datensatz kopieren"
 statement.copy.fragments.not.claimed.by.current.user: "Die Stellungnahme {id} konnte nicht kopiert werden, da deren Datensätze Ihnen nicht alle zugewiesen sind."
 statement.copy.not.claimed.by.current.user: "Die Stellungnahme {id} konnte nicht kopiert werden, da sie Ihnen nicht zugewiesen ist."
+statement.copy.disabled.segmented: "Diese Stellungnahme kann nicht kopiert werden, da sie bereits aufgeteilt wurde."
 statement.copy.to.assessment.table.no.selection: "Sie haben keine Stellungnahme(n) ausgewählt"
 statement.copy.to.assessment.table.confirm: |
     {count, plural,
@@ -3738,6 +3945,7 @@ statement.map.draw.drawing_complete: "Sie können Ihre Einzeichnung nun als Stel
 statement.map.draw.drop_all: "Alle Einzeichnungen löschen"
 statement.map.draw.mark_line: "Linie einzeichnen"
 statement.map.draw.mark_place: "Ort markieren"
+statement.map.draw.mark_place_notification: "Bitte fügen Sie Ihre Einzeichnung hinzu oder wählen Sie einen Ort auf der Karte!"
 statement.map.draw.mark_point: "Punkt einzeichnen"
 statement.map.draw.mark_polygon: "Fläche einzeichnen"
 statement.map.draw.no_drawing_warning: "Bitte nehmen Sie zuerst in der Karte eine Einzeichnung vor!"
@@ -3767,8 +3975,11 @@ statement.moveto.procedure.description: "Beim Verschieben der Stellungnahme in e
 statement.moveto.procedure.description.foreignProcedures: "Wenn Sie die Stellungnahme in ein Verfahren verschieben, für das Sie nicht berechtigt sind, haben Sie <strong>keinen Zugriff</strong> mehr auf diese Stellungnahme."
 statement.moveto.procedure.target: "Zielverfahren"
 statement.moveto.procedure.fragments.not.claimed.warning: "Sie können diese Stellungnahme nicht verschieben, weil Datensätze der Stellungnahme anderen Nutzenden oder Fachbehörden zugewiesen sind."
+statement.move.disabled.segmented: "Diese Stellungnahme kann nicht verschoben werden, da sie bereits aufgeteilt wurde."
 statement.moved: "Die Stellungnahme wurde in das Verfahren „{name}“ verschoben."
 statement.moved.link: "Zur Stellungnahme im neuen Verfahren"
+statement.negative_report.confirm: "Sie haben Fehlanzeige gewählt. Alle weiteren Eingaben und Anhänge dieser Stellungnahme werden verworfen. Möchten Sie fortfahren?"
+statement.negative_report.hint: "Sie haben Fehlanzeige gewählt. Beim Speichern werden alle weiteren Eingaben und Anhänge dieser Stellungnahme verworfen. Wechseln Sie zu „Stellung nehmen“, um sie zu behalten."
 statement.moved.inaccessible.foreign.procedure: "Stellungnahme in Verfahren ohne Zugriff"
 statement.movedFrom.filter.label: "Verschobene Stellungnahmen in dieses Verfahren"
 statement.movedTo.filter.label: "Verschobene Stellungnahmen aus diesem Verfahren"
@@ -3835,6 +4046,7 @@ statement.source.reference: "Referenz"
 statement.specification: "Angaben zur Stellungnahme"
 statement.split.complete: "Aufteilen abschließen"
 statement.split.complete.confirm: "Sind Sie sicher, dass Sie die Stellungnahme vollständig aufgeteilt haben? Sie können die gleiche Stellungnahme zu einem späteren Zeitpunkt nicht erneut bearbeiten."
+statement.split.missing_role: "Zum Aufteilen fehlt Ihnen die Rolle Fachplanung-Eingangsbearbeitung."
 statement.status: "Stn.-Status"
 statement.submission.default: "Standard-Stellungnahmeprozess"
 statement.submission.shorthand: "Verkürzter Stellungnahmeprozess"
@@ -4066,6 +4278,15 @@ tag.category.name.unique.error: "Das Schlagwort-Thema existiert bereits. Bitte v
 tag.category.new: "Neues Schlagwort-Thema"
 tag.category.new.create: "Schlagwort-Thema anlegen"
 tag.delete: "Schlagwort löschen"
+tag.description.change.confirm.button: "Änderung speichern"
+tag.description.change.confirm.header: "Beschreibung ändern?"
+tag.description.change.confirm.message: "Die Änderung der Beschreibung eines Schlagwortes kann Auswirkungen auf die weitere Verschlagwortung haben. Bereits vergebene Schlagworte bleiben unverändert und werden nicht neu bewertet. Möchten Sie die Änderungen wirklich speichern?"
+tag.description.hint: "Beschreiben Sie in vollständigen Sätzen, welche Inhalte unter dieses Schlagwort fallen und welche ausdrücklich nicht."
+tag.description.notification.message: "Die Beschreibung eines Schlagworts ist die Arbeitsanweisung für die KI: Sie entscheidet darüber, ob ein Abschnitt diesem Schlagwort zugeordnet wird. Beschreiben Sie deshalb in vollständigen Sätzen, welche Inhalte unter das Schlagwort fallen und welche ausdrücklich nicht, und verwenden Sie die Begriffe, die in den Stellungnahmen tatsächlich vorkommen. Beispiele und Tipps für gute Beschreibungen finden Sie im zweiten Tabellenblatt der Beispieldatei."
+tag.description.notification.title: "Beschreibungen steuern die automatische Verschlagwortung"
+tag.description.popover.title: "Beschreibung: {tag}"
+tag.description.show: "Beschreibung von „{tag}“ anzeigen"
+tag.filter.without.description: "Nur Schlagworte ohne Beschreibung anzeigen"
 tag.move.toTopic: "in Thema verschieben"
 tag.move.toTopic.error: "Beim Schlagwort(e) Verschieben ist ein Fehler aufgetreten."
 tag.topic.create.error: "Beim Erstellen des Themas ist ein Fehler aufgetreten."
@@ -4089,18 +4310,25 @@ tag.topic.ids: "Themen-IDs"
 tag.topic.titles: "Themen-Namen"
 tag: "Schlagwort"
 tag.create.duplicated.title: "Das Schlagwort existiert in diesem Verfahren bereits."
+tag.list.export: "Schlagwortliste"
+tag.list.export.column.tag.name: "Schlagwortname"
+tag.list.export.column.has.boilerplate: "Textbaustein (ja/nein)"
+tag.list.export.column.boilerplate.text: "Textbausteininhalt"
 tags: "Schlagworte"
 tags.assigned: "Zugewiesene Schlagworte"
 tags.create: "Schlagworte anlegen"
 tags.import: "Schlagworte importieren"
+tags.import.assignee.hint: "Die Spalte Bearbeiter*in ist optional. Sie muss leer sein oder die E-Mail-Adresse einer im Verfahren freigeschalteten Person enthalten."
+tags.import.conflict.assignee.already.set: "Dem Schlagwort \"{tagTitle}\" ist bereits eine andere Person als Bearbeiter*in zugeordnet. Diese*r wurde daher nicht geändert. Bitte überprüfen Sie dies manuell."
 tags.import.conflict.tag.exists.in.different.topic: "Das Schlagwort \"{tagTitle}\" existiert bereits im Thema \"{existingTopic}\" und wurde daher nicht dem Thema \"{targetTopic}\" hinzugefügt. Bitte überprüfen bzw. verschieben Sie es manuell."
-tags.import.help: "Importieren Sie Schlagworte aus einer Liste im Format CSV (Trennzeichen-getrennt)."
+tags.import.help: "Importieren Sie Schlagworte und Textbausteine aus einer Liste im Format CSV."
 tags.import.hint: "Bitte beachten Sie, dass die Datei UTF-8 kodiert sein muss."
 tags.noentries: "Für dieses Verfahren sind noch keine Schlagworte vorhanden. Um Schlagworte hinzuzufügen erstellen Sie bitte zunächst unten ein neues Thema."
 tags.none.yet: "Es sind noch keine Schlagworte vorhanden."
 tags.notassigned: "Es sind keine Schlagworte zugewiesen."
 tags.no.boilerplates: "Mit dem Schlagwort sind keine Textbausteine verknüpft."
 tags.select: "Schlagworte auswählen"
+tags.show.more: "+{count} weitere"
 target.procedure: "Zielverfahren"
 tasks.my: "Meine Aufgaben"
 tasks.view: "Aufgaben ansehen"
@@ -4113,6 +4341,7 @@ terms.of.use: "Nutzungsbedingungen"
 terms.of.use.notes: "Hinweise zu den Nutzungsbedingungen"
 text: "Text"
 text.adjustments: "Text-Anpassungen"
+text.boilerplates.administration: "Legen Sie hier Textbausteine an, um wiederkehrende Formulierungen zentral zu verwalten. Sie können Textbausteine an Schlagworte knüpfen, um sie passend zum jeweiligen Thema vorzuschlagen. Textbausteine können in der Schlagwort Übersicht importiert werden."
 text.customer.settings: |
     Alle hier vorgenommenen Einstellungen sind innerhalb der Domain <strong>{domain}</strong> und ihrer Unterseiten wirksam.
     Wenn für Organisationen eigene Anpassungen des Erscheinungsbildes hinterlegt sind, werden diese auf Verfahrens-Seiten der Organisation angezeigt.
@@ -4212,6 +4441,8 @@ text.protocol.procedure.designated.end.changed.fromNull: "Enddatum für neuen Ve
 text.protocol.procedure.designated.end.changed.toNull: "Enddatum für neuen Verfahrensschritt bei automatischer Umstellung ist nicht mehr auf {oldDesignatedSwitchEndDate} gesetzt."
 text.protocol.procedure.externaldesc.changed: "Öffentliche Verfahrensbeschreibung geändert auf: {externalDesc}"
 text.protocol.procedure.mapextent.changed: "Startkartenausschnitt geändert auf: {mapExtent}"
+text.protocol.procedure.read.only.set: "Verfahren wurde archiviert."
+text.protocol.procedure.read.only.reactivated: "Archivierung des Verfahrens wurde aufgehoben."
 text.protocol.procedure.name.changed: "Verfahrensname geändert von {oldName} in {newName}"
 text.protocol.procedure.public.name.changed: "Öffentlicher Verfahrensname geändert von {oldName} in {newName}"
 text.protocol.procedure.authorized.user.changed: "Autorisierte Nutzer*innen geändert von {oldAuthorizedUsers} in {newAuthorizedUsers}."
@@ -4263,6 +4494,7 @@ toc: "Inhaltsverzeichnis"
 today: "Heute"
 toggle_all: "Alle an/abwählen"
 tool.active: "Aktives Werkzeug"
+tomorrow: "Morgen"
 topic: "Thema"
 topic.create.short: "Thema anlegen"
 topic.create.duplicated.title: "Das Thema existiert in diesem Verfahren bereits."
@@ -4279,6 +4511,7 @@ topic.rename: "Thema umbenennen"
 topics: "Themen"
 totp: "Authentifizierung per App (TOTP)"
 type: "Typ"
+undo: "Rückgängig"
 unknown: "unbekannt"
 unpublish: "Veröffentlichung aufheben"
 unpublished: "Nicht veröffentlicht"
@@ -4361,6 +4594,7 @@ via.mail.notified: "Ich möchte per E-Mail benachrichtigt werden bei..."
 via.post: "per Post"
 video: "Video"
 video.description: "Beschreibung des Videos"
+views: "Ansichten"
 view.compact: "kompakte Darstellung"
 view.expanded: "ausgeklappte Darstellung"
 view: "Darstellung"
@@ -4391,6 +4625,9 @@ voters: "Mitzeichnende"
 voting: "Mitzeichnung"
 voting.activated: "Mitzeichung: Aktiviert"
 voting.deactivated: "Mitzeichnung: Deaktiviert"
+warning.2fa.disable.locked: >-
+    Der Faktor wurde nicht deaktiviert, da Ihre Organisation eine Zwei-Faktor-Authentifizierung verlangt und er der
+    letzte eingerichtete Faktor ist.
 warning.access.denied: "Der Zugriff auf diese Funktion wurde verweigert."
 warning.addressBookEntry.not.found: "Adressbucheintrag konnte nicht gefunden werden."
 warning.boilerplate.delete: "Der Textbaustein konnte nicht gelöscht werden."
@@ -4471,7 +4708,7 @@ warning.new.entry.not.possible: "Ein neuer Beitrag ist in dieser Phase nicht mö
 warning.no.selected.procedures: "Es wurden keine Verfahren ausgewählt."
 warning.orgadata.missing: "Die Daten Ihrer Organisation wurden noch nicht vollständig hinterlegt. Zunächst muss sich die Institutions-Koordination oder die/der Fachplaner-Admin Ihrer Organisation anmelden und diese vervollständigen. Danach können Sie demosplan nutzen."
 warning.organisation.email2.missing: "Die Beteiligungsemail ist nicht gesetzt. Bitte benachrichtigen Sie eine Person mit der Rolle Institutions-Koordination"
-warning.organisation.no_available_roles: "Es sind keine Rollen verfügbar, um die Berechtigung zum Erstellen von Prozeduren zu aktivieren."
+warning.organisation.no_available_roles: "Es sind keine Rollen verfügbar, um die Berechtigung zum Erstellen von Verfahren zu aktivieren."
 warning.other.active.releases: "Es gibt noch andere Releases in der Phase \"Bepunktung\" oder \"Sitzung vor Ort\"."
 warning.paragraph.ordering.level.mismatch: "Die Reihenfolge der Kapitel kann nur innerhalb einer Ebene verändert werden. Um ein Kapitel einer anderen Überschrift zuzuordnen gehen Sie bitte in die Detailansicht eines Kapitels."
 warning.password.repeat.not.equal: "Die neuen Passwörter stimmen nicht überein."
@@ -4550,6 +4787,13 @@ warning.virus.found: "In der Datei {filename} wurde ein Virus gefunden."
 warning.gisLayerCategory.delete.because.of.children: "Die Kategorie {categoryName} konnte nicht gelöscht werden, weil sie noch Kategorien oder Kartenebenen enthält."
 warning.gisLayer.automatic.removed.from.group: "Die Kartenebene \"{gisLayerName}\" wurde aus der Sichtbarkeitsgruppe gelöst, weil es nicht erlaubt ist, die Kartenebene in der Beteiligungsebene auszublenden."
 website: "Webseite"
+weekday.monday: "Montag"
+weekday.tuesday: "Dienstag"
+weekday.wednesday: "Mittwoch"
+weekday.thursday: "Donnerstag"
+weekday.friday: "Freitag"
+weekday.saturday: "Samstag"
+weekday.sunday: "Sonntag"
 welcome: "Herzlich Willkommen in der Bauleitplanung!"
 welcome.back.continue: "Willkommen zurück! Machen Sie dort weiter, wo Sie aufgehört haben."
 wizard.next: "Speichern und zum nächsten Schritt"

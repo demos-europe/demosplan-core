@@ -59,6 +59,7 @@ use function strlen;
 class RemoveUserDataCommand extends CoreCommand
 {
     /** @var UserService */
+    /** @var UserService */
     protected $userService;
 
     /** @var StatementService */
@@ -151,16 +152,6 @@ class RemoveUserDataCommand extends CoreCommand
     {
         $this->output = $output;
         $this->totalProgress = $this->initializeProgressBar(22, 22);
-
-        $projectName = strtoupper($this->parameterBag->get('project_name'));
-        if ('BOBHH' === $projectName || 'BOPHH' === $projectName) {
-            $this->output->writeln('This command is not supported for the current project');
-
-            // in case of this command should be workable for HH too.
-            // _master_toeb
-            // _master_toeb_versions
-            return (int) Command::FAILURE;
-        }
 
         // #1: independent::
         $this->removeUserDataFromUsers();
@@ -259,6 +250,7 @@ class RemoveUserDataCommand extends CoreCommand
         foreach ($allOrganisations as $organisation) {
             if (User::ANONYMOUS_USER_ORGA_ID != $organisation->getId()) {
                 $organisation->setName($this->map($organisation->getName(), $this->faker->company));
+                $organisation->setTechnicalName($this->map($organisation->getTechnicalName(), $this->faker->company));
                 $organisation->setGatewayName($this->map($organisation->getGatewayName(), $organisation->getName()));
                 $organisation->setCode($this->map($organisation->getCode(), $organisation->getName()));
                 $organisation->setEmail2($this->map($organisation->getEmail2(), $this->faker->companyEmail));

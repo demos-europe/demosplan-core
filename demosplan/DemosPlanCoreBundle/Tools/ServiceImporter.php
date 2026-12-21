@@ -13,12 +13,12 @@ namespace demosplan\DemosPlanCoreBundle\Tools;
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
 use DemosEurope\DemosplanAddon\Contracts\Services\ServiceImporterInterface;
+use demosplan\DemosPlanCoreBundle\Entity\File as FileEntity;
 use demosplan\DemosPlanCoreBundle\Entity\Report\ReportEntry;
 use demosplan\DemosPlanCoreBundle\Event\CreateReportEntryEvent;
 use demosplan\DemosPlanCoreBundle\Exception\InvalidArgumentException;
 use demosplan\DemosPlanCoreBundle\Exception\ServiceImporterException;
 use demosplan\DemosPlanCoreBundle\Exception\TimeoutException;
-use demosplan\DemosPlanCoreBundle\Exception\VirusFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\Document\ParagraphService;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
 use demosplan\DemosPlanCoreBundle\Repository\ParagraphRepository;
@@ -31,10 +31,10 @@ use League\Flysystem\FilesystemOperator;
 use Monolog\Logger;
 use OldSound\RabbitMqBundle\RabbitMq\RpcClient;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\File\File;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -43,6 +43,7 @@ use ZipArchive;
 /**
  * Import von Planunterlagen-Absaetzen.
  */
+#[AsAlias(ServiceImporterInterface::class)]
 class ServiceImporter implements ServiceImporterInterface
 {
     private const ODT_EXTENSION = '.odt';
@@ -128,10 +129,7 @@ class ServiceImporter implements ServiceImporterInterface
     {
         // Release the database session row lock before the blocking RabbitMQ call (up to 600s).
         // Without this, concurrent requests from the same browser hit a lock wait timeout.
-        // In CLI/async contexts (e.g. message consumer) there is no HTTP session to save.
-        if ($this->requestStack->getCurrentRequest() instanceof Request) {
-            $this->requestStack->getSession()->save();
-        }
+        SessionLockReleaser::release($this->requestStack);
 
         return $this->pdfCreator->createPdf($content, $pictures);
     }
@@ -151,10 +149,7 @@ class ServiceImporter implements ServiceImporterInterface
     {
         // Release the MySQL session row lock before the blocking RabbitMQ call (up to 300s).
         // Without this, concurrent requests from the same browser hit a lock wait timeout.
-        // In CLI/async contexts (e.g. message consumer) there is no HTTP session to save.
-        if ($this->requestStack->getCurrentRequest() instanceof Request) {
-            $this->requestStack->getSession()->save();
-        }
+        SessionLockReleaser::release($this->requestStack);
 
         return $this->docxImporter->importDocx(
             $file,
@@ -200,6 +195,8 @@ class ServiceImporter implements ServiceImporterInterface
         // Variables to keep track of last paragraph in nestingLevel
         $parentParagraphs = [0 => null];
 
+        $storedFileIds = $this->storeParagraphFiles($importResult['paragraphs'], $procedureId);
+
         foreach ($importResult['paragraphs'] as $paragraph) {
             if (
                 !array_key_exists('text', $paragraph)
@@ -222,30 +219,7 @@ class ServiceImporter implements ServiceImporterInterface
                          */
                         $contentParts = explode('::', (string) $content);
                         if (2 === count($contentParts)) {
-                            // local file only, no need for flysystem
-                            $fs = new Filesystem();
-                            // Save decoded file as a temporary file
-                            $tmpFilename = $contentParts[0];
-                            $tmpFilePath = DemosPlanPath::getTemporaryPath($tmpFilename);
-                            $tmpFileContent = $contentParts[1];
-                            $fs->dumpFile($tmpFilePath, base64_decode($tmpFileContent));
-                            $this->getLogger()->debug('file created', [$tmpFilePath]);
-
-                            $hash = '';
-                            // Übergebe temporäre Datei FileService
-                            try {
-                                $hash = $this->fileService->saveTemporaryLocalFile(
-                                    $tmpFilePath,
-                                    $tmpFilename,
-                                    null,
-                                    $procedureId,
-                                    FileService::VIRUSCHECK_NONE
-                                )->getId();
-                            } catch (VirusFoundException $e) {
-                                $this->getLogger()->error('Virus found in File ', [$e]);
-                            } catch (Exception $e) {
-                                $this->getLogger()->error('Error in Fileupload ', [$e]);
-                            }
+                            $hash = $storedFileIds[(string) $file] ?? '';
 
                             // Ersetze Platzhalter im Text mit FileService Hash
                             $stringToReplace = '/file/'.substr((string) $file, 2);
@@ -299,6 +273,44 @@ class ServiceImporter implements ServiceImporterInterface
         if (0 < count($exception->getErrorParagraphs())) {
             throw $exception;
         }
+    }
+
+    /**
+     * Writes the images of all paragraphs to temporary files and stores them in
+     * one batch, so the storage writes can run concurrently.
+     *
+     * @return array<string, string> file id by the importer's placeholder key
+     */
+    private function storeParagraphFiles(array $paragraphs, string $procedureId): array
+    {
+        $fs = new Filesystem();
+        $files = [];
+        foreach ($paragraphs as $paragraph) {
+            if (!is_array($paragraph['files'] ?? null)
+                || !array_key_exists('text', $paragraph)
+                || !array_key_exists('title', $paragraph)
+                || !array_key_exists('nestingLevel', $paragraph)
+            ) {
+                continue;
+            }
+            foreach ($paragraph['files'] as $paragraphFiles) {
+                foreach ($paragraphFiles as $key => $content) {
+                    $contentParts = explode('::', (string) $content);
+                    if (2 !== count($contentParts)) {
+                        continue;
+                    }
+                    // local file only, no need for flysystem
+                    $tmpFilePath = DemosPlanPath::getTemporaryPath($contentParts[0]);
+                    $fs->dumpFile($tmpFilePath, base64_decode($contentParts[1]));
+                    $files[(string) $key] = ['path' => $tmpFilePath, 'name' => $contentParts[0]];
+                }
+            }
+        }
+
+        return array_map(
+            static fn (FileEntity $file): string => $file->getId(),
+            $this->fileService->saveTemporaryLocalFiles($files, $procedureId)
+        );
     }
 
     /**
@@ -372,6 +384,7 @@ class ServiceImporter implements ServiceImporterInterface
             $this->messageBag->add('error', 'error.timeout');
             throw $e;
         } catch (Exception $e) {
+            $this->getLogger()->error('Document import failed', [$e]);
             $this->messageBag->add('error', 'error.import.general');
             throw $e;
         }

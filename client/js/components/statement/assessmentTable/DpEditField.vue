@@ -226,13 +226,11 @@ export default {
       this.loading = true
       this.$emit('save')
     },
-  },
 
-  mounted () {
-    this.$root.$on('saveSuccess', () => {
+    finishEditing () {
       this.loading = false
       this.editingEnabled = false
-    })
+    },
   },
 }
 </script>

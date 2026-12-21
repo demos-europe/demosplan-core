@@ -73,6 +73,7 @@
       <search-and-sorting
         :search-term="searchTerm"
         @export-modal:toggle="tab => $emit('exportModal:toggle', tab)"
+        @statements:copied="$emit('statements:copied')"
       />
 
       <div class="flex items-center space-inline-m">
@@ -324,7 +325,7 @@
 <script>
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import { DpInlineNotification } from '@demos-europe/demosplan-ui'
-import SearchAndSorting from '@DpJs/components/statement/assessmentTable/TocView/SearchAndSorting'
+import SearchAndSorting from '@DpJs/components/statement/assessmentTable/TocView/SearchAndSorting.vue'
 
 export default {
   name: 'AssessmentTableFilter',
@@ -365,6 +366,7 @@ export default {
 
   emits: [
     'exportModal:toggle',
+    'statements:copied',
     'handle:sortChange',
   ],
 

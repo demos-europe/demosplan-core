@@ -76,7 +76,7 @@ All rights reserved
 
 <script>
 import { DpButton, dpRpc } from '@demos-europe/demosplan-ui'
-import OrganisationTable from '@DpJs/components/procedure/admin/InstitutionTagManagement/OrganisationTable'
+import OrganisationTable from '@DpJs/components/procedure/admin/InstitutionTagManagement/OrganisationTable.vue'
 
 export default {
   name: 'AdministrationMemberList',
@@ -127,11 +127,7 @@ export default {
 
   computed: {
     addMemberPath () {
-      const routeName = hasPermission('area_use_mastertoeblist') ?
-        'DemosPlan_procedure_member_add_mastertoeblist' :
-        'DemosPlan_procedure_member_add'
-
-      return Routing.generate(routeName, { procedure: this.procedureId })
+      return Routing.generate('DemosPlan_procedure_member_add', { procedure: this.procedureId })
     },
   },
 

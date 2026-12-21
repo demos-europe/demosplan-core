@@ -13,31 +13,12 @@ declare(strict_types=1);
 namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement;
 
 use demosplan\DemosPlanCoreBundle\Entity\Statement\RecommendationVersion;
-use demosplan\DemosPlanCoreBundle\Repository\RecommendationVersionRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<RecommendationVersion>
- *
- * @method        RecommendationVersion|Proxy                              create(array|callable $attributes = [])
- * @method static RecommendationVersion|Proxy                              createOne(array $attributes = [])
- * @method static RecommendationVersion|Proxy                              find(object|array|mixed $criteria)
- * @method static RecommendationVersion|Proxy                              findOrCreate(array $attributes)
- * @method static RecommendationVersion|Proxy                              first(string $sortedField = 'id')
- * @method static RecommendationVersion|Proxy                              last(string $sortedField = 'id')
- * @method static RecommendationVersion|Proxy                              random(array $attributes = [])
- * @method static RecommendationVersion|Proxy                              randomOrCreate(array $attributes = [])
- * @method static RecommendationVersionRepository|ProxyRepositoryDecorator repository()
- * @method static RecommendationVersion[]|Proxy[]                          all()
- * @method static RecommendationVersion[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static RecommendationVersion[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static RecommendationVersion[]|Proxy[]                          findBy(array $attributes)
- * @method static RecommendationVersion[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static RecommendationVersion[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<RecommendationVersion>
  */
-final class RecommendationVersionFactory extends PersistentProxyObjectFactory
+final class RecommendationVersionFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

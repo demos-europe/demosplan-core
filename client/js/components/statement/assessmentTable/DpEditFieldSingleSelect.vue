@@ -42,6 +42,7 @@
 
 <template>
   <dp-edit-field
+    ref="editField"
     :editable="editable"
     :label="label"
     :label-grid-cols="labelGridCols"
@@ -67,7 +68,7 @@
         :name="`${entityId}:${fieldKey}`"
         :options="options"
         track-by="id"
-        @input="val => $emit('field:input', val)"
+        @update:model-value="val => $emit('field:input', val)"
       >
         <template v-slot:option="{ props }">
           {{ props.option.title }}
@@ -79,7 +80,7 @@
 
 <script>
 import { DpMultiselect, hasOwnProp } from '@demos-europe/demosplan-ui'
-import DpEditField from './DpEditField'
+import DpEditField from './DpEditField.vue'
 
 export default {
   name: 'DpEditFieldSingleSelect',
@@ -170,11 +171,12 @@ export default {
       return emitData
     },
 
-    reset () {
-      const editFieldComponent = this.$children.find(child => child.$options.name === 'DpEditField')
+    finishEditing () {
+      this.$refs.editField?.finishEditing()
+    },
 
-      editFieldComponent.$data.loading = false
-      editFieldComponent.$data.editingEnabled = false
+    reset () {
+      this.finishEditing()
       this.$emit('toggleEditing', false)
       this.selected = this.selectedBefore
     },
@@ -215,10 +217,6 @@ export default {
   created () {
     // This.function has to be called if assessmentBase loads because of the ajax call, but also on mounted because of the paragraph inline edit
     this.setInitialValues()
-  },
-
-  mounted () {
-    this.$root.$on('reset', () => this.reset())
   },
 }
 </script>

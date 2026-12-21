@@ -72,10 +72,11 @@ All rights reserved
     <dp-text-area
       :id="`custom-field-${field.id}`"
       :data-dp-validate-error-fieldname="field.attributes.name"
-      :value="currentValue"
+      :disabled="disabled"
+      :model-value="currentValue"
       maxlength="250"
       reduced-height
-      @input="handleUpdate"
+      @update:model-value="handleUpdate"
     />
   </div>
 </template>
@@ -95,6 +96,12 @@ export default {
   mixins: [prefixClassMixin],
 
   props: {
+    disabled: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+
     field: {
       type: Object,
       required: true,

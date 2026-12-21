@@ -97,9 +97,9 @@
     {% endfor %}
 
     <dp-basic-settings
-        plis-id="{{ proceduresettings.plisId|default }}"
         procedure-external-desc="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}"
         init-procedure-name="{{ proceduresettings.name|default( 'notspecified'|trans ) }}"
+        init-procedure-external-name="{{ proceduresettings.externalName|default( 'notspecified'|trans ) }}"
         :agencies-options="JSON.parse('{{ agencies|default([])|json_encode|e('js', 'utf-8') }}')"
         :authorized-users-options="JSON.parse('{{ authUsers|default([])|json_encode|e('js', 'utf-8') }}')"
         :init-agencies="JSON.parse('{{ selectedAgencies|default([])|json_encode|e('js', 'utf-8') }}')"
@@ -122,7 +122,10 @@
             activateInterface,
             authUsersOptions,
             handleAutoSwitchPhaseUpdate,
+            interfaceCharLimits,
+            isInterfaceAddonLoaded,
             selectAllAuthUsers,
+            setInterfaceAddonLoaded,
             setInterfaceWarningModalRef,
             setSelectedInternalPhase,
             setSelectedPublicPhase,
@@ -131,7 +134,8 @@
             submit,
             submitWithoutInterfaceActivation,
             unselectAllAuthUsers,
-            updateAddonPayload
+            updateAddonPayload,
+            updateExtraFieldsPayload
           }">
 
         <form
@@ -260,7 +264,8 @@
                                 {% set addonProps = { 'procedureId': templateVars.proceduresettings.id } %}
                                 <addon-wrapper
                                     hook-name="administration.edit.extra.fields"
-                                    :addon-props="JSON.parse('{{ addonProps|json_encode|e('js', 'utf-8') }}')">
+                                    :addon-props="JSON.parse('{{ addonProps|json_encode|e('js', 'utf-8') }}')"
+                                    @change="updateExtraFieldsPayload">
                                 </addon-wrapper>
                             </div>
 
@@ -367,7 +372,7 @@
                                     id="r_desc"
                                     name="r_desc"
                                     reduced-height
-                                    value="{{ proceduresettings.desc is defined ? proceduresettings.desc
+                                    model-value="{{ proceduresettings.desc is defined ? proceduresettings.desc
                                     : 'notspecified'|trans }}"
                                 />
                             </div>
@@ -428,19 +433,29 @@
                                             <label class="inline-block u-mb-0" for="counter_oeb_desc_input">
                                                 {{ "procedure.description.public"|trans }}
                                             </label>
-                                            {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
-                                                helpText: 'text.procedure.description.wizard'|trans,
-                                                cssClasses:'mb-1',
-                                                showPlainHint: true
-                                            } %}
+                                            <template v-if="isInterfaceAddonLoaded">
+                                                {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                    helpText: 'text.procedure.description.wizard.interface'|trans,
+                                                    cssClasses:'mb-1',
+                                                    showPlainHint: true
+                                                } %}
+                                            </template>
+                                            <template v-else>
+                                                {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                    helpText: 'text.procedure.description.wizard'|trans,
+                                                    cssClasses:'mb-1',
+                                                    showPlainHint: true
+                                                } %}
+                                            </template>
 
                                             <dp-editor
                                                 id="counter_oeb_desc_input"
                                                 hidden-input="r_externalDesc"
                                                 data-cy="procedureInfo:procedureDescriptionPublic"
+                                                data-dp-validate-error-fieldname="{{ 'procedure.description.public'|trans }}"
                                                 :toolbar-items="{ linkButton: true, listButtons: false }"
                                                 :maxlength="10000"
-                                                value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
+                                                model-value="{{ proceduresettings.externalDesc|default( "notspecified"|trans ) }}">
                                             </dp-editor>
                                         </div>
                                     {% endblock oeb_desc %}
@@ -488,7 +503,7 @@
                                             data-dp-validate-error-fieldname="{{ 'public.participation.contact'|trans }}"
                                             :toolbar-items="{ linkButton: true, listButtons: false }"
                                             :maxlength="2000"
-                                            value="{{ proceduresettings.publicParticipationContact|default((hasPermission('feature_require_procedure_contact_person') ? '' : 'notspecified')|trans ) }}"
+                                            model-value="{{ proceduresettings.publicParticipationContact|default((hasPermission('feature_require_procedure_contact_person') ? '' : 'notspecified')|trans ) }}"
                                             {% if hasPermission('feature_require_procedure_contact_person') %}required{% endif %}>
                                         </dp-editor>
                                     </div>
@@ -600,7 +615,7 @@
                                             showPlainHint: true
                                         } %}
                                         <dp-editor
-                                            value="{{ proceduresettings.settings.links|default }}"
+                                            model-value="{{ proceduresettings.settings.links|default }}"
                                             hidden-input="r_links"
                                             ref="r_links"
                                             :toolbar-items="{ linkButton: true }" >
@@ -781,7 +796,7 @@
                                             showPlainHint: true
                                         } %}
                                         <p class="lbl__hint">
-                                            {{ "input.text.maxlength"|trans({ maxlength: 250, id: 'legalNotice_counter', "o-char-count": "o-char-count--m" })|wysiwyg('input') }}
+                                            {{ "input.text.maxlength"|trans({ maxlength: 250, id: 'legalNotice_counter', "o-char-count": "o-char-count--m" })|wysiwyg('input', false) }}
                                         </p>
                                         <input
                                             id="r_legalNotice"
@@ -795,36 +810,45 @@
                                 {% endif %}
 
                                 <div class="u-mb">
+                                    {% set helpTextInternalStartDate = 'text.procedure.edit.internal.start_date' %}
+                                    {% if hasPermission('feature_auto_switch_to_procedure_end_phase') and hasPermission('feature_auto_switch_procedure_phase') %}
+                                        {% set helpTextInternalStartDate = 'text.procedure.edit.internal.start_date.autoswitch_phase' %}
+                                    {% endif %}
                                     <fieldset class="pb-0">
                                         <legend class="weight--bold block is-label">
                                             {{ "period.institutions"|trans }}*
+                                            {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                helpText: helpTextInternalStartDate|trans,
+                                                part: 'icon',
+                                                showPlainHint: true
+                                            } %}
                                         </legend>
-                                        {% set helpTextInternalStartDate = 'text.procedure.edit.internal.start_date' %}
-                                        {% if hasPermission('feature_auto_switch_to_procedure_end_phase') and hasPermission('feature_auto_switch_procedure_phase') %}
-                                            {% set helpTextInternalStartDate = 'text.procedure.edit.internal.start_date.autoswitch_phase' %}
-                                        {% endif %}
                                         {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
                                             helpText: helpTextInternalStartDate|trans,
-                                            cssClasses:'mb-1',
+                                            part: 'hint',
                                             showPlainHint: true
                                         } %}
 
-                                        <dp-date-range-picker
-                                            class="u-2-of-4"
-                                            data-cy="procedurePeriod"
-                                            data-dp-validate-error-fieldname="{{ "period.institutions"|trans }}"
-                                            end-label="{{ 'end'|trans }}"
-                                            start-id="r_startdate"
-                                            start-label="{{ 'start'|trans }}"
-                                            start-name="r_startdate"
-                                            start-value="{{ proceduresettings.startDate|default|dplanDate }}"
-                                            end-id="r_enddate"
-                                            end-name="r_enddate"
-                                            end-value="{{ proceduresettings.endDate|default|dplanDate }}"
-                                            :required="true"
-                                            :calendars-after="2"
-                                            enforce-plausible-dates>
-                                        </dp-date-range-picker>
+                                        <div class="flex items-end gap-1 w-1/2">
+                                            <dp-date-range-picker
+                                                data-cy="procedurePeriod"
+                                                data-dp-validate-error-fieldname="{{ "period.institutions"|trans }}"
+                                                end-label="{{ 'end'|trans }}"
+                                                start-id="r_startdate"
+                                                start-label="{{ 'start'|trans }}"
+                                                start-name="r_startdate"
+                                                start-value="{{ proceduresettings.startDate|default|dplanDate }}"
+                                                end-id="r_enddate"
+                                                end-name="r_enddate"
+                                                end-value="{{ proceduresettings.endDate|default|dplanDate }}"
+                                                :required="true"
+                                                :calendars-after="2"
+                                                enforce-plausible-dates>
+                                            </dp-date-range-picker>
+                                            <span class="color--grey whitespace-nowrap pb-1">
+                                                23:59 {{ "clock"|trans }}
+                                            </span>
+                                        </div>
                                     </fieldset>
                                 </div>
 
@@ -937,37 +961,44 @@
 
                                 {# start/end date for public participation #}
                                 <div>
+                                    {% set helpTextExternalStartDate = 'text.procedure.edit.external.public_participations_start_date' %}
+                                    {% if hasPermission('feature_auto_switch_to_procedure_end_phase') and hasPermission('feature_auto_switch_procedure_phase') %}
+                                        {% set helpTextExternalStartDate = 'text.procedure.edit.external.public_participations_start_date.autoswitch_phase' %}
+                                    {% endif %}
                                     <fieldset class="pb-0">
                                         <legend class="weight--bold block is-label">
                                             {{ "period.public"|trans }}*
+                                            {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
+                                                helpText: helpTextExternalStartDate|trans,
+                                                part: 'icon',
+                                                showPlainHint: true
+                                            } %}
                                         </legend>
-
-                                        {% set helpTextExternalStartDate = 'text.procedure.edit.external.public_participations_start_date' %}
-                                        {% if hasPermission('feature_auto_switch_to_procedure_end_phase') and hasPermission('feature_auto_switch_procedure_phase') %}
-                                            {% set helpTextExternalStartDate = 'text.procedure.edit.external.public_participations_start_date.autoswitch_phase' %}
-                                        {% endif %}
-
                                         {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
                                             helpText: helpTextExternalStartDate|trans,
-                                            cssClasses:'mb-1',
+                                            part: 'hint',
                                             showPlainHint: true
                                         } %}
-                                        <dp-date-range-picker
-                                            class="u-2-of-4"
-                                            data-cy="publicParticipationPeriod"
-                                            data-dp-validate-error-fieldname="{{ "period.public"|trans }}"
-                                            start-id="r_publicParticipationStartDate"
-                                            start-label="{{ 'start'|trans }}"
-                                            start-name="r_publicParticipationStartDate"
-                                            start-value="{{  proceduresettings.publicParticipationStartDate|default|dplanDate }}"
-                                            end-id="r_publicParticipationEndDate"
-                                            end-label="{{ 'end'|trans }}"
-                                            end-name="r_publicParticipationEndDate"
-                                            end-value="{{ proceduresettings.publicParticipationEndDate|default|dplanDate }}"
-                                            :required="true"
-                                            :calendars-after="2"
-                                            enforce-plausible-dates>
-                                        </dp-date-range-picker>
+                                        <div class="flex items-end gap-1 w-1/2">
+                                            <dp-date-range-picker
+                                                data-cy="publicParticipationPeriod"
+                                                data-dp-validate-error-fieldname="{{ "period.public"|trans }}"
+                                                start-id="r_publicParticipationStartDate"
+                                                start-label="{{ 'start'|trans }}"
+                                                start-name="r_publicParticipationStartDate"
+                                                start-value="{{  proceduresettings.publicParticipationStartDate|default|dplanDate }}"
+                                                end-id="r_publicParticipationEndDate"
+                                                end-label="{{ 'end'|trans }}"
+                                                end-name="r_publicParticipationEndDate"
+                                                end-value="{{ proceduresettings.publicParticipationEndDate|default|dplanDate }}"
+                                                :required="true"
+                                                :calendars-after="2"
+                                                enforce-plausible-dates>
+                                            </dp-date-range-picker>
+                                            <span class="color--grey whitespace-nowrap pb-1">
+                                                23:59 {{ "clock"|trans }}
+                                            </span>
+                                        </div>
                                     </fieldset>
                                 </div>
 
@@ -1054,6 +1085,7 @@
                                         pictogramCopyright: '{{ proceduresettings.pictogramCopyright|default|e('js') }}'
                                     }"
                                     class="mb-4"
+                                    @addons:loaded="setInterfaceAddonLoaded"
                                     @blur="updateAddonPayload"
                                     @change="updateAddonPayload"
                                     @selected="updateAddonPayload">
@@ -1116,7 +1148,7 @@
                                             showPlainHint: true
                                         } %}
                                         <p class="lbl__hint">
-                                            {{ "input.text.maxlength"|trans({ maxlength: 200, id: 'counter' })|wysiwyg('input') }}
+                                            {{ "input.text.maxlength"|trans({ maxlength: 200, id: 'counter' })|wysiwyg('input', false) }}
                                         </p>
                                         <input
                                             id="counter_input"
@@ -1132,28 +1164,18 @@
                             {% endif %}
 
                             {% if hasPermission('area_public_participation') %}
-                                <div class="u-mb">
-                                    <label class="inline-block u-mb-0" for="counter_oeb_input">
-                                        {{ "procedure.name.public"|trans }}
-                                    </label>
-                                    {% include '@DemosPlanCore/Extension/contextual_help.html.twig' with {
-                                        helpText: 'text.procedure.name.public'|trans,
-                                        cssClasses:'mb-1',
-                                        showPlainHint: true
-                                    } %}
-                                    <p class="lbl__hint">
-                                        {{ "input.text.maxlength"|trans({ maxlength: 200, id: 'counter_oeb' })|wysiwyg('input') }}
-                                    </p>
-                                    <input
-                                        id="counter_oeb_input"
-                                        data-counter="counter_oeb"
-                                        maxlength="200"
-                                        data-cy="procedureExternalName"
-                                        class="o-form__control-input w-full"
-                                        type="text"
-                                        value="{{ proceduresettings.externalName|default( "notspecified"|trans ) }}"
-                                        name="r_externalName">
-                                </div>
+                                <dp-input
+                                    id="counter_oeb_input"
+                                    v-model="state.procedureExternalName"
+                                    :label="{
+                                        text: Translator.trans('procedure.name.public'),
+                                        tooltip: Translator.trans('text.procedure.name.public')
+                                    }"
+                                    :maxlength="interfaceCharLimits.externalName"
+                                    class="mb-4"
+                                    data-cy="procedureExternalName"
+                                    name="r_externalName">
+                                </dp-input>
                             {% endif %}
 
                             {% if hasPermission('feature_short_url') %}

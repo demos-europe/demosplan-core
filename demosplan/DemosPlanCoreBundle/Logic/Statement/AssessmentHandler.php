@@ -30,7 +30,6 @@ use demosplan\DemosPlanCoreBundle\Logic\Procedure\BookmarkService;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\NameGenerator;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\SimpleSpreadsheetService;
-use demosplan\DemosPlanCoreBundle\Logic\Statement\AssessmentTableExporter\Enum\ExportTemplate;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
 use demosplan\DemosPlanCoreBundle\ValueObject\AssessmentTable\StatementHandlingResult;
 use demosplan\DemosPlanCoreBundle\ValueObject\Statement\DocxExportResult;
@@ -217,6 +216,7 @@ class AssessmentHandler extends CoreHandler
         array $exportChoice,
         string $viewMode,
         bool $original = false,
+        bool $includeStatementMetadataRow = false,
     ): DocxExportResult {
         $outputResult = $this->prepareOutputResult($procedureId, $original, $requestPost);
         try {
@@ -249,9 +249,7 @@ class AssessmentHandler extends CoreHandler
              * Keine Gliederung
              * {"anonymous":true,"exportType":"statementsOnly","sortType":"default","template":"landscape"}
              */
-            $viewOrientation = str_contains((string) $exportChoice['template'], ExportTemplate::LANDSCAPE->value)
-                ? ViewOrientation::createLandscape()
-                : ViewOrientation::createPortrait();
+            $viewOrientation = ViewOrientation::createForTemplate((string) $exportChoice['template']);
             $objWriter = $this->assessmentTableServiceOutput->generateDocx(
                 $outputResult,
                 $exportChoice['template'],
@@ -261,7 +259,8 @@ class AssessmentHandler extends CoreHandler
                 $viewOrientation,
                 $requestPost,
                 $exportChoice['sortType'],
-                $viewMode
+                $viewMode,
+                $includeStatementMetadataRow
             );
         } catch (Exception $e) {
             $this->getLogger()->warning($e);

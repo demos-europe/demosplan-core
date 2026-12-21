@@ -29,8 +29,8 @@ use demosplan\DemosPlanCoreBundle\Repository\IRepository\ArrayInterface;
 use demosplan\DemosPlanCoreBundle\Repository\IRepository\ObjectInterface;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityNotFoundException;
+use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\NoResultException;
-use Doctrine\ORM\ORMException;
 use Doctrine\ORM\Query;
 use Exception;
 use InvalidArgumentException;
@@ -197,7 +197,7 @@ class StatementFragmentRepository extends CoreRepository implements ArrayInterfa
 
             $statementFragment->setText($this->sanitize($statementFragment->getText(), [$this->obscureTag]));
 
-            $validator = Validation::createValidatorBuilder()->enableAnnotationMapping()->getValidator();
+            $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
             $validator->validate($statementFragment, null, [StatementFragment::VALIDATION_GROUP_MANDATORY]);
 
             $em = $this->getEntityManager();

@@ -415,7 +415,7 @@
                     class="u-5-of-6 relative"
                     href="#"
                     rel="noopener"
-                    @click.prevent.stop="toggleMapModal(JSON.parse(statement.polygon))"
+                    @click.prevent.stop="openMapModal(JSON.parse(statement.polygon))"
                   >
                     {{ Translator.trans('see') }}
                   </a>
@@ -764,13 +764,14 @@
 import { dpApi, DpContextualHelp, DpTooltip, formatDate, hasOwnProp } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import { Base64 } from 'js-base64'
-import CustomFieldsList from '@DpJs/components/customFields/CustomFieldsList'
-import DpClaim from '../DpClaim'
-import DpEditFieldMultiSelect from './DpEditFieldMultiSelect'
-import DpEditFieldSingleSelect from './DpEditFieldSingleSelect'
-import DpItemRow from './ItemRow'
-import EditableText from './EditableText'
-import TableCardFlyoutMenu from '@DpJs/components/statement/assessmentTable/TableCardFlyoutMenu'
+import CustomFieldsList from '@DpJs/components/customFields/CustomFieldsList.vue'
+import { defineAsyncComponent } from 'vue'
+import DpClaim from '../DpClaim.vue'
+import DpEditFieldMultiSelect from './DpEditFieldMultiSelect.vue'
+import DpEditFieldSingleSelect from './DpEditFieldSingleSelect.vue'
+import DpItemRow from './ItemRow.vue'
+import EditableText from './EditableText.vue'
+import TableCardFlyoutMenu from '@DpJs/components/statement/assessmentTable/TableCardFlyoutMenu.vue'
 
 export default {
   name: 'DpAssessmentTableCard',
@@ -781,8 +782,8 @@ export default {
     DpContextualHelp,
     DpEditFieldMultiSelect,
     DpEditFieldSingleSelect,
-    DpFragmentList: () => import(/* webpackChunkName: "dp-fragment-list" */ './DpFragmentList'),
-    DpFragmentsSwitcher: () => import(/* webpackChunkName: "dp-fragments-switcher" */ './DpFragmentsSwitcher'),
+    DpFragmentList: defineAsyncComponent(() => import(/* webpackChunkName: "dp-fragment-list" */ './DpFragmentList.vue')),
+    DpFragmentsSwitcher: defineAsyncComponent(() => import(/* webpackChunkName: "dp-fragments-switcher" */ './DpFragmentsSwitcher.vue')),
     DpItemRow,
     DpTooltip,
     EditableText,
@@ -820,6 +821,11 @@ export default {
       type: String,
     },
   },
+
+  inject: [
+    'movedStatement',
+    'openMapModal',
+  ],
 
   emits: [
     'statement:addToSelection',
@@ -1054,6 +1060,14 @@ export default {
 
   },
 
+  watch: {
+    movedStatement (moveToProcedureParams) {
+      if (moveToProcedureParams) {
+        this.handleMoveToProcedure(moveToProcedureParams)
+      }
+    },
+  },
+
   methods: {
     ...mapActions('Fragment', [
       'removeFragmentFromSelectionAction',
@@ -1078,6 +1092,10 @@ export default {
       'addStatement',
       'updateStatement',
       'replaceStatement',
+    ]),
+
+    ...mapMutations('VersionHistorySlidebar', [
+      'markEntityUpdated',
     ]),
 
     fetchStatementFragments () {
@@ -1308,13 +1326,6 @@ export default {
 
             if (this.$refs[field]) {
               updatedField = field
-              //  Handle components that use <dp-edit-field>
-              const editFieldComponent = this.$refs[field].$children.find(child => child.$options.name === 'DpEditField')
-
-              if (editFieldComponent) {
-                editFieldComponent.$data.loading = false
-                editFieldComponent.$data.editingEnabled = false
-              }
 
               //  Handle components that have a loading state by themselves
               if (hasOwnProp(this.$refs[field].$data, 'loading')) {
@@ -1327,15 +1338,14 @@ export default {
             }
           }
 
-          // Used in DpVersionHistory to update items in version history sidebar
-          this.$root.$emit('entity:updated', this.statementId, 'statement')
-          // Used in DpEditField to disable editing
-          this.$root.$emit('saveSuccess', this.statementId, 'statement')
+          this.markEntityUpdated(this.statementId)
+          // Ref names don't always match the saved field (e.g. elementId / elements), so close all edit fields of the card
+          Object.values(this.$refs).flat().forEach(ref => ref?.finishEditing?.())
 
           return updatedField
         })
         .then(updatedField => {
-          this.$root.$emit('entityTextSaved:' + this.statementId, { entityId: this.statementId, field: updatedField }) // Used in EditableText.vue to update short and full texts
+          this.$refs[updatedField]?.syncSavedText?.(updatedField)
         })
     },
 
@@ -1349,10 +1359,6 @@ export default {
 
     statementDate (d) {
       return formatDate(d)
-    },
-
-    toggleMapModal (drawingData) {
-      this.$root.$emit('toggleMapModal', drawingData)
     },
 
     toggleSelection () {
@@ -1412,14 +1418,12 @@ export default {
       this.setAssigneeAction({ statementId: this.statementId, assigneeId: (hasOwnProp(this.statement.assignee, 'id') && this.currentUserId === this.statement.assignee.id ? '' : this.currentUserId) })
         .then(response => {
           this.updatingClaimState = false
-          this.$root.$emit('entity:updated', this.statementId, 'statement')
+          this.markEntityUpdated(this.statementId)
         })
     },
   },
 
   mounted () {
-    this.$root.$on('statement:moveToProcedure', (moveToProcedureParams) => this.handleMoveToProcedure(moveToProcedureParams))
-
     // If the tab change has been triggered by filter modal (all filters applied on fragments) we have to lazy load fragments. We set an observer to observe current element scroll position. If element is in viewport or 50px below, the fragments will be fetched (the fetchStatementsFragments function will be triggered) and observer will be disconnected from this element.
     if (this.tab === 'fragments') {
       this.intersectionObserver = new IntersectionObserver((e) => {

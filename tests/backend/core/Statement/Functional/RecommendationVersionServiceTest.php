@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Tests\Core\Statement\Functional;
 
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\BoilerplateFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\RecommendationVersionFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\SegmentFactory;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\RecommendationVersion;
@@ -38,7 +39,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testNoVersionCreatedWhenTextUnchanged(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT]);
 
         $result = $this->sut->recordVersion($segment, self::SOME_TEXT, self::SOME_TEXT);
 
@@ -47,7 +48,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testNoVersionCreatedOnFirstRecommendationSet(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => ''])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => '']);
 
         $result = $this->sut->recordVersion($segment, '', 'first recommendation');
 
@@ -56,7 +57,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVersionCreatedOnRecommendationUpdate(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT]);
 
         $result = $this->sut->recordVersion($segment, self::OLD_TEXT, self::NEW_TEXT);
 
@@ -67,7 +68,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVersionNumberIncrements(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => 'text v3'])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => 'text v3']);
         RecommendationVersionFactory::createOne([
             'statement'          => $segment,
             'versionNumber'      => 1,
@@ -83,7 +84,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVersionCreatedWhenClearedRecommendationIsSetAgain(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => ''])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => '']);
         RecommendationVersionFactory::createOne([
             'statement'          => $segment,
             'versionNumber'      => 1,
@@ -99,7 +100,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVirtualVersionReturnedForStatementWithRecommendationButNoStoredVersions(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::SOME_TEXT]);
 
         $versions = $segment->getRecommendationVersions();
 
@@ -111,7 +112,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testEmptyCollectionReturnedForStatementWithoutRecommendation(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => ''])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => '']);
 
         $versions = $segment->getRecommendationVersions();
 
@@ -120,7 +121,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testVirtualVersionAppendedToStoredVersions(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => 'current text'])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => 'current text']);
         RecommendationVersionFactory::createOne([
             'statement'          => $segment,
             'versionNumber'      => 1,
@@ -139,7 +140,7 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
 
     public function testSetRecommendationTriggersVersionRecording(): void
     {
-        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT])->_real();
+        $segment = SegmentFactory::createOne(['recommendation' => self::OLD_TEXT]);
         // Ensure the postLoad listener has injected the service
         self::getContainer()->get('doctrine.orm.entity_manager')->refresh($segment);
 
@@ -150,5 +151,29 @@ class RecommendationVersionServiceTest extends FunctionalTestCase
         static::assertCount(1, $storedVersions);
         static::assertSame(self::OLD_TEXT, $storedVersions[0]->getRecommendationText());
         static::assertSame(1, $storedVersions[0]->getVersionNumber());
+    }
+
+    public function testBulkEditVersionRecordingSubstitutesTagInOldValueSnapshot(): void
+    {
+        // DPLAN-18271 Hook B (SegmentService::editSegmentRecommendations() bypasses
+        // Statement::setRecommendation() via raw DQL for performance): the version
+        // snapshot must never contain a tag, same guarantee as Hook A. No extra
+        // substitution code is needed here — recordVersionsForBulkEdit() reads the old
+        // value via getRecommendation(), which already substitutes as of Step 2 — this
+        // test proves that end to end rather than trusting the code trace.
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
+        $segment = SegmentFactory::createOne([
+            'procedure'      => $boilerplate->getProcedure(),
+            'recommendation' => "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen",
+        ]);
+        self::getContainer()->get('doctrine.orm.entity_manager')->refresh($segment);
+
+        $this->sut->recordVersionsForBulkEdit([$segment], ' Angehängter Text', true);
+        self::getContainer()->get('doctrine.orm.entity_manager')->flush();
+
+        $storedVersions = $this->repository->findByStatementId($segment->getId());
+        static::assertCount(1, $storedVersions);
+        static::assertSame('Hallo, Aktueller Textbausteininhalt mit Grüßen', $storedVersions[0]->getRecommendationText());
+        static::assertStringNotContainsString('dp-boilerplate', $storedVersions[0]->getRecommendationText());
     }
 }

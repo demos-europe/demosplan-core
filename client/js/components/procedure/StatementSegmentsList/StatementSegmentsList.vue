@@ -13,10 +13,13 @@
       :open="slidebar.isOpen"
       @close="resetSlidebar"
     >
-      <dp-version-history
-        v-show="slidebar.showTab === 'history'"
+      <version-history
+        v-if="slidebar.showTab === 'history'"
         class="u-pr"
+        :entity-id="slidebar.segmentId"
+        :extern-id="slidebar.externId"
         :procedure-id="procedure.id"
+        entity-type="segment"
       />
       <segment-comments-list
         v-if="hasPermission('feature_segment_comment_list_on_segment')"
@@ -77,7 +80,7 @@
           </div>
         </div>
         <ul class="float-right space-inline-s flex items-center">
-          <li v-if="!statement.attributes.synchronized">
+          <li v-if="!statement.attributes.synchronized && hasPermission('feature_statement_claim')">
             <dp-claim
               class="rounded-button px-1 py-0.5 leading-[2] whitespace-nowrap text-interactive hover:text-interactive-hover hover:bg-interactive-subtle-hover active:text-interactive-active active:bg-interactive-subtle-active"
               :assigned-id="currentAssignee.id"
@@ -90,7 +93,7 @@
               @click="toggleClaimStatement"
             />
           </li>
-          <li>
+          <li v-if="hasPermission('feature_segments_of_statement_list_export')">
             <statement-export-modal
               :procedure-id="procedure.id"
               data-cy="statementSegmentsList:export"
@@ -142,7 +145,7 @@
             </dp-flyout>
           </li>
           <li>
-            <dp-flyout ref="metadataFlyout">
+            <dp-flyout>
               <template v-slot:trigger>
                 <span>
                   {{ Translator.trans('statement.metadata') }}
@@ -156,8 +159,6 @@
                 v-if="statement"
                 :statement="statement"
                 :submit-type-options="submitTypeOptions"
-                toggle-button
-                @toggle="toggleInfobox"
               />
             </dp-flyout>
           </li>
@@ -243,21 +244,21 @@ import {
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import { buildDetailedStatementQuery } from '../Shared/utils/statementQueryBuilder'
-import DpClaim from '@DpJs/components/statement/DpClaim'
-import DpSegmentRecommendationEmail from '@DpJs/components/statement/statement/DpSegmentRecommendationEmail'
-import DpVersionHistory from '@DpJs/components/statement/statement/DpVersionHistory'
+import DpClaim from '@DpJs/components/statement/DpClaim.vue'
+import DpSegmentRecommendationEmail from '@DpJs/components/statement/statement/DpSegmentRecommendationEmail.vue'
 import lscache from 'lscache'
 import { redirectToStatementListWithGroupResolvedToast } from '../Shared/utils/redirectToStatementListWithGroupResolvedToast'
 import { sanitizeUrl } from '@braintree/sanitize-url'
-import SegmentCommentsList from './SegmentCommentsList'
-import SegmentLocationMap from './SegmentLocationMap'
-import SegmentsRecommendations from './SegmentsRecommendations'
-import StatementExportModal from '@DpJs/components/statement/StatementExportModal'
-import StatementMeta from './StatementMeta/StatementMeta'
-import StatementMetaAttachmentsLink from './StatementMeta/StatementMetaAttachmentsLink'
-import StatementMetaTooltip from '@DpJs/components/statement/StatementMetaTooltip'
-import StatementSegmentsEdit from './StatementSegmentsEdit'
-import StatusBadge from '../Shared/StatusBadge'
+import SegmentCommentsList from './SegmentCommentsList.vue'
+import SegmentLocationMap from './SegmentLocationMap.vue'
+import SegmentsRecommendations from './SegmentsRecommendations.vue'
+import StatementExportModal from '@DpJs/components/statement/statementExportModal/StatementExportModal.vue'
+import StatementMeta from './StatementMeta/StatementMeta.vue'
+import StatementMetaAttachmentsLink from './StatementMeta/StatementMetaAttachmentsLink.vue'
+import StatementMetaTooltip from '@DpJs/components/statement/StatementMetaTooltip.vue'
+import StatementSegmentsEdit from './StatementSegmentsEdit.vue'
+import StatusBadge from '../Shared/StatusBadge.vue'
+import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.vue'
 
 export default {
   name: 'StatementSegmentsList',
@@ -270,7 +271,6 @@ export default {
     DpSegmentRecommendationEmail,
     DpSlidebar,
     DpStickyElement,
-    DpVersionHistory,
     SegmentCommentsList,
     SegmentLocationMap,
     SegmentsRecommendations,
@@ -280,6 +280,7 @@ export default {
     StatementMetaTooltip,
     StatementSegmentsEdit,
     StatusBadge,
+    VersionHistory,
   },
 
   provide () {
@@ -409,6 +410,14 @@ export default {
       'commentsList',
     ]),
 
+    ...mapState('Tag', {
+      tagsItems: 'items',
+    }),
+
+    ...mapState('TagTopic', {
+      tagTopicsItems: 'items',
+    }),
+
     additionalAttachments () {
       if (this.statement?.hasRelationship('genericAttachments')) {
         const attachments = this.statement.relationships.genericAttachments.list()
@@ -474,7 +483,7 @@ export default {
     },
     // TO DO: add check for original statement
     editable () {
-      return this.isCurrentUserAssigned && !this.statement.attributes.synchronized
+      return hasPermission('feature_segment_edit') && this.isCurrentUserAssigned && !this.statement.attributes.synchronized
     },
 
     filteredAttachments () {
@@ -602,6 +611,14 @@ export default {
       'toggleSlidebarContent',
     ]),
 
+    ...mapActions('Tag', {
+      listTags: 'list',
+    }),
+
+    ...mapActions('TagTopic', {
+      listTagTopics: 'list',
+    }),
+
     checkStatementClaim () {
       if (this.statementClaimChecked === false) {
         this.statementClaimChecked = true
@@ -721,9 +738,21 @@ export default {
     handleHashChange () {
       const hash = globalThis.location.hash.slice(1)
 
-      if (hash === 'recommendation' || hash === 'details') {
+      if (this.isAllowedAction(hash)) {
         this.currentAction = hash
       }
+    },
+
+    /**
+     * The recommendation view needs feature_segment_recommendation_edit, also when reached via link.
+     * @param action {string|null}
+     */
+    isAllowedAction (action) {
+      if (action === 'details') {
+        return true
+      }
+
+      return action === 'recommendation' && hasPermission('feature_segment_recommendation_edit')
     },
 
     hasDraftSegments () {
@@ -794,7 +823,7 @@ export default {
     setInitialAction () {
       const hash = globalThis.location.hash.slice(1)
 
-      if (hash === 'recommendation' || hash === 'details') {
+      if (this.isAllowedAction(hash)) {
         this.currentAction = hash
 
         return
@@ -804,7 +833,7 @@ export default {
       const actionFromParams = this.getActionFromQueryParams(queryParams)
 
       const defaultAction = hasPermission('feature_segment_recommendation_edit') ? 'recommendation' : 'details'
-      const selectedAction = actionFromParams || defaultAction
+      const selectedAction = this.isAllowedAction(actionFromParams) ? actionFromParams : defaultAction
 
       this.currentAction = selectedAction
 
@@ -871,11 +900,6 @@ export default {
       }
     },
 
-    toggleInfobox () {
-      this.currentAction = 'details'
-      this.$refs.metadataFlyout.isExpanded = false
-    },
-
     unclaimStatement () {
       this.isLoading = true
       const payload = {
@@ -930,6 +954,17 @@ export default {
       },
     })
     this.setContent({ prop: 'commentsList', val: { ...this.commentsList, procedureId: this.procedure.id, statementId: this.statementId } })
+
+    const hasTags = Object.keys(this.tagsItems).length > 0
+    const hasTopics = Object.keys(this.tagTopicsItems).length > 0
+
+    if (!hasTopics) {
+      this.listTagTopics({ page: { size: 1000 } })
+    }
+
+    if (!hasTags) {
+      this.listTags({ include: 'topic' })
+    }
 
     globalThis.addEventListener('hashchange', this.handleHashChange)
 

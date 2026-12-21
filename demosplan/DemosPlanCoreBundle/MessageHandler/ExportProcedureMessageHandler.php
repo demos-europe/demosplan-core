@@ -14,12 +14,13 @@ namespace demosplan\DemosPlanCoreBundle\MessageHandler;
 
 use DateTime;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureExportJob;
-use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobContextRestorer;
+use demosplan\DemosPlanCoreBundle\Logic\AsyncJobContextRestorer;
 use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobFailureReason;
 use demosplan\DemosPlanCoreBundle\Logic\Export\ExportJobStatusWriter;
 use demosplan\DemosPlanCoreBundle\Logic\Export\ExportResponseFileStore;
 use demosplan\DemosPlanCoreBundle\Logic\Procedure\ExportService;
 use demosplan\DemosPlanCoreBundle\Message\ExportProcedureMessage;
+use demosplan\DemosPlanCoreBundle\Tools\SessionLockReleaser;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -44,7 +45,7 @@ class ExportProcedureMessageHandler
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
-        private readonly ExportJobContextRestorer $contextRestorer,
+        private readonly AsyncJobContextRestorer $contextRestorer,
         private readonly ExportJobFailureReason $failureReason,
         private readonly ExportJobStatusWriter $statusWriter,
         private readonly ExportResponseFileStore $fileStore,
@@ -64,6 +65,7 @@ class ExportProcedureMessageHandler
             return;
         }
 
+        $this->logger->info('Procedure export started', ['jobId' => $message->getJobId(), 'procedureIds' => $message->getProcedureIds()]);
         $job->setStatus(ProcedureExportJob::STATUS_PROCESSING);
         $job->setModifiedDate(new DateTime());
         $this->entityManager->flush();
@@ -78,7 +80,11 @@ class ExportProcedureMessageHandler
 
             // No procedure id: a procedure export covers a selection, and ExportService sets each
             // procedure (and checks access to it) itself while building the archive.
-            $this->contextRestorer->restore($message->getUserId(), $message->getCustomerId());
+            $this->contextRestorer->restore(
+                $message->getUserId(),
+                $message->getCustomerId(),
+                organisationId: $message->getOrganisationId()
+            );
 
             $response = $this->exportService->generateProcedureExportZip(
                 $message->getProcedureIds(),
@@ -96,6 +102,7 @@ class ExportProcedureMessageHandler
             $job->setFileHash($storedFile->getFileHash());
             $job->setFileName($storedFile->getFileName());
             $job->setStatus(ProcedureExportJob::STATUS_COMPLETED);
+            $this->logger->info('Procedure export completed', ['jobId' => $message->getJobId(), 'procedureIds' => $message->getProcedureIds()]);
         } catch (Throwable $e) {
             $this->logger->error('Asynchronous procedure export failed', ['jobId' => $message->getJobId(), 'exception' => $e]);
             $job->setStatus(ProcedureExportJob::STATUS_FAILED);
@@ -113,6 +120,7 @@ class ExportProcedureMessageHandler
     {
         $request = new Request();
         $request->setSession(new Session(new MockArraySessionStorage()));
+        SessionLockReleaser::markSynthetic($request);
         $this->requestStack->push($request);
     }
 }

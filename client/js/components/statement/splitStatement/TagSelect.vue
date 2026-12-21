@@ -1,5 +1,5 @@
 <license>
-(c) 2010-present DEMOS E-Partizipation GmbH.
+(c) 2010-present DEMOS plan GmbH.
 
 This file is part of the package demosplan,
 for more information see the license file.
@@ -17,7 +17,7 @@ All rights reserved
     :close-on-select="false"
     :searchable="false"
     multiple
-    @input="(val) => updateTags(val)"
+    @update:model-value="(val) => updateTags(val)"
   >
     <template v-slot:option="{ props }">
       <input

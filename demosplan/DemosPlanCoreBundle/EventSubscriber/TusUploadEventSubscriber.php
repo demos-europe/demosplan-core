@@ -20,6 +20,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Throwable;
@@ -41,6 +42,8 @@ class TusUploadEventSubscriber implements EventSubscriberInterface
         private readonly LoggerInterface $logger,
         #[Autowire(service: 'cache.app')]
         private readonly CacheItemPoolInterface $tusFileIdCache,
+        #[Autowire('%tus_upload_dir%')]
+        private readonly string $uploadDir,
     ) {
     }
 
@@ -55,8 +58,20 @@ class TusUploadEventSubscriber implements EventSubscriberInterface
     {
         return [
             UploadComplete::NAME    => 'onUploadComplete',
+            KernelEvents::REQUEST   => 'onKernelRequest',
             KernelEvents::RESPONSE  => 'onKernelResponse',
         ];
+    }
+
+    public function onKernelRequest(RequestEvent $event): void
+    {
+        if (!$event->isMainRequest() || !str_starts_with($event->getRequest()->getPathInfo(), '/_tus/')) {
+            return;
+        }
+
+        if (!is_dir($this->uploadDir)) {
+            (new Filesystem())->mkdir($this->uploadDir);
+        }
     }
 
     public function onUploadComplete(UploadComplete $completedEvent): void

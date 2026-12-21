@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\CoreHandler;
@@ -250,6 +251,42 @@ class DraftStatementHandler extends CoreHandler
         }
 
         return $this->draftStatementService->setManualSort($procedure, $context, $idents);
+    }
+
+    /**
+     * Draft statements are accessible within their procedure: public users only see their own drafts,
+     * all other users the drafts of their organisation.
+     */
+    public function isDraftStatementAccessible(string $draftStatementId, string $procedureId): bool
+    {
+        $draftStatement = $this->draftStatementService->getDraftStatementEntity($draftStatementId);
+        if (!$draftStatement instanceof DraftStatement
+            || $draftStatement->isDeleted()
+            || $draftStatement->getProcedureId() !== $procedureId
+        ) {
+            return false;
+        }
+
+        $user = $this->currentUser->getUser();
+        if ($user->isPublicUser()) {
+            return $draftStatement->getUId() === $user->getId();
+        }
+
+        return $draftStatement->getOId() === $user->getOrganisationId();
+    }
+
+    /**
+     * @param array<int, string> $draftStatementIds
+     *
+     * @throws AccessDeniedException
+     */
+    public function assertDraftStatementsAccessible(array $draftStatementIds, string $procedureId): void
+    {
+        foreach ($draftStatementIds as $draftStatementId) {
+            if (!$this->isDraftStatementAccessible((string) $draftStatementId, $procedureId)) {
+                throw new AccessDeniedException('Draft statement is not accessible.');
+            }
+        }
     }
 
     /**

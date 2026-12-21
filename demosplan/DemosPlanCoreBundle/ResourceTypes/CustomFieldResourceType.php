@@ -19,13 +19,15 @@ use DemosEurope\DemosplanAddon\Contracts\ResourceType\DoctrineResourceTypeInject
 use DemosEurope\DemosplanAddon\Contracts\ResourceType\JsonApiResourceTypeInterface;
 use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldInterface;
 use demosplan\DemosPlanCoreBundle\CustomField\CustomFieldOption;
+use demosplan\DemosPlanCoreBundle\Entity\CustomFields\CustomFieldConfiguration;
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceType;
+use demosplan\DemosPlanCoreBundle\Logic\Procedure\CurrentProcedureService;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Repository\CustomFieldConfigurationRepository;
 use demosplan\DemosPlanCoreBundle\Repository\CustomFieldJsonRepository;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\AllAttributesTransformer;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Creation\CustomFieldCreator;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldConfigBuilder;
-use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldCreator;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldDeleter;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\CustomFieldUpdater;
 use demosplan\DemosPlanCoreBundle\Utils\CustomField\Enum\CustomFieldSupportedEntity;
@@ -81,7 +83,8 @@ final class CustomFieldResourceType extends AbstractResourceType implements Json
         private readonly CustomFieldDeleter $customFieldDeleter,
         private readonly CustomFieldConfigurationRepository $customFieldConfigurationRepository,
         private readonly CurrentUserInterface $currentUser,
-        private readonly CustomerService $customerService, )
+        private readonly CustomerService $customerService,
+        private readonly CurrentProcedureService $currentProcedureService, )
     {
     }
 
@@ -149,6 +152,11 @@ final class CustomFieldResourceType extends AbstractResourceType implements Json
             )
             ->addPathCreationBehavior(OptionalField::YES)
             ->addPathUpdateBehavior();
+        $configBuilder->isSeparateColumn
+            ->setReadableByCallable(
+                static fn (CustomFieldInterface $customField): bool => $customField->isSeparateColumn()
+            )
+            ->addPathCreationBehavior(OptionalField::YES);
         $configBuilder->fieldType->setReadableByPath()->addPathCreationBehavior();
         $configBuilder->options
             ->setReadableByCallable(
@@ -285,6 +293,7 @@ final class CustomFieldResourceType extends AbstractResourceType implements Json
             return $this->getTransactionService()->executeAndFlushInTransaction(
                 function () use ($entityData): ModifiedEntity {
                     $attributes = $this->resolveAttributes($entityData->getAttributes());
+                    $this->assertSourceAccessible((string) ($attributes['sourceEntity'] ?? ''), (string) ($attributes['sourceEntityId'] ?? ''));
 
                     $customField = $this->customFieldCreator->createCustomField($attributes);
 
@@ -303,6 +312,7 @@ final class CustomFieldResourceType extends AbstractResourceType implements Json
     public function updateEntity(string $entityId, EntityDataInterface $entityData): ModifiedEntity
     {
         // Update the fields from the request, and deletes non included but previously persisted options and removes their usages from segments
+        $this->assertConfigurationAccessible($entityId);
         $attributes = $entityData->getAttributes();
         $customField = $this->customFieldUpdater->updateCustomField($entityId, $attributes);
 
@@ -311,7 +321,35 @@ final class CustomFieldResourceType extends AbstractResourceType implements Json
 
     public function deleteEntity(string $entityIdentifier): void
     {
+        $this->assertConfigurationAccessible($entityIdentifier);
         $this->customFieldDeleter->deleteCustomField($entityIdentifier);
+    }
+
+    private function assertConfigurationAccessible(string $customFieldId): void
+    {
+        $configuration = $this->customFieldConfigurationRepository->find($customFieldId);
+        if (!$configuration instanceof CustomFieldConfiguration) {
+            throw new AccessException($this, 'Custom field is not accessible.');
+        }
+
+        $this->assertSourceAccessible($configuration->getSourceEntityClass(), $configuration->getSourceEntityId());
+    }
+
+    /**
+     * Custom fields may only be changed for the current procedure (or procedure template) or the current customer.
+     */
+    private function assertSourceAccessible(string $sourceEntity, string $sourceEntityId): void
+    {
+        $allowedSourceEntityId = match ($sourceEntity) {
+            CustomFieldSupportedEntity::procedure->value,
+            CustomFieldSupportedEntity::procedureTemplate->value => $this->currentProcedureService->getProcedure()?->getId(),
+            CustomFieldSupportedEntity::customer->value          => $this->customerService->getCurrentCustomer()->getId(),
+            default                                              => null,
+        };
+
+        if (null === $allowedSourceEntityId || $allowedSourceEntityId !== $sourceEntityId) {
+            throw new AccessException($this, 'Custom field is not accessible.');
+        }
     }
 
     /**

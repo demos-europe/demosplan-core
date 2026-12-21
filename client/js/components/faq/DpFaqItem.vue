@@ -21,8 +21,8 @@
         multiple
         :options="availableGroupOptions"
         track-by="id"
-        :value="selectedGroups"
-        @input="selectGroups"
+        :model-value="selectedGroups"
+        @update:model-value="selectGroups"
       >
         <template v-slot:option="{ props }">
           <span>{{ props.option.title }}</span>
@@ -45,8 +45,8 @@
         class="u-mt-0_125"
         data-cy="enabledFaqItem"
         :aria-label="faqItem.attributes.title"
-        :value="isFaqEnabled"
-        @input="handleToggle"
+        :model-value="isFaqEnabled"
+        @update:model-value="handleToggle"
     />
     </div><!--
  --><div class="layout__item u-2-of-12 text-center py-1">

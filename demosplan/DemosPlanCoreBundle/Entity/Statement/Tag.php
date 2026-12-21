@@ -60,6 +60,14 @@ class Tag extends CoreEntity implements UuidEntityInterface, TagInterface
     #[ORM\Column(name: '_t_title', type: 'string', length: 255, nullable: false)]
     protected $title = '';
 
+    #[Assert\Length(
+        max: 1000,
+        maxMessage: 'Tag description may not be longer than {{ limit }} characters.',
+        groups: [ResourceTypeService::VALIDATION_GROUP_DEFAULT, 'segments_import']
+    )]
+    #[ORM\Column(name: 'description', type: 'string', length: 1000, nullable: true)]
+    protected ?string $description = null;
+
     /**
      * @var DateTime
      */
@@ -70,7 +78,7 @@ class Tag extends CoreEntity implements UuidEntityInterface, TagInterface
     /**
      * @var Collection<int,StatementInterface>
      */
-    #[ORM\ManyToMany(targetEntity: Statement::class, mappedBy: 'tags', cascade: ['persist', 'refresh'])]
+    #[ORM\ManyToMany(targetEntity: Statement::class, mappedBy: 'tags', cascade: ['persist', 'refresh'], fetch: 'EXTRA_LAZY')]
     protected $statements;
 
     /**
@@ -179,6 +187,20 @@ class Tag extends CoreEntity implements UuidEntityInterface, TagInterface
         $this->title = $title;
     }
 
+    public function getDescription(): ?string
+    {
+        return $this->description;
+    }
+
+    public function setDescription(?string $description): void
+    {
+        if (null !== $description && '' === trim($description)) {
+            $description = null;
+        }
+
+        $this->description = $description;
+    }
+
     /**
      * @return DateTime
      */
@@ -208,7 +230,8 @@ class Tag extends CoreEntity implements UuidEntityInterface, TagInterface
     {
         $successful = false;
         if (!$this->statements->contains($statement)) {
-            $successful = $this->statements->add($statement);
+            $this->statements->add($statement);
+            $successful = true;
         }
 
         return $successful;

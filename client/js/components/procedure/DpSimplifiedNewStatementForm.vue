@@ -313,7 +313,7 @@
               multiple
               :options="tags"
               track-by="id"
-              @input="sortSelected('tags', 'title')"
+              @update:model-value="sortSelected('tags', 'title')"
             >
               <template v-slot:option="{ props }">
                 <span v-if="props.option.$isLabel">
@@ -378,6 +378,7 @@
           :get-file-by-hash="hash => Routing.generate('core_file_procedure', { hash: hash, procedureId: procedureId })"
           name="r_attachment_original"
           allowed-file-types="all"
+          :chunk-size="dplan.settings.uploadChunkSize"
           :max-file-size="2 * 1024 * 1024 * 1024/* 2 GiB */"
           :max-number-of-files="1"
           needs-hidden-input
@@ -396,6 +397,7 @@
         name="r_upload"
         allowed-file-types="all"
         :get-file-by-hash="hash => Routing.generate('core_file_procedure', { hash: hash, procedureId: procedureId })"
+        :chunk-size="dplan.settings.uploadChunkSize"
         :max-file-size="2 * 1024 * 1024 * 1024/* 2 GiB */"
         :max-number-of-files="1000"
         needs-hidden-input
@@ -430,6 +432,7 @@ import {
   DpAccordion,
   DpButtonRow,
   DpDatepicker,
+  DpEditor,
   DpInput,
   DpLabel,
   DpMultiselect,
@@ -441,8 +444,7 @@ import {
   hasOwnProp,
 } from '@demos-europe/demosplan-ui'
 import dayjs from 'dayjs'
-import { defineAsyncComponent } from 'vue'
-import SimilarStatementSubmitters from '@DpJs/components/procedure/Shared/SimilarStatementSubmitters/SimilarStatementSubmitters'
+import SimilarStatementSubmitters from '@DpJs/components/procedure/Shared/SimilarStatementSubmitters/SimilarStatementSubmitters.vue'
 import { v4 as uuid } from 'uuid'
 
 const submitterProperties = {
@@ -469,11 +471,7 @@ export default {
     DpRadio,
     DpSelect,
     DpTextArea,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpUploadFiles,
     SimilarStatementSubmitters,
   },

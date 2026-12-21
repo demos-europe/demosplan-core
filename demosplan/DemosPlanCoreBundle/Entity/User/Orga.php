@@ -20,7 +20,6 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\CustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\DepartmentInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\FileInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\InstitutionTagInterface;
-use DemosEurope\DemosplanAddon\Contracts\Entities\MasterToebInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaStatusInCustomerInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
@@ -49,6 +48,11 @@ use Symfony\Component\Validator\Constraints as Assert;
 class Orga extends SluggedEntity implements OrgaInterface, Stringable
 {
     /**
+     * Data key and API attribute name of the two-factor requirement.
+     */
+    final public const TWO_FACTOR_REQUIRED = 'twoFactorRequired';
+
+    /**
      * @var string|null
      */
     #[ORM\Column(name: '_o_id', type: 'string', length: 36, options: ['fixed' => true])]
@@ -72,6 +76,12 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
      */
     #[ORM\Column(name: '_o_name', type: 'string', length: 255, nullable: true)]
     protected $name;
+    /**
+     * Official name as delivered by the identity provider (Keycloak). Read-only for users.
+     * NULL = not synced yet. {@link $name} is the user-editable display name.
+     */
+    #[ORM\Column(name: '_o_name_technical', type: 'string', length: 255, nullable: true)]
+    private ?string $technicalName = null;
     /**
      * @var string|null
      */
@@ -129,6 +139,11 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
      */
     #[ORM\Column(name: '_o_showlist', type: 'boolean', nullable: false, options: ['default' => false])]
     protected $showlist = true;
+    /**
+     * Forces every user of this orga to log in with a second factor.
+     */
+    #[ORM\Column(name: '_o_two_factor_required', type: 'boolean', nullable: false, options: ['default' => false])]
+    protected bool $twoFactorRequired = false;
     /**
      * @var string|null
      */
@@ -283,11 +298,6 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     #[ORM\OneToMany(targetEntity: OrgaStatusInCustomer::class, mappedBy: 'orga', cascade: ['persist'])]
     protected $statusInCustomers;
     /**
-     * @var MasterToebInterface|null
-     */
-    #[ORM\OneToOne(targetEntity: MasterToeb::class, mappedBy: 'orga')]
-    protected $masterToeb;
-    /**
      * @var BrandingInterface|null
      */
     #[ORM\OneToOne(targetEntity: Branding::class, cascade: ['persist', 'remove'])]
@@ -311,6 +321,13 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
 
     #[ORM\Column(type: 'dplan.custom_fields_value', nullable: true)]
     private ?CustomFieldValuesList $customFields = null;
+
+    /**
+     * Explicitly chosen AI mode, NULL = no explicit choice. Validity is checked at runtime against
+     * the providers registered by addons, see AiModeResolver.
+     */
+    #[ORM\Column(name: 'ai_mode', type: 'string', length: 32, nullable: true)]
+    private ?string $aiMode = null;
 
     public function __construct()
     {
@@ -357,6 +374,18 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function getName(): ?string
     {
         return $this->name;
+    }
+
+    public function getTechnicalName(): ?string
+    {
+        return $this->technicalName;
+    }
+
+    public function setTechnicalName(?string $technicalName): self
+    {
+        $this->technicalName = $technicalName;
+
+        return $this;
     }
 
     public function getNameLegal(): ?string
@@ -497,6 +526,18 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function isShowlist(): bool
     {
         return $this->getShowlist();
+    }
+
+    public function isTwoFactorRequired(): bool
+    {
+        return $this->twoFactorRequired;
+    }
+
+    public function setTwoFactorRequired(bool $twoFactorRequired): self
+    {
+        $this->twoFactorRequired = $twoFactorRequired;
+
+        return $this;
     }
 
     /**
@@ -966,6 +1007,15 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     }
 
     /**
+     * True if at least one of the users of this organisation is not deleted and holds an institution role
+     * ({@see User::PUBLIC_AGENCY_ROLES}) in the current customer.
+     */
+    public function hasActiveInstitutionUsers(): bool
+    {
+        return $this->getUsers()->contains(static fn (User $user): bool => $user->isPublicAgency());
+    }
+
+    /**
      * @param array<int,UserInterface> $users
      */
     public function setUsers($users): self
@@ -1103,7 +1153,7 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     {
         $users = collect([]);
 
-        /** @var Department[] $departments */
+        /** @var IlluminateCollection<int, Department> $departments */
         $departments = $this->getDepartments();
         foreach ($departments as $department) {
             $users = $users->merge($department->getUsers());
@@ -1133,10 +1183,10 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function addAddressBookEntry(AddressBookEntryInterface $addressBookEntry): bool
     {
         if (!$this->addressBookEntries->contains($addressBookEntry)) {
-            $addedAddressBookEntrySuccessful = $this->addressBookEntries->add($addressBookEntry);
+            $this->addressBookEntries->add($addressBookEntry);
             $addressBookEntry->setOrganisation($this);
 
-            return $addedAddressBookEntrySuccessful;
+            return true;
         }
 
         return false;
@@ -1259,7 +1309,9 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
 
     public function addStatusInCustomer(OrgaStatusInCustomerInterface $orgaStatusInCustomer): self
     {
-        $this->statusInCustomers->add($orgaStatusInCustomer);
+        if (!$this->statusInCustomers->contains($orgaStatusInCustomer)) {
+            $this->statusInCustomers->add($orgaStatusInCustomer);
+        }
 
         return $this;
     }
@@ -1366,18 +1418,6 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
             : null;
     }
 
-    public function getMasterToeb(): ?MasterToeb
-    {
-        return $this->masterToeb;
-    }
-
-    public function setMasterToeb(?MasterToebInterface $masterToeb): self
-    {
-        $this->masterToeb = $masterToeb;
-
-        return $this;
-    }
-
     public function hasType(string $orgaType, string $currentSubdomain): bool
     {
         return in_array($orgaType, $this->getTypes($currentSubdomain), true);
@@ -1432,5 +1472,17 @@ class Orga extends SluggedEntity implements OrgaInterface, Stringable
     public function setCustomFields(?CustomFieldValuesList $customFields): void
     {
         $this->customFields = $customFields;
+    }
+
+    public function getAiMode(): ?string
+    {
+        return $this->aiMode;
+    }
+
+    public function setAiMode(?string $aiMode): self
+    {
+        $this->aiMode = $aiMode;
+
+        return $this;
     }
 }

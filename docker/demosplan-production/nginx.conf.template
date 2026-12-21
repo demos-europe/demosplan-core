@@ -75,9 +75,9 @@ server
     fastcgi_buffers 16 32k;
     fastcgi_buffer_size 64k;
     fastcgi_busy_buffers_size 64k;
-    fastcgi_read_timeout 600s;
-    fastcgi_send_timeout 600s;
-    keepalive_timeout  600s;
+    fastcgi_read_timeout 1800s;
+    fastcgi_send_timeout 1800s;
+    keepalive_timeout  1800s;
 
     # Handle requests to static files directly by Nginx with caching
     location ~* ^/(css|files|fonts|img|js) {
@@ -125,6 +125,10 @@ server
         fastcgi_param SCRIPT_FILENAME $fastcgi_script_name;
         fastcgi_param SCRIPT_NAME     $fastcgi_script_name;
         fastcgi_pass $PHP_FPM_BETEILIGUNG_SERVICE:9000;
+    }
+
+    location ^~ /uploads/ {
+        deny all;
     }
 
     # Try all locations and relay to index.php as a fallback.

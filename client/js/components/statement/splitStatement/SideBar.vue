@@ -1,5 +1,5 @@
 <license>
-  (c) 2010-present DEMOS E-Partizipation GmbH.
+  (c) 2010-present DEMOS plan GmbH.
 
   This file is part of the package demosplan,
   for more information see the license file.
@@ -245,11 +245,11 @@ import {
   Tooltip,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapMutations } from 'vuex'
-import AssignedTags from './AssignedTags'
-import DpCreateTag from './DpCreateTag'
-import FloatingContextButton from './FloatingContextButton'
-import SearchSelect from './SearchSelect'
-import TagSelect from './TagSelect'
+import AssignedTags from './AssignedTags.vue'
+import DpCreateTag from './DpCreateTag.vue'
+import FloatingContextButton from './FloatingContextButton.vue'
+import SearchSelect from './SearchSelect.vue'
+import TagSelect from './TagSelect.vue'
 
 export default {
   name: 'SideBar',

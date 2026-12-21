@@ -11,6 +11,7 @@
 namespace Tests\Core\Core\Unit\Logic;
 
 use DemosEurope\DemosplanAddon\Contracts\Config\GlobalConfigInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\Addon\AddonRegistry;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadCustomerData;
 use demosplan\DemosPlanCoreBundle\DataFixtures\ORM\TestData\LoadUserData;
@@ -29,6 +30,7 @@ use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Permissions\CachingYamlPermissionCollection;
 use demosplan\DemosPlanCoreBundle\Permissions\PermissionResolver;
 use demosplan\DemosPlanCoreBundle\Permissions\Permissions;
+use demosplan\DemosPlanCoreBundle\Permissions\ResolvablePermission;
 use demosplan\DemosPlanCoreBundle\Repository\ProcedureRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -275,8 +277,10 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_institution_tag_delete',
                     'feature_institution_tag_read',
                     'feature_institution_tag_update',
+                    'feature_orga_registration_status_edit',
                     'feature_show_free_disk_space',
                     'field_customer_accessibility_explanation_edit',
+                    'field_organisation_customer',
                 ],
             ],
             // ############### Fachplaner Admin ######################
@@ -336,7 +340,6 @@ class PermissionsTest extends FunctionalTestCase
                     'area_statement_segmentation',
                     'area_statements',
                     'area_statements_public_published',
-                    'area_use_mastertoeblist',
                     'feature_admin_assessmenttable_export_docx_condensed',
                     'feature_admin_element_edit',
                     'feature_admin_element_invitable_institution_or_public_authorisations',
@@ -368,7 +371,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_map_layer_contextual_help',
                     'feature_map_new_statement',
                     'feature_map_wmts',
-                    'feature_mastertoeblist',
                     'feature_new_statement',
                     'feature_obscure_text',
                     'feature_optional_tag_propagation',
@@ -409,7 +411,6 @@ class PermissionsTest extends FunctionalTestCase
                     'feature_statement_to_entire_document',
                     'feature_statements_tag',
                     'feature_statements_vote_may_vote',
-                    'feature_switchorga',
                     'feature_toggle_public_participation_publication',
                     'feature_user_add',
                     'feature_user_delete',
@@ -774,7 +775,9 @@ class PermissionsTest extends FunctionalTestCase
                     'area_mydata',
                     'area_portal_user',
                     'area_preferences',
+                    'feature_orga_registration_status_edit',
                     'feature_organisation_user_list',
+                    'field_organisation_customer',
                     'feature_procedure_single_document_upload_zip',
                     'feature_procedure_get_base_data',
                     'feature_statement_data_input_orga',
@@ -2231,6 +2234,7 @@ class PermissionsTest extends FunctionalTestCase
                     'field_statement_user_position',
                     'field_statement_user_state',
                     'role_participant',
+                    'field_organisation_technical_name',
                 ],
             ],
             // ################### Bürger ###################
@@ -2321,6 +2325,7 @@ class PermissionsTest extends FunctionalTestCase
                     'field_required_procedure_end_date',
                     'field_statement_submitter_email_address',
                     'role_participant',
+                    'field_organisation_technical_name',
                 ],
             ],
             'citizen #2'                        => [
@@ -2560,11 +2565,13 @@ class PermissionsTest extends FunctionalTestCase
                     'area_portal_user',
                     'feature_orga_get',
                     'feature_organisation_user_list',
+                    'field_organisation_customer',
                     'feature_procedure_report_public_phase',
                     'feature_procedure_single_document_upload_zip',
                     'field_statement_recommendation',
                 ],
                 'featuresDenied'                    => [
+                    'feature_orga_registration_status_edit',
                     'area_admin',
                     'area_admin_analysis',
                     'area_admin_faq',
@@ -2975,22 +2982,23 @@ class PermissionsTest extends FunctionalTestCase
     protected function getRoleGroupByRole(string $roleCode): string
     {
         $mapping = [
-            Role::API_AI_COMMUNICATOR             => Role::GAICOM,
-            Role::BOARD_MODERATOR                 => Role::GMODER,
-            Role::CITIZEN                         => Role::GCITIZ,
-            Role::CONTENT_EDITOR                  => Role::GTEDIT,
-            Role::GUEST                           => Role::GGUEST,
-            Role::ORGANISATION_ADMINISTRATION     => Role::GLAUTH,
-            Role::PLANNING_AGENCY_ADMIN           => Role::GLAUTH,
-            Role::PLANNING_AGENCY_WORKER          => Role::GLAUTH,
-            Role::PLANNING_SUPPORTING_DEPARTMENT  => Role::GLAUTH,
-            Role::PLATFORM_SUPPORT                => Role::GTSUPP,
-            Role::PRIVATE_PLANNING_AGENCY         => Role::GLAUTH,
-            Role::PROCEDURE_CONTROL_UNIT          => Role::GFALST,
-            Role::PROCEDURE_DATA_INPUT            => Role::GDATA,
-            Role::PROSPECT                        => Role::GINTPA,
-            Role::PUBLIC_AGENCY_COORDINATION      => Role::GPSORG,
-            Role::PUBLIC_AGENCY_WORKER            => Role::GPSORG,
+            Role::API_AI_COMMUNICATOR                      => Role::GAICOM,
+            Role::BOARD_MODERATOR                          => Role::GMODER,
+            Role::CITIZEN                                  => Role::GCITIZ,
+            Role::CONTENT_EDITOR                           => Role::GTEDIT,
+            Role::GUEST                                    => Role::GGUEST,
+            Role::ORGANISATION_ADMINISTRATION              => Role::GLAUTH,
+            Role::PLANNING_AGENCY_ADMIN                    => Role::GLAUTH,
+            Role::PLANNING_AGENCY_WORKER                   => Role::GLAUTH,
+            RoleInterface::PLANNING_AGENCY_INTAKE          => RoleInterface::GLAUTH,
+            Role::PLANNING_SUPPORTING_DEPARTMENT           => Role::GLAUTH,
+            Role::PLATFORM_SUPPORT                         => Role::GTSUPP,
+            Role::PRIVATE_PLANNING_AGENCY                  => Role::GLAUTH,
+            Role::PROCEDURE_CONTROL_UNIT                   => Role::GFALST,
+            Role::PROCEDURE_DATA_INPUT                     => Role::GDATA,
+            Role::PROSPECT                                 => Role::GINTPA,
+            Role::PUBLIC_AGENCY_COORDINATION               => Role::GPSORG,
+            Role::PUBLIC_AGENCY_WORKER                     => Role::GPSORG,
         ];
 
         if (array_key_exists($roleCode, $mapping)) {
@@ -3023,6 +3031,7 @@ class PermissionsTest extends FunctionalTestCase
         bool $isMember,
         array $allowedPermissions,
         array $disallowedPermissions,
+        bool $isProcedureTemplate = false,
     ): void {
         // do debug a specific permission enable debugging and paste dataset name
         $debugPermission = false;
@@ -3042,6 +3051,7 @@ class PermissionsTest extends FunctionalTestCase
         }
 
         $inviteOrgaForDataInput = in_array(Role::PROCEDURE_DATA_INPUT, $roles);
+        $this->procedure['master'] = $isProcedureTemplate;
 
         $this->setUpSessionForTestCase($isInProcedure, $ownsProcedure, $isMember);
 
@@ -3081,7 +3091,8 @@ class PermissionsTest extends FunctionalTestCase
                 'procedurePublicParticipationPhase',
                 'isInProcedure',
                 'ownsProcedure',
-                'isMember'
+                'isMember',
+                'isProcedureTemplate'
             );
 
             foreach ($allowedPermissions as $permission) {
@@ -3258,21 +3269,22 @@ class PermissionsTest extends FunctionalTestCase
     protected function getRoleEntities($roles): array
     {
         $roleEntities = [
-            Role::BOARD_MODERATOR                 => (new Role())->setCode(Role::BOARD_MODERATOR)->setGroupCode(Role::GMODER),
-            Role::CITIZEN                         => (new Role())->setCode(Role::CITIZEN)->setGroupCode(Role::GCITIZ),
-            Role::CONTENT_EDITOR                  => (new Role())->setCode(Role::CONTENT_EDITOR)->setGroupCode(Role::GTEDIT),
-            Role::GUEST                           => (new Role())->setCode(Role::GUEST)->setGroupCode(Role::GGUEST),
-            Role::ORGANISATION_ADMINISTRATION     => (new Role())->setCode(Role::ORGANISATION_ADMINISTRATION)->setGroupCode(Role::GLAUTH),
-            Role::PLANNING_AGENCY_ADMIN           => (new Role())->setCode(Role::PLANNING_AGENCY_ADMIN)->setGroupCode(Role::GLAUTH),
-            Role::PLANNING_AGENCY_WORKER          => (new Role())->setCode(Role::PLANNING_AGENCY_WORKER)->setGroupCode(Role::GLAUTH),
-            Role::PLANNING_SUPPORTING_DEPARTMENT  => (new Role())->setCode(Role::PLANNING_SUPPORTING_DEPARTMENT)->setGroupCode(Role::GLAUTH),
-            Role::PLATFORM_SUPPORT                => (new Role())->setCode(Role::PLATFORM_SUPPORT)->setGroupCode(Role::GTSUPP),
-            Role::PRIVATE_PLANNING_AGENCY         => (new Role())->setCode(Role::PRIVATE_PLANNING_AGENCY)->setGroupCode(Role::GLAUTH),
-            Role::PROCEDURE_CONTROL_UNIT          => (new Role())->setCode(Role::PROCEDURE_CONTROL_UNIT)->setGroupCode(Role::GFALST),
-            Role::PROCEDURE_DATA_INPUT            => (new Role())->setCode(Role::PROCEDURE_DATA_INPUT)->setGroupCode(Role::GDATA),
-            Role::PROSPECT                        => (new Role())->setCode(Role::PROSPECT)->setGroupCode(Role::GINTPA),
-            Role::PUBLIC_AGENCY_COORDINATION      => (new Role())->setCode(Role::PUBLIC_AGENCY_COORDINATION)->setGroupCode(Role::GPSORG),
-            Role::HEARING_AUTHORITY_ADMIN         => (new Role())->setCode(Role::HEARING_AUTHORITY_ADMIN)->setGroupCode(Role::GHEAUT),
+            Role::BOARD_MODERATOR                          => (new Role())->setCode(Role::BOARD_MODERATOR)->setGroupCode(Role::GMODER),
+            Role::CITIZEN                                  => (new Role())->setCode(Role::CITIZEN)->setGroupCode(Role::GCITIZ),
+            Role::CONTENT_EDITOR                           => (new Role())->setCode(Role::CONTENT_EDITOR)->setGroupCode(Role::GTEDIT),
+            Role::GUEST                                    => (new Role())->setCode(Role::GUEST)->setGroupCode(Role::GGUEST),
+            Role::ORGANISATION_ADMINISTRATION              => (new Role())->setCode(Role::ORGANISATION_ADMINISTRATION)->setGroupCode(Role::GLAUTH),
+            Role::PLANNING_AGENCY_ADMIN                    => (new Role())->setCode(Role::PLANNING_AGENCY_ADMIN)->setGroupCode(Role::GLAUTH),
+            Role::PLANNING_AGENCY_WORKER                   => (new Role())->setCode(Role::PLANNING_AGENCY_WORKER)->setGroupCode(Role::GLAUTH),
+            RoleInterface::PLANNING_AGENCY_INTAKE          => (new Role())->setCode(RoleInterface::PLANNING_AGENCY_INTAKE)->setGroupCode(RoleInterface::GLAUTH),
+            Role::PLANNING_SUPPORTING_DEPARTMENT           => (new Role())->setCode(Role::PLANNING_SUPPORTING_DEPARTMENT)->setGroupCode(Role::GLAUTH),
+            Role::PLATFORM_SUPPORT                         => (new Role())->setCode(Role::PLATFORM_SUPPORT)->setGroupCode(Role::GTSUPP),
+            Role::PRIVATE_PLANNING_AGENCY                  => (new Role())->setCode(Role::PRIVATE_PLANNING_AGENCY)->setGroupCode(Role::GLAUTH),
+            Role::PROCEDURE_CONTROL_UNIT                   => (new Role())->setCode(Role::PROCEDURE_CONTROL_UNIT)->setGroupCode(Role::GFALST),
+            Role::PROCEDURE_DATA_INPUT                     => (new Role())->setCode(Role::PROCEDURE_DATA_INPUT)->setGroupCode(Role::GDATA),
+            Role::PROSPECT                                 => (new Role())->setCode(Role::PROSPECT)->setGroupCode(Role::GINTPA),
+            Role::PUBLIC_AGENCY_COORDINATION               => (new Role())->setCode(Role::PUBLIC_AGENCY_COORDINATION)->setGroupCode(Role::GPSORG),
+            Role::HEARING_AUTHORITY_ADMIN                  => (new Role())->setCode(Role::HEARING_AUTHORITY_ADMIN)->setGroupCode(Role::GHEAUT),
         ];
 
         $currentRoles = [];
@@ -3338,6 +3350,8 @@ class PermissionsTest extends FunctionalTestCase
             ->willReturn($this->procedure['orgaId']);
         $stub->method('isDeleted')
             ->willReturn(false);
+        $stub->method('getMaster')
+            ->willReturn($this->procedure['master'] ?? false);
 
         if ($testCase['isMember']) {
             $stub->method('getOrganisation')
@@ -3425,6 +3439,7 @@ class PermissionsTest extends FunctionalTestCase
             sprintf('[%s] ownsProcedure', $failureMetaData['ownsProcedure'] ? 'x' : ' '),
             sprintf('[%s] isInProcedure', $failureMetaData['isInProcedure'] ? 'x' : ' '),
             sprintf('[%s] isMember', $failureMetaData['isMember'] ? 'x' : ' '),
+            sprintf('[%s] isProcedureTemplate', ($failureMetaData['isProcedureTemplate'] ?? false) ? 'x' : ' '),
         ];
 
         $roleClassReflection = new ReflectionClass(Role::class);
@@ -3493,5 +3508,201 @@ class PermissionsTest extends FunctionalTestCase
             ->willReturn($invitedOrgas);
 
         return $procedureRepositoryMock;
+    }
+
+    /**
+     * A read-only procedure grants the read set instead of the owner's normal procedure
+     * permissions, so writes are never enabled in the first place.
+     */
+    public function testReadOnlyProcedureGrantsOnlyReadPermissions(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PLANNING_AGENCY_ADMIN],
+            ownsProcedure: true,
+            readOnly: true
+        );
+
+        // the core read set, available in every project
+        foreach (Permissions::READ_ONLY_PROCEDURE_PERMISSIONS as $permission) {
+            self::assertTrue(
+                $permissions->hasPermission($permission),
+                sprintf('"%s" belongs to the read-only set', $permission)
+            );
+        }
+        // never granted, because setFullProcedurePermissions() does not run
+        self::assertFalse($permissions->hasPermission('feature_json_api_create'));
+        self::assertFalse($permissions->hasPermission('feature_procedure_change_phase'));
+        self::assertFalse($permissions->hasPermission('area_admin_dashboard'));
+        // permissions granted outside any procedure are unaffected
+        self::assertTrue($permissions->hasPermission('area_admin_procedures'));
+    }
+
+    public function testNormalProcedureGrantsFullPermissions(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PLANNING_AGENCY_ADMIN],
+            ownsProcedure: true,
+            readOnly: false
+        );
+
+        self::assertTrue($permissions->hasPermission('feature_json_api_create'));
+        self::assertTrue($permissions->hasPermission('area_admin_dashboard'));
+        self::assertTrue($permissions->hasPermission('area_admin_protocol'));
+    }
+
+    /**
+     * The read set is for procedure owners. A member entering through the phase permissionset
+     * must not be handed the planner reference views.
+     */
+    public function testReadOnlyProcedureDoesNotGrantPlannerViewsToMembers(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PUBLIC_AGENCY_COORDINATION],
+            ownsProcedure: false,
+            readOnly: true,
+            phase: Permissions::PROCEDURE_PERMISSIONSET_READ
+        );
+
+        self::assertFalse($permissions->hasPermission('area_admin_statement_list'));
+        self::assertFalse($permissions->hasPermission('area_admin_submitters'));
+        self::assertFalse($permissions->hasPermission('area_statement_segmentation'));
+        self::assertFalse($permissions->hasPermission('feature_json_api_statement'));
+        self::assertFalse($permissions->hasPermission('feature_segments_of_statement_list'));
+    }
+
+    /**
+     * A member whose phase would grant write must only get the read permissionset, so the
+     * write half is never applied inside a read-only procedure.
+     */
+    public function testReadOnlyProcedureDeniesWritePermissionsetToMembers(): void
+    {
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PUBLIC_AGENCY_COORDINATION],
+            ownsProcedure: false,
+            readOnly: true,
+            phase: Permissions::PROCEDURE_PERMISSIONSET_WRITE
+        );
+
+        self::assertTrue($permissions->hasPermission('area_statements_draft'));
+        self::assertFalse($permissions->hasPermission('feature_new_statement'));
+        self::assertFalse($permissions->hasPermission('feature_statements_draft_edit'));
+    }
+
+    public function testNormalProcedureGrantsWritePermissionsetToMembers(): void
+    {
+        if (__CLASS__ !== static::class) {
+            // projects may override the member branch of setFullProcedurePermissions() entirely
+            self::markTestSkipped('control case for the core member branch');
+        }
+
+        $permissions = $this->initPermissionsForProcedure(
+            [Role::PUBLIC_AGENCY_COORDINATION],
+            ownsProcedure: false,
+            readOnly: false,
+            phase: Permissions::PROCEDURE_PERMISSIONSET_WRITE
+        );
+
+        self::assertTrue($permissions->hasPermission('feature_new_statement'));
+        self::assertTrue($permissions->hasPermission('feature_statements_draft_edit'));
+    }
+
+    /**
+     * Projects may only add to the read set.
+     */
+    public function testProjectReadOnlyProcedurePermissionsAreAdditive(): void
+    {
+        $permissions = $this->getPermissionsInstance(true, false);
+
+        $method = (new ReflectionClass(Permissions::class))->getMethod('readOnlyProcedurePermissions');
+        $method->setAccessible(true);
+        $readSet = $method->invoke($permissions);
+
+        foreach (Permissions::READ_ONLY_PROCEDURE_PERMISSIONS as $permission) {
+            self::assertContains($permission, $readSet);
+        }
+
+        $projectMethod = (new ReflectionClass($permissions))->getMethod('projectReadOnlyProcedurePermissions');
+        $projectMethod->setAccessible(true);
+        foreach ($projectMethod->invoke($permissions) as $permission) {
+            self::assertContains($permission, $readSet);
+        }
+    }
+
+    public function testAddonPermissionIsNotGrantedInReadOnlyProcedure(): void
+    {
+        self::assertFalse($this->resolveAddonPermission(readOnlyProcedure: true));
+    }
+
+    public function testAddonPermissionIsResolvedNormallyOutsideReadOnlyProcedure(): void
+    {
+        self::assertTrue($this->resolveAddonPermission(readOnlyProcedure: false));
+    }
+
+    protected function initPermissionsForProcedure(
+        array $roles,
+        bool $ownsProcedure,
+        bool $readOnly,
+        string $phase = 'participation',
+    ): Permissions {
+        $user = $this->getTestUser(compact('roles', 'ownsProcedure'));
+
+        $procedureMock = $this->getProcedureMock($phase, ['isMember' => true], $user);
+        $procedureMock->method('isReadOnly')->willReturn($readOnly);
+
+        $permissions = $this->getPermissionsInstance($ownsProcedure, false);
+        $permissions->setProcedure($procedureMock);
+        $permissions->setProcedureRepository(
+            $this->getProcedureRepositoryMock($procedureMock->getOrganisationIds())
+        );
+        $permissions->initPermissions($user);
+        $permissions->checkProcedurePermission();
+
+        return $permissions;
+    }
+
+    /**
+     * Resolve an addon permission that the stubbed resolver always grants, so only the
+     * read-only gate can change the outcome.
+     */
+    private function resolveAddonPermission(bool $readOnlyProcedure): bool
+    {
+        $resolver = $this->createMock(PermissionResolver::class);
+        $resolver->method('isPermissionEnabled')->willReturn(true);
+
+        $procedureMock = $this->getMockBuilder(Procedure::class)
+            ->disableOriginalConstructor()
+            ->getMock();
+        $procedureMock->method('isReadOnly')->willReturn($readOnlyProcedure);
+
+        $permissions = $this->getPermissionsInstanceWithResolver($resolver);
+        $permissions->setProcedure($procedureMock);
+
+        $method = (new ReflectionClass($permissions))->getMethod('isResolvablePermissionEnabled');
+        $method->setAccessible(true);
+
+        return $method->invoke(
+            $permissions,
+            new ResolvablePermission('feature_addon_test', 'label', 'description', true)
+        );
+    }
+
+    private function getPermissionsInstanceWithResolver(PermissionResolver $resolver): Permissions
+    {
+        $logger = new Logger('UnitTest');
+        $logger->pushHandler(new StreamHandler('php://stderr', Logger::WARNING));
+
+        return (new ReflectionClass($this->getPermissionsClass()))->newInstance(
+            self::getContainer()->get(AddonRegistry::class),
+            self::getContainer()->get(CustomerService::class),
+            $logger,
+            self::getContainer()->get(GlobalConfigInterface::class),
+            self::getContainer()->get(CachingYamlPermissionCollection::class),
+            $resolver,
+            $this->getMock(ProcedureAccessEvaluator::class, []),
+            $this->getProcedureRepositoryMock(),
+            self::getContainer()->get(ValidatorInterface::class),
+            self::getContainer()->get(AccessControlService::class),
+            self::getContainer()->get(UserAccessControlService::class)
+        );
     }
 }
