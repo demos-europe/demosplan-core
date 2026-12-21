@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\Tag\UpdateTagEvent;
 use demosplan\DemosPlanCoreBundle\Exception\DuplicatedTagTitleException;
+use demosplan\DemosPlanCoreBundle\Exception\TagImportDescriptionTooLongException;
 use demosplan\DemosPlanCoreBundle\Exception\TagImportValidationException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\FileService;
@@ -47,6 +48,11 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
      * Up to this number of invalid rows they are listed in the message, otherwise a general message is shown.
      */
     private const MAX_LISTED_INVALID_IMPORT_ROWS = 3;
+
+    /**
+     * Up to this number of too long descriptions are listed in the message, the rest is only counted.
+     */
+    private const MAX_LISTED_TOO_LONG_DESCRIPTIONS = 10;
 
     /**
      * Renders the admin view of a single tag.
@@ -234,6 +240,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
         FileUploadService $fileUploadService,
         Request $request,
         StatementHandler $statementHandler,
+        TranslatorInterface $translator,
         string $procedureId,
     ): Response {
         $anchor = '';
@@ -242,7 +249,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
 
         // Check if we need to import tags
         if (array_key_exists('r_import', $requestPost)) {
-            $this->importTagsOrAddMessage($fileService, $statementHandler, $procedureId, $requestPost['r_importCsv']);
+            $this->importTagsOrAddMessage($fileService, $statementHandler, $translator, $procedureId, $requestPost['r_importCsv']);
         }
 
         return $this->redirect(
@@ -256,6 +263,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
     private function importTagsOrAddMessage(
         FileService $fileService,
         StatementHandler $statementHandler,
+        TranslatorInterface $translator,
         string $procedureId,
         array|string $fileString,
     ): void {
@@ -277,6 +285,8 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
         } catch (TagImportValidationException $e) {
             // The reasons are logged by the import, the user only gets the affected rows
             $this->addTagImportValidationMessage($e);
+        } catch (TagImportDescriptionTooLongException $e) {
+            $this->addTagImportDescriptionMessage($e, $translator);
         } catch (Exception $e) {
             $this->getMessageBag()->add('error', 'error.tag.add');
             $this->logger->error('error.tag.add', [$e]);
@@ -291,6 +301,30 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
             'count'    => count($rowNumbers),
             'rows'     => implode(', ', $rowNumbers),
             'showRows' => count($rowNumbers) > self::MAX_LISTED_INVALID_IMPORT_ROWS ? 'no' : 'yes',
+        ]);
+    }
+
+    /**
+     * Lists the first too long descriptions, the remaining ones are only counted.
+     */
+    private function addTagImportDescriptionMessage(
+        TagImportDescriptionTooLongException $exception,
+        TranslatorInterface $translator,
+    ): void {
+        $listedErrors = array_slice($exception->getErrors(), 0, self::MAX_LISTED_TOO_LONG_DESCRIPTIONS);
+        $entries = array_map(
+            static fn (array $error): string => $translator->trans('error.import.tag.description.too.long.entry', [
+                'row'    => $error['row'],
+                'tag'    => $error['tag'],
+                'length' => $error['length'],
+            ]),
+            $listedErrors
+        );
+
+        $this->getMessageBag()->add('error', 'error.import.tag.description.too.long', [
+            'count'   => $exception->getErrorCount(),
+            'entries' => implode(' ', $entries),
+            'more'    => max(0, $exception->getErrorCount() - self::MAX_LISTED_TOO_LONG_DESCRIPTIONS),
         ]);
     }
 
