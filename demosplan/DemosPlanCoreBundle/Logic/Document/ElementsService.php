@@ -862,14 +862,14 @@ class ElementsService implements ElementsServiceInterface
                 // copy related singleDocuments
                 foreach ($elementToCopy->getDocuments() as $documentToCopy) {
                     $this->singleDocumentRepository->copyDocumentOfElement($documentToCopy, $copiedElement);
-                    $this->copyDocumentRelatedFiles($destinationProcedure);
                 }
+                $this->copyDocumentRelatedFiles($copiedElement, $destinationProcedure->getId());
 
                 // copy related paragraphs and duplicate files
                 $paragraphRepository->copyParagraphsOfElement($elementToCopy, $copiedElement);
 
                 // copy related file
-                $this->copyElementRelatedFiles($destinationProcedure);
+                $this->copyElementRelatedFiles($copiedElement, $destinationProcedure->getId());
 
                 $elementIds[$elementToCopy->getId()] = $copiedElement->getId();
             }
@@ -887,17 +887,12 @@ class ElementsService implements ElementsServiceInterface
      * @throws InvalidDataException
      * @throws ORMException|Throwable
      */
-    private function copyDocumentRelatedFiles(Procedure $newProcedure): void
+    private function copyDocumentRelatedFiles(Elements $element, string $procedureId): void
     {
-        foreach ($newProcedure->getElements() as $element) {
-            foreach ($element->getDocuments() as $singleDocument) {
-                $fileString = $singleDocument->getDocument();
-
-                $newFile = $this->fileService->createCopyOfFile($fileString, $newProcedure->getId());
-                if ($newFile instanceof File) {
-                    $singleDocument->setDocument($newFile->getFileString());
-                    $this->singleDocumentRepository->updateObjects([$singleDocument]);
-                }
+        foreach ($element->getDocuments() as $singleDocument) {
+            $newFile = $this->fileService->createCopyOfFile($singleDocument->getDocument(), $procedureId);
+            if ($newFile instanceof File) {
+                $singleDocument->setDocument($newFile->getFileString());
             }
         }
     }
@@ -905,14 +900,12 @@ class ElementsService implements ElementsServiceInterface
     /**
      * @throws InvalidDataException|Throwable
      */
-    private function copyElementRelatedFiles(Procedure $newProcedure): void
+    private function copyElementRelatedFiles(Elements $element, string $procedureId): void
     {
-        foreach ($newProcedure->getElements() as $element) {
-            if ('' !== $element->getFile()) {
-                $newFile = $this->fileService->createCopyOfFile($element->getFile(), $newProcedure->getId());
-                if ($newFile instanceof File) {
-                    $element->setFile($newFile->getFileString());
-                }
+        if ('' !== $element->getFile()) {
+            $newFile = $this->fileService->createCopyOfFile($element->getFile(), $procedureId);
+            if ($newFile instanceof File) {
+                $element->setFile($newFile->getFileString());
             }
         }
     }
