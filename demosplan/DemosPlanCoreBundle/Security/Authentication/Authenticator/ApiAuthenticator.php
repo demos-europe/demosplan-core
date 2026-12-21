@@ -62,7 +62,7 @@ class ApiAuthenticator extends JWTAuthenticator
         return $this->hasValidSession($request) || $this->hasRealJwtToken($request) || $request->hasSession();
     }
 
-    public function doAuthenticate(Request $request): Passport
+    public function authenticate(Request $request): Passport
     {
         // First, try session-based authentication for browser clients with an active session
         if ($this->hasValidSession($request)) {
@@ -86,7 +86,7 @@ class ApiAuthenticator extends JWTAuthenticator
             $this->logger->debug('API request falling back to JWT authentication');
             $this->authenticatedViaSession = false;
 
-            return parent::doAuthenticate($request);
+            return parent::authenticate($request);
         }
 
         // Fall back to anonymous access for session-bearing requests without credentials
