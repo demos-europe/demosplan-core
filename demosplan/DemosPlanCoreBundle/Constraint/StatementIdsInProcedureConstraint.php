@@ -10,18 +10,29 @@
 
 namespace demosplan\DemosPlanCoreBundle\Constraint;
 
+use Attribute;
 use demosplan\DemosPlanCoreBundle\Validator\StatementIdsInProcedureValidator;
 use Symfony\Component\Validator\Constraint;
 
-/**
- * @Annotation
- */
+#[Attribute]
 class StatementIdsInProcedureConstraint extends Constraint
 {
     /** @var string */
     protected $someNotFoundMessage = '{{ invalidStatementCount }} statements could not be found in the procedure. The IDs of the {{ validStatementsCount }} following statements have been found: {{ validStatementIds }}.';
 
     protected $noneFoundMessage = 'None of the {{ invalidStatementCount }} statements have been found.';
+
+    public function __construct(
+        mixed $options = null,
+        ?array $groups = null,
+        mixed $payload = null,
+        ?string $someNotFoundMessage = null,
+        ?string $noneFoundMessage = null,
+    ) {
+        parent::__construct($options, $groups, $payload);
+        $this->someNotFoundMessage = $someNotFoundMessage ?? $this->someNotFoundMessage;
+        $this->noneFoundMessage = $noneFoundMessage ?? $this->noneFoundMessage;
+    }
 
     public function validatedBy(): string
     {

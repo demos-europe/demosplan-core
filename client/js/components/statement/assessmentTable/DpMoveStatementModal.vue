@@ -315,8 +315,7 @@ export default {
               movedToProcedureName: movedToProcedureName || '',
             }
 
-            // Handle update of assessment table ui from TableCard.vue
-            this.$root.$emit('statement:moveToProcedure', moveToProcedureParams)
+            this.$emit('statement:moveToProcedure', moveToProcedureParams)
           }
 
           this.toggleModal()

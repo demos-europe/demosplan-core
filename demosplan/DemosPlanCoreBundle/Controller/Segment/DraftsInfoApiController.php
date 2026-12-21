@@ -48,7 +48,7 @@ class DraftsInfoApiController extends APIController
      * @throws StatementAlreadySegmentedException
      * @throws StatementNotFoundException
      */
-    #[DplanPermissions('area_statement_segmentation')]
+    #[DplanPermissions('feature_segmentation_start')]
     #[Route(path: '/_ajax/verfahren/{procedureId}/statements/{statementId}/drafts-list', name: 'dplan_drafts_list_edit_ajax', options: ['expose' => true], methods: 'GET')]
     public function edit(
         StatementToDraftsInfoTransformer $transformer,
@@ -81,7 +81,7 @@ class DraftsInfoApiController extends APIController
      * @throws StatementAlreadySegmentedException
      * @throws StatementNotFoundException
      */
-    #[DplanPermissions('area_statement_segmentation')]
+    #[DplanPermissions('feature_segmentation_start')]
     #[Route(path: '/_ajax/verfahren/{procedureId}/drafts-list/save/{statementId}', name: 'dplan_drafts_list_save', options: ['expose' => true], methods: 'PATCH')]
     public function save(
         DraftsInfoHandler $draftsInfoHandler,
@@ -116,7 +116,7 @@ class DraftsInfoApiController extends APIController
      * @throws StatementNotFoundException
      * @throws Exception
      */
-    #[DplanPermissions('area_statement_segmentation')]
+    #[DplanPermissions('feature_segmentation_start')]
     #[Route(path: '/verfahren/{procedureId}/drafts-list/confirm', name: 'dplan_drafts_list_confirm', options: ['expose' => true], methods: 'POST')]
     public function confirmDrafts(
         CurrentUserService $currentUserProvider,

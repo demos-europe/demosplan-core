@@ -17,8 +17,6 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
 use DemosEurope\DemosplanAddon\Contracts\ResourceType\UserResourceTypeInterface;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
-use demosplan\DemosPlanCoreBundle\Entity\User\Department;
-use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Entity\User\UserRoleInCustomer;
 use demosplan\DemosPlanCoreBundle\Exception\CustomerNotFoundException;
@@ -87,17 +85,6 @@ final class UserResourceType extends DplanResourceType implements UserResourceTy
     public function isListAllowed(): bool
     {
         return $this->isDirectAccessAllowed();
-    }
-
-    public function isUpdateAllowed(): bool
-    {
-        return $this->isDirectAccessAllowed() && $this->currentUser->hasAllPermissions(
-            'feature_user_edit',
-            // only allow writing of properties if users can be moved from one
-            // orga/department to another (which is currently only needed if the
-            // feature_mastertoeblist permission is enabled)
-            'feature_mastertoeblist'
-        );
     }
 
     /**
@@ -202,33 +189,9 @@ final class UserResourceType extends DplanResourceType implements UserResourceTy
                     return $roles;
                 }, true),
             $this->createToOneRelationship($this->department)
-                ->readable(true, static fn (User $user) => $user->getDepartment(), true)
-                ->updatable([], [], static function (User $user, Department $newDepartment): array {
-                    // Special logic for moving users from one department into another
-                    $originalDepartment = $user->getDepartment();
-                    if ($originalDepartment instanceof Department) {
-                        $originalDepartment->setGwId(null);
-                        $originalDepartment->removeUser($user);
-                    }
-                    $user->setDepartment($newDepartment);
-                    $newDepartment->addUser($user);
-
-                    return [];
-                }),
+                ->readable(true, static fn (User $user) => $user->getDepartment(), true),
             $this->createToOneRelationship($this->orga)
-                ->readable(true, static fn (User $user): ?OrgaInterface => $user->getOrga(), true)
-                ->updatable([], [], static function (User $user, Orga $newOrga): array {
-                    // Special logic for moving users from one organization into another
-                    $originalOrga = $user->getOrga();
-                    if ($originalOrga instanceof Orga) {
-                        $originalOrga->setGwId(null);
-                        $originalOrga->removeUser($user);
-                    }
-                    $user->setOrga($newOrga);
-                    $newOrga->addUser($user);
-
-                    return [];
-                }),
+                ->readable(true, static fn (User $user): ?OrgaInterface => $user->getOrga(), true),
         ];
     }
 }

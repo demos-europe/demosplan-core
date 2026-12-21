@@ -17,26 +17,12 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureBehaviorDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureType;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\ProcedureUiDefinition;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\StatementFormDefinition;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<ProcedureType>
- *
- * @method        ProcedureType|Proxy     createOne(array $attributes = [])
- * @method static ProcedureType|Proxy     createOrFirst(array $attributes = [])
- * @method static ProcedureType|Proxy     first(string $sortedField = 'id')
- * @method static ProcedureType|Proxy     last(string $sortedField = 'id')
- * @method static ProcedureType|Proxy     random(array $attributes = [])
- * @method static ProcedureType|Proxy     randomOrCreate(array $attributes = [])
- * @method static ProcedureType[]|Proxy[] all()
- * @method static ProcedureType[]|Proxy[] createMany(int $number, array|callable $attributes = [])
- * @method static ProcedureType[]|Proxy[] createSequence(iterable|callable $sequence)
- * @method static ProcedureType[]|Proxy[] findBy(array $attributes)
- * @method static ProcedureType[]|Proxy[] randomRange(int $min, int $max, array $attributes = [])
- * @method static ProcedureType[]|Proxy[] randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<ProcedureType>
  */
-final class ProcedureTypeFactory extends PersistentProxyObjectFactory
+final class ProcedureTypeFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

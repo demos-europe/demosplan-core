@@ -25,7 +25,8 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use ReflectionMethod;
 use Tests\Base\FunctionalTestCase;
-use Zenstruck\Foundry\Persistence\Proxy;
+
+use function Zenstruck\Foundry\Persistence\save;
 
 class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
 {
@@ -33,7 +34,7 @@ class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
 
     private ?ReflectionMethod $getAvailableOrgaRoles = null;
 
-    private Customer|Proxy|null $customer = null;
+    private ?Customer $customer = null;
 
     protected function setUp(): void
     {
@@ -71,7 +72,7 @@ class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
     public function testIgnoresTypesAcceptedInOtherCustomers(): void
     {
         $otherCustomer = CustomerFactory::createOne(['subdomain' => 'organisation-api-other-'.uniqid()]);
-        $orga = $this->acceptOrgaAsType(OrgaTypeInterface::HEARING_AUTHORITY_AGENCY, $otherCustomer->_real());
+        $orga = $this->acceptOrgaAsType(OrgaTypeInterface::HEARING_AUTHORITY_AGENCY, $otherCustomer);
 
         self::assertSame([], $this->invokeGetAvailableOrgaRoles($orga));
     }
@@ -84,7 +85,7 @@ class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
 
     private function invokeGetAvailableOrgaRoles(Orga $orga): array
     {
-        return $this->getAvailableOrgaRoles->invoke($this->sut, $orga, $this->customer->_real());
+        return $this->getAvailableOrgaRoles->invoke($this->sut, $orga, $this->customer);
     }
 
     private function acceptOrgaAsType(string $orgaTypeName, ?Customer $customer = null): Orga
@@ -92,14 +93,14 @@ class DemosPlanOrganisationAPIControllerTest extends FunctionalTestCase
         $orgaType = OrgaTypeFactory::createOne(['name' => $orgaTypeName]);
         $orga = OrgaFactory::createOne();
         $status = OrgaStatusInCustomerFactory::createOne([
-            'orga'     => $orga->_real(),
-            'customer' => $customer ?? $this->customer->_real(),
-            'orgaType' => $orgaType->_real(),
+            'orga'     => $orga,
+            'customer' => $customer ?? $this->customer,
+            'orgaType' => $orgaType,
             'status'   => OrgaStatusInCustomerInterface::STATUS_ACCEPTED,
         ]);
-        $orga->addStatusInCustomer($status->_real());
-        $orga->_save();
+        $orga->addStatusInCustomer($status);
+        save($orga);
 
-        return $orga->_real();
+        return $orga;
     }
 }

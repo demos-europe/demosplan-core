@@ -2392,13 +2392,6 @@ class StatementService implements StatementServiceInterface
         if (self::FIELD_STATEMENT_PRIORITY === $sortProperty) {
             $esSort = [self::FIELD_STATEMENT_PRIORITY => $sortDirection];
         }
-        if ('forPoliticians' === $sortProperty) {
-            $esSort = [
-                'prioritySort'      => 'asc',
-                'elementTitle.sort' => 'asc',
-                'paragraphOrder'    => 'asc',
-            ];
-        }
         if ('elementsView' === $sortProperty) {
             $esSort = [
                 'elementOrder'   => 'asc',
@@ -3436,14 +3429,22 @@ class StatementService implements StatementServiceInterface
         $statuses = [];
         foreach ($statements as $statement) {
             $count = $counts[$statement->getId()] ?? ['total' => 0, 'solved' => 0];
-            $statuses[$statement->getId()] = match (true) {
-                0 === $count['total']                 => self::STATEMENT_STATUS_NEW,
-                $count['total'] === $count['solved']  => self::STATEMENT_STATUS_COMPLETED,
-                default                               => self::STATEMENT_STATUS_PROCESSING,
-            };
+            $statuses[$statement->getId()] = self::getProcessingStatusFromCount($count);
         }
 
         return $statuses;
+    }
+
+    /**
+     * @param array{total: int, solved: int} $count
+     */
+    public static function getProcessingStatusFromCount(array $count): string
+    {
+        return match (true) {
+            0 === $count['total']                 => self::STATEMENT_STATUS_NEW,
+            $count['total'] === $count['solved']  => self::STATEMENT_STATUS_COMPLETED,
+            default                               => self::STATEMENT_STATUS_PROCESSING,
+        };
     }
 
     public function getStatisticsOfProcedure(ProcedureInterface $procedure)

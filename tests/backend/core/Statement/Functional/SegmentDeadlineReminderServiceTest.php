@@ -23,6 +23,8 @@ use demosplan\DemosPlanCoreBundle\Logic\MailService;
 use demosplan\DemosPlanCoreBundle\Logic\Segment\SegmentDeadlineReminderService;
 use Tests\Base\FunctionalTestCase;
 
+use function Zenstruck\Foundry\Persistence\save;
+
 class SegmentDeadlineReminderServiceTest extends FunctionalTestCase
 {
     protected ?SegmentDeadlineReminderService $sut = null;
@@ -63,7 +65,7 @@ class SegmentDeadlineReminderServiceTest extends FunctionalTestCase
     {
         $assignee = $this->createAssignee('reminder-optedout@test.example');
         $assignee->setSegmentDeadlineReminderEnabled(false);
-        $assignee->_save();
+        save($assignee);
         SegmentFactory::createOne(['assignee' => $assignee, 'deadline' => $this->todayPlus('P7D')]);
 
         $this->sut->sendSegmentDeadlineReminderMails();

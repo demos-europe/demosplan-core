@@ -14,27 +14,25 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\CustomFields;
 
 use demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField;
 use Zenstruck\Foundry\ObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
 
 /**
  * @extends ObjectFactory<RadioButtonField>
  *
- * @method        RadioButtonField|Proxy                    create(array|callable $attributes = [])
- * @method static RadioButtonField|Proxy                    createOne(array $attributes = [])
- * @method static RadioButtonField|Proxy                    find(object|array|mixed $criteria)
- * @method static RadioButtonField|Proxy                    findOrCreate(array $attributes)
- * @method static RadioButtonField|Proxy                    first(string $sortedField = 'id')
- * @method static RadioButtonField|Proxy                    last(string $sortedField = 'id')
- * @method static RadioButtonField|Proxy                    random(array $attributes = [])
- * @method static RadioButtonField|Proxy                    randomOrCreate(array $attributes = [])
- * @method static RadioButtonField|ProxyRepositoryDecorator repository()
- * @method static RadioButtonField[]|Proxy[]                all()
- * @method static RadioButtonField[]|Proxy[]                createMany(int $number, array|callable $attributes = [])
- * @method static RadioButtonField[]|Proxy[]                createSequence(iterable|callable $sequence)
- * @method static RadioButtonField[]|Proxy[]                findBy(array $attributes)
- * @method static RadioButtonField[]|Proxy[]                randomRange(int $min, int $max, array $attributes = [])
- * @method static RadioButtonField[]|Proxy[]                randomSet(int $number, array $attributes = [])
+ * @method        RadioButtonField                                              create(array|callable $attributes = [])
+ * @method static RadioButtonField                                              createOne(array $attributes = [])
+ * @method static RadioButtonField                                              find(object|array|mixed $criteria)
+ * @method static RadioButtonField                                              findOrCreate(array $attributes)
+ * @method static RadioButtonField                                              first(string $sortedField = 'id')
+ * @method static RadioButtonField                                              last(string $sortedField = 'id')
+ * @method static RadioButtonField                                              random(array $attributes = [])
+ * @method static RadioButtonField                                              randomOrCreate(array $attributes = [])
+ * @method static RadioButtonField                                              repository()
+ * @method static \demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField[] all()
+ * @method static \demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField[] createMany(int $number, array|callable $attributes = [])
+ * @method static \demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField[] createSequence(iterable|callable $sequence)
+ * @method static \demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField[] findBy(array $attributes)
+ * @method static \demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField[] randomRange(int $min, int $max, array $attributes = [])
+ * @method static \demosplan\DemosPlanCoreBundle\CustomField\RadioButtonField[] randomSet(int $number, array $attributes = [])
  */
 final class RadioButtonFieldFactory extends ObjectFactory
 {

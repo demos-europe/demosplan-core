@@ -59,15 +59,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Gedmo\Mapping\Annotation as Gedmo;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ProcedureTemplateConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_TEMPLATE})
- *
- * @ProcedureTypeConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_ALL_INCLUDED})
- *
- * @ProcedureMasterTemplateConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE})
- *
- * @ProcedureAllowedSegmentsConstraint(groups={ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE})
- */
+#[ProcedureTemplateConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_TEMPLATE])]
+#[ProcedureTypeConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE_ALL_INCLUDED])]
+#[ProcedureMasterTemplateConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE])]
+#[ProcedureAllowedSegmentsConstraint(groups: [ProcedureInterface::VALIDATION_GROUP_MANDATORY_PROCEDURE])]
 #[ORM\Table(name: '_procedure')]
 #[ORM\Entity(repositoryClass: ProcedureRepository::class)]
 class Procedure extends SluggedEntity implements ProcedureInterface
@@ -151,12 +146,6 @@ class Procedure extends SluggedEntity implements ProcedureInterface
      */
     #[ORM\Column(name: '_p_extern_id', type: 'string', length: 25, nullable: false, options: ['fixed' => true])]
     protected $externId = '';
-
-    /**
-     * @var string
-     */
-    #[ORM\Column(name: '_p_plis_id', type: 'string', length: 36, nullable: false, options: ['fixed' => true, 'default' => ''])]
-    protected $plisId = '';
 
     /**
      * @var bool
@@ -743,30 +732,6 @@ class Procedure extends SluggedEntity implements ProcedureInterface
     public function getExternId()
     {
         return $this->externId;
-    }
-
-    /**
-     * Set pPlisId.
-     *
-     * @param string $plisId
-     *
-     * @return Procedure
-     */
-    public function setPlisId($plisId)
-    {
-        $this->plisId = $plisId;
-
-        return $this;
-    }
-
-    /**
-     * Get pPlisId.
-     *
-     * @return string
-     */
-    public function getPlisId()
-    {
-        return $this->plisId;
     }
 
     /**

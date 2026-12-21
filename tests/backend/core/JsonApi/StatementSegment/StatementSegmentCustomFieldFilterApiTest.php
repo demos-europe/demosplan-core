@@ -32,7 +32,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testFiltersBySelectedOption(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
         [$high, $low] = $this->getOptionIds($field);
         $highSegment = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $high])]);
         $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $low])]);
@@ -46,7 +46,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testAnySelectedOptionOfAFieldMatches(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Medium', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Medium', 'Low']);
         [$high, $medium, $low] = $this->getOptionIds($field);
         $highSegment = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $high])]);
         $mediumSegment = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $medium])]);
@@ -60,7 +60,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testMultiSelectValueMatchesOnAnyOfItsOptions(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Topics', ['Noise', 'Traffic', 'Housing'], multiSelect: true);
+        $field = $this->createSegmentCustomField($procedure, 'Topics', ['Noise', 'Traffic', 'Housing'], multiSelect: true);
         [$noise, $traffic, $housing] = $this->getOptionIds($field);
         $noiseAndTraffic = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => [$noise, $traffic]])]);
         $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => [$housing]])]);
@@ -73,8 +73,8 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testEveryFieldWithASelectionMustMatch(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $priority = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
-        $topics = $this->createSegmentCustomField($procedure->_real(), 'Topics', ['Noise', 'Traffic'], multiSelect: true);
+        $priority = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
+        $topics = $this->createSegmentCustomField($procedure, 'Topics', ['Noise', 'Traffic'], multiSelect: true);
         [$high, $low] = $this->getOptionIds($priority);
         [$noise, $traffic] = $this->getOptionIds($topics);
         $both = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$priority->getId() => $high, $topics->getId() => [$noise]])]);
@@ -89,7 +89,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testReturnsNothingWhenNoSegmentHoldsTheOption(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
         [$high, $low] = $this->getOptionIds($field);
         $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $high])]);
 
@@ -101,7 +101,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testSelectionIsIgnoredWithoutThePermission(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High', 'Low']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
         [$high, $low] = $this->getOptionIds($field);
         $highSegment = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $high])]);
         $lowSegment = $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$field->getId() => $low])]);
@@ -127,8 +127,8 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testRejectsAnOptionOfAnotherField(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $priority = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High']);
-        $topic = $this->createSegmentCustomField($procedure->_real(), 'Topic', ['Noise']);
+        $priority = $this->createSegmentCustomField($procedure, 'Priority', ['High']);
+        $topic = $this->createSegmentCustomField($procedure, 'Topic', ['Noise']);
         [$high] = $this->getOptionIds($priority);
         [$noise] = $this->getOptionIds($topic);
         $this->createSegmentInProcedure($procedure, ['customFields' => $this->buildCustomFieldValues([$priority->getId() => $high, $topic->getId() => $noise])]);
@@ -171,7 +171,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testRejectsAnOptionThatIsNoList(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High']);
         [$high] = $this->getOptionIds($field);
 
         $response = $this->sendSegmentRequest(
@@ -199,7 +199,7 @@ class StatementSegmentCustomFieldFilterApiTest extends AbstractApiTest
     public function testRejectsAnEmptyOptionId(): void
     {
         $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
-        $field = $this->createSegmentCustomField($procedure->_real(), 'Priority', ['High']);
+        $field = $this->createSegmentCustomField($procedure, 'Priority', ['High']);
 
         $response = $this->sendSegmentRequest(
             self::SEGMENT_COLLECTION_ROUTE.'?parentStatementOfSegment.procedure.id='.$procedure->getId()."&customField[{$field->getId()}][]=",

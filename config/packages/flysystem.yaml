@@ -2,14 +2,12 @@
 flysystem:
     storages:
         s3.storage:
-            adapter: 'demosplan.s3_adapter'
+            service: 'demosplan.s3_adapter'
         local.storage:
-            adapter: 'local'
-            options:
+            local:
                 directory: '%fileservice_filepath%'
         default.storage:
-            adapter: 'lazy'
-            options:
+            lazy:
                 source: '%env(FILES_SOURCE)%'
 
 services:
