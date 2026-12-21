@@ -59,7 +59,7 @@ class Provider implements ProviderInterface
             return null;
         }
 
-        return TagTopicResource::fromEntity($topic);
+        return TagTopicResource::fromEntity($topic, true);
     }
 
     /**
@@ -79,7 +79,7 @@ class Provider implements ProviderInterface
         ));
 
         $result = $this->doctrineCollectionProvider->provide($operation, $uriVariables, $context);
-        $map = static fn (TagTopic $tagTopic): TagTopicResource => TagTopicResource::fromEntity($tagTopic);
+        $map = static fn (TagTopic $tagTopic): TagTopicResource => TagTopicResource::fromEntity($tagTopic, true);
 
         Assert::isArray($result);
 
