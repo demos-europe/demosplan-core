@@ -18,7 +18,6 @@ use demosplan\DemosPlanCoreBundle\Event\RequestValidationWeakEvent;
 use demosplan\DemosPlanCoreBundle\EventDispatcher\TraceableEventDispatcher;
 use demosplan\DemosPlanCoreBundle\Logic\User\CustomerService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserMapperInterface;
-use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\ValueObject\Credentials;
 use Exception;
 use Psr\Log\LoggerInterface;
@@ -50,12 +49,11 @@ final class LoginFormAuthenticator extends DplanAuthenticator implements Authent
         MessageBagInterface $messageBag,
         TraceableEventDispatcher $eventDispatcher,
         UrlGeneratorInterface $urlGenerator,
-        UserService $userService,
         private readonly CustomerService $customerService,
         #[Autowire('%idp_only_subdomains%')]
         private readonly array $idpOnlySubdomains,
     ) {
-        parent::__construct($authenticator, $logger, $messageBag, $eventDispatcher, $urlGenerator, $userService);
+        parent::__construct($authenticator, $logger, $messageBag, $eventDispatcher, $urlGenerator);
     }
 
     public function supports(Request $request): bool

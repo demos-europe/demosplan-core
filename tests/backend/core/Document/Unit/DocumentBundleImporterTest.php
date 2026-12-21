@@ -155,6 +155,44 @@ class DocumentBundleImporterTest extends FunctionalTestCase
         static::assertCount(0, $procedureParagraphsAfter[4]['children']);
     }
 
+    public function testParagraphImportStoresImagesOfAllParagraphs(): void
+    {
+        $procedureId = $this->fixtures->getReference('testProcedure')->getId();
+        $elementId = $this->fixtures->getReference('testElement1')->getId();
+        $png = base64_encode((string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
+        $this->sut->createParagraphsFromImportResult([
+            'procedure'  => $procedureId,
+            'elementId'  => $elementId,
+            'category'   => 'paragraph',
+            'paragraphs' => [
+                [
+                    'text'         => "<p><img src='/file/aaa' width='10' height='10'></p>",
+                    'title'        => '1. Bilder',
+                    'files'        => [['##aaa' => 'aaa.png::'.$png]],
+                    'nestingLevel' => 0,
+                ],
+                [
+                    'text'         => "<p><img src='/file/bbb' width='10' height='10'><img src='/file/ccc' width='10' height='10'></p>",
+                    'title'        => '2. Mehr Bilder',
+                    'files'        => [['##bbb' => 'bbb.png::'.$png], ['##ccc' => 'ccc.png::'.$png]],
+                    'nestingLevel' => 0,
+                ],
+            ],
+        ], $procedureId);
+
+        $paragraphs = self::getContainer()->get(ParagraphService::class)->getParaDocumentList($procedureId, $elementId);
+        static::assertCount(2, $paragraphs);
+        $texts = implode('', array_column($paragraphs, 'text'));
+        static::assertStringNotContainsString('/file/aaa', $texts);
+        preg_match_all("#<img src='/file/[^/']+/([0-9a-f-]{36})'#", $texts, $matches);
+        static::assertCount(3, array_unique($matches[1]));
+        $fileService = self::getContainer()->get(FileService::class);
+        foreach ($matches[1] as $fileId) {
+            static::assertSame('image/png', $fileService->get($fileId)->getMimetype());
+        }
+    }
+
     /**
      * @dataProvider getCreateParagraphExceptionValues
      *

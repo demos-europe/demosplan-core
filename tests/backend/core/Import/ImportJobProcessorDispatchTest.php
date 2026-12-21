@@ -28,6 +28,7 @@ use demosplan\DemosPlanCoreBundle\Logic\Statement\XlsxSegmentImport;
 use demosplan\DemosPlanCoreBundle\Logic\User\CurrentUserService;
 use demosplan\DemosPlanCoreBundle\Repository\ImportJobRepository;
 use demosplan\DemosPlanCoreBundle\Types\ImportJobType;
+use demosplan\DemosPlanCoreBundle\Utilities\DemosPlanPath;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -130,7 +131,7 @@ class ImportJobProcessorDispatchTest extends FunctionalTestCase
 
         // saveTemporaryFile() moves the file it is given, so hand it a copy and keep the fixture
         $temporaryPath = sys_get_temp_dir().'/'.uniqid('csv-import-test-', true).'-'.$filename;
-        copy(__DIR__.'/res/csv_statement_import/'.$filename, $temporaryPath);
+        copy(DemosPlanPath::getTestPath('backend/core/Import/res/csv_statement_import/').$filename, $temporaryPath);
 
         $file = $this->fileService->saveTemporaryFile(
             $temporaryPath,

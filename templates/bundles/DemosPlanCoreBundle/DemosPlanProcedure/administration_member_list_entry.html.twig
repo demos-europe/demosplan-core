@@ -1,13 +1,3 @@
-{% set districts = {
-    'districtHHMitte': { 'name': "districtHHMitte"|trans({}, "master-toeb-list"), 'short': 'M' },
-    'districtAltona': { 'name': "districtAltona"|trans({}, "master-toeb-list"), 'short': 'A' },
-    'districtEimsbuettel': { 'name': "districtEimsbuettel"|trans({}, "master-toeb-list"), 'short': 'E' },
-    'districtHHNord': { 'name': "districtHHNord"|trans({}, "master-toeb-list"), 'short': 'N' },
-    'districtWandsbek': { 'name': "districtWandsbek"|trans({}, "master-toeb-list"), 'short': 'W' },
-    'districtBergedorf': { 'name': "districtBergedorf"|trans({}, "master-toeb-list"), 'short': 'B' },
-    'districtHarburg': { 'name': "districtHarburg"|trans({}, "master-toeb-list"), 'short': 'H' },
-    'districtBsu': { 'name': "districtBsu"|trans({}, "master-toeb-list"), 'short': 'BSW' },
-}%}
 {# Needed for colspan in collapsible <tr> bwlow #}
 {% set colspan = 5 %}
 
@@ -25,21 +15,6 @@
     </td>
     <td class="u-pt-0_5 u-pb-0_5 u-pl-0_25" title="{{ 'invitable_institution'|trans }}">
         {{ orga.nameLegal|default("notspecified"|trans) }}
-        {% if hasPermission('area_use_mastertoeblist')%}
-            <div class="line-height--1_2">
-                <span class="font-size-smaller">{{ "department"|trans }}: {{ orga.masterToeb.department.name|default('k.A.') }}</span>
-                <br>
-                {% if orga.masterToeb is defined %}
-                    {% for key, district in districts %}
-                        <span
-                          class="inline-block u-mr-0_25"
-                          v-tooltip="'{{ district.name }}'">
-                            <span class="font-size-smaller">{{ district.short }}</span>: {{ attribute(orga.masterToeb, key)|default('') }}
-                        </span>
-                    {% endfor %}
-                {% endif %}
-            </div>
-        {% endif %}
         {% if orga.email2 is defined and orga.email2|length == 0 %}
             <div class="font-size-smaller">{{ "no.participation.email"|trans }}</div>
         {% endif %}

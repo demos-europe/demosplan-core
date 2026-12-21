@@ -16,6 +16,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\BoilerplateInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagTopicInterface;
 use DemosEurope\DemosplanAddon\Contracts\MessageBagInterface;
+use DemosEurope\DemosplanAddon\Contracts\PermissionsInterface;
 use demosplan\DemosPlanCoreBundle\Controller\Statement\DemosPlanStatementTagController;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\Logic\Export\CsvExporter;
@@ -122,7 +123,12 @@ class DemosPlanStatementTagControllerExportTest extends UnitTestCase
 
     private function callTagListExport(string $procedureId = self::PROCEDURE_ID): Response
     {
-        $exporter = new TagListCsvExporter(new CsvExporter(), new EventDispatcher(), $this->translator);
+        $exporter = new TagListCsvExporter(
+            new CsvExporter(),
+            new EventDispatcher(),
+            $this->createMock(PermissionsInterface::class),
+            $this->translator
+        );
 
         return $this->sut->tagListExport(
             $this->nameGenerator,

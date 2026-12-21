@@ -34,8 +34,6 @@ class StatementAnonymizeServiceTest extends FunctionalTestCase
 
     public function testAnonymizeAddressDataWithFullDataToAnonymize(): void
     {
-        $this->disablePermissions(['feature_keep_street_on_anonymize']);
-        static::assertFalse($this->sut->getPermissions()->hasPermission('feature_keep_street_on_anonymize'));
         $statement = $this->getUnpersistedFullAddressStatement();
         $meta = $statement->getMeta();
         self::assertNotSame('', $meta->getOrgaStreet());
@@ -45,28 +43,6 @@ class StatementAnonymizeServiceTest extends FunctionalTestCase
         self::assertNotSame('', $meta->getOrgaCity());
         $this->sut->anonymizeAddressData($statement);
         self::assertSame('', $meta->getOrgaStreet());
-        self::assertSame('', $meta->getHouseNumber());
-        self::assertSame('', $meta->getOrgaEmail());
-        self::assertSame('', $meta->getOrgaPostalCode());
-        self::assertSame('', $meta->getOrgaCity());
-    }
-
-    public function testAnonymizeAddressDataWithFullDataToAnonymizeKeepStreet(): void
-    {
-        $statement = $this->getUnpersistedFullAddressStatement();
-        $meta = $statement->getMeta();
-        $streetBefore = $meta->getOrgaStreet();
-
-        self::assertNotSame('', $meta->getOrgaStreet());
-        self::assertNotSame('', $meta->getHouseNumber());
-        self::assertNotSame('', $meta->getOrgaEmail());
-        self::assertNotSame('', $meta->getOrgaPostalCode());
-        self::assertNotSame('', $meta->getOrgaCity());
-        $this->enablePermissions(['feature_keep_street_on_anonymize']);
-        static::assertTrue($this->sut->getPermissions()->hasPermission('feature_keep_street_on_anonymize'));
-        $this->sut->anonymizeAddressData($statement);
-
-        self::assertSame($streetBefore, $meta->getOrgaStreet());
         self::assertSame('', $meta->getHouseNumber());
         self::assertSame('', $meta->getOrgaEmail());
         self::assertSame('', $meta->getOrgaPostalCode());
@@ -75,8 +51,6 @@ class StatementAnonymizeServiceTest extends FunctionalTestCase
 
     public function testAnonymizeAddressDataWithIncompleteDataToAnonymize(): void
     {
-        $this->disablePermissions(['feature_keep_street_on_anonymize']);
-        static::assertFalse($this->sut->getPermissions()->hasPermission('feature_keep_street_on_anonymize'));
         $statement = $this->getUnpersistedIncompleteAddressStatement();
         $meta = $statement->getMeta();
         self::assertNotSame('', $meta->getOrgaStreet());
@@ -84,25 +58,6 @@ class StatementAnonymizeServiceTest extends FunctionalTestCase
         self::assertNotSame('', $meta->getOrgaEmail());
         self::assertNotSame('', $meta->getOrgaPostalCode());
         self::assertNotSame('', $meta->getOrgaCity());
-        $this->sut->anonymizeAddressData($statement);
-        self::assertSame('', $meta->getOrgaStreet());
-        self::assertSame('', $meta->getHouseNumber());
-        self::assertSame('', $meta->getOrgaEmail());
-        self::assertSame('', $meta->getOrgaPostalCode());
-        self::assertSame('', $meta->getOrgaCity());
-    }
-
-    public function testAnonymizeAddressDataWithIncompleteDataToAnonymizeKeepStreet(): void
-    {
-        $statement = $this->getUnpersistedIncompleteAddressStatement();
-        $meta = $statement->getMeta();
-        self::assertNotSame('', $meta->getOrgaStreet());
-        self::assertSame('', $meta->getHouseNumber());
-        self::assertNotSame('', $meta->getOrgaEmail());
-        self::assertNotSame('', $meta->getOrgaPostalCode());
-        self::assertNotSame('', $meta->getOrgaCity());
-        $this->enablePermissions(['feature_keep_street_on_anonymize']);
-        static::assertTrue($this->sut->getPermissions()->hasPermission('feature_keep_street_on_anonymize'));
         $this->sut->anonymizeAddressData($statement);
         self::assertSame('', $meta->getOrgaStreet());
         self::assertSame('', $meta->getHouseNumber());

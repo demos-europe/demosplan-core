@@ -17,7 +17,7 @@
           :text="Translator.trans('tags.import')"
           for="uploadTags"
           :hint="Translator.trans('tags.import.hint')"
-          :tooltip="Translator.trans('tags.import.help')"
+          :tooltip="importHelp"
         />
         <a
           download
@@ -28,7 +28,7 @@
           allowed-file-types="csv"
           data-cy="uploadTagsCsv"
           :max-file-size="100 * 1024 * 1024/* 100 MiB */"
-          :translations="{ dropHereOr: Translator.trans('form.button.upload.csv', { browse: '{browse}', maxUploadSize: '10GB' }) }"
+          :translations="{ dropHereOr: Translator.trans('form.button.upload.csv', { browse: '{browse}', maxUploadSize: '100 MB' }) }"
           :tus-endpoint="dplan.paths.tusEndpoint"
           @upload-success="importCSVs"
         />
@@ -80,6 +80,14 @@ export default {
   },
 
   computed: {
+    importHelp () {
+      const help = Translator.trans('tags.import.help')
+
+      return hasPermission('feature_tag_default_assignee') ?
+        `${help} ${Translator.trans('tags.import.assignee.hint')}` :
+        help
+    },
+
     availableEntity () {
       return {
         exampleFile: '/files/Beispieldatei_Schlagwortimport.csv',
