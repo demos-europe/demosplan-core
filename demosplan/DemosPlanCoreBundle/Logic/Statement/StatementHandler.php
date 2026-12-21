@@ -2429,9 +2429,13 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 // Only add tag to event array if it was successfully created (not null due to conflicts)
                 if ($tag instanceof Tag) {
                     $newTagsAndOrMatchingExistingTags[] = $tag;
-                    // Only newly created tags get the assignee, existing tags stay untouched
+                    // Only newly created tags get the assignee & description, existing tags stay untouched
                     if (isset($assignees[$index])) {
                         $this->tagService->setDefaultAssignee($tag, $assignees[$index]);
+                    }
+                    $tagDescription = $tagData['description'] ?? '';
+                    if ('' !== $tagDescription) {
+                        $this->tagService->setDescription($tag, $tagDescription);
                     }
                 }
             }
