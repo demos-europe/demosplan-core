@@ -2415,6 +2415,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 // Tag already exists in target topic - add to event array but skip boilerplate processing
                 $newTagsAndOrMatchingExistingTags[] = $existingTagInTopic;
                 $this->applyImportedAssigneeToExistingTag($existingTagInTopic, $assignees[$index] ?? null);
+                $this->applyImportedDescriptionToExistingTag($existingTagInTopic, $tagData['description'] ?? '');
             } else {
                 // Tag doesn't exist in target topic - proceed with import using integrated boilerplate handling
                 $tag = $this->handleTagImportWithBoilerplate(
@@ -2526,6 +2527,15 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 'tagTitle' => $tag->getTitle(),
             ]);
         }
+    }
+
+    private function applyImportedDescriptionToExistingTag(Tag $tag, ?string $importedDescription): void
+    {
+        if (null === $importedDescription || '' === $importedDescription) {
+            return;
+        }
+
+        $this->tagService->setDescription($tag, $importedDescription);
     }
 
     /**
