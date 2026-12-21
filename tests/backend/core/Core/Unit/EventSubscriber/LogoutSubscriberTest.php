@@ -353,7 +353,7 @@ class LogoutSubscriberTest extends TestCase
     {
         $mockRedirectResponse = $this->createMock(RedirectResponse::class);
         $mockRedirectResponse->headers = $this->createMock(ResponseHeaderBag::class);
-        $mockRedirectResponse->headers->method('clearCookie')->willReturn(null);
+        $mockRedirectResponse->headers->method('clearCookie');
 
         return $mockRedirectResponse;
     }

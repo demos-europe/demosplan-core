@@ -48,10 +48,7 @@ class KeycloakUserBadgeCreatorTest extends FunctionalTestCase
 
     public function testAuthenticate()
     {
-        $sessionMethods = [
-            new MockMethodDefinition('set', null),
-        ];
-        $sessionMock = $this->getMock(Session::class, $sessionMethods);
+        $sessionMock = $this->getMock(Session::class, []);
         $mockMethods = [
             new MockMethodDefinition('getSession', $sessionMock),
         ];

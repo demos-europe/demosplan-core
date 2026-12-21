@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
 
@@ -52,7 +52,7 @@ class OcxIntakeController extends AbstractController
         private readonly LoggerInterface $logger,
         private readonly OcxPayloadValidator $payloadValidator,
         private readonly PermissionsInterface $permissions,
-        private readonly RateLimiterFactory $ocxIntakeLimiter,
+        private readonly RateLimiterFactoryInterface $ocxIntakeLimiter,
         private readonly RequestStack $requestStack,
         #[Autowire('%ocx_max_body_size%')]
         private readonly int $maxBodySize,

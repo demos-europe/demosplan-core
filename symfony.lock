@@ -14,12 +14,6 @@
     "8-3/edt-queries": {
         "version": "0.5.0"
     },
-    "amphp/amp": {
-        "version": "v2.6.0"
-    },
-    "amphp/byte-stream": {
-        "version": "v1.8.1"
-    },
     "ankitpokhrel/tus-php": {
         "version": "v2.2.0"
     },
@@ -66,9 +60,6 @@
     },
     "composer/xdebug-handler": {
         "version": "1.4.6"
-    },
-    "dnoegel/php-xdg-base-dir": {
-        "version": "v0.1.1"
     },
     "doctrine/annotations": {
         "version": "2.0",
@@ -231,12 +222,6 @@
     "fakerphp/faker": {
         "version": "v1.16.0"
     },
-    "felixfbecker/advanced-json-rpc": {
-        "version": "v3.2.1"
-    },
-    "felixfbecker/language-server-protocol": {
-        "version": "1.5.1"
-    },
     "friendsofphp/php-cs-fixer": {
         "version": "3.95",
         "recipe": {
@@ -248,9 +233,6 @@
         "files": [
             ".php-cs-fixer.dist.php"
         ]
-    },
-    "friendsofphp/proxy-manager-lts": {
-        "version": "v1.0.5"
     },
     "friendsofsymfony/elastica-bundle": {
         "version": "5.0",
@@ -354,9 +336,6 @@
             "demosplan/DemosPlanCoreBundle/Resources/config/packages/knpu_oauth2_client.yaml"
         ]
     },
-    "laminas/laminas-code": {
-        "version": "3.4.1"
-    },
     "laminas/laminas-escaper": {
         "version": "2.8.0"
     },
@@ -450,9 +429,6 @@
     },
     "nesbot/carbon": {
         "version": "2.51.1"
-    },
-    "netresearch/jsonmapper": {
-        "version": "v3.1.1"
     },
     "nikic/php-parser": {
         "version": "v4.12.0"
@@ -564,9 +540,6 @@
     },
     "proj4php/proj4php": {
         "version": "2.0.12"
-    },
-    "psalm/plugin-symfony": {
-        "version": "v1.5.0"
     },
     "psr/cache": {
         "version": "1.0.1"
@@ -950,9 +923,6 @@
     "symfony/property-info": {
         "version": "v4.4.27"
     },
-    "symfony/proxy-manager-bridge": {
-        "version": "v4.4.27"
-    },
     "symfony/psr-http-message-bridge": {
         "version": "v2.1.1"
     },
@@ -967,6 +937,18 @@
         "files": [
             "config/packages/routing.yaml",
             "config/routes.yaml"
+        ]
+    },
+    "symfony/scheduler": {
+        "version": "7.4",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "7.2",
+            "ref": "caea3c928ee9e1b21288fd76aef36f16ea355515"
+        },
+        "files": [
+            "demosplan/Schedule.php"
         ]
     },
     "symfony/security-bundle": {
@@ -1081,14 +1063,8 @@
     "ua-parser/uap-php": {
         "version": "v3.9.14"
     },
-    "vimeo/psalm": {
-        "version": "3.18.2"
-    },
     "webmozart/assert": {
         "version": "1.9.1"
-    },
-    "weirdan/doctrine-psalm-plugin": {
-        "version": "0.11.3"
     },
     "willdurand/geocoder": {
         "version": "4.4.0"

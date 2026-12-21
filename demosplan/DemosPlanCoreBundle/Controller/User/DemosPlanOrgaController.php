@@ -35,7 +35,7 @@ use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -391,7 +391,7 @@ class DemosPlanOrgaController extends BaseController
     public function createOrgaRegister(
         CsrfTokenManagerInterface $csrfTokenManager,
         EventDispatcherPostInterface $eventDispatcherPost,
-        RateLimiterFactory $userRegisterLimiter,
+        RateLimiterFactoryInterface $userRegisterLimiter,
         Request $request,
         OrgaService $orgaService,
         CustomerHandler $customerHandler,
