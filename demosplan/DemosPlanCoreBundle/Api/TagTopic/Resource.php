@@ -12,21 +12,30 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\Api\TagTopic;
 
+use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
+use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Serializer\Filter\PropertyFilter;
 use DemosEurope\DemosplanAddon\Contracts\Entities\TagTopicInterface;
+use demosplan\DemosPlanCoreBundle\Api\Tag\Resource as TagResource;
 use demosplan\DemosPlanCoreBundle\ApiResources\ApiPlatformConstants;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag;
 
 #[ApiResource(
     shortName: 'TagTopic',
     operations: [
+        new GetCollection(uriTemplate: '/TagTopic', paginationEnabled: false),
         new Get(uriTemplate: '/TagTopic/{id}'),
     ],
     formats: ['jsonapi'],
     routePrefix: ApiPlatformConstants::ROUTE_PREFIX_V3,
     provider: Provider::class,
 )]
+#[ApiFilter(PropertyFilter::class)]
+#[ApiFilter(OrderFilter::class, properties: ['id', 'title'])]
 class Resource
 {
     #[ApiProperty(readable: false, identifier: true)]
@@ -35,11 +44,22 @@ class Resource
     #[ApiProperty(readable: true, writable: false)]
     public string $title = '';
 
-    public static function fromEntity(TagTopicInterface $topic): self
+    /** @var list<TagResource> */
+    #[ApiProperty(readable: true, writable: false)]
+    public array $tags = [];
+
+    public static function fromEntity(TagTopicInterface $topic, bool $withTags = false): self
     {
         $resource = new self();
         $resource->id = $topic->getId();
         $resource->title = $topic->getTitle();
+
+        if ($withTags) {
+            $resource->tags = array_map(
+                static fn (Tag $tag): TagResource => TagResource::fromEntity($tag),
+                $topic->getTags()->getValues() // already ordered by sortIndex via #[ORM\OrderBy]
+            );
+        }
 
         return $resource;
     }
