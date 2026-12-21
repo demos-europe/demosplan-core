@@ -6,6 +6,9 @@
 
 ## UNRELEASED
 
+## v4.69.6 (2026-12-21)
+- PDF import of statements reaches the import pipeline again in procedures with a short URL
+
 ## v4.69.5 (2026-12-17)
 - Update php 8.4.29
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
