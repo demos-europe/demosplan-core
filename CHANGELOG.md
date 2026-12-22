@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- The edit tag page offers the addon hook `tag.edit.description` above the description field (DPLAN-18351)
 - Store street and house number of citizens on their first gateway login
 - Update php 8.4.29
 
