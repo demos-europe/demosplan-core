@@ -260,13 +260,10 @@ fos_elastica:
             properties:
                 text:
                     type: text
-                    fields:
-                        raw: {type: text, index: false}
                 oId: {type: keyword, index: true}
                 oName:
                     type: text
                     fields:
-                        text: {type: text, analyzer: customHTMLGerman}
                         raw: {type: keyword, index: true}
                         sort:  {type: icu_collation_keyword}
                 oGatewayName: {type: keyword, index: true}
@@ -344,7 +341,6 @@ fos_elastica:
                 name:
                     type: text
                     fields:
-                        text: {type: text }
                         raw: {type: keyword, index: true }
                 oId: {type: keyword, index: true}
                 oName:
@@ -396,7 +392,6 @@ fos_elastica:
                 elementTitle:
                     type: text
                     fields:
-                        text: {type: text, analyzer: customHTMLGerman }
                         raw: {type: keyword, index: true }
                         sort:  {type: icu_collation_keyword}
                 elementCategory: {type: text, index: true}
@@ -407,7 +402,6 @@ fos_elastica:
                 documentTitle:
                     type: text
                     fields:
-                        text: {type: text, analyzer: customHTMLGerman }
                         raw: {type: keyword, index: true }
                         sort:  {type: icu_collation_keyword}
                 paragraphId: {type: keyword, index: true}
@@ -417,8 +411,6 @@ fos_elastica:
                 paragraphTitle:
                     type: text
                     fields:
-                        title: {type: text, index: true}
-                        text: {type: text, analyzer: customHTMLGerman }
                         raw: {type: keyword, index: true }
                         sort:  {type: icu_collation_keyword}
                         # sort : { type : string, analyzer : naturalsort }
@@ -917,23 +909,19 @@ fos_elastica:
                     type: text
                     fields:
                         raw: {type: keyword, index: true}
-                        text: {type: text, index: true}
                 lastname: {type: keyword, index: true}
                 orga.name:
                     type: text
                     fields:
                         raw: {type: keyword, index: true}
-                        text: {type: text}
                 email:
                     type: text
                     fields:
                         raw: {type: keyword, index: true}
-                        text: {type: text, index: true}
                 departmentName:
                     type: text
                     fields:
                         raw: {type: keyword, index: true}
-                        text: {type: text}
                 roles: {type: keyword}
                 customers: {type: keyword}
                 deleted: {type: boolean }
