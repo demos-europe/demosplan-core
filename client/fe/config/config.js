@@ -52,6 +52,7 @@ class Config {
           /-(leave|enter|appear)(-(to|from|active)|)$/,
           /^(?!(.*?:|)cursor-move).+-move$/,
           /^color-.+/,
+          /^flash-/,
           /^router-link(-exact|)-active$/,
           /c-notify.+/,
           /c-sliding-pagination.*/,
