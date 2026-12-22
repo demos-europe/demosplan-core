@@ -1051,16 +1051,16 @@
         },
         {
             "name": "composer/ca-bundle",
-            "version": "1.6.1",
+            "version": "1.6.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/composer/ca-bundle.git",
-                "reference": "0c64479fae6952ba4cf021a72c0ac530394c91d4"
+                "reference": "5bb2520e8dd254a7c1fc89f5bc33cc549d01d9b1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/composer/ca-bundle/zipball/0c64479fae6952ba4cf021a72c0ac530394c91d4",
-                "reference": "0c64479fae6952ba4cf021a72c0ac530394c91d4",
+                "url": "https://api.github.com/repos/composer/ca-bundle/zipball/5bb2520e8dd254a7c1fc89f5bc33cc549d01d9b1",
+                "reference": "5bb2520e8dd254a7c1fc89f5bc33cc549d01d9b1",
                 "shasum": ""
             },
             "require": {
@@ -1107,7 +1107,7 @@
             "support": {
                 "irc": "irc://irc.freenode.org/composer",
                 "issues": "https://github.com/composer/ca-bundle/issues",
-                "source": "https://github.com/composer/ca-bundle/tree/1.6.1"
+                "source": "https://github.com/composer/ca-bundle/tree/1.6.2"
             },
             "funding": [
                 {
@@ -1119,7 +1119,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-29T14:10:42+00:00"
+            "time": "2026-12-09T15:07:32+00:00"
         },
         {
             "name": "composer/class-map-generator",
@@ -8827,16 +8827,16 @@
         },
         {
             "name": "nelmio/security-bundle",
-            "version": "v3.9.0",
+            "version": "v3.9.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nelmio/NelmioSecurityBundle.git",
-                "reference": "86dd4d12bc729498cd6f52b95ab6b36a66c72fd2"
+                "reference": "27369222b1d65554a49344ca814c053ef1aae9ac"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nelmio/NelmioSecurityBundle/zipball/86dd4d12bc729498cd6f52b95ab6b36a66c72fd2",
-                "reference": "86dd4d12bc729498cd6f52b95ab6b36a66c72fd2",
+                "url": "https://api.github.com/repos/nelmio/NelmioSecurityBundle/zipball/27369222b1d65554a49344ca814c053ef1aae9ac",
+                "reference": "27369222b1d65554a49344ca814c053ef1aae9ac",
                 "shasum": ""
             },
             "require": {
@@ -8865,11 +8865,6 @@
                 "twig/twig": "^2.10 || ^3.0"
             },
             "type": "symfony-bundle",
-            "extra": {
-                "branch-alias": {
-                    "dev-master": "3.x-dev"
-                }
-            },
             "autoload": {
                 "psr-4": {
                     "Nelmio\\SecurityBundle\\": "src/"
@@ -8895,9 +8890,9 @@
             ],
             "support": {
                 "issues": "https://github.com/nelmio/NelmioSecurityBundle/issues",
-                "source": "https://github.com/nelmio/NelmioSecurityBundle/tree/v3.9.0"
+                "source": "https://github.com/nelmio/NelmioSecurityBundle/tree/v3.9.1"
             },
-            "time": "2026-02-23T10:58:33+00:00"
+            "time": "2026-12-08T20:05:46+00:00"
         },
         {
             "name": "nesbot/carbon",
