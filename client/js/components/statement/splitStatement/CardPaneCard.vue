@@ -19,7 +19,7 @@
     @mouseleave="$emit('mouseleave')"
   >
     <div class="flex items-center justify-between pr-1">
-      <span class="text-muted">
+      <span class="text-muted mr-2">
         {{ Translator.trans('segment') }}
       </span>
       <dp-badge
@@ -178,7 +178,7 @@ export default {
 
       return assignee ? assignee.name : ''
     },
-    
+
     isAiSuggestion () {
       return hasPermission('feature_ai_generated_draft_segments') && this.segment.status !== 'confirmed'
     },
