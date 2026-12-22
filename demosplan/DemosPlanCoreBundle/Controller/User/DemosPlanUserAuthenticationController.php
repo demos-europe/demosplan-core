@@ -41,7 +41,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface;
@@ -220,7 +220,7 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
      */
     #[DplanPermissions(['area_demosplan', 'feature_password_recovery'])]
     #[Route(path: '/password/recover', name: 'DemosPlan_user_password_recover', options: ['expose' => true])]
-    public function recoverPassword(RateLimiterFactory $userRegisterLimiter, Request $request)
+    public function recoverPassword(RateLimiterFactoryInterface $userRegisterLimiter, Request $request)
     {
         $requestPost = $request->request;
 

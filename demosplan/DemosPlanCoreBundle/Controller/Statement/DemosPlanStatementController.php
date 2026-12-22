@@ -75,7 +75,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
@@ -862,7 +862,7 @@ class DemosPlanStatementController extends BaseController
         EventDispatcherPostInterface $eventDispatcherPost,
         FileUploadService $fileUploadService,
         ParameterBagInterface $parameterBag,
-        RateLimiterFactory $anonymousStatementLimiter,
+        RateLimiterFactoryInterface $anonymousStatementLimiter,
         Request $request,
         StatementHandler $statementHandler,
         string $procedure,

@@ -31,7 +31,7 @@ use ReflectionMethod;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\LockInterface;
+use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
 
 class KeycloakTokenRefreshServiceTest extends TestCase
@@ -207,7 +207,7 @@ class KeycloakTokenRefreshServiceTest extends TestCase
         $nonBlockingAcquireCalled = false;
         $blockingAcquireCalled = false;
 
-        $lock = $this->createMock(LockInterface::class);
+        $lock = $this->createMock(SharedLockInterface::class);
         $lock->expects(self::exactly(2))->method('acquire')
             ->willReturnCallback(function (bool $blocking) use (&$nonBlockingAcquireCalled, &$blockingAcquireCalled): bool {
                 if (!$blocking) {
@@ -264,7 +264,7 @@ class KeycloakTokenRefreshServiceTest extends TestCase
     public function testRefreshTokensSkipsKeycloakCallWhenConcurrentRefreshSucceeded(): void
     {
         // Arrange: simulate lock contention — first acquire(false) returns false, then acquire(true) succeeds
-        $lock = $this->createMock(LockInterface::class);
+        $lock = $this->createMock(SharedLockInterface::class);
         $lock->expects(self::exactly(2))->method('acquire')
             ->willReturnCallback(function (bool $blocking): bool {
                 if (!$blocking) {

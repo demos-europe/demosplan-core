@@ -18,7 +18,7 @@ use demosplan\DemosPlanCoreBundle\Exception\HoneypotException;
 use demosplan\DemosPlanCoreBundle\Logic\FloodControlService;
 use demosplan\DemosPlanCoreBundle\Repository\FloodRepository;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpFoundation\ParameterBag;
+use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Base\FunctionalTestCase;
@@ -49,12 +49,7 @@ class HoneypotTest extends FunctionalTestCase
      */
     public function testHoneypotException($url, $loadtime): void
     {
-        $paramBag = $this->getMockBuilder(ParameterBag::class)
-            ->getMock();
-        $paramBag->method('has')
-            ->will(self::onConsecutiveCalls(true, true));
-        $paramBag->method('get')
-            ->will(self::onConsecutiveCalls($url, $loadtime));
+        $paramBag = new InputBag(['url' => $url, 'r_loadtime' => $loadtime]);
 
         $stub = $this->getMockBuilder(Request::class)
             ->disableOriginalConstructor()
@@ -84,12 +79,7 @@ class HoneypotTest extends FunctionalTestCase
      */
     public function testHoneypotExceptionNoLoadtime($url): void
     {
-        $paramBag = $this->getMockBuilder(ParameterBag::class)
-            ->getMock();
-        $paramBag->method('has')
-            ->will(self::onConsecutiveCalls(true, false));
-        $paramBag->method('get')
-            ->will(self::onConsecutiveCalls($url));
+        $paramBag = new InputBag(['url' => $url]);
 
         $stub = $this->getMockBuilder(Request::class)
             ->disableOriginalConstructor()
@@ -119,12 +109,7 @@ class HoneypotTest extends FunctionalTestCase
      */
     public function testHoneypotValid($loadtime): void
     {
-        $paramBag = $this->getMockBuilder(ParameterBag::class)
-            ->getMock();
-        $paramBag->method('has')
-            ->will(self::onConsecutiveCalls(false, true));
-        $paramBag->method('get')
-            ->will(self::onConsecutiveCalls($loadtime));
+        $paramBag = new InputBag(['r_loadtime' => $loadtime]);
 
         $stub = $this->getMockBuilder(Request::class)
             ->disableOriginalConstructor()

@@ -35,7 +35,7 @@ return [
     Symfony\Bundle\DebugBundle\DebugBundle::class                                      => ['dev' => true],
     Bazinga\GeocoderBundle\BazingaGeocoderBundle::class                                => ['all' => true],
     Rollerworks\Bundle\PasswordStrengthBundle\RollerworksPasswordStrengthBundle::class => ['all' => true],
-    EFrane\TusBundle\Bundle\TusBundle::class                                           => ['all' => true],
+    EFrane\TusBundle\TusBundle::class                                                  => ['all' => true],
     Knp\Bundle\MenuBundle\KnpMenuBundle::class                                         => ['all' => true],
     KnpU\OAuth2ClientBundle\KnpUOAuth2ClientBundle::class                              => ['all' => true],
     DemosEurope\DemosplanAddon\DemosPlanAddonBundle::class                             => ['all' => true],
