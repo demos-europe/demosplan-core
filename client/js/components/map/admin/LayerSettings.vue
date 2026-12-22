@@ -87,7 +87,7 @@
       multiple
       required
       selection-controls
-      @input="filterMatrixSetByLayers"
+      @update:model-value="filterMatrixSetByLayers"
       @select-all="selectAllLayers"
       @deselect-all="deselectAllLayers"
     >

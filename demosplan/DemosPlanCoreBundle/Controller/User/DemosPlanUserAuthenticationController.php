@@ -129,12 +129,12 @@ class DemosPlanUserAuthenticationController extends DemosPlanUserController
     public function displayGoogleAuthenticatorQrCode(BuilderInterface $builder, TotpAuthenticatorInterface $totpAuthenticator): QrCodeResponse
     {
         $qrCodeContent = $totpAuthenticator->getQRContent($this->getUser());
-        $result = $builder
-            ->size(200)
-            ->margin(20)
-            ->data($qrCodeContent)
-            ->validateResult(true)
-            ->build();
+        $result = $builder->build(
+            validateResult: true,
+            data: $qrCodeContent,
+            size: 200,
+            margin: 20,
+        );
 
         return new QrCodeResponse($result);
     }
