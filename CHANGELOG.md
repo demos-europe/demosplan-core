@@ -42,6 +42,7 @@
 - Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
   `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
   as embedded videos
+- WMS layers whose url has lowercase or mixed-case capabilities params render again
 
 ## v4.75.2 (2026-12-17)
 - Update php 8.4.29
