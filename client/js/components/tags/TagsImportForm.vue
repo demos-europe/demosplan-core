@@ -16,7 +16,7 @@
         <dp-label
           :text="Translator.trans('tags.import')"
           for="uploadTags"
-          :hint="Translator.trans('tags.import.hint')"
+          :hint="[Translator.trans('tags.import.hint'), Translator.trans('tags.import.example.hint')]"
           :tooltip="importHelp"
         />
         <a
@@ -81,7 +81,7 @@ export default {
 
   computed: {
     importHelp () {
-      const help = Translator.trans('tags.import.help')
+      const help = `${Translator.trans('tags.import.help')} ${Translator.trans('tags.import.columns.hint')}`
 
       return hasPermission('feature_tag_default_assignee') ?
         `${help} ${Translator.trans('tags.import.assignee.hint')}` :
