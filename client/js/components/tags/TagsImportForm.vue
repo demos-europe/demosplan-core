@@ -90,7 +90,7 @@ export default {
 
     availableEntity () {
       return {
-        exampleFile: '/files/Beispieldatei_Schlagwortimport.csv',
+        exampleFile: '/files/Beispieldatei_Schlagwortimport.xlsx',
       }
     },
   },
