@@ -18,6 +18,20 @@
     @mouseenter="$emit('mouseenter')"
     @mouseleave="$emit('mouseleave')"
   >
+    <div class="flex items-center justify-between pr-1">
+      <span class="text-muted mr-2">
+        {{ Translator.trans('segment') }}
+      </span>
+      <dp-badge
+        v-if="isAiSuggestion"
+        :text="Translator.trans('ai.suggestion')"
+        color="ai"
+        icon="ai"
+        icon-weight="fill"
+        size="small"
+      />
+    </div>
+
     <div class="u-pr-0_25">
       <i
         :title="Translator.trans('tags')"
@@ -100,8 +114,8 @@
 </template>
 
 <script>
+import { DpBadge, DpButton } from '@demos-europe/demosplan-ui'
 import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
-import { DpButton } from '@demos-europe/demosplan-ui'
 import { mapGetters } from 'vuex'
 
 export default {
@@ -109,6 +123,7 @@ export default {
 
   components: {
     AddonWrapper,
+    DpBadge,
     DpButton,
   },
 
@@ -164,6 +179,10 @@ export default {
       return assignee ? assignee.name : ''
     },
 
+    isAiSuggestion () {
+      return hasPermission('feature_ai_generated_draft_segments') && this.segment.status !== 'confirmed'
+    },
+
     isHighlighted () {
       return this.editModeActive ? this.editingSegmentId === this.segment.id : this.currentlyHighlightedSegmentId === this.segment.id
     },
@@ -211,13 +230,14 @@ export default {
       const threshold = this.offset + 5
 
       if (top < threshold && bottom > threshold) {
-        const parent = document.querySelector('.split-statement .container').getBoundingClientRect().top
+        const mainOffset = document.querySelector('div.ProseMirror').getBoundingClientRect().top
 
         /*
-         * The magic 24 is subtracted to compensate the padding-top
-         * between segmentation-editor container and fixed header.
+         * Pin the card right below the sticky header. Like in calculateCardPosition(),
+         * the position is relative to the editor, so it also works while the editor
+         * has not yet been scrolled past the top of the viewport.
          */
-        this.offsetTop = Math.abs(parent) + this.offset - 24 + 'px'
+        this.offsetTop = this.offset - mainOffset + 'px'
         this.$emit('card:checkOverlap')
       } else {
         this.calculateCardPosition()
