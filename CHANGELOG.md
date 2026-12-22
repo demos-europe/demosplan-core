@@ -5,7 +5,11 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- The edit tag page offers the addon hook `tag.edit.description` above the description field (DPLAN-18351)
+- Store street and house number of citizens on their first gateway login
 - Update php 8.4.29
+
+## v4.78.0 (2026-12-21)
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
@@ -120,6 +124,9 @@
 - Uploading large planning documents is more reliable, and documents with very long file names can be imported
 - The procedure protocol PDF has a proper document title
 - The Keycloak role Datenerfassung is mapped to the data input role
+
+## v4.69.6 (2026-12-21)
+- PDF import of statements reaches the import pipeline again in procedures with a short URL
 
 ## v4.69.5 (2026-12-17)
 - Update php 8.4.29
