@@ -230,13 +230,14 @@ export default {
       const threshold = this.offset + 5
 
       if (top < threshold && bottom > threshold) {
-        const parent = document.querySelector('.split-statement .container').getBoundingClientRect().top
+        const mainOffset = document.querySelector('div.ProseMirror').getBoundingClientRect().top
 
         /*
-         * The magic 24 is subtracted to compensate the padding-top
-         * between segmentation-editor container and fixed header.
+         * Pin the card right below the sticky header. Like in calculateCardPosition(),
+         * the position is relative to the editor, so it also works while the editor
+         * has not yet been scrolled past the top of the viewport.
          */
-        this.offsetTop = Math.abs(parent) + this.offset - 24 + 'px'
+        this.offsetTop = this.offset - mainOffset + 'px'
         this.$emit('card:checkOverlap')
       } else {
         this.calculateCardPosition()
