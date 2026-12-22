@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Store street and house number of citizens on their first gateway login
 ## v4.15.6 (2026-06-26)
 - Reject an authored date later than the submission date when editing or manually changing a statement
 - Sorting the assessment table by submitter no longer hides all statements

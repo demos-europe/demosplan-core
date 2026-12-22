@@ -422,9 +422,11 @@ abstract class UserMapperDataportGateway implements UserMapperInterface
         // Bürger
         if (1 == $mode) {
             $userAddress = [
-                'city'       => $this->data['user']['CITY'],
-                'postalcode' => $this->data['user']['ZIPCODE'],
-                'state'      => $this->data['user']['COUNTRY'],
+                'street'      => $this->data['user']['STREET'],
+                'houseNumber' => $this->data['user']['STREETNUMBER'],
+                'city'        => $this->data['user']['CITY'],
+                'postalcode'  => $this->data['user']['ZIPCODE'],
+                'state'       => $this->data['user']['COUNTRY'],
             ];
             $userData['address'] = $this->addressService->addAddress($userAddress);
         }
