@@ -2325,9 +2325,12 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
      *
      * @param resource $fileResource
      *
+     * @return array{imported: int, withDescription: int} number of processed rows (new and already existing tags)
+     *                                                    and how many of them have a description in the file
+     *
      * @throws Exception
      */
-    public function importTags(string $procedureId, $fileResource): void
+    public function importTags(string $procedureId, $fileResource): array
     {
         $reader = Reader::from($fileResource);
         $reader->setEscape('');
@@ -2380,10 +2383,13 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         // with the tag topic title as key and the object as value.
         $topics = [];
         $newTagsAndOrMatchingExistingTags = [];
+        $importedTagCount = 0;
+        $describedTagCount = 0;
 
         foreach ($newTags as $index => $tagData) {
             $currentTopicTitle = $tagData['topic'];
             $currentTagTitle = $tagData['tag'];
+            $importedDescription = $tagData['description'] ?? '';
             // Create topic if not already present
 
             if ($currentTopicTitle !== $lastTopic) {
@@ -2420,7 +2426,11 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 // Tag already exists in target topic - add to event array but skip boilerplate processing
                 $newTagsAndOrMatchingExistingTags[] = $existingTagInTopic;
                 $this->applyImportedAssigneeToExistingTag($existingTagInTopic, $assignees[$index] ?? null);
-                $this->applyImportedDescriptionToExistingTag($existingTagInTopic, $tagData['description'] ?? '');
+                $this->applyImportedDescriptionToExistingTag($existingTagInTopic, $importedDescription);
+                ++$importedTagCount;
+                if ('' !== $importedDescription) {
+                    ++$describedTagCount;
+                }
             } else {
                 // Tag doesn't exist in target topic - proceed with import using integrated boilerplate handling
                 $tag = $this->handleTagImportWithBoilerplate(
@@ -2439,9 +2449,10 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                     if (isset($assignees[$index])) {
                         $this->tagService->setDefaultAssignee($tag, $assignees[$index]);
                     }
-                    $tagDescription = $tagData['description'] ?? '';
-                    if ('' !== $tagDescription) {
-                        $this->tagService->setDescription($tag, $tagDescription);
+                    ++$importedTagCount;
+                    if ('' !== $importedDescription) {
+                        $this->tagService->setDescription($tag, $importedDescription);
+                        ++$describedTagCount;
                     }
                 }
             }
@@ -2451,6 +2462,8 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
             new ExcelImporterPrePersistTagsEvent(tags: $newTagsAndOrMatchingExistingTags),
             ExcelImporterPrePersistTagsEventInterface::class
         );
+
+        return ['imported' => $importedTagCount, 'withDescription' => $describedTagCount];
     }
 
     /**
