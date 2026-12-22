@@ -6,6 +6,8 @@
 
 ## UNRELEASED
 - Update php 8.4.29
+
+## v4.78.0 (2026-12-21)
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
   internal server error
 - Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
