@@ -2586,7 +2586,6 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         }
     }
 
-
     /**
      * Add Municipalities, Counties, tags and/or PriorityArea if not already exists on
      * the related Statement of the given StatementFragment.
