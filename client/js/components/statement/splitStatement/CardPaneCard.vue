@@ -114,8 +114,8 @@
 </template>
 
 <script>
-import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
 import { DpBadge, DpButton } from '@demos-europe/demosplan-ui'
+import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
 import { mapGetters } from 'vuex'
 
 export default {
