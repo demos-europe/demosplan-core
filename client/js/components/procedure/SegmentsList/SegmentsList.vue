@@ -2017,7 +2017,7 @@ export default {
       this.columnSelectorKey++
     },
 
-    // Filters live in SegmentsListFilter (in the slidebar); delegate the reset there via the twig template.
+    // Filters live in ListFilterPanel (in the slidebar); delegate the reset there via the twig template.
     resetQuery () {
       this.resetSearchQuery()
 
@@ -2321,7 +2321,7 @@ export default {
       })
     },
 
-    // Called by apply as well as by reset in SegmentsListFilter
+    // Called by apply as well as by reset in ListFilterPanel
     sendFilterQuery (filter) {
       const isReset = Object.keys(filter).length === 0
 

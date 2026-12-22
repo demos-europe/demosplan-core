@@ -78,7 +78,7 @@
                 label="label"
                 :options="JSON.parse('{{ assigneeOptions|json_encode|e('js', 'utf-8') }}')"
                 track-by="id"
-                @input="val => setAssignee(val)"
+                @update:model-value="val => setAssignee(val)"
             >
                 <template v-slot:option="{ props }">
                     {% verbatim %}{{ props.option.label }}{% endverbatim %}
@@ -119,7 +119,7 @@
                     label="label"
                     :options="JSON.parse('{{ existingBoilerplates|json_encode|e('js', 'utf-8') }}')"
                     track-by="id"
-                    @input="val => setBoilerplate(val)"
+                    @update:model-value="val => setBoilerplate(val)"
                 >
                     <template v-slot:option="{ props }">
                         {% verbatim %}{{ props.option.label }}{% endverbatim %}

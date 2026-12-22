@@ -54,8 +54,8 @@
                 {% endfor %}
                 <dp-multiselect
                     id="r_tags[]"
-                    :value="tags"
-                    @input="value => updateField('tags', value)"
+                    :model-value="tags"
+                    @update:model-value="value => updateField('tags', value)"
                     class="u-mt-0_25 weight--normal"
                     data-cy="fragmentTopicsTags"
                     group-label="groupName"
@@ -117,8 +117,8 @@
                     {% endfor %}
                     <dp-multiselect
                         id="r_counties[]"
-                        :value="counties"
-                        @input="value => updateField('counties', value)"
+                        :model-value="counties"
+                        @update:model-value="value => updateField('counties', value)"
                         class="u-mt-0_25 weight--normal"
                         data-cy="fragmentCounties"
                         label="name"
@@ -160,8 +160,8 @@
                     {% endfor %}
                     <dp-multiselect
                         id="r_municipalities[]"
-                        :value="municipalities"
-                        @input="value => updateField('municipalities', value)"
+                        :model-value="municipalities"
+                        @update:model-value="value => updateField('municipalities', value)"
                         class="u-mt-0_25 weight--normal"
                         data-cy="fragmentMunicipalities"
                         label="name"
@@ -204,8 +204,8 @@
                     {% endfor %}
                     <dp-multiselect
                         id="r_priorityAreas[]"
-                        :value="priorityAreas"
-                        @input="value => updateField('priorityAreas', value)"
+                        :model-value="priorityAreas"
+                        @update:model-value="value => updateField('priorityAreas', value)"
                         class="u-mt-0_25 weight--normal"
                         data-cy="fragmentPriorityAreas"
                         label="name"
@@ -265,8 +265,8 @@
                     {% set agencies = agencies|merge([{ id: departmentId, name: department.orga.name ~ ', ' ~ department.name }]) %}
                 {% endfor %}
                 <dp-multiselect
-                    :value="department"
-                    @input="value => updateField('department', value)"
+                    :model-value="department"
+                    @update:model-value="value => updateField('department', value)"
                     :allow-empty="false"
                     class="inline-block"
                     label="name"

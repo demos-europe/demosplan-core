@@ -17,7 +17,7 @@ All rights reserved
     :close-on-select="false"
     :searchable="false"
     multiple
-    @input="(val) => updateTags(val)"
+    @update:model-value="(val) => updateTags(val)"
   >
     <template v-slot:option="{ props }">
       <input

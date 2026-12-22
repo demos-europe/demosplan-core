@@ -46,7 +46,7 @@
                                 {{ "tags"|trans }}
                             </label>
                             <dp-multiselect
-                                :value="selectedTags"
+                                :model-value="selectedTags"
                                 class="o-form__control-wrapper"
                                 data-cy="statementDetail:Tags"
                                 :disabled="Boolean({{ readonly }})"
@@ -57,7 +57,7 @@
                                 multiple
                                 :options="tags"
                                 track-by="id"
-                                @input="handleTagsInput"
+                                @update:model-value="handleTagsInput"
                                 @select="addTagBoilerplate">
                                 <template v-slot:option="{ props }">
                                     <span {% verbatim %}v-if="props.option.$isLabel"{% endverbatim %}>

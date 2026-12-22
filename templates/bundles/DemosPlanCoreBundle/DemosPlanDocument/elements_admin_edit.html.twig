@@ -268,14 +268,14 @@
                         </p>
                     </label>
                     <dp-multiselect
-                        :value="selectedOrgas"
+                        :model-value="selectedOrgas"
                         class="layout__item w-full pl-0 mb-3"
                         :close-on-select="closeOnSelect"
                         label="name"
                         :multiple="true"
                         :options="orgasOfProcedure"
                         track-by="id"
-                        @input="updateSelectedOrgas">
+                        @update:model-value="updateSelectedOrgas">
                         <template v-slot:option="{ props }">
                             {% verbatim %}{{ props.option.name }}{% endverbatim %}
                         </template>

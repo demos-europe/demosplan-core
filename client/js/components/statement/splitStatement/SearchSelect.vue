@@ -21,7 +21,7 @@
       selection-controls
       track-by="title"
       :use-default-search="false"
-      @input="updateSelected"
+      @update:model-value="updateSelected"
       @search-change="updateSearchValue"
     >
       <template v-slot:option="{ props }">

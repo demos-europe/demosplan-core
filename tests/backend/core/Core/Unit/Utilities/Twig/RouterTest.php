@@ -237,7 +237,7 @@ class RouterTest extends FunctionalTestCase
 
         $url = $sut->generate('DemosPlan_procedure_public_detail', ['procedure' => 'custom-short-url']);
 
-        static::assertStringEndsWith('/custom-short-url', $url);
+        static::assertStringEndsWith('/verfahren/custom-short-url/public/detail', $url);
     }
 
     public function testProcedureDecodeMatch()
