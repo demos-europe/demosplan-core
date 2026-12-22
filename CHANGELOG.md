@@ -5,6 +5,7 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- Store street and house number of citizens on their first gateway login
 - Update php 8.4.29
 
 ## v4.78.0 (2026-12-21)
