@@ -52,7 +52,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
     /**
      * Up to this number of too long descriptions are listed in the message, the rest is only counted.
      */
-    private const MAX_LISTED_TOO_LONG_DESCRIPTIONS = 10;
+    private const MAX_LISTED_TOO_LONG_DESCRIPTIONS = 3;
 
     /**
      * Renders the admin view of a single tag.
@@ -317,16 +317,15 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
         $listedErrors = array_slice($exception->getErrors(), 0, self::MAX_LISTED_TOO_LONG_DESCRIPTIONS);
         $entries = array_map(
             static fn (array $error): string => $translator->trans('error.import.tag.description.too.long.entry', [
-                'row'    => $error['row'],
-                'tag'    => $error['tag'],
-                'length' => $error['length'],
+                'row' => $error['row'],
+                'tag' => $error['tag'],
             ]),
             $listedErrors
         );
 
         $this->getMessageBag()->add('error', 'error.import.tag.description.too.long', [
             'count'   => $exception->getErrorCount(),
-            'entries' => implode(' ', $entries),
+            'entries' => implode(', ', $entries),
             'more'    => max(0, $exception->getErrorCount() - self::MAX_LISTED_TOO_LONG_DESCRIPTIONS),
         ]);
     }
