@@ -1,7 +1,8 @@
 framework:
     cache:
         # Unique name of your app: used to compute stable namespaces for cache keys.
-        prefix_seed: 'DEMOS/dplan_%project_prefix%'
+        # The version keeps entries of the previous release out of a shared (Redis) cache after a deploy.
+        prefix_seed: 'DEMOS/dplan_%project_prefix%_%project_version%'
         pools:
             doctrine.cache_pool:
                 adapter: 'cache.adapter.%cache_doctrine%'
