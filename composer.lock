@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c8aef016c25b31ee2009b8aafb43563a",
+    "content-hash": "21448ac67386c3be481b32078569b002",
     "packages": [
         {
             "name": "ankitpokhrel/tus-php",
@@ -1713,16 +1713,16 @@
         },
         {
             "name": "demos-europe/demosplan-addon",
-            "version": "v0.90",
+            "version": "v0.91",
             "source": {
                 "type": "git",
                 "url": "https://github.com/demos-europe/demosplan-addon.git",
-                "reference": "c173060ce15a76515638fdb4631d744d7a8dffff"
+                "reference": "b2be5a97b752241d0d56c71a71ac5d0a8b1af952"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/demos-europe/demosplan-addon/zipball/c173060ce15a76515638fdb4631d744d7a8dffff",
-                "reference": "c173060ce15a76515638fdb4631d744d7a8dffff",
+                "url": "https://api.github.com/repos/demos-europe/demosplan-addon/zipball/b2be5a97b752241d0d56c71a71ac5d0a8b1af952",
+                "reference": "b2be5a97b752241d0d56c71a71ac5d0a8b1af952",
                 "shasum": ""
             },
             "require": {
@@ -1790,9 +1790,9 @@
             ],
             "description": "This is the base package for all demosplan addons",
             "support": {
-                "source": "https://github.com/demos-europe/demosplan-addon/tree/v0.90"
+                "source": "https://github.com/demos-europe/demosplan-addon/tree/v0.91"
             },
-            "time": "2026-12-17T09:28:06+00:00"
+            "time": "2026-12-22T14:39:56+00:00"
         },
         {
             "name": "demos-europe/edt-access-definitions",
