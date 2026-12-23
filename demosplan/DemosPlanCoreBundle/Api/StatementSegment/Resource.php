@@ -23,6 +23,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use demosplan\DemosPlanCoreBundle\Api\AssignableUser\AssignableUserResource;
+use demosplan\DemosPlanCoreBundle\Api\Common\Filter\SubmitterTypeFilter;
 use demosplan\DemosPlanCoreBundle\Api\Place\PlaceResource;
 use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\AssigneeOrUnassignedFilter;
 use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\CustomFieldFilter;
@@ -65,6 +66,15 @@ use Symfony\Component\Validator\Constraints as Assert;
                             new CustomFieldOptionSelection(),
                         ]),
                     ],
+                ),
+                // submitterType[]=citizen|institution: submitter type of the segment's statement; both selected matches all.
+                'submitterType' => new QueryParameter(
+                    filter: SubmitterTypeFilter::class,
+                    property: 'parentStatementOfSegment.organisation',
+                    description: 'Submitter type of the segment\'s statement: "citizen" or "institution". Selecting both matches all.',
+                    schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => SubmitterTypeFilter::TYPES]],
+                    castToArray: true,
+                    constraints: [new Assert\All([new Assert\Choice(choices: SubmitterTypeFilter::TYPES)])],
                 ),
             ],
         ),
