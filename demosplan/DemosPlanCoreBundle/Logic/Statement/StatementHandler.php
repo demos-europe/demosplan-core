@@ -70,6 +70,7 @@ use demosplan\DemosPlanCoreBundle\Exception\ProcedurePublicationException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementFragmentNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementNameTooLongException;
 use demosplan\DemosPlanCoreBundle\Exception\StatementNotFoundException;
+use demosplan\DemosPlanCoreBundle\Exception\TagImportDescriptionTooLongException;
 use demosplan\DemosPlanCoreBundle\Exception\TagNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\TagTopicNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
@@ -140,6 +141,8 @@ use function is_string;
 class StatementHandler extends CoreHandler implements StatementHandlerInterface
 {
     use RefreshElasticsearchIndexTrait;
+
+    private const MAX_TAG_DESCRIPTION_LENGTH = 1000;
 
     /** @var DraftStatementService */
     protected $draftStatementService;
@@ -2322,27 +2325,18 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
      *
      * @param resource $fileResource
      *
+     * @return array{imported: int, withDescription: int} number of processed rows (new and already existing tags)
+     *                                                    and how many of them have a description in the file
+     *
      * @throws Exception
      */
-    public function importTags(string $procedureId, $fileResource): void
+    public function importTags(string $procedureId, $fileResource): array
     {
         $reader = Reader::from($fileResource);
         $reader->setEscape('');
         $reader->setDelimiter(';');
         $reader->setEnclosure('"');
-        // Ensure proper UTF-8 encoding by detecting and converting from potential encodings
-        $records = $reader->getRecords();
-        $convertedRecords = [];
-
-        // Process records to ensure UTF-8 encoding
-        foreach ($records as $record) {
-            $convertedRow = [];
-            foreach ($record as $cell) {
-                $convertedRow[] = mb_convert_encoding($cell, 'UTF-8',
-                    mb_detect_encoding((string) $cell, 'UTF-8, ISO-8859-1, ISO-8859-15', true));
-            }
-            $convertedRecords[] = $convertedRow;
-        }
+        $convertedRecords = $this->convertImportRecordsToUtf8($reader->getRecords());
 
         // Create a new records collection from the converted data
         $records = new ArrayIterator($convertedRecords);
@@ -2368,6 +2362,8 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         // Validate the assignees of all rows before anything is persisted
         $assignees = $this->tagImportAssigneeResolver->resolveAssignees($newTags, $procedureId);
 
+        $this->assertDescriptionLengths($newTags);
+
         // Create objects
         $lastTopic = null;
 
@@ -2375,65 +2371,37 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         // with the tag topic title as key and the object as value.
         $topics = [];
         $newTagsAndOrMatchingExistingTags = [];
+        $importedTagCount = 0;
+        $describedTagCount = 0;
 
         foreach ($newTags as $index => $tagData) {
             $currentTopicTitle = $tagData['topic'];
             $currentTagTitle = $tagData['tag'];
-            // Create topic if not already present
+            $importedDescription = $tagData['description'] ?? '';
 
             if ($currentTopicTitle !== $lastTopic) {
-                try {
-                    Assert::stringNotEmpty($currentTopicTitle);
-                    Assert::stringNotEmpty($currentTagTitle);
-
-                    // Check if topic already exists before creating
-                    $existingTopic = $this->tagTopicRepository->findOneByTitle($currentTopicTitle, $procedureId);
-                    if ($existingTopic instanceof TagTopic) {
-                        $topics[$currentTopicTitle] = $existingTopic;
-                    } else {
-                        $topics[$currentTopicTitle] = $this->createTopic($currentTopicTitle, $procedureId);
-                    }
-                } catch (Exception $e) {
-                    $this->logger->error('Error creating topic during tag import', [
-                        'topicTitle'  => $currentTopicTitle,
-                        'tagTitle'    => $currentTagTitle,
-                        'procedureId' => $procedureId,
-                        'exception'   => $e->getMessage(),
-                        'trace'       => $e->getTraceAsString(),
-                    ]);
-                    $this->getMessageBag()->add('warning', 'tag.or.topic.name.empty.error');
+                $topic = $this->findOrCreateImportTopic($currentTopicTitle, $currentTagTitle, $procedureId);
+                if (!$topic instanceof TagTopic) {
                     continue;
                 }
+                $topics[$currentTopicTitle] = $topic;
                 $lastTopic = $currentTopicTitle;
             }
 
-            // Create the tag
-            // Check if tag already exists in the target topic
             $existingTagInTopic = $this->findExistingTagInTopic($currentTagTitle, $topics[$currentTopicTitle]);
+            $tag = $existingTagInTopic instanceof Tag
+                ? $this->updateExistingImportedTag($existingTagInTopic, $assignees[$index] ?? null, $importedDescription)
+                : $this->createImportedTag($tagData, $topics[$currentTopicTitle], $procedureId, $assignees[$index] ?? null, $importedDescription);
 
-            if ($existingTagInTopic instanceof Tag) {
-                // Tag already exists in target topic - add to event array but skip boilerplate processing
-                $newTagsAndOrMatchingExistingTags[] = $existingTagInTopic;
-                $this->applyImportedAssigneeToExistingTag($existingTagInTopic, $assignees[$index] ?? null);
-            } else {
-                // Tag doesn't exist in target topic - proceed with import using integrated boilerplate handling
-                $tag = $this->handleTagImportWithBoilerplate(
-                    $currentTagTitle,
-                    $topics[$currentTopicTitle],
-                    $procedureId,
-                    $tagData['useBoilerplate'],
-                    $tagData['useBoilerplate'] ? $currentTagTitle : '',
-                    $tagData['useBoilerplate'] ? $tagData['boilerplate'] : ''
-                );
+            // A tag is null if its creation failed, e.g. due to a conflict
+            if (!$tag instanceof Tag) {
+                continue;
+            }
 
-                // Only add tag to event array if it was successfully created (not null due to conflicts)
-                if ($tag instanceof Tag) {
-                    $newTagsAndOrMatchingExistingTags[] = $tag;
-                    // Only newly created tags get the assignee, existing tags stay untouched
-                    if (isset($assignees[$index])) {
-                        $this->tagService->setDefaultAssignee($tag, $assignees[$index]);
-                    }
-                }
+            $newTagsAndOrMatchingExistingTags[] = $tag;
+            ++$importedTagCount;
+            if ('' !== $importedDescription) {
+                ++$describedTagCount;
             }
         }
 
@@ -2441,6 +2409,100 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
             new ExcelImporterPrePersistTagsEvent(tags: $newTagsAndOrMatchingExistingTags),
             ExcelImporterPrePersistTagsEventInterface::class
         );
+
+        return ['imported' => $importedTagCount, 'withDescription' => $describedTagCount];
+    }
+
+    /**
+     * Ensures proper UTF-8 encoding by detecting and converting from potential encodings.
+     *
+     * @param iterable<array<int, string>> $records
+     *
+     * @return list<list<string>>
+     */
+    private function convertImportRecordsToUtf8(iterable $records): array
+    {
+        $convertedRecords = [];
+        foreach ($records as $record) {
+            $convertedRow = [];
+            foreach ($record as $cell) {
+                $convertedRow[] = mb_convert_encoding($cell, 'UTF-8',
+                    mb_detect_encoding((string) $cell, 'UTF-8, ISO-8859-1, ISO-8859-15', true));
+            }
+            $convertedRecords[] = $convertedRow;
+        }
+
+        return $convertedRecords;
+    }
+
+    /**
+     * Returns the topic with the given title of the procedure, creates it if it does not exist yet.
+     * Returns null (and adds a warning) if the topic or tag title is empty or the topic cannot be created.
+     */
+    private function findOrCreateImportTopic(string $topicTitle, string $tagTitle, string $procedureId): ?TagTopic
+    {
+        try {
+            Assert::stringNotEmpty($topicTitle);
+            Assert::stringNotEmpty($tagTitle);
+
+            $existingTopic = $this->tagTopicRepository->findOneByTitle($topicTitle, $procedureId);
+
+            return $existingTopic instanceof TagTopic ? $existingTopic : $this->createTopic($topicTitle, $procedureId);
+        } catch (Exception $e) {
+            $this->logger->error('Error creating topic during tag import', [
+                'topicTitle'  => $topicTitle,
+                'tagTitle'    => $tagTitle,
+                'procedureId' => $procedureId,
+                'exception'   => $e->getMessage(),
+                'trace'       => $e->getTraceAsString(),
+            ]);
+            $this->getMessageBag()->add('warning', 'tag.or.topic.name.empty.error');
+
+            return null;
+        }
+    }
+
+    /**
+     * A tag that already exists in the target topic is not created again, boilerplates are skipped.
+     */
+    private function updateExistingImportedTag(Tag $tag, ?User $assignee, string $importedDescription): Tag
+    {
+        $this->applyImportedAssigneeToExistingTag($tag, $assignee);
+        $this->applyImportedDescriptionToExistingTag($tag, $importedDescription);
+
+        return $tag;
+    }
+
+    /**
+     * Creates a tag that does not exist in the target topic yet, including its boilerplate.
+     * Only newly created tags get the assignee and description from the file.
+     *
+     * @param array<string, mixed> $tagData
+     */
+    private function createImportedTag(array $tagData, TagTopic $topic, string $procedureId, ?User $assignee, string $importedDescription): ?Tag
+    {
+        $tagTitle = $tagData['tag'];
+        $tag = $this->handleTagImportWithBoilerplate(
+            $tagTitle,
+            $topic,
+            $procedureId,
+            $tagData['useBoilerplate'],
+            $tagData['useBoilerplate'] ? $tagTitle : '',
+            $tagData['useBoilerplate'] ? $tagData['boilerplate'] : ''
+        );
+
+        if (!$tag instanceof Tag) {
+            return null;
+        }
+
+        if ($assignee instanceof User) {
+            $this->tagService->setDefaultAssignee($tag, $assignee);
+        }
+        if ('' !== $importedDescription) {
+            $this->tagService->setDescription($tag, $importedDescription);
+        }
+
+        return $tag;
     }
 
     /**
@@ -2468,6 +2530,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         $topicColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_TOPIC);
         $tagColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_TAG);
         $assigneeColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_ASSIGNEE);
+        $descriptionColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_DESCRIPTION);
         $useBoilerplateColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_USE_BOILERPLATE);
         $boilerplateColumn = $this->tagImportHeaderValidator->findColumnIndex($columnTitles, TagImportHeaderValidator::TITLE_BOILERPLATE);
 
@@ -2482,6 +2545,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
                 'boilerplate'    => null === $boilerplateColumn ? '' : ($dataset[$boilerplateColumn] ?? ''),
                 // The header is row 1 of the spreadsheet, so the first data row is row 2
                 'rowNumber'      => $index + 2,
+                'description'    => null === $descriptionColumn ? '' : trim($dataset[$descriptionColumn] ?? ''),
             ];
         }
 
@@ -2519,6 +2583,45 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
             $this->getMessageBag()->add('error', 'tags.import.conflict.assignee.already.set', [
                 'tagTitle' => $tag->getTitle(),
             ]);
+        }
+    }
+
+    /**
+     * A filled description overwrites the current one of an existing tag.
+     * An empty cell means "no information", so the current description is kept.
+     */
+    private function applyImportedDescriptionToExistingTag(Tag $tag, ?string $importedDescription): void
+    {
+        if (null === $importedDescription || '' === $importedDescription) {
+            return;
+        }
+
+        $this->tagService->setDescription($tag, $importedDescription);
+    }
+
+    /**
+     * Aborts the import before anything is persisted if a description exceeds the maximum length.
+     *
+     * @throws TagImportDescriptionTooLongException
+     */
+    private function assertDescriptionLengths(array $newTags): void
+    {
+        $errors = [];
+
+        foreach ($newTags as $tagData) {
+            $length = mb_strlen($tagData['description'] ?? '');
+
+            if ($length > self::MAX_TAG_DESCRIPTION_LENGTH) {
+                $errors[] = [
+                    'row'    => $tagData['rowNumber'],
+                    'tag'    => $tagData['tag'],
+                    'length' => $length,
+                ];
+            }
+        }
+
+        if ([] !== $errors) {
+            throw new TagImportDescriptionTooLongException($errors);
         }
     }
 
