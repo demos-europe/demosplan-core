@@ -133,6 +133,7 @@ final class TagResourceType extends DplanResourceType implements TagResourceType
                 return [];
             };
             $configBuilder->description
+                ->setReadableByPath()
                 ->addCreationBehavior(new CallbackAttributeSetBehaviorFactory([], $setDescription, OptionalField::YES))
                 ->addUpdateBehavior(new CallbackAttributeSetBehaviorFactory([], $setDescription, OptionalField::YES));
         }

@@ -139,6 +139,13 @@ class DemosPlanStatementController extends BaseController
         if (isset($requestGet['sId'])) {
             $itemsToExport[] = $requestGet['sId'];
         }
+        if ('single' === $type) {
+            $this->draftStatementHandler->assertDraftStatementExportable(
+                $request->getSession(),
+                (string) ($requestGet['sId'] ?? ''),
+                $procedure
+            );
+        }
 
         try {
             $file = $this->draftStatementService->generatePdf($draftStatementList, $type, $procedure, $itemsToExport);
@@ -952,6 +959,7 @@ class DemosPlanStatementController extends BaseController
                     $submittedStatement = $statementHandler->savePublicStatement($procedure);
                     $draftStatementId = $submittedStatement->getDraftStatementId();
                     $draftStatementNumber = $submittedStatement->getExternId();
+                    $this->draftStatementHandler->rememberSubmittedDraftStatement($request->getSession(), (string) $draftStatementId);
                     $eventDispatcher->dispatch(
                         new GuestStatementSubmittedEvent($submittedStatement, $requestPost['r_text'], $fullEmailAddress)
                     );

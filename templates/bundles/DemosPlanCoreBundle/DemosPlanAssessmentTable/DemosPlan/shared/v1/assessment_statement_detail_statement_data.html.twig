@@ -1315,13 +1315,13 @@
                                     {{ "counties"|trans }}
                                 </strong>
                                 <dp-multiselect
-                                    :value="selectedCounties"
+                                    :model-value="selectedCounties"
                                     class="layout__item u-1-of-1 inline-block"
                                     label="name"
                                     multiple
                                     :options="counties"
                                     track-by="id"
-                                    @input="handleCountiesInput">
+                                    @update:model-value="handleCountiesInput">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -1366,13 +1366,13 @@
                                     {{ "municipalities"|trans }}
                                 </strong>
                                 <dp-multiselect
-                                    :value="selectedMunicipalities"
+                                    :model-value="selectedMunicipalities"
                                     class="layout__item u-1-of-1 inline-block"
                                     label="name"
                                     multiple
                                     :options="municipalities"
                                     track-by="id"
-                                    @input="handleMunicipalitiesInput">
+                                    @update:model-value="handleMunicipalitiesInput">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -1417,13 +1417,13 @@
                                     {{ "priorityArea"|trans }}
                                 </strong>
                                 <dp-multiselect
-                                    :value="selectedPriorityAreas"
+                                    :model-value="selectedPriorityAreas"
                                     class="layout__item u-1-of-1 inline-block"
                                     label="name"
                                     multiple
                                     :options="priorityAreas"
                                     track-by="id"
-                                    @input="handlePriorityAreasInput">
+                                    @update:model-value="handlePriorityAreasInput">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>

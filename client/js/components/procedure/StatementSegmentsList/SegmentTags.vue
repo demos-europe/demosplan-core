@@ -71,7 +71,7 @@
       group-values="tags"
       label="title"
       track-by="id"
-      @input="onSelect"
+      @update:model-value="onSelect"
     >
       <template v-slot:option="{ props }">
         <span

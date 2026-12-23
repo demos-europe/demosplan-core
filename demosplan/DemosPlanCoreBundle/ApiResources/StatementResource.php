@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace demosplan\DemosPlanCoreBundle\ApiResources;
 
+use ApiPlatform\Doctrine\Orm\Filter\ExactFilter;
+use ApiPlatform\Doctrine\Orm\Filter\SortFilter;
 use ApiPlatform\Metadata\ApiFilter;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
@@ -24,7 +26,11 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\StatementInterface;
 use demosplan\DemosPlanCoreBundle\Api\Claim\ClaimResource;
 use demosplan\DemosPlanCoreBundle\Api\Common\Filter\SubmitterTypeFilter;
 use demosplan\DemosPlanCoreBundle\Api\SourceStatementAttachment\SourceStatementAttachmentResource;
+use demosplan\DemosPlanCoreBundle\Api\Statement\Filter\StatementTextSearchFilter;
+use demosplan\DemosPlanCoreBundle\Api\StatementSegment\Filter\CustomFieldFilter;
+use demosplan\DemosPlanCoreBundle\Entity\Statement\Statement;
 use demosplan\DemosPlanCoreBundle\StateProvider\StatementStateProvider;
+use demosplan\DemosPlanCoreBundle\Utils\CustomField\Constraint\CustomFieldOptionSelection;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
@@ -36,6 +42,55 @@ use Symfony\Component\Validator\Constraints as Assert;
             paginationMaximumItemsPerPage: 100,
             paginationClientEnabled: true,
             paginationClientItemsPerPage: true,
+            // The paths are those of the Doctrine entity, which is only known to API Platform at runtime
+            // (see StatementStateProvider), so each parameter names it with `filterClass`.
+            // The parameters are applied in the order they are listed here, which matters for the three
+            // plan document keys: they are meant to be sorted by together, in this order.
+            parameters: [
+                // The access rules can allow more than the current procedure (allowedSegmentAccessProcedures).
+                'filter[procedureId]'             => new QueryParameter(filter: new ExactFilter(), property: 'procedure.id', filterClass: Statement::class),
+                // search[value]=<term>&search[fieldsToSearch][]=<field>: searched in Elasticsearch, see the filter.
+                'search'                          => new QueryParameter(
+                    filter: StatementTextSearchFilter::class,
+                    filterClass: Statement::class,
+                    constraints: [
+                        new Assert\Sequentially([
+                            new Assert\Type('array'),
+                            new Assert\Collection(
+                                fields: [
+                                    'value'          => new Assert\Type('string'),
+                                    'fieldsToSearch' => new Assert\Optional([new Assert\Type('array'), new Assert\All([new Assert\Type('string')])]),
+                                ],
+                                allowMissingFields: true,
+                            ),
+                        ]),
+                    ],
+                ),
+                // customField[<fieldId>][]=<optionId>: any selected option of a field, every selected field.
+                'customField'                     => new QueryParameter(
+                    filter: CustomFieldFilter::class,
+                    filterContext: ['permission' => 'field_statements_custom_fields'],
+                    filterClass: Statement::class,
+                    constraints: [
+                        // Sequentially: the options are only looked up once the shape is known to be valid.
+                        new Assert\Sequentially([
+                            new Assert\Type('array'),
+                            new Assert\All([
+                                new Assert\Type('array'),
+                                new Assert\All([new Assert\Type('string'), new Assert\NotBlank(), new Assert\Uuid(strict: false)]),
+                            ]),
+                            new CustomFieldOptionSelection(),
+                        ]),
+                    ],
+                ),
+                'order[submitDate]'               => new QueryParameter(filter: new SortFilter(), property: 'submit', filterClass: Statement::class),
+                'order[submitName]'               => new QueryParameter(filter: new SortFilter(), property: 'meta.submitName', filterClass: Statement::class),
+                'order[internId]'                 => new QueryParameter(filter: new SortFilter(), property: 'original.internId', filterClass: Statement::class),
+                'order[initialOrganisationName]'  => new QueryParameter(filter: new SortFilter(), property: 'meta.orgaName', filterClass: Statement::class),
+                'order[elementTitle]'             => new QueryParameter(filter: new SortFilter(), property: 'element.title', filterClass: Statement::class),
+                'order[documentTitle]'            => new QueryParameter(filter: new SortFilter(), property: 'document.title', filterClass: Statement::class),
+                'order[paragraphTitle]'           => new QueryParameter(filter: new SortFilter(), property: 'paragraph.title', filterClass: Statement::class),
+            ],
             parameters: [
                 // submitterType[]=citizen|institution: who submitted the statement; both selected matches all.
                 'submitterType' => new QueryParameter(

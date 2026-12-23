@@ -129,9 +129,8 @@
 </template>
 
 <script>
-import { dpApi, DpButton, DpLoading, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
+import { dpApi, DpButton, DpEditor, DpLoading, hasOwnProp, prefixClassMixin } from '@demos-europe/demosplan-ui'
 import { Base64 } from 'js-base64'
-import { defineAsyncComponent } from 'vue'
 import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
 import HeightLimit from '@DpJs/components/statement/HeightLimit.vue'
 
@@ -143,11 +142,7 @@ export default {
     DpButton,
     HeightLimit,
     DpLoading,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [prefixClassMixin],

@@ -1,5 +1,5 @@
 <license>
-  (c) 2010-present DEMOS E-Partizipation GmbH.
+  (c) 2010-present DEMOS plan GmbH.
 
   This file is part of the package demosplan,
   for more information see the license file.
@@ -21,7 +21,7 @@
       selection-controls
       track-by="title"
       :use-default-search="false"
-      @input="updateSelected"
+      @update:model-value="updateSelected"
       @search-change="updateSearchValue"
     >
       <template v-slot:option="{ props }">
