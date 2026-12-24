@@ -316,7 +316,7 @@ export default {
     const buildCategory = ([filterType, filterDefinition], idx) => {
       const options = config.categoryOptions[filterType] ?? {}
       const memberOf = getGroupKey(filterDefinition.labelTranslationKey, options)
-      const hasStaticOptions = options.staticOptions !== null
+      const hasStaticOptions = Array.isArray(options.staticOptions)
       const id = `${filterDefinition.labelTranslationKey}:${idx}`
       const initialIds = hasStaticOptions ? getInitialStaticOptionIds(filterDefinition.rootPath) : []
 
