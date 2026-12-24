@@ -316,7 +316,7 @@ export default {
     const buildCategory = ([filterType, filterDefinition], idx) => {
       const options = config.categoryOptions[filterType] ?? {}
       const memberOf = getGroupKey(filterDefinition.labelTranslationKey, options)
-      const hasStaticOptions = options.staticOptions !== undefined
+      const hasStaticOptions = options.staticOptions !== null
       const id = `${filterDefinition.labelTranslationKey}:${idx}`
       const initialIds = hasStaticOptions ? getInitialStaticOptionIds(filterDefinition.rootPath) : []
 
@@ -703,7 +703,7 @@ export default {
 
     onMounted(() => {
       categories.forEach((category) => {
-        // Static options (e.g. of custom fields) need no loading flag nor an initial facet request
+        // Static options (e.g. of custom fields) need no loading flag or an initial facet request
         if (category.hasStaticOptions) {
           return
         }
