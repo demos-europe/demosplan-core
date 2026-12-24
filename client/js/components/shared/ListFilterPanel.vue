@@ -85,7 +85,7 @@ All rights reserved
                 :key="option.id"
                 :checked="isChecked(category, option.id)"
                 :option="option"
-                :show-count="!category.isCustomField"
+                :show-count="!category.hasStaticOptions"
                 instance="ungrouped"
                 @change="(isSelected, option) => updateQuery(category, isSelected, option)"
               />
@@ -104,7 +104,7 @@ All rights reserved
                 :checked="isChecked(category, option.id)"
                 :instance="group.id"
                 :option="option"
-                :show-count="!category.isCustomField"
+                :show-count="!category.hasStaticOptions"
                 @change="(isSelected, option) => updateQuery(category, isSelected, option)"
               />
             </ul>
@@ -176,6 +176,7 @@ import { useStore } from 'vuex'
  *   - alwaysSearchable {Boolean} show the option search regardless of the option count (default: false)
  *   - conjunction {'AND'|'OR'} how the selected options are combined (default: 'OR')
  *   - groupKey {String} key of the OR group (default: '<labelTranslationKey>_group', '.' replaced by '-')
+ *   - staticOptions {Array} fixed options ({ id, labelTranslationKey }), shown without count instead of requesting facets
  * customFieldPermission: permission needed to filter by custom fields
  * dataCyPrefix: prefix of the data-cy attributes
  * hintTranslationKey: hint shown in OR categories
@@ -185,6 +186,12 @@ const LIST_FILTER_PANEL_CONFIG = {
     categoryOptions: {
       // Saved filter hashes and bookmarks store this group key, useApiPlatformFilters expects it
       assignee: { groupKey: 'assigneeOrUnassigned' },
+      submitterType: {
+        staticOptions: [
+          { id: 'citizen', labelTranslationKey: 'citizen' },
+          { id: 'institution', labelTranslationKey: 'invitable_institution' },
+        ],
+      },
       tags: { alwaysSearchable: true, conjunction: 'AND' },
     },
     customFieldPermission: 'field_segments_custom_fields',
@@ -301,16 +308,37 @@ export default {
       return options.groupKey ?? `${labelTranslationKey.replaceAll('.', '-')}_group`
     }
 
+    // Static options need no facet request, so their selection is read directly from the filters in the URL
+    const getInitialStaticOptionIds = (path) => Object.values(props.initialFilter ?? {})
+      .filter((el) => el.condition?.path === path)
+      .map((el) => el.condition.value)
+
     const buildCategory = ([filterType, filterDefinition], idx) => {
       const options = config.categoryOptions[filterType] ?? {}
       const memberOf = getGroupKey(filterDefinition.labelTranslationKey, options)
+      const hasStaticOptions = options.staticOptions !== undefined
+      const id = `${filterDefinition.labelTranslationKey}:${idx}`
+      const initialIds = hasStaticOptions ? getInitialStaticOptionIds(filterDefinition.rootPath) : []
+
+      if (hasStaticOptions) {
+        setUngroupedOptions({
+          categoryId: id,
+          options: options.staticOptions.map((option) => ({
+            id: option.id,
+            label: Translator.trans(option.labelTranslationKey),
+            selected: initialIds.includes(option.id),
+            ungrouped: true,
+          })),
+        })
+      }
 
       return {
         alwaysSearchable: options.alwaysSearchable ?? false,
-        appliedQuery: [],
-        currentQuery: [],
+        appliedQuery: [...initialIds],
+        currentQuery: [...initialIds],
+        hasStaticOptions,
         showHint: memberOf !== null, // The hint explains the OR logic
-        id: `${filterDefinition.labelTranslationKey}:${idx}`,
+        id,
         label: Translator.trans(filterDefinition.labelTranslationKey),
         memberOf,
         operator: filterDefinition.comparisonOperator,
@@ -360,9 +388,9 @@ export default {
     const buildCustomFieldCategory = ({ fields, id, label, memberOf = null, optionGroupKeys = {} }) => ({
       appliedQuery: getInitialCustomFieldOptionIds(fields),
       currentQuery: getInitialCustomFieldOptionIds(fields),
+      hasStaticOptions: true,
       showHint: true, // Also for the collection: its options are OR-grouped per field via optionGroupKeys, even without memberOf
       id,
-      isCustomField: true,
       label,
       memberOf,
       operator: '=',
@@ -462,13 +490,13 @@ export default {
      * {Array of Objects} selected filterItems, same structure as items
      */
     const getItemsSelected = (category) => {
-      // Custom field options are static and never refetched, so their selected flags would go stale
+      // Static options (e.g. of custom fields) are never refetched, so their selected flags would go stale
       const items = [
         ...getUngroupedOptions(category),
         ...getGroupedOptions(category).flatMap((group) => group.options),
       ]
 
-      if (category.isCustomField) {
+      if (category.hasStaticOptions) {
         return items.filter((item) => category.currentQuery.includes(item.id))
       }
 
@@ -528,14 +556,19 @@ export default {
 
     // Emits a 'filterOptions:request' event with the provided query parameters.
     const requestFilterOptions = (category, isInitialWithQuery = false) => {
-      if (category.isCustomField) {
+      if (category.hasStaticOptions) {
         return
       }
 
-      // Custom field conditions are not supported by facets yet
+      // Conditions of custom fields and other static options are not supported by facets yet
+      const staticOptionPaths = categories
+        .filter((category) => category.hasStaticOptions)
+        .map((category) => category.path)
+
       let filter = Object.fromEntries(
         Object.entries(getFilterQuery.value).filter(([, val]) =>
-          val.condition?.memberOf?.startsWith(CUSTOM_FIELD_GROUP_PREFIX) !== true,
+          val.condition?.memberOf?.startsWith(CUSTOM_FIELD_GROUP_PREFIX) !== true &&
+          staticOptionPaths.includes(val.condition?.path) === false,
         ),
       )
 
@@ -670,8 +703,8 @@ export default {
 
     onMounted(() => {
       categories.forEach((category) => {
-        // Custom field options are static, they need no loading flag nor an initial facet request
-        if (category.isCustomField) {
+        // Static options (e.g. of custom fields) need no loading flag nor an initial facet request
+        if (category.hasStaticOptions) {
           return
         }
 

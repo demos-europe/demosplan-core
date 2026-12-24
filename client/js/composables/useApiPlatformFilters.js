@@ -10,6 +10,9 @@
 // Group key prefix (memberOf) of custom field conditions, followed by the field id
 export const CUSTOM_FIELD_GROUP_PREFIX = 'customField_'
 
+// Paths that are API parameters of their own, their values are not ids of a related resource
+const PLAIN_VALUE_PATHS = ['submitterType']
+
 /**
  * Composable for transforming EDT-style filters to API Platform 3.0 format.
  */
@@ -27,6 +30,7 @@ export function useApiPlatformFilters () {
    * path.id[]=uuid
    * exists[path]=false
    * customField[fieldId][]=optionId
+   * submitterType[]=citizen
    *
    * Special handling for OR groups:
    * - IS NULL operators in OR groups use the `memberOf` value as the API filter key (with empty string)
@@ -84,7 +88,7 @@ export function useApiPlatformFilters () {
       }
 
       // Handle ungrouped value filters
-      const key = `${path}.id`
+      const key = PLAIN_VALUE_PATHS.includes(path) ? path : `${path}.id`
 
       apiFilters[key] = [
         ...(apiFilters[key] ?? []),
