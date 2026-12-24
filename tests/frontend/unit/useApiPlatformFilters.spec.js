@@ -48,6 +48,17 @@ describe('useApiPlatformFilters', () => {
       })
     })
 
+    it('sends the submitter type as its own parameter', () => {
+      const filters = {
+        citizen: createFilter('submitterType', 'citizen'),
+        institution: createFilter('submitterType', 'institution'),
+      }
+
+      expect(transformFiltersToApiPlatform(filters)).toEqual({
+        submitterType: ['citizen', 'institution'],
+      })
+    })
+
     it('transforms IS NULL to exists[path]=false', () => {
       const filters = {
         filter1: createFilter('assignee', null, 'IS NULL'),

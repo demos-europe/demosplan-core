@@ -20,6 +20,12 @@ filterNames:
         comparisonOperator: '='
         rootPath: place
 
+    # Only supported by the 3.0 API, the options are defined in ListFilterPanel.vue
+    submitterType:
+        labelTranslationKey: submitter.type
+        comparisonOperator: '='
+        rootPath: submitterType
+
 #    Example for a new filter
 #
 #    topics:

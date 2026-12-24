@@ -90,16 +90,15 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'order[elementTitle]'             => new QueryParameter(filter: new SortFilter(), property: 'element.title', filterClass: Statement::class),
                 'order[documentTitle]'            => new QueryParameter(filter: new SortFilter(), property: 'document.title', filterClass: Statement::class),
                 'order[paragraphTitle]'           => new QueryParameter(filter: new SortFilter(), property: 'paragraph.title', filterClass: Statement::class),
-            ],
-            parameters: [
                 // submitterType[]=citizen|institution: who submitted the statement; both selected matches all.
-                'submitterType' => new QueryParameter(
+                'submitterType'                   => new QueryParameter(
                     filter: SubmitterTypeFilter::class,
                     property: 'organisation',
                     description: 'Submitter type of the statement: "citizen" or "institution". Selecting both matches all.',
                     schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => SubmitterTypeFilter::TYPES]],
                     castToArray: true,
                     constraints: [new Assert\All([new Assert\Choice(choices: SubmitterTypeFilter::TYPES)])],
+                    filterClass: Statement::class,
                 ),
             ],
         ),
