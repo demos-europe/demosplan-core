@@ -67,7 +67,7 @@
             data-cy="segmentsRecommendations:splitWrapper"
           >
             <dp-button
-              :disabled="!canSplit"
+              :disabled="!canSplit || !statement"
               :text="Translator.trans('split.now')"
               data-cy="segmentsRecommendations:split"
               @click="claimAndRedirect"
@@ -223,7 +223,6 @@ export default {
   },
 
   methods: {
-
     ...mapActions('Place', {
       fetchPlaces: 'list',
     }),

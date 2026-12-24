@@ -597,10 +597,21 @@ export default {
 
       this.isMapDataRequested = true
 
-      const [settings, layers] = await Promise.all([
-        this.fetchProcedureMapSettings({ procedureId: this.procedure.id }),
-        this.fetchLayers(this.procedureId),
-      ])
+      let settings, layers
+
+      try {
+        [settings, layers] = await Promise.all([
+          this.fetchProcedureMapSettings({ procedureId: this.procedure.id }),
+          this.fetchLayers(),
+        ])
+      } catch (error) {
+        console.error('Failed to load map data:', error)
+        dplan.notify.error(Translator.trans('error.api.generic'))
+        // Opening the map again tries again
+        this.isMapDataRequested = false
+
+        return
+      }
 
       this.procedureMapSettings = {
         ...this.procedureMapSettings,
