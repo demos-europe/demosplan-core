@@ -17,6 +17,8 @@
 - The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
 - PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
   also repairs news of procedures created before (DPLAN-18759)
+- The version history entry of a segment sent by mail labels the message, segment text and recommendation separately
+  (DPLAN-18374)
 
 ## v4.77.1 (2026-12-17)
 - Update php 8.4.29
