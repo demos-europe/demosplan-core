@@ -5,6 +5,7 @@ cebe/php-openapi: MIT
 cocur/slugify: MIT
 composer/composer: MIT
 demos-europe/demosplan-addon: MIT
+demos-europe/ocx: Apache-2.0 AND CC-BY-4.0
 doctrine/annotations: MIT
 doctrine/common: MIT
 doctrine/data-fixtures: MIT
@@ -36,6 +37,7 @@ intervention/image: MIT
 jfcherng/php-diff: BSD-3-Clause
 jmikola/geojson: MIT
 jms/serializer-bundle: MIT
+justinrainbow/json-schema: MIT
 khanamiryan/qrcode-detector-decoder: MIT
 knplabs/knp-menu-bundle: MIT
 knpuniversity/oauth2-client-bundle: MIT
@@ -135,4 +137,4 @@ willdurand/geocoder-bundle: MIT
 willdurand/js-translation-bundle: MIT
 zenstruck/foundry: MIT
 
-As of 31.08.2026 07:11
+As of 25.12.2026 07:03
