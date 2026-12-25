@@ -68,7 +68,7 @@
         :name="`${entityId}:${fieldKey}`"
         :options="options"
         track-by="id"
-        @input="val => $emit('field:input', val)"
+        @update:model-value="val => $emit('field:input', val)"
       >
         <template v-slot:option="{ props }">
           {{ props.option.title }}
@@ -217,10 +217,6 @@ export default {
   created () {
     // This.function has to be called if assessmentBase loads because of the ajax call, but also on mounted because of the paragraph inline edit
     this.setInitialValues()
-  },
-
-  mounted () {
-    this.$root.$on('reset', () => this.reset())
   },
 }
 </script>

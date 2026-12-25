@@ -42,19 +42,12 @@ useful info about the component:
           :disabled="Object.keys(selectedElements).length > 0"
           :title="Object.keys(selectedElements).length > 0 ? Translator.trans('unselect.entity.first', {entity: Translator.trans('fragment')}) : false"
         >
-        <v-popover
+        <span
+          v-tooltip="fragmentTooltip"
           class="inline-block u-ml-0_125 weight--bold"
-          placement="top"
-          trigger="hover focus"
         >
           {{ fragment.displayId }}
-          <template v-slot:popover>
-            <div>
-              {{ Translator.trans('fragment.created') }} {{ fragmentCreatedDate }}<br>
-              {{ Translator.trans('fragment.id') }}: {{ fragment.displayId }}<br>
-            </div>
-          </template>
-        </v-popover>
+        </span>
 
         <!-- Navigation for fragment history, delete, assign to other user -->
         <table-card-flyout-menu
@@ -422,13 +415,14 @@ useful info about the component:
 </template>
 
 <script>
-import { dpApi, formatDate, hasOwnProp, VPopover } from '@demos-europe/demosplan-ui'
+import { dpApi, formatDate, hasOwnProp } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapMutations, mapState } from 'vuex'
 import { Base64 } from 'js-base64'
 import DpClaim from '../DpClaim.vue'
 import DpEditFieldMultiSelect from './DpEditFieldMultiSelect.vue'
 import DpEditFieldSingleSelect from './DpEditFieldSingleSelect.vue'
 import EditableText from './EditableText.vue'
+import { escapeHtml } from '@DpJs/lib/shared/escapeHtml'
 import TableCardFlyoutMenu from './TableCardFlyoutMenu.vue'
 
 export default {
@@ -440,7 +434,6 @@ export default {
     DpEditFieldSingleSelect,
     EditableText,
     TableCardFlyoutMenu,
-    VPopover,
   },
 
   props: {
@@ -490,6 +483,11 @@ export default {
 
     fragmentCreatedDate () {
       return formatDate(this.fragment.created)
+    },
+
+    fragmentTooltip () {
+      return `${Translator.trans('fragment.created')} ${escapeHtml(this.fragmentCreatedDate)}<br>` +
+        `${Translator.trans('fragment.id')}: ${escapeHtml(this.fragment.displayId)}`
     },
 
     isClaimed () {
@@ -748,7 +746,7 @@ export default {
 
           // Update short and full texts in EditableText.vue
           if (field === 'text' || field === 'consideration' || field === 'considerationAdvice') {
-            this.$root.$emit('entityTextSaved:' + this.fragmentId, { entityId: this.fragmentId, field })
+            this.$refs[field]?.syncSavedText(field)
           }
 
           //  Unset loading state of saved field

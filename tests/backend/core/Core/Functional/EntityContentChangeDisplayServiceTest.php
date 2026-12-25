@@ -51,14 +51,15 @@ class EntityContentChangeDisplayServiceTest extends FunctionalTestCase
         $boilerplate = BoilerplateFactory::createOne([
             'title' => 'Mein Textbaustein',
             'text'  => 'Aktueller Textbausteininhalt',
-        ])->_real();
+        ]);
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $entityManager->flush();
+        $entityManager->refresh($boilerplate);
 
         $boilerplateDeletionService->materializeAndDelete($boilerplate);
 
@@ -96,11 +97,11 @@ class EntityContentChangeDisplayServiceTest extends FunctionalTestCase
         $contentChangeRepository = $this->getContainer()->get(EntityContentChangeRepository::class);
         $boilerplateDeletionService = $this->getContainer()->get(BoilerplateDeletionService::class);
 
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Text B'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Text B']);
         $segment = SegmentFactory::createOne([
             'procedure'                => $boilerplate->getProcedure(),
             'parentStatementOfSegment' => StatementFactory::new(['procedure' => $boilerplate->getProcedure()]),
-        ])->_real();
+        ]);
         $entityManager->refresh($segment);
 
         // Diff 1 (oldest, the one under test): "" -> "Text A".

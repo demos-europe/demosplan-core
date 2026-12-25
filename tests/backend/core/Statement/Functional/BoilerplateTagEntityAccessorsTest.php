@@ -39,10 +39,10 @@ class BoilerplateTagEntityAccessorsTest extends FunctionalTestCase
 
     public function testGetRecommendationSubstitutesTagAfterRealDatabaseLoad(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'recommendation' => "Hallo, <dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate> mit Grüßen",
-        ])->_real();
+        ]);
 
         // Force a real reload from the database so postLoad listeners fire, matching
         // how the entity is actually hydrated outside of this test (Foundry's freshly
@@ -59,10 +59,10 @@ class BoilerplateTagEntityAccessorsTest extends FunctionalTestCase
 
     public function testGetRecommendationShortNeverContainsATag(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Kurzer Inhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Kurzer Inhalt']);
         $segment = SegmentFactory::createOne([
             'recommendation' => "<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>",
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
 
         $short = $segment->getRecommendationShort();
@@ -73,12 +73,12 @@ class BoilerplateTagEntityAccessorsTest extends FunctionalTestCase
 
     public function testAddRecommendationParagraphPreservesTag(): void
     {
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Textbausteininhalt']);
         // Same procedure as the boilerplate, otherwise the setter freezes the tag as a foreign one.
         $segment = SegmentFactory::createOne([
             'procedure'      => $boilerplate->getProcedure(),
             'recommendation' => "<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>",
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
 
         $segment->addRecommendationParagraph('<p>Zusätzlicher Absatz</p>');
@@ -98,11 +98,11 @@ class BoilerplateTagEntityAccessorsTest extends FunctionalTestCase
         // Trap 5 (DPLAN-18271 plan): recordVersion() must receive substituted old/new
         // values, not the raw tag form, or version history — already exposed via
         // RecommendationVersionResourceType's API — starts leaking markers.
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Alter Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'procedure'      => $boilerplate->getProcedure(),
             'recommendation' => '',
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $this->entityManager->flush();
@@ -124,11 +124,11 @@ class BoilerplateTagEntityAccessorsTest extends FunctionalTestCase
         // *tag form* changed (tag -> plain text), and that alone must still produce a
         // version entry. Change detection must happen on the raw form, never the
         // substituted form, or this exact case would be silently skipped.
-        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt'])->_real();
+        $boilerplate = BoilerplateFactory::createOne(['text' => 'Aktueller Textbausteininhalt']);
         $segment = SegmentFactory::createOne([
             'procedure'      => $boilerplate->getProcedure(),
             'recommendation' => '',
-        ])->_real();
+        ]);
         $this->entityManager->refresh($segment);
         $segment->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $this->entityManager->flush();

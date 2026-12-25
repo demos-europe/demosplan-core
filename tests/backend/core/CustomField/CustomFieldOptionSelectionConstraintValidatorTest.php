@@ -39,7 +39,7 @@ class CustomFieldOptionSelectionConstraintValidatorTest extends FunctionalTestCa
 
     public function testAcceptsOptionsOfTheirOwnField(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $priority = $this->createSegmentCustomField($procedure, 'Priority', ['High', 'Low']);
         $topics = $this->createSegmentCustomField($procedure, 'Topics', ['Noise', 'Traffic'], multiSelect: true);
         [$high, $low] = $this->getOptionIds($priority);
@@ -55,7 +55,7 @@ class CustomFieldOptionSelectionConstraintValidatorTest extends FunctionalTestCa
 
     public function testRejectsAnOptionOfAnotherField(): void
     {
-        $procedure = ProcedureFactory::new()->withDefaultSettings()->create()->_real();
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
         $priority = $this->createSegmentCustomField($procedure, 'Priority', ['High']);
         $topics = $this->createSegmentCustomField($procedure, 'Topics', ['Noise']);
         [$noise] = $this->getOptionIds($topics);

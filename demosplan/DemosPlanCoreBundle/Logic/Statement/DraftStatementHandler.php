@@ -18,6 +18,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatement;
 use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\AccessDeniedException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\CoreHandler;
@@ -31,6 +32,7 @@ use demosplan\DemosPlanCoreBundle\ValueObject\SettingsFilter;
 use demosplan\DemosPlanCoreBundle\ValueObject\ToBy;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -45,6 +47,8 @@ use Twig_Error_Syntax;
  */
 class DraftStatementHandler extends CoreHandler
 {
+    private const SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY = 'submittedDraftStatementIds';
+
     /** @var DraftStatementService */
     protected $draftStatementService;
 
@@ -250,6 +254,72 @@ class DraftStatementHandler extends CoreHandler
         }
 
         return $this->draftStatementService->setManualSort($procedure, $context, $idents);
+    }
+
+    /**
+     * Draft statements are accessible within their procedure: public users only see their own drafts,
+     * all other users the drafts of their organisation. The shared guest user owns no drafts.
+     */
+    public function isDraftStatementAccessible(string $draftStatementId, string $procedureId): bool
+    {
+        $draftStatement = $this->draftStatementService->getDraftStatementEntity($draftStatementId);
+        if (!$draftStatement instanceof DraftStatement
+            || $draftStatement->isDeleted()
+            || $draftStatement->getProcedureId() !== $procedureId
+        ) {
+            return false;
+        }
+
+        $user = $this->currentUser->getUser();
+        if ($user->isDefaultGuestUser()) {
+            return false;
+        }
+        if ($user->isPublicUser()) {
+            return $draftStatement->getUId() === $user->getId();
+        }
+
+        return $draftStatement->getOId() === $user->getOrganisationId();
+    }
+
+    /**
+     * @param array<int, string> $draftStatementIds
+     *
+     * @throws AccessDeniedException
+     */
+    public function assertDraftStatementsAccessible(array $draftStatementIds, string $procedureId): void
+    {
+        foreach ($draftStatementIds as $draftStatementId) {
+            if (!$this->isDraftStatementAccessible((string) $draftStatementId, $procedureId)) {
+                throw new AccessDeniedException('Draft statement is not accessible.');
+            }
+        }
+    }
+
+    /**
+     * Lets the session that submitted a draft statement export it, also when the submitter does not own it,
+     * e.g. as a guest.
+     */
+    public function rememberSubmittedDraftStatement(SessionInterface $session, string $draftStatementId): void
+    {
+        if ('' === $draftStatementId) {
+            return;
+        }
+        $draftStatementIds = $session->get(self::SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY, []);
+        $draftStatementIds[] = $draftStatementId;
+        $session->set(self::SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY, array_values(array_unique($draftStatementIds)));
+    }
+
+    /**
+     * @throws AccessDeniedException
+     */
+    public function assertDraftStatementExportable(SessionInterface $session, string $draftStatementId, string $procedureId): void
+    {
+        $submittedIds = $session->get(self::SUBMITTED_DRAFT_STATEMENT_IDS_SESSION_KEY, []);
+        if ('' !== $draftStatementId && in_array($draftStatementId, $submittedIds, true)) {
+            return;
+        }
+
+        $this->assertDraftStatementsAccessible([$draftStatementId], $procedureId);
     }
 
     /**

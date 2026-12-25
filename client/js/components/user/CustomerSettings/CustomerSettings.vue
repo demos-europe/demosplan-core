@@ -297,7 +297,7 @@
 </template>
 
 <script>
-import { DpButtonRow, DpLabel, DpLoading, dpValidateMixin } from '@demos-europe/demosplan-ui'
+import { DpButtonRow, DpEditor, DpLabel, DpLoading, dpValidateMixin } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
 import CustomerSettingsBranding from './CustomerSettingsBranding.vue'
 import CustomerSettingsLoginSupport from './CustomerSettingsLoginSupport.vue'
@@ -319,11 +319,7 @@ export default {
     CustomerSettingsSupport,
     DpLabel,
     DpLoading,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [dpValidateMixin],

@@ -55,7 +55,7 @@ final class RoleResourceType extends DplanResourceType
 
     public function isListAllowed(): bool
     {
-        return $this->currentUser->hasPermission('feature_user_list_extended');
+        return false;
     }
 
     /**

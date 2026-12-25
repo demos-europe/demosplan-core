@@ -70,7 +70,7 @@
             :custom-label="option => `${option.name} ${option.id === currentUserId ? '(Sie)' : ''}`"
             :options="users"
             track-by="id"
-            @input="() => {options.newAssignee.isValid() ? $refs.newAssignee.$el.querySelector(options.newAssignee.elementToReceiveErrorBorder).classList.remove('border--error') : null}"
+            @update:model-value="() => {options.newAssignee.isValid() ? $refs.newAssignee.$el.querySelector(options.newAssignee.elementToReceiveErrorBorder).classList.remove('border--error') : null}"
           >
             <template v-slot:option="{ props }">
               {{ props.option.name }} {{ props.option.id === currentUserId? ` (Sie)` : '' }}
@@ -101,8 +101,8 @@
           </p>
           <dp-editor
             ref="recommendation"
-            :value="options.recommendation.value"
-            @input="updateRecommendationText"
+            :model-value="options.recommendation.value"
+            @update:model-value="updateRecommendationText"
           >
             <template v-slot:modal="modalProps">
               <dp-boiler-plate-modal
@@ -232,11 +232,11 @@
 import {
   dpApi,
   DpButton,
+  DpEditor,
   DpMultiselect,
   prefixClassMixin,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapGetters, mapState } from 'vuex'
-import { defineAsyncComponent } from 'vue'
 import DpBoilerPlateModal from '@DpJs/components/statement/DpBoilerPlateModal.vue'
 import TextContentRenderer from '@DpJs/components/shared/TextContentRenderer.vue'
 import { v4 as uuid } from 'uuid'
@@ -249,11 +249,7 @@ export default {
     DpMultiselect,
     DpButton,
     TextContentRenderer,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
   },
 
   mixins: [prefixClassMixin],

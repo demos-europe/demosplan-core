@@ -12,31 +12,12 @@ namespace demosplan\DemosPlanCoreBundle\DataGenerator\Factory\CustomFields;
 
 use demosplan\DemosPlanCoreBundle\Entity\CustomFields\CustomFieldConfiguration;
 use demosplan\DemosPlanCoreBundle\Entity\Procedure\Procedure;
-use demosplan\DemosPlanCoreBundle\Repository\CustomFieldConfigurationRepository;
-use Zenstruck\Foundry\Persistence\PersistentProxyObjectFactory;
-use Zenstruck\Foundry\Persistence\Proxy;
-use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
+use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentProxyObjectFactory<CustomFieldConfiguration>
- *
- * @method        CustomFieldConfiguration|Proxy                              create(array|callable $attributes = [])
- * @method static CustomFieldConfiguration|Proxy                              createOne(array $attributes = [])
- * @method static CustomFieldConfiguration|Proxy                              find(object|array|mixed $criteria)
- * @method static CustomFieldConfiguration|Proxy                              findOrCreate(array $attributes)
- * @method static CustomFieldConfiguration|Proxy                              first(string $sortedField = 'id')
- * @method static CustomFieldConfiguration|Proxy                              last(string $sortedField = 'id')
- * @method static CustomFieldConfiguration|Proxy                              random(array $attributes = [])
- * @method static CustomFieldConfiguration|Proxy                              randomOrCreate(array $attributes = [])
- * @method static CustomFieldConfigurationRepository|ProxyRepositoryDecorator repository()
- * @method static CustomFieldConfiguration[]|Proxy[]                          all()
- * @method static CustomFieldConfiguration[]|Proxy[]                          createMany(int $number, array|callable $attributes = [])
- * @method static CustomFieldConfiguration[]|Proxy[]                          createSequence(iterable|callable $sequence)
- * @method static CustomFieldConfiguration[]|Proxy[]                          findBy(array $attributes)
- * @method static CustomFieldConfiguration[]|Proxy[]                          randomRange(int $min, int $max, array $attributes = [])
- * @method static CustomFieldConfiguration[]|Proxy[]                          randomSet(int $number, array $attributes = [])
+ * @extends PersistentObjectFactory<CustomFieldConfiguration>
  */
-final class CustomFieldConfigurationFactory extends PersistentProxyObjectFactory
+final class CustomFieldConfigurationFactory extends PersistentObjectFactory
 {
     public static function class(): string
     {

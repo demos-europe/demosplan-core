@@ -28,6 +28,7 @@ use demosplan\DemosPlanCoreBundle\Entity\Statement\DraftStatementVersion;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
+use demosplan\DemosPlanCoreBundle\Exception\DraftStatementNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\UserNotFoundException;
 use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
@@ -875,7 +876,11 @@ class DraftStatementService
 
                 $filenameSuffix = $this->translator->trans('export.filenames.statement.single.suffix');
                 // Die Stellungnahme kann nicht übergeben werden, rufe sie ab
-                $statement = $this->getSingleDraftStatement($itemsToExport[0]);
+                $statementId = (string) ($itemsToExport[0] ?? '');
+                $statement = '' === $statementId ? null : $this->getSingleDraftStatement($statementId);
+                if (null === $statement) {
+                    throw DraftStatementNotFoundException::createFromId($statementId);
+                }
                 $statement = $this->attachResolvedCustomFields($statement, $procedureId);
                 $templateVars['statement'] = $statement;
                 $itemsToExport = null;
@@ -2079,6 +2084,13 @@ class DraftStatementService
     public function extractCustomFields(array $data, array $statement, string $procedureId): array
     {
         if (!$this->currentUser->hasPermission('feature_statements_custom_fields')) {
+            return $statement;
+        }
+
+        // A negative report carries no custom field values, so required fields don't apply to it
+        if (array_key_exists('r_isNegativeReport', $data) && '1' === (string) $data['r_isNegativeReport']) {
+            $statement[CustomFieldPropertyName::columnName->value] = new CustomFieldValuesList();
+
             return $statement;
         }
 

@@ -239,8 +239,8 @@ class StatementCopierTest extends FunctionalTestCase
         $boilerplate = BoilerplateFactory::createOne([
             'procedure' => $procedure,
             'text'      => 'Aktueller Textbausteininhalt',
-        ])->_real();
-        $freshStatement = StatementFactory::createOne(['procedure' => $procedure])->_real();
+        ]);
+        $freshStatement = StatementFactory::createOne(['procedure' => $procedure]);
         $this->getEntityManager()->refresh($freshStatement);
         $freshStatement->setRecommendation("<dp-boilerplate boilerplate-id=\"{$boilerplate->getId()}\"></dp-boilerplate>");
         $this->getEntityManager()->flush();

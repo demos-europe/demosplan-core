@@ -89,7 +89,17 @@
                     {% apply spaceless %}
 
                         <dp-autofill-submitter-data
-                            :request='{"role":"{{ app.request.get('r_role') }}","organisation":"{{ app.request.get('r_orga_name') }}","department":"{{ app.request.get('r_orga_department_name') }}","name":"{{ app.request.get('r_author_name') }}","email":"{{ app.request.get('r_orga_email') }}","street":"{{ app.request.get('r_orga_street') }}","nr":"{{ app.request.get('r_houseNumber') }}", "postalCode":"{{ app.request.get('r_orga_postalcode') }}","city":"{{ app.request.get('r_orga_city') }}"}'
+                            :request="JSON.parse('{{ {
+                                role: app.request.get('r_role')|default,
+                                organisation: app.request.get('r_orga_name')|default,
+                                department: app.request.get('r_orga_department_name')|default,
+                                name: app.request.get('r_author_name')|default,
+                                email: app.request.get('r_orga_email')|default,
+                                street: app.request.get('r_orga_street')|default,
+                                nr: app.request.get('r_houseNumber')|default,
+                                postalCode: app.request.get('r_orga_postalcode')|default,
+                                city: app.request.get('r_orga_city')|default
+                            }|json_encode|e('js', 'utf-8') }}')"
                             :submitters="JSON.parse('{{ templateVars.submitters|default|e('js', 'utf-8') }}')"
                             procedure-id="{{ templateVars.table.procedure.id|default }}"
                             :init-submitter="values.submitter"
@@ -228,7 +238,6 @@
                                     max-date="{{ 'now'|date('d.m.Y') }}"
                                     :min-date="values.authoredDate"
                                     name="r_submitted_date"
-                                    value="{{ app.request.get('r_submitted_date') }}"
                                     v-model="values.submittedDate"></dp-datepicker>
                             </div>
                             <div class="u-1-of-4 layout__item">
@@ -244,7 +253,6 @@
                                     id="r_authored_date"
                                     :max-date="values.submittedDate ? values.submittedDate : '{{ 'now'|date('d.m.Y') }}'"
                                     name="r_authored_date"
-                                    value="{{ app.request.get('r_authored_date') }}"
                                     v-model="values.authoredDate"></dp-datepicker>
                             </div>
                             <div class="u-1-of-4 layout__item">
@@ -348,7 +356,7 @@
                         data-cy="submitterForm:elements"
                         :options="elements"
                         track-by="id"
-                        @input="selectedElement => checkForParagraphsAndFiles(selectedElement)">
+                        @update:model-value="selectedElement => checkForParagraphsAndFiles(selectedElement)">
                         <template v-slot:option="{ props }">
                             {% verbatim %}{{ props.option.title }}{% endverbatim %}
                         </template>
@@ -427,7 +435,7 @@
                                     multiple
                                     :options="counties"
                                     track-by="id"
-                                    @input="sortSelected('counties')">
+                                    @update:model-value="sortSelected('counties')">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -461,7 +469,7 @@
                                     multiple
                                     :options="municipalities"
                                     track-by="id"
-                                    @input="sortSelected('municipalities')">
+                                    @update:model-value="sortSelected('municipalities')">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -491,7 +499,7 @@
                                     multiple
                                     :options="priorityAreas"
                                     track-by="id"
-                                    @input="sortSelected('priorityAreas')">
+                                    @update:model-value="sortSelected('priorityAreas')">
                                     <template v-slot:option="{ props }">
                                         {% verbatim %}{{ props.option.name }}{% endverbatim %}
                                     </template>
@@ -522,7 +530,7 @@
                             multiple
                             :options="tags"
                             track-by="id"
-                            @input="sortSelected('tags')">
+                            @update:model-value="sortSelected('tags')">
                             <template v-slot:option="{ props }">
                                 <span v-if="props.option.$isLabel">
                                 {% verbatim %}{{ props.option.$groupLabel }}{% endverbatim %}
@@ -549,7 +557,7 @@
                             required>
                         </dp-label>
                         <dp-editor
-                            :value="values.text"
+                            :model-value="values.text"
                             class="o-form__control-tiptap u-mb-0_75"
                             hidden-input="r_text"
                             data-cy="submitterForm:statementText"

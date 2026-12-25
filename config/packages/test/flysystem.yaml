@@ -2,11 +2,11 @@
 flysystem:
     storages:
         s3.storage:
-            adapter: 'memory'
+            memory: ~
         local.storage:
-            adapter: 'memory'
+            memory: ~
         default.storage:
-            adapter: 'memory'
+            memory: ~
 services:
     Aws\S3\S3Client:
         class: Aws\S3\S3Client

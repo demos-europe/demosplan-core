@@ -684,7 +684,7 @@ class GisLayer extends CoreEntity implements GisLayerInterface
         return $this;
     }
 
-    public function isGlobalLayer()
+    public function isGlobalLayer(): bool
     {
         return $this->globalLayer;
     }

@@ -5,6 +5,114 @@
 - **Patch Version**: Incremented for bug fixes.
 
 ## UNRELEASED
+- The edit tag page offers the addon hook `tag.edit.description` above the description field (DPLAN-18351)
+- Store street and house number of citizens on their first gateway login
+- Update php 8.4.29
+
+## v4.78.0 (2026-12-21)
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
+- Creating a procedure from a blueprint no longer overwrites the blueprint's phase definitions, phase dates and
+  phase iteration with the values of the new procedure; the new procedure now keeps the given phase iteration
+- The tag list CSV export includes the tag description (permission `field_tag_description`, DPLAN-18314)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.77.1 (2026-12-17)
+- Update php 8.4.29
+- Opening a short URL of an unknown procedure no longer causes an error
+- The procedure statistics no longer fail when Matomo is disabled or unreachable
+
+## v4.77.0 (2026-12-14)
+- The session stores the slim `SecurityUser` again instead of the full `User` entity, so sessions stay small and
+  saving large forms no longer fails with "MySQL server has gone away" (DPLAN-18606)
+
+## v4.76.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.76.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.76.0 (2026-12-08)
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
+## v4.75.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.75.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before
+
+## v4.75.0 (2026-12-08)
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+
+## v4.74.2 (2026-12-17)
+- Update php 8.4.29
+
+## v4.74.1 (2026-12-15)
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.74.0 (2026-12-08)
+- The public procedure description can hold up to 10000 characters again
+- addons can save the fields they add to the procedure settings page, e.g. through an API Platform endpoint, when the settings are saved
+- Tags get an optional plaintext description of up to 1000 characters (`Tag::$description`), writable through
+  JSON:API 2.0 and the tag edit page and readable through API 3.0. Writing it needs the new permission
+  `field_tag_description`; projects must grant it explicitly (DPLAN-18350)
+- Cross-origin headers: `Cross-Origin-Opener-Policy` is now `same-origin`, `Cross-Origin-Embedder-Policy` is
+  `unsafe-none`. The previous combination gave no cross-origin isolation but blocked third-party iframes such
+  as embedded videos
+- The tag CSV import accepts an optional column `Bearbeiter*in` with the email address of the tag's default
+  assignee. All columns are located by their header, so the column order does not matter. The header row is
+  validated: unknown column titles (with the closest valid title) or no valid title at all abort the import and
+  are shown to the user, there is no fallback to column positions. All assignees are validated before anything
+  is saved: an email that does not belong to a person authorised in the procedure or blueprint aborts the
+  import, and the error lists the affected rows (DPLAN-18221)
+
+## v4.73.0 (2026-11-25)
+
+## v4.72.0 (2026-11-25)
+- production image: PHP 8.4.28 and nginx 1.30.7 (November 2026 security releases)
+
+## v4.71.0 (2026-11-24)
+
+### Added
+- The statement list shows a version history for statements
+- Custom fields can be displayed in the statement list, either in their own column or combined in one shared column with tooltip (configurable per custom field)
+- The location reference (Ortsbezug) of a statement can be stored separately from the drawn geometry (feature permission `feature_diplankarte_split_location_reference`); a statement can be submitted with only a location reference
+- Keycloak role "Datenerfassung" is mapped to the data input role
+- The export modal's tag filter only shows tags that are in use
+
+### Changed
+- The map libraries run in an updated version, so the layer switcher accordions and search work again
+- Customer URLs generated outside of requests (e.g. in emails and account deletion links) use the configured project domain; `customer_url_keep_context_host` keeps the current host for single-host instances
+
+### Fixed
+- The archive filter of the procedure list no longer depends on the archive permission
+- The procedure protocol PDF has a proper document title
+
+## v4.70.4 (2026-12-17)
+- Update php 8.4.29
+
+## v4.70.3 (2026-12-16)
+- Text inserted from a similar recommendation appears in the segment editor right away, not only after saving
+
+## v4.70.2 (2026-11-20)
+- The notes on the profile page for setting up two-factor authentication are clearer: they now show that scanning the QR code or entering the TOTP code are alternatives, and that a 6-digit code is expected
+- The segments list keeps the URL filter and the selected columns again
 
 ## v4.70.1 (2026-11-19)
 - Security update: PHP 8.4.28 and nginx 1.30.7
@@ -16,6 +124,27 @@
 - Uploading large planning documents is more reliable, and documents with very long file names can be imported
 - The procedure protocol PDF has a proper document title
 - The Keycloak role Datenerfassung is mapped to the data input role
+
+## v4.69.6 (2026-12-21)
+- PDF import of statements reaches the import pipeline again in procedures with a short URL
+
+## v4.69.5 (2026-12-17)
+- Update php 8.4.29
+- The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
+  internal server error
+- PDF attachments and pictures of news copied from a blueprint open in the new procedure; `dplan:files:fix-procedure-mismatches`
+  also repairs news of procedures created before (DPLAN-18759)
+
+## v4.69.4 (2026-12-11)
+- Procedure short URLs work with any capitalization of the prefix (e.g. `/PLAN/<slug>` redirects to `/plan/<slug>`)
+
+## v4.69.3 (2026-12-08)
+- Text inserted from a recommendation tab now appears in the segment editor right away, not only after saving
+- Large file uploads are sent in chunks of `UPLOAD_CHUNK_SIZE` bytes (default 100 MiB) instead of a single request: the planning document zip import, statement attachments and every upload using the Twig `fileupload()` helper
+- The file reference of a planning document can hold up to 1024 characters (was 256); a document that is still too long is reported as not importable instead of aborting the import with a technical error (ado-58855)
+
+## v4.69.2 (2026-12-07)
+- Security dependency updates
 
 ## v4.69.1 (2026-11-19)
 - Security update: PHP 8.4.28 and nginx 1.30.7
@@ -74,6 +203,12 @@
 - production image: PHP 8.4.28 and nginx 1.30.7 (November 2026 security releases)
 
 ## v4.66.0 (2026-11-05)
+- Node.js 24.22.1 for the image build, CI and `engines` (October 2026 security release)
+- `MailService` implements the new `MailServiceInterface` of the contract layer, so addons can queue mails
+- composer.json declares every PHP extension the application needs (adds apcu, exif, pcntl, pdo_mysql; drops soap, posix), so a missing extension fails the image build
+- production image: PHP extensions bcmath, bz2, calendar, ffi, gettext, mysqli, shmop, soap, sysvmsg, sysvsem, sysvshm and xsl removed; compiler toolchain removed from the fpm image (~220 MB smaller)
+- The institution resources `InvitedToeb`, `InvitableToeb` (JSON:API 2.0) and `InvitableInstitution` (API Platform 3.0) expose the attribute `hasActiveUsers`: true if the organisation has a non-deleted user with an institution role in the current customer
+- The lists of invitable institutions (institution tags page, "add institution" list of a procedure) include every organisation that is accepted as public agency in the current customer, also if none of its users holds an institution role. Such an organisation can be added to a procedure
 
 ## v4.65.0 (2026-10-22)
 

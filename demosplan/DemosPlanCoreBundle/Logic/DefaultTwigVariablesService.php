@@ -141,7 +141,6 @@ class DefaultTwigVariablesService
             'gatewayRegisterURL'                                  => $this->globalConfig->getGatewayRegisterURL(),
             'gatewayRegisterURLCitizen'                           => $this->globalConfig->getGatewayRegisterURLCitizen(),
             'gatewayURL'                                          => $this->globalConfig->getGatewayURL(),
-            'gatewayURLIntern'                                    => $this->globalConfig->getGatewayURLintern(),
             'hasProcedureUserRestrictedAccess'                    => $this->globalConfig->hasProcedureUserRestrictedAccess(),
             'isIntranet'                                          => filter_var($user->isIntranet(), FILTER_VALIDATE_BOOLEAN),
             'locale'                                              => $languageKey,

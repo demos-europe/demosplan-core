@@ -30,8 +30,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\NullLogger;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Provider\Totp\TotpAuthenticator;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Tests\Base\FunctionalTestCase;
+
+use function Zenstruck\Foundry\Persistence\refresh;
 
 /**
  * Setup report and last-factor guard of the UserSecurityHandler with real services.
@@ -195,22 +198,22 @@ class UserSecurityHandlerTwoFactorTest extends FunctionalTestCase
         OrgaFactory::createOne([
             'deleted'           => false,
             'twoFactorRequired' => $orgaRequires,
-            'users'             => [$user->_real()],
+            'users'             => [$user],
         ]);
-        $user->_refresh();
+        refresh($user);
 
-        $this->logIn($user->_real());
+        $this->logIn($user);
         $this->enablePermissions([self::FEATURE_ORGA_REQUIREMENT, self::FEATURE_2FA]);
         if ([] !== $disabledPermissions) {
             $this->disablePermissions($disabledPermissions);
         }
 
-        return $user->_real();
+        return $user;
     }
 
     private function validTotpCode(): string
     {
-        return TOTP::createFromSecret(self::TOTP_SECRET)->now();
+        return TOTP::createFromSecret(self::TOTP_SECRET, new NativeClock())->now();
     }
 
     /**

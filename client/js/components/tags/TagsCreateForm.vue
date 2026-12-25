@@ -39,6 +39,16 @@
         @input="updateForm"
         @change="updateForm"
       />
+      <dp-text-area
+        v-if="hasPermission('field_tag_description')"
+        id="new-tag-description"
+        v-model="newTag.description"
+        class="mb-4"
+        data-cy="tagsList:newTag:description"
+        :hint="Translator.trans('tag.description.hint')"
+        :label="Translator.trans('description')"
+        :maxlength="1000"
+      />
       <dp-button-row
         data-cy="tagsList:addNewTag"
         primary
@@ -107,6 +117,7 @@ import {
   DpInput,
   DpLabel,
   DpSelect,
+  DpTextArea,
   dpValidateMixin,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
@@ -122,6 +133,7 @@ export default {
     DpInput,
     DpLabel,
     DpSelect,
+    DpTextArea,
   },
 
   mixins: [dpValidateMixin],
@@ -143,6 +155,7 @@ export default {
     return {
       currentForm: '',
       newTag: {
+        description: '',
         title: '',
         topic: '',
       },
@@ -197,6 +210,7 @@ export default {
     resetFormData () {
       this.newTopic.title = ''
       this.newTag = {
+        description: '',
         title: '',
         topic: '',
       }
@@ -206,6 +220,8 @@ export default {
       this.createTag({
         type: 'Tag',
         attributes: {
+          // Only send the optional description when filled, so the API field stays untouched otherwise.
+          ...(this.newTag.description ? { description: this.newTag.description } : {}),
           title: this.newTag.title,
         },
         relationships: {
