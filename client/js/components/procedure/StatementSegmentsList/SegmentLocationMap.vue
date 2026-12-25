@@ -28,6 +28,7 @@
           defaultAttribution: mapData.copyright,
           initialExtent: mapData.boundingBox ?? mapData.mapExtent ?? []
         }"
+        @map-ready="handleMapReady"
       >
         <template v-if="hasPermission('feature_segment_polygon_set')">
           <dp-ol-map-draw-feature
@@ -159,6 +160,7 @@ export default {
       currentPolygons: [],
       hasChanges: true,
       initPolygons: [],
+      isMapReady: false,
     }
   },
 
@@ -218,6 +220,7 @@ export default {
           })
         }
       },
+      immediate: true,
     },
 
     'slidebar.segmentId': {
@@ -253,7 +256,20 @@ export default {
       this.setSlidebarContent({ prop: 'slidebar', val: { externId: '', isOpen: false, segmentId: '', showTab: '' } })
     },
 
+    handleMapReady () {
+      this.isMapReady = true
+
+      if (this.slidebar.showTab === 'map') {
+        this.initMap()
+      }
+    },
+
     initMap () {
+      // The map loads its options first, handleMapReady() calls this again
+      if (!this.isMapReady) {
+        return
+      }
+
       this.setInitDrawings()
       if (this.featuresObject.features.length > 0) {
         this.$nextTick(() => {
@@ -267,6 +283,10 @@ export default {
     },
 
     resetCurrentMap () {
+      if (!this.isMapReady) {
+        return
+      }
+
       this.clearTools()
 
       this.$nextTick(() => {

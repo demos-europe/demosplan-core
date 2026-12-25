@@ -241,6 +241,8 @@ export default {
     },
   },
 
+  emits: ['mapReady'],
+
   data () {
     return {
       autoCompleteOptions: [],
@@ -555,6 +557,8 @@ export default {
       } else if (this.initCenter) {
         this.panToCoordinate(this.initCenter)
       }
+
+      this.$emit('mapReady')
     })
 
     //  Get draw styles to be used by child components that need draw styles
