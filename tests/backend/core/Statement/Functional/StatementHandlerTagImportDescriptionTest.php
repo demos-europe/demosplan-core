@@ -34,6 +34,7 @@ class StatementHandlerTagImportDescriptionTest extends FunctionalTestCase
     private const EXISTING_DESCRIPTION = 'Alte Beschreibung';
     private const NEW_DESCRIPTION = 'Neue Beschreibung';
     private const MAX_DESCRIPTION_LENGTH = 1000;
+    private const PERMISSION_TAG_DESCRIPTION = 'field_tag_description';
 
     private ?StatementHandler $sut = null;
     private ?Procedure $procedure = null;
@@ -44,6 +45,8 @@ class StatementHandlerTagImportDescriptionTest extends FunctionalTestCase
 
         $this->sut = self::getContainer()->get(StatementHandler::class);
         $this->procedure = ProcedureFactory::createOne();
+        $this->loginTestUser();
+        $this->enablePermissions([self::PERMISSION_TAG_DESCRIPTION]);
     }
 
     public function testNewTagsGetTheDescriptionAndAreCounted(): void
@@ -134,6 +137,39 @@ class StatementHandlerTagImportDescriptionTest extends FunctionalTestCase
         $result = $this->import($csv);
 
         self::assertSame(['imported' => 1, 'withDescription' => 1], $result);
+    }
+
+    public function testDescriptionsAreIgnoredWithoutThePermission(): void
+    {
+        $this->disablePermissions([self::PERMISSION_TAG_DESCRIPTION]);
+        $this->createExistingTag(self::EXISTING_DESCRIPTION);
+        $csv = $this->csv(self::HEADER_WITH_DESCRIPTION, [
+            self::TOPIC_TITLE.';'.self::EXISTING_TAG_TITLE.';'.self::NEW_DESCRIPTION.';nein;',
+            self::TOPIC_TITLE.';Neues Schlagwort;'.self::NEW_DESCRIPTION.';nein;',
+        ]);
+
+        $result = $this->import($csv);
+
+        self::assertSame(['imported' => 2, 'withDescription' => 0], $result);
+        self::assertSame(self::EXISTING_DESCRIPTION, $this->findTag(self::EXISTING_TAG_TITLE)?->getDescription());
+        $newTag = $this->findTag('Neues Schlagwort');
+        self::assertInstanceOf(Tag::class, $newTag);
+        self::assertNull($newTag->getDescription());
+    }
+
+    public function testTooLongDescriptionDoesNotAbortTheImportWithoutThePermission(): void
+    {
+        $this->disablePermissions([self::PERMISSION_TAG_DESCRIPTION]);
+        $csv = $this->csv(self::HEADER_WITH_DESCRIPTION, [
+            self::TOPIC_TITLE.';Neues Schlagwort;'.str_repeat('a', self::MAX_DESCRIPTION_LENGTH + 1).';nein;',
+        ]);
+
+        $result = $this->import($csv);
+
+        self::assertSame(['imported' => 1, 'withDescription' => 0], $result);
+        $newTag = $this->findTag('Neues Schlagwort');
+        self::assertInstanceOf(Tag::class, $newTag);
+        self::assertNull($newTag->getDescription());
     }
 
     private function createExistingTag(string $description): void

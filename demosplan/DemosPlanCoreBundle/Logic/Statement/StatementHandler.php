@@ -2362,6 +2362,7 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         // Validate the assignees of all rows before anything is persisted
         $assignees = $this->tagImportAssigneeResolver->resolveAssignees($newTags, $procedureId);
 
+        $newTags = $this->removeDescriptionsWithoutPermission($newTags);
         $this->assertDescriptionLengths($newTags);
 
         // Create objects
@@ -2597,6 +2598,23 @@ class StatementHandler extends CoreHandler implements StatementHandlerInterface
         }
 
         $this->tagService->setDescription($tag, $importedDescription);
+    }
+
+    /**
+     * Without the permission descriptions are hidden everywhere (tag list, edit form, export, API), so the
+     * column is ignored completely. This also covers the rows provided by addons.
+     *
+     * @param array<int, array<string, mixed>> $newTags
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function removeDescriptionsWithoutPermission(array $newTags): array
+    {
+        if ($this->permissions->hasPermission('field_tag_description')) {
+            return $newTags;
+        }
+
+        return array_map(static fn (array $tagData): array => [...$tagData, 'description' => ''], $newTags);
     }
 
     /**

@@ -238,6 +238,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
     public function tagListCsvImport(
         FileService $fileService,
         FileUploadService $fileUploadService,
+        PermissionsInterface $permissions,
         Request $request,
         StatementHandler $statementHandler,
         TranslatorInterface $translator,
@@ -249,7 +250,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
 
         // Check if we need to import tags
         if (array_key_exists('r_import', $requestPost)) {
-            $this->importTagsOrAddMessage($fileService, $statementHandler, $translator, $procedureId, $requestPost['r_importCsv']);
+            $this->importTagsOrAddMessage($fileService, $permissions, $statementHandler, $translator, $procedureId, $requestPost['r_importCsv']);
         }
 
         return $this->redirect(
@@ -262,6 +263,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
 
     private function importTagsOrAddMessage(
         FileService $fileService,
+        PermissionsInterface $permissions,
         StatementHandler $statementHandler,
         TranslatorInterface $translator,
         string $procedureId,
@@ -279,6 +281,7 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
             $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags', [
                 'count'           => $result['imported'],
                 'withDescription' => $result['withDescription'],
+                'showDescription' => $permissions->hasPermission('field_tag_description') ? 'yes' : 'no',
             ]);
         } catch (DuplicatedTagTitleException $e) {
             $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
