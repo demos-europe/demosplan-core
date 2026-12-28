@@ -16,12 +16,12 @@
         <dp-label
           :text="Translator.trans('tags.import')"
           for="uploadTags"
-          :hint="[Translator.trans('tags.import.hint'), Translator.trans('tags.import.example.hint')]"
+          :hint="importHints"
           :tooltip="importHelp"
         />
         <a
           download
-          :href="availableEntity.exampleFile"
+          :href="exampleFile"
           target="_blank"
         >{{ Translator.trans('example.file') }}</a>
         <dp-upload-files
@@ -80,18 +80,25 @@ export default {
   },
 
   computed: {
-    importHelp () {
-      const help = `${Translator.trans('tags.import.help')} ${Translator.trans('tags.import.columns.hint')}`
+    exampleFile () {
+      const extension = hasPermission('field_tag_description') ? 'xlsx' : 'csv'
 
-      return hasPermission('feature_tag_default_assignee') ?
-        `${help} ${Translator.trans('tags.import.assignee.hint')}` :
-        help
+      return `/files/Beispieldatei_Schlagwortimport.${extension}`
     },
 
-    availableEntity () {
-      return {
-        exampleFile: '/files/Beispieldatei_Schlagwortimport.xlsx',
-      }
+    importHelp () {
+      return this.translatePermitted([
+        { key: 'tags.import.help' },
+        { key: 'tags.import.columns.hint', permission: 'field_tag_description' },
+        { key: 'tags.import.assignee.hint', permission: 'feature_tag_default_assignee' },
+      ]).join(' ')
+    },
+
+    importHints () {
+      return this.translatePermitted([
+        { key: 'tags.import.hint' },
+        { key: 'tags.import.example.hint', permission: 'field_tag_description' },
+      ])
     },
   },
 
@@ -99,6 +106,12 @@ export default {
     importCSVs (file) {
       this.uploadedCSV = Object.values(file).join()
       this.uploadedFiles = file.hash
+    },
+
+    translatePermitted (texts) {
+      return texts
+        .filter(({ permission }) => !permission || hasPermission(permission))
+        .map(({ key }) => Translator.trans(key))
     },
   },
 }
