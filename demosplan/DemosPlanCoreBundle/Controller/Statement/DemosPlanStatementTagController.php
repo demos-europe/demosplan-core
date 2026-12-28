@@ -278,10 +278,12 @@ class DemosPlanStatementTagController extends DemosPlanStatementController
         try {
             $fileInfo = $fileService->getFileInfoFromFileString($fileString);
             $result = $statementHandler->importTags($procedureId, $fileService->getFileContentStream($fileInfo));
-            $this->getMessageBag()->add('confirm', 'explanation.import.topicsAndTags', [
+            $messageKey = $permissions->hasPermission('field_tag_description')
+                ? 'explanation.import.topicsAndTags.with.description'
+                : 'explanation.import.topicsAndTags';
+            $this->getMessageBag()->add('confirm', $messageKey, [
                 'count'           => $result['imported'],
                 'withDescription' => $result['withDescription'],
-                'showDescription' => $permissions->hasPermission('field_tag_description') ? 'yes' : 'no',
             ]);
         } catch (DuplicatedTagTitleException $e) {
             $this->getMessageBag()->add('error', 'error.import.tag.name.taken', ['tagTitle' => $e->getTagTitle(), 'topicName' => $e->getTopic()->getTitle()]);
