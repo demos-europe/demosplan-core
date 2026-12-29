@@ -22,9 +22,7 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Event\LanguageSwitchRequestEvent;
 use demosplan\DemosPlanCoreBundle\Event\RequestValidationWeakEvent;
 use demosplan\DemosPlanCoreBundle\EventDispatcher\EventDispatcherPostInterface;
-use demosplan\DemosPlanCoreBundle\Exception\EmailAddressInUseException;
 use demosplan\DemosPlanCoreBundle\Exception\EntityIdNotFoundException;
-use demosplan\DemosPlanCoreBundle\Exception\LoginNameInUseException;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Exception\SendMailException;
 use demosplan\DemosPlanCoreBundle\Exception\UserAlreadyExistsException;
@@ -386,34 +384,6 @@ class DemosPlanUserController extends BaseController
                 'title'        => $title,
             ]
         );
-    }
-
-    /**
-     * @throws MessageBagException
-     */
-    #[DplanPermissions('area_manage_users')]
-    #[Route(path: '/user/add', name: 'DemosPlan_user_add')]
-    public function addUser(Request $request, UserHandler $userHandler): RedirectResponse
-    {
-        try {
-            if ($request->isMethod('POST')) {
-                $user = $userHandler->addUser($request->request);
-
-                if ($user instanceof User) {
-                    $this->getMessageBag()->add('confirm', 'confirm.user.created');
-                }
-            }
-        } catch (EmailAddressInUseException|LoginNameInUseException) {
-            $this->getMessageBag()->add('error', 'error.login.or.email.not.unique');
-            $this->getMessageBag()->add('error', 'error.user.login.exists');
-        } catch (UserAlreadyExistsException) {
-            $this->getMessageBag()->add('error', 'error.user.login.exists');
-        } catch (Exception) {
-            $this->getLogger()->error('New User Entity could not been saved');
-            $this->getMessageBag()->add('error', 'error.save');
-        }
-
-        return $this->redirectToRoute('DemosPlan_user_list');
     }
 
     /**

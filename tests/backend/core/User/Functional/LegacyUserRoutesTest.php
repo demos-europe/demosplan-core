@@ -44,6 +44,7 @@ class LegacyUserRoutesTest extends FunctionalTestCase
             'create user' => ['dplan_api_user_create'],
             'update user' => ['dplan_api_user_update'],
             'delete user' => ['dplan_api_user_delete'],
+            'add user'    => ['DemosPlan_user_add'],
         ];
     }
 
@@ -53,7 +54,8 @@ class LegacyUserRoutesTest extends FunctionalTestCase
     public static function getKeptRoutes(): array
     {
         return [
-            'list users' => ['dplan_api_users_get'],
+            'list users'       => ['dplan_api_users_get'],
+            'register citizen' => ['DemosPlan_citizen_register'],
         ];
     }
 
