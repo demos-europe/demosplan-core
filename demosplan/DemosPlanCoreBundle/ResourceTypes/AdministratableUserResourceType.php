@@ -17,6 +17,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\UserRoleInCustomerInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\AiApiUser;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
@@ -485,6 +486,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
     public function updateEntity(string $entityId, EntityDataInterface $entityData): ModifiedEntity
     {
         $userAttributes = $entityData->getAttributes();
+        $this->assertNotProtectedSupportUser($entityId);
         $this->assertAccountDataEditable($entityId, $userAttributes);
 
         // Executed once, after the roles relationship (if present in the same request) has already
@@ -633,12 +635,34 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
     public function deleteEntity(string $userId): void
     {
+        $this->assertNotProtectedSupportUser($userId);
+
         $nullEqualsSucceed = $this->userHandler->wipeUsersById([$userId]);
         if (null !== $nullEqualsSucceed) {
             // messageBag for errors has been filled already
             throw new InvalidArgumentException(sprintf('Soft-deleting user with id %s failed via AdministratableUserResourceType', $userId));
         }
         // messageBag with confirmation has been filled already
+    }
+
+    /**
+     * Whoever must not assign the support role must not take over the account of a support user either, e.g. by
+     * changing its email.
+     */
+    private function assertNotProtectedSupportUser(string $userId): void
+    {
+        if (!$this->currentUser->hasPermission('feature_assign_system_roles_non_support')
+            || $this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)) {
+            return;
+        }
+
+        $isSupportUser = $this->userRepository->find($userId)?->getRoleInCustomers()->exists(
+            static fn (int $key, UserRoleInCustomerInterface $roleInCustomer): bool => Role::PLATFORM_SUPPORT === $roleInCustomer->getRole()->getCode()
+        );
+        if (true === $isSupportUser) {
+            $this->messageBag->add('error', 'error.user.administration.support.user');
+            throw new InvalidArgumentException('Support users must not be administrated by the current user.');
+        }
     }
 
     private function isAccountDataLocked(User $user): bool

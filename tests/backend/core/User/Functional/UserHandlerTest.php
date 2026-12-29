@@ -17,6 +17,8 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\ReservedSystemNameException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
@@ -127,6 +129,23 @@ class UserHandlerTest extends FunctionalTestCase
         static::assertNotNull($keptUser->getPassword());
         static::assertCount(0, $keptUser->getDplanroles($this->getCustomerReference('testCustomer')));
         static::assertGreaterThan(0, $keptUser->getDplanroles($otherCustomer)->count());
+    }
+
+    public function testWipeUserSharedWithOtherCustomerRemovesIndividualPermissions(): void
+    {
+        $user = $this->registerTestUserInOtherCustomer();
+        $this->loginTestUser();
+        $this->enablePermissions([UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION]);
+        $user->setCurrentCustomer($this->getCustomerReference('testCustomer'));
+        $role = $user->getDplanroles()->first();
+        $userAccessControlService = self::getContainer()->get(UserAccessControlService::class);
+        $userAccessControlService->createUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+
+        $this->sut->wipeUserData($user->getId());
+
+        static::assertFalse(
+            $userAccessControlService->userPermissionExists($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role)
+        );
     }
 
     public function testWipeUserOnlyInCurrentCustomerWithProtectionWipesAccount(): void

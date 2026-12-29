@@ -36,6 +36,8 @@ use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Logger\ProdLogger;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementService;
 use demosplan\DemosPlanCoreBundle\Repository\BrandingRepository;
@@ -131,6 +133,7 @@ class UserService implements UserServiceInterface
         private readonly LoggerInterface $logger,
         private readonly ManagerRegistry $doctrine,
         private readonly ParameterBagInterface $parameterBag,
+        private readonly UserAccessControlService $userAccessControlService,
     ) {
         $this->addressService = $addressService;
         $this->contentService = $serviceContent;
@@ -420,9 +423,15 @@ class UserService implements UserServiceInterface
      */
     public function removeFromCurrentCustomer(User $user): User
     {
+        $customer = $this->customerService->getCurrentCustomer();
+        // Otherwise the permissions would be active again as soon as the user gets the role back
+        foreach ($user->getDplanroles($customer) as $role) {
+            $this->userAccessControlService->removeUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+        }
+
         return $this->updateUser(
             $user->getId(),
-            ['roles' => [], 'customer' => $this->customerService->getCurrentCustomer()]
+            ['roles' => [], 'customer' => $customer]
         );
     }
 

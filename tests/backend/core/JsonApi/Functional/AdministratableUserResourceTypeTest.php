@@ -33,6 +33,7 @@ use demosplan\DemosPlanCoreBundle\ResourceTypes\AdministratableUserResourceType;
 use EDT\JsonApi\RequestHandling\Body\CreationRequestBody;
 use EDT\Wrapping\EntityData;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\Base\FunctionalTestCase;
 
@@ -220,6 +221,125 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
         // Assert
         self::assertCount(1, $newUser->getRoleInCustomers());
         self::assertSame($this->rmopsaRole, $newUser->getRoleInCustomers()->first()->getRole());
+    }
+
+    public function testUpdateEntityRejectsSupportUser(): void
+    {
+        // Arrange
+        $supportUser = $this->createOtherUser(RoleInterface::PLATFORM_SUPPORT);
+        $this->enableCustomerMasterUserPermissions();
+
+        // Assert
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Support users must not be administrated by the current user.');
+
+        // Act
+        $this->sut->updateEntity($supportUser->getId(), $this->getUpdateData(['firstname' => 'Changed']));
+    }
+
+    public function testDeleteEntityRejectsSupportUser(): void
+    {
+        // Arrange
+        $supportUser = $this->createOtherUser(RoleInterface::PLATFORM_SUPPORT);
+        $this->enableCustomerMasterUserPermissions();
+
+        // Assert
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Support users must not be administrated by the current user.');
+
+        // Act
+        $this->sut->deleteEntity($supportUser->getId());
+    }
+
+    public function testUpdateEntityAllowsSupportToEditSupportUser(): void
+    {
+        // Arrange
+        $supportUser = $this->createOtherUser(RoleInterface::PLATFORM_SUPPORT);
+        $this->logIn($this->createOtherUser(RoleInterface::PLATFORM_SUPPORT));
+        $this->enableCustomerMasterUserPermissions();
+
+        // Act
+        $this->sut->updateEntity($supportUser->getId(), $this->getUpdateData(['firstname' => 'Changed']));
+
+        // Assert
+        self::assertSame('Changed', $supportUser->getFirstname());
+    }
+
+    #[DataProvider('getAccountAttributes')]
+    public function testUpdateEntityRejectsAccountDataOfSharedUser(string $attribute, string $value): void
+    {
+        // Arrange
+        $sharedUser = $this->createOtherUser(RoleInterface::PLANNING_AGENCY_ADMIN, true);
+        $this->enableCustomerMasterUserPermissions();
+
+        // Assert
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Name and email of users registered on other customers must not be changed.');
+
+        // Act
+        $this->sut->updateEntity($sharedUser->getId(), $this->getUpdateData([$attribute => $value]));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function getAccountAttributes(): array
+    {
+        return [
+            'first name' => ['firstname', 'Changed'],
+            'last name'  => ['lastname', 'Changed'],
+            'email'      => ['email', 'changed@example.com'],
+        ];
+    }
+
+    public function testUpdateEntityAllowsAccountDataOfUserOnlyInCurrentCustomer(): void
+    {
+        // Arrange
+        $user = $this->createOtherUser(RoleInterface::PLANNING_AGENCY_ADMIN);
+        $this->enableCustomerMasterUserPermissions();
+
+        // Act
+        $this->sut->updateEntity($user->getId(), $this->getUpdateData(['firstname' => 'Changed']));
+
+        // Assert
+        self::assertSame('Changed', $user->getFirstname());
+    }
+
+    private function createOtherUser(string $roleCode, bool $registeredInOtherCustomer = false): User
+    {
+        $role = $this->roleHandler->getRoleByCode($roleCode);
+        $user = UserFactory::createOne([
+            'deleted' => false,
+            'login'   => 'other-user-'.uniqid().'@example.com',
+        ]);
+        $user->setOrga($this->orga);
+        $user->setCurrentCustomer($this->customer);
+        $user->setRolesAllowed($this->getContainer()->get(GlobalConfigInterface::class)->getRolesAllowed());
+        $user->addDplanrole($role, $this->customer);
+        if ($registeredInOtherCustomer) {
+            $user->addDplanrole($role, CustomerFactory::createOne(['subdomain' => 'other-customer-'.uniqid()]));
+        }
+        $this->getEntityManager()->flush();
+
+        return $user;
+    }
+
+    private function enableCustomerMasterUserPermissions(): void
+    {
+        $this->enablePermissions([
+            'area_manage_users',
+            'feature_assign_system_roles_non_support',
+            'feature_user_edit',
+            'feature_user_list',
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    private function getUpdateData(array $attributes): EntityData
+    {
+        return new EntityData('AdministratableUser', $attributes, [], []);
     }
 
     private function enableUserCreationPermissions(): void
