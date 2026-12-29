@@ -46,32 +46,11 @@ const api1_0Routes = [
       'group',
     ],
   },
-  {
-    module: 'User',
-    action: 'update',
-    url: '/1.0/user/{id}',
-    parameters: [
-      'id',
-    ],
-  },
   // WARNING: When using api 2.0 route, AdministratableUserResourceType must be used
   {
     module: 'User',
     action: 'list',
     url: '/1.0/user',
-  },
-  {
-    module: 'User',
-    action: 'create',
-    url: '/1.0/user',
-  },
-  {
-    module: 'User',
-    action: 'delete',
-    url: '/1.0/user/{id}',
-    parameters: [
-      'id',
-    ],
   },
   {
     module: 'Faq',
