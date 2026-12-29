@@ -63,6 +63,7 @@
           hook-name="tag.extend.form"
           @addons:loaded="names => isTagAddonLoaded = names.length > 0"
           @tag-filter:set="setAddonTagFilter"
+          @tag-import-columns-hint:set="setAddonImportColumnsHint"
         />
       </template>
       <template v-slot:row="{ nodeElement, columns, gridStyle, isTopic }">
@@ -89,6 +90,7 @@
     />
 
     <tags-import-form
+      :addon-columns-hint="addonImportColumnsHint"
       class="mb-1"
       :procedure-id="procedureId"
       data-cy="tagsList:importForm"
@@ -141,6 +143,11 @@ export default {
 
   data () {
     return {
+      /*
+       * List of the import columns provided by an addon via the event 'tagImportColumnsHint:set'. It replaces
+       * the core text in the tooltip of the import form, as an addon may support additional columns.
+       */
+      addonImportColumnsHint: '',
       /*
        * Additional tag filter provided by an addon via the event 'tagFilter:set'. It is applied together with
        * the check for a missing description, so that only tags included by the addon are shown, and it
@@ -495,6 +502,10 @@ export default {
         .then(() => {
           this.closeEditForm()
         })
+    },
+
+    setAddonImportColumnsHint ({ text }) {
+      this.addonImportColumnsHint = text
     },
 
     setAddonTagFilter ({ includesTag, label }) {

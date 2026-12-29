@@ -8,6 +8,7 @@
 - The edit tag page offers the addon hook `tag.edit.description` above the description field (DPLAN-18351)
 - Store street and house number of citizens on their first gateway login
 - Update php 8.4.29
+- The tag import (CSV) accepts an optional `Beschreibung` column (permission `field_tag_description`)
 
 ## v4.78.0 (2026-12-21)
 - The PDF export of a single draft statement answers a missing or unknown statement id with 404 instead of an
