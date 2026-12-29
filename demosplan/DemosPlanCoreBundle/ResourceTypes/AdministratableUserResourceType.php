@@ -111,7 +111,8 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         private readonly OrgaService $orgaService,
         private readonly RoleHandler $roleHandler,
         private readonly UserAccessControlService $userAccessControlService,
-        private readonly UserSecurityHandler $userSecurityHandler)
+        private readonly UserSecurityHandler $userSecurityHandler,
+        private readonly UserService $userService)
     {
     }
 
@@ -642,9 +643,8 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
     private function isAccountDataLocked(User $user): bool
     {
-        return $this->currentUser->hasPermission(UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION)
-            && !$this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)
-            && $user->hasRolesInOtherCustomers($this->currentCustomerService->getCurrentCustomer());
+        return !$this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)
+            && $this->userService->isSharedAccountProtected($user);
     }
 
     /**

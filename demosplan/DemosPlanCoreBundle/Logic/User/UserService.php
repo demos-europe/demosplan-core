@@ -379,27 +379,13 @@ class UserService implements UserServiceInterface
     /**
      * Overrides the data of the given user.
      *
-     * If {@link self::isAccountProtectedFromWipe()} applies, the account is kept and the user is only
-     * removed from the current customer.
-     *
-     * @param string|User $entityId - Id of the user to wipe data
+     * @param string $entityId - Id of the user to wipe data
      *
      * @return bool|User - updated user
      */
     public function wipeUser($entityId)
     {
         try {
-            $userId = $entityId instanceof User ? $entityId->getId() : (string) $entityId;
-
-            if ($this->isAccountProtectedFromWipe($userId)) {
-                $this->userRoleInCustomerRepository->clearUserRoles(
-                    $userId,
-                    $this->customerService->getCurrentCustomer()
-                );
-
-                return $this->userRepository->find($userId);
-            }
-
             $user = $this->userRepository
                 ->wipe($entityId);
 
@@ -419,16 +405,25 @@ class UserService implements UserServiceInterface
 
     /**
      * Name, email and password belong to the account and thus to every customer the user is registered on.
-     * Only if the current user holds {@link self::SHARED_ACCOUNT_PROTECTION_PERMISSION}, an account that has
-     * roles in other customers must survive the deletion; otherwise it is wiped as it always was.
+     * Holders of {@link self::SHARED_ACCOUNT_PROTECTION_PERMISSION} must not change them for other customers.
      */
-    public function isAccountProtectedFromWipe(string $userId): bool
+    public function isSharedAccountProtected(User $user): bool
     {
         return $this->permissions->hasPermission(self::SHARED_ACCOUNT_PROTECTION_PERMISSION)
-            && $this->userRoleInCustomerRepository->hasRolesInOtherCustomers(
-                $userId,
-                $this->customerService->getCurrentCustomer()->getId()
-            );
+            && $user->hasRolesInOtherCustomers($this->customerService->getCurrentCustomer());
+    }
+
+    /**
+     * Removes the roles of the current customer only, the account and the roles of other customers are kept.
+     *
+     * @throws Exception
+     */
+    public function removeFromCurrentCustomer(User $user): User
+    {
+        return $this->updateUser(
+            $user->getId(),
+            ['roles' => [], 'customer' => $this->customerService->getCurrentCustomer()]
+        );
     }
 
     /**
