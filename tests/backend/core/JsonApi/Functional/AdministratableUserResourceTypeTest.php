@@ -18,17 +18,21 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Orga\OrgaFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\CustomerFactory;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\DepartmentFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\OrgaStatusInCustomerFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\OrgaTypeFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\User\UserFactory;
 use demosplan\DemosPlanCoreBundle\Entity\User\Customer;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
+use demosplan\DemosPlanCoreBundle\Entity\User\Role;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\ResourceTypes\AdministratableUserResourceType;
+use EDT\JsonApi\RequestHandling\Body\CreationRequestBody;
 use EDT\Wrapping\EntityData;
+use InvalidArgumentException;
 use ReflectionMethod;
 use Tests\Base\FunctionalTestCase;
 
@@ -190,6 +194,79 @@ class AdministratableUserResourceTypeTest extends FunctionalTestCase
 
         // Assert
         self::assertFalse($this->userPermissionExists($rmophaRole));
+    }
+
+    public function testCreateEntityRejectsSupportRoleWithoutSystemRolesPermission(): void
+    {
+        // Arrange
+        $this->enableUserCreationPermissions();
+
+        // Assert
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Role '.RoleInterface::PLATFORM_SUPPORT.' must not be assigned by the current user.');
+
+        // Act
+        $this->sut->createEntity($this->getCreationData(RoleInterface::PLATFORM_SUPPORT));
+    }
+
+    public function testCreateEntityAcceptsGivableRole(): void
+    {
+        // Arrange
+        $this->enableUserCreationPermissions();
+
+        // Act
+        $newUser = $this->sut->createEntity($this->getCreationData(RoleInterface::PLANNING_AGENCY_ADMIN))->getEntity();
+
+        // Assert
+        self::assertCount(1, $newUser->getRoleInCustomers());
+        self::assertSame($this->rmopsaRole, $newUser->getRoleInCustomers()->first()->getRole());
+    }
+
+    private function enableUserCreationPermissions(): void
+    {
+        // The test fixtures lack these system roles, but RoleService::getGivableRoles() expects all of them.
+        foreach ([RoleInterface::BOARD_MODERATOR, RoleInterface::PROCEDURE_CONTROL_UNIT] as $roleCode) {
+            if (null === $this->roleHandler->getRoleByCode($roleCode)) {
+                $role = new Role();
+                $role->setCode($roleCode);
+                $role->setGroupCode($roleCode);
+                $role->setGroupName($roleCode);
+                $this->getEntityManager()->persist($role);
+            }
+        }
+        $this->getEntityManager()->flush();
+
+        $this->enablePermissions([
+            'area_manage_users',
+            'feature_assign_procedure_fachplaner_roles',
+            'feature_assign_system_roles_non_support',
+            'feature_organisation_user_list',
+            'feature_user_add',
+            'feature_user_list',
+        ]);
+    }
+
+    private function getCreationData(string $roleCode): CreationRequestBody
+    {
+        $department = DepartmentFactory::createOne(['deleted' => false]);
+        $this->orga->addDepartment($department);
+        $this->orga->setDeleted(false);
+        $this->getEntityManager()->flush();
+
+        return new CreationRequestBody(
+            null,
+            'AdministratableUser',
+            [
+                'firstname' => 'Max',
+                'lastname'  => 'Mustermann',
+                'email'     => 'new-user-'.uniqid().'@example.com',
+            ],
+            [
+                'orga'       => ['type' => 'Orga', 'id' => $this->orga->getId()],
+                'department' => ['type' => 'Department', 'id' => $department->getId()],
+            ],
+            ['roles' => [['type' => 'Role', 'id' => $this->roleHandler->getRoleByCode($roleCode)->getId()]]]
+        );
     }
 
     private function userPermissionExists(RoleInterface $role): bool

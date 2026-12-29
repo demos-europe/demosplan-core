@@ -29,6 +29,7 @@ use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceTyp
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\ReadableEsResourceTypeInterface;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserSecurityHandler;
@@ -107,6 +108,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         private readonly UserRepository $userRepository,
         private readonly UserHandler $userHandler,
         private readonly AccessControlService $accessControlService,
+        private readonly OrgaService $orgaService,
         private readonly RoleHandler $roleHandler,
         private readonly UserAccessControlService $userAccessControlService,
         private readonly UserSecurityHandler $userSecurityHandler)
@@ -456,8 +458,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
                     throw new InvalidArgumentException('User is only allowed to administrate users of their own organisation.');
                 }
             }
-            // The orga is only known now, after all creation behaviors for relationships have been applied.
-            $this->assertRolesGivable($user, $user->getDplanroles($this->currentCustomerService->getCurrentCustomer())->toArray());
+            $this->assertRequestedRolesGivable($entityData);
             $attributes = $entityData->getAttributes();
             $user->setLogin($attributes[$this->email->getAsNamesInDotNotation()]);
             $user->setEmail($attributes[$this->email->getAsNamesInDotNotation()]);
@@ -670,17 +671,31 @@ final class AdministratableUserResourceType extends DplanResourceType implements
     }
 
     /**
-     * Only roles the current user is allowed to assign to the orga of the user may be added.
+     * General creation behaviors are executed before the ones of the relationships, so neither the orga nor the
+     * roles are set in the new user yet. Hence, both are taken from the request.
+     */
+    private function assertRequestedRolesGivable(EntityDataInterface $entityData): void
+    {
+        $orgaReference = $entityData->getToOneRelationships()[$this->orga->getAsNamesInDotNotation()] ?? null;
+        $roleReferences = $entityData->getToManyRelationships()[$this->roles->getAsNamesInDotNotation()] ?? [];
+
+        $this->assertRolesGivable(
+            null === $orgaReference ? null : $this->orgaService->getOrga($orgaReference['id']),
+            $this->roleHandler->getRolesByIds(array_column($roleReferences, 'id'))
+        );
+    }
+
+    /**
+     * Only roles the current user is allowed to assign to users of the given orga may be added.
      *
      * @param array<int, Role> $roles
      */
-    private function assertRolesGivable(UserInterface $user, array $roles): void
+    private function assertRolesGivable(?OrgaInterface $orga, array $roles): void
     {
         if ([] === $roles) {
             return;
         }
 
-        $orga = $user->getOrga();
         $givableRoles = $orga instanceof Orga ? $this->getTypes()->getOrgaResourceType()->getAllowedRoles($orga) : [];
         foreach ($roles as $role) {
             if (!in_array($role, $givableRoles, true)) {
@@ -707,7 +722,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
         // Add new roles that the user does not already have
         $addedRoles = $this->getAddedRoles($roles, $newRoles);
-        $this->assertRolesGivable($user, $addedRoles);
+        $this->assertRolesGivable($user->getOrga(), $addedRoles);
         foreach ($addedRoles as $role) {
             $user->addDplanrole($role, $this->currentCustomerService->getCurrentCustomer());
         }
