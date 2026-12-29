@@ -567,56 +567,23 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
         return $user;
     }
 
-    public function adminUsersHandler(ParameterBag $requestData)
+    /**
+     * Users are edited and deleted via the `AdministratableUser` resource, only invitations are handled here.
+     *
+     * @throws InvalidUserDataException
+     * @throws MessageBagException
+     */
+    public function adminUsersHandler(ParameterBag $requestData): void
     {
         $manageUsersAction = $requestData->get('manageUsers');
-        $requestData->remove('manageUsers');
 
-        switch ($manageUsersAction) {
-            case 'saveAll':
-                $this->handleSaveAllUsers($requestData);
-                break;
+        if ('inviteSelected' !== $manageUsersAction) {
+            $this->getLogger()->warning("Tried to run an unknown user action {$manageUsersAction}");
 
-            case 'inviteSelected':
-                $this->handleInviteUsers($requestData);
-                break;
-
-            case 'deleteSelected':
-                return $this->handleWipeSelectedUsers($requestData);
-
-            default:
-                try {
-                    [$command, $userIdent] = explode(':', (string) $manageUsersAction);
-
-                    if ('save' === $command) {
-                        return $this->handleSaveSingleUser($userIdent, $requestData);
-                    }
-                } catch (Exception) {
-                    $this->getLogger()->warning("Tried to run an unknown user action {$manageUsersAction}");
-                }
+            return;
         }
 
-        return null;
-    }
-
-    /**
-     * @param ParameterBag $requestData
-     */
-    public function handleSaveAllUsers($requestData)
-    {
-        $data = $this->transformRequestVariables($requestData->all());
-
-        foreach ($data as $ident => $user) {
-            $result = $this->updateUser($ident, $user);
-            if (!$result instanceof User) {
-                $this->logger->error("Failed updating user {$ident}");
-                $this->getMessageBag()->add('error', 'error.user.update', ['firstName' => $user['firstname'], 'lastName' => $user['lastname']]);
-
-                return;
-            }
-        }
-
-        $this->getMessageBag()->add('confirm', 'confirm.all.changes.saved');
+        $this->handleInviteUsers($requestData);
     }
 
     /**
@@ -810,26 +777,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
     }
 
     /**
-     * @return string|null
-     *
-     * @throws Exception
-     * @throws MessageBagException
-     */
-    public function handleWipeSelectedUsers(ParameterBag $requestData)
-    {
-        if ($requestData->has('elementsToAdminister')
-            && 0 < (is_countable($requestData->all('elementsToAdminister')) ? count($requestData->all('elementsToAdminister')) : 0)) {
-            $usersToDelete = $requestData->all('elementsToAdminister');
-            $this->wipeUsersById($usersToDelete);
-        } else {
-            // if nothing was selected - put out a warning
-            $this->getMessageBag()->add('warning', 'warning.select.entries');
-        }
-
-        return null;
-    }
-
-    /**
      * @return string|null will return a userId on Failure
      */
     public function wipeUsersById(array $userIdsToDelete): ?string
@@ -894,26 +841,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
         }
 
         return false;
-    }
-
-    /**
-     * @param string $userIdent user id
-     *
-     * @return User|bool|array
-     *
-     * @throws MessageBagException
-     * @throws Exception
-     */
-    public function handleSaveSingleUser($userIdent, ParameterBag $requestData)
-    {
-        $data = $this->transformRequestVariables($requestData->all());
-        $result = $this->updateUser($userIdent, $data[$userIdent]);
-
-        if ($result instanceof User) {
-            $this->getMessageBag()->add('confirm', 'confirm.all.changes.saved');
-        }
-
-        return $result;
     }
 
     /**

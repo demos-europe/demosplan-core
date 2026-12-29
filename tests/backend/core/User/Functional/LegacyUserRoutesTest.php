@@ -55,6 +55,7 @@ class LegacyUserRoutesTest extends FunctionalTestCase
     {
         return [
             'list users'       => ['dplan_api_users_get'],
+            'invite users'     => ['DemosPlan_user_admin'],
             'register citizen' => ['DemosPlan_citizen_register'],
         ];
     }

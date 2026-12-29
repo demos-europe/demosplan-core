@@ -11,7 +11,6 @@
 namespace demosplan\DemosPlanCoreBundle\Controller\User;
 
 use demosplan\DemosPlanCoreBundle\Attribute\DplanPermissions;
-use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\MessageBagException;
 use demosplan\DemosPlanCoreBundle\Logic\User\AddressBookEntryService;
 use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
@@ -99,8 +98,7 @@ class DemosPlanUserListController extends DemosPlanUserController
     }
 
     /**
-     * Administrate users.
-     * In this case administrate means, save or delete users.
+     * Sends invitations to the selected users.
      *
      * @throws MessageBagException
      */
@@ -108,18 +106,10 @@ class DemosPlanUserListController extends DemosPlanUserController
     #[Route(path: '/user/admin', name: 'DemosPlan_user_admin')]
     public function adminUsers(Request $request, UserHandler $userHandler): RedirectResponse
     {
-        $userIdent = '';
-        // wenn der request gefüllt ist, bearbeite ihn
         if (0 < $request->request->count()) {
-            $requestPost = $request->request;
-
-            $result = $userHandler->adminUsersHandler($requestPost);
-
-            if ($result instanceof User) {
-                $userIdent = $result->getId();
-            }
+            $userHandler->adminUsersHandler($request->request);
         }
 
-        return $this->redirect($this->generateUrl('DemosPlan_user_list')."#{$userIdent}");
+        return $this->redirectToRoute('DemosPlan_user_list');
     }
 }

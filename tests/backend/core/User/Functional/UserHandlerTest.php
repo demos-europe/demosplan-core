@@ -20,6 +20,8 @@ use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\ParameterBag;
 use Tests\Base\FunctionalTestCase;
 
 class UserHandlerTest extends FunctionalTestCase
@@ -96,6 +98,59 @@ class UserHandlerTest extends FunctionalTestCase
         $this->getEntityManager()->clear();
         static::assertNull(TagFactory::find($tag->getId())->getDefaultAssignee());
         static::assertNotNull(TagFactory::find($otherTag->getId()));
+    }
+
+    #[DataProvider('getRemovedUserActions')]
+    public function testAdminUsersHandlerIgnoresRemovedActions(string $action, string $field, string|array $value): void
+    {
+        // Arrange
+        $this->loginTestUser();
+        $userId = $this->testUser->getId();
+        $firstname = $this->testUser->getFirstname();
+        $insertUserId = static fn (string|array $subject): string|array => str_replace('{userId}', $userId, $subject);
+        $requestData = new ParameterBag([
+            'manageUsers'         => $insertUserId($action),
+            $insertUserId($field) => $insertUserId($value),
+        ]);
+
+        // Act
+        $this->sut->adminUsersHandler($requestData);
+
+        // Assert
+        $this->getEntityManager()->clear();
+        $user = $this->sut->getSingleUser($userId);
+        self::assertFalse($user->isDeleted());
+        self::assertSame($firstname, $user->getFirstname());
+    }
+
+    /**
+     * @return array<string, array{string, string, string|list<string>}>
+     */
+    public static function getRemovedUserActions(): array
+    {
+        return [
+            'save all users'        => ['saveAll', '{userId}:firstname', 'Changed'],
+            'save single user'      => ['save:{userId}', '{userId}:firstname', 'Changed'],
+            'delete selected users' => ['deleteSelected', 'elementsToAdminister', ['{userId}']],
+        ];
+    }
+
+    public function testAdminUsersHandlerInvitesSelectedUsers(): void
+    {
+        // Arrange
+        $this->loginTestUser();
+        $this->testUser->setInvited(false);
+        $this->getEntityManager()->flush();
+
+        // Act
+        $this->sut->adminUsersHandler(new ParameterBag([
+            'manageUsers'          => 'inviteSelected',
+            'elementsToAdminister' => [$this->testUser->getId()],
+        ]));
+
+        // Assert
+        $this->getEntityManager()->clear();
+        self::assertTrue($this->sut->getSingleUser($this->testUser->getId())->isInvited());
     }
 
     /**
