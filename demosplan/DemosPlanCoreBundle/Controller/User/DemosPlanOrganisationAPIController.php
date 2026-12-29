@@ -97,7 +97,7 @@ class DemosPlanOrganisationAPIController extends APIController
         try {
             if ($permissions->hasPermissions(['area_manage_orgas', 'area_manage_orgas_all'], 'OR')) {
                 $organization = $orgaHandler->getOrga($id);
-            } elseif ($permissions->hasPermission('feature_orga_get_all_of_customer')) {
+            } elseif ($permissions->hasPermission('area_organisations')) {
                 $organization = $this->getOrgaOfCurrentCustomer($customerHandler, $orgaService, $currentUser, $id);
             } else {
                 $user = $currentUser->getUser();
@@ -142,7 +142,7 @@ class DemosPlanOrganisationAPIController extends APIController
             return $orga;
         }
 
-        throw AccessDeniedException::missingPermission('feature_orga_get_all_of_customer', $currentUser->getUser());
+        throw AccessDeniedException::missingPermission('area_organisations', $currentUser->getUser());
     }
 
     /**
