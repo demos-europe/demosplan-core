@@ -13,12 +13,12 @@ describe('TagsImportForm', () => {
   const originalHasPermission = globalThis.hasPermission
   const originalTranslator = globalThis.Translator
 
-  const mountWithPermissions = permissions => {
+  const mountWithPermissions = (permissions, props = {}) => {
     globalThis.hasPermission = permission => permissions.includes(permission)
     globalThis.Translator = { trans: key => key }
 
     return shallowMountWithGlobalMocks(TagsImportForm, {
-      props: { procedureId: 'procedure-id' },
+      props: { procedureId: 'procedure-id', ...props },
       global: { mocks: { dplan: { csrfToken: 'token', paths: { tusEndpoint: '/tus' } } } },
     })
   }
@@ -42,6 +42,18 @@ describe('TagsImportForm', () => {
     expect(wrapper.find('a[download]').attributes('href')).toBe('/files/Beispieldatei_Schlagwortimport.xlsx')
     expect(wrapper.vm.importHints).toEqual(['tags.import.hint', 'tags.import.example.hint'])
     expect(wrapper.vm.importHelp).toBe('tags.import.help tags.import.columns.hint')
+  })
+
+  it('shows the columns provided by an addon instead of the core columns', () => {
+    const wrapper = mountWithPermissions(['field_tag_description'], { addonColumnsHint: 'addon columns' })
+
+    expect(wrapper.vm.importHelp).toBe('tags.import.help addon columns')
+  })
+
+  it('does not show the columns provided by an addon without the description permission', () => {
+    const wrapper = mountWithPermissions([], { addonColumnsHint: 'addon columns' })
+
+    expect(wrapper.vm.importHelp).toBe('tags.import.help')
   })
 
   it('shows the assignee hint independently of the description permission', () => {

@@ -66,6 +66,15 @@ export default {
   },
 
   props: {
+    /**
+     * List of the import columns provided by an addon, replaces the core text in the tooltip.
+     */
+    addonColumnsHint: {
+      type: String,
+      required: false,
+      default: '',
+    },
+
     procedureId: {
       type: String,
       required: true,
@@ -87,11 +96,13 @@ export default {
     },
 
     importHelp () {
-      return this.translatePermitted([
-        { key: 'tags.import.help' },
-        { key: 'tags.import.columns.hint', permission: 'field_tag_description' },
-        { key: 'tags.import.assignee.hint', permission: 'feature_tag_default_assignee' },
-      ]).join(' ')
+      const columnsHint = this.addonColumnsHint || Translator.trans('tags.import.columns.hint')
+
+      return [
+        Translator.trans('tags.import.help'),
+        hasPermission('field_tag_description') && columnsHint,
+        hasPermission('feature_tag_default_assignee') && Translator.trans('tags.import.assignee.hint'),
+      ].filter(Boolean).join(' ')
     },
 
     importHints () {
