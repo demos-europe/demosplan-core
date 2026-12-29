@@ -589,7 +589,6 @@ confirm.drawing.pdf.edited: "Die Änderungen zu der Planzeichnung im PDF-Format 
 confirm.elementimport.filecount: "Es wurden {imported} von {total} Dateien erfolgreich entpackt."
 confirm.email.changed: "Die E-Mail-Adresse wurde erfolgreich geändert: {emailAddress}"
 confirm.email.copy.sent: "Die E-Mail wurde an die angegebenen Adressen versandt. Sie haben eine Kopie erhalten."
-confirm.email.invitation.sent: "Die Einladungsemail wurde an den/die Nutzer*in verschickt."
 confirm.email.registration.sent: "Vielen Dank für Ihre Registrierung! Eine E-Mail wurde an Ihre angegebene E-Mail-Adresse gesendet. Klicken Sie den darin enthaltenen Bestätigungslink, um die Registrierung abzuschließen."
 confirm.email.sent: "Die E-Mail wurde versandt."
 confirm.enter.fullscreen: "Wenn Sie in die Vollbildansicht wechseln, gehen nicht gespeicherte Objekte in der Karte verloren."
@@ -1567,7 +1566,6 @@ error.user.organisation_not_found: "Die ausgewählte Organisation wurde nicht ge
 error.user.password.not.allowed: 'Das Passwort darf nicht gesetzt werden. Nutzer*in nicht gefunden, bereits eingeloggt oder Sicherheitscode invalide.'
 error.user.password.not.identical: 'Die Eingaben sind nicht identisch.'
 error.user.registration.password: "Bei der Registrierung ist ein Fehler aufgetreten. Bitte wenden Sie sich an den Support."
-error.user.update: "Die/der Nutzer*in {firstName} {lastName} konnte nicht aktualisiert werden."
 error.user.administration.limited.to.own.organisation: "Sie dürfen nur Nutzer der eigenen Organisation verwalten."
 error.userStory.voting.offline: "Die Punkte vor Ort konnten nicht gespeichert werden."
 error.userStory.voting.reset: "Ihre Bewertung konnte nicht zurückgesetzt werden."

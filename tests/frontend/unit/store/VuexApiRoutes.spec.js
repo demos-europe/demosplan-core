@@ -87,6 +87,12 @@ describe('apiUrl', () => {
     expect(apiUrl('User', 'list')).toBe('/api/1.0/user')
   })
 
+  it('does not resolve writing User actions to the removed 1.0 routes', () => {
+    expect(apiUrl('User', 'create')).toBe('/api/2.0/User')
+    expect(apiUrl('User', 'update', 'some-uuid')).toBe('/api/2.0/User/some-uuid')
+    expect(apiUrl('User', 'delete', 'some-uuid')).toBe('/api/2.0/User/some-uuid')
+  })
+
   it('prepends the base url', () => {
     global.Routing.getBaseUrl.mockReturnValueOnce('/app_dev.php')
 
