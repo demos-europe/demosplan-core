@@ -36,6 +36,8 @@ use demosplan\DemosPlanCoreBundle\Exception\ViolationsException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
 use demosplan\DemosPlanCoreBundle\Logic\EntityHelper;
 use demosplan\DemosPlanCoreBundle\Logic\Logger\ProdLogger;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\Report\ReportService;
 use demosplan\DemosPlanCoreBundle\Logic\Statement\DraftStatementService;
 use demosplan\DemosPlanCoreBundle\Repository\BrandingRepository;
@@ -70,6 +72,13 @@ use function array_key_exists;
 
 class UserService implements UserServiceInterface
 {
+    /**
+     * Enabled for the customer master user in projects that let it manage the users of the whole customer.
+     * It also protects accounts shared with other customers: deleting such a user only removes the roles of
+     * the current customer and name and email stay locked.
+     */
+    public const SHARED_ACCOUNT_PROTECTION_PERMISSION = 'feature_assign_system_roles_non_support';
+
     /**
      * The hash function that is being used to generate password hashes.
      */
@@ -124,6 +133,7 @@ class UserService implements UserServiceInterface
         private readonly LoggerInterface $logger,
         private readonly ManagerRegistry $doctrine,
         private readonly ParameterBagInterface $parameterBag,
+        private readonly UserAccessControlService $userAccessControlService,
     ) {
         $this->addressService = $addressService;
         $this->contentService = $serviceContent;
@@ -394,6 +404,35 @@ class UserService implements UserServiceInterface
 
             return false;
         }
+    }
+
+    /**
+     * Name, email and password belong to the account and thus to every customer the user is registered on.
+     * Holders of {@link self::SHARED_ACCOUNT_PROTECTION_PERMISSION} must not change them for other customers.
+     */
+    public function isSharedAccountProtected(User $user): bool
+    {
+        return $this->permissions->hasPermission(self::SHARED_ACCOUNT_PROTECTION_PERMISSION)
+            && $user->hasRolesInOtherCustomers($this->customerService->getCurrentCustomer());
+    }
+
+    /**
+     * Removes the roles of the current customer only, the account and the roles of other customers are kept.
+     *
+     * @throws Exception
+     */
+    public function removeFromCurrentCustomer(User $user): User
+    {
+        $customer = $this->customerService->getCurrentCustomer();
+        // Otherwise the permissions would be active again as soon as the user gets the role back
+        foreach ($user->getDplanroles($customer) as $role) {
+            $this->userAccessControlService->removeUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+        }
+
+        return $this->updateUser(
+            $user->getId(),
+            ['roles' => [], 'customer' => $customer]
+        );
     }
 
     /**

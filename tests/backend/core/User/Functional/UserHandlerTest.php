@@ -17,7 +17,10 @@ use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Exception\ReservedSystemNameException;
 use demosplan\DemosPlanCoreBundle\Logic\ContentService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Resources\config\GlobalConfig;
 use demosplan\DemosPlanCoreBundle\Types\UserFlagKey;
 use Tests\Base\FunctionalTestCase;
@@ -96,6 +99,77 @@ class UserHandlerTest extends FunctionalTestCase
         $this->getEntityManager()->clear();
         static::assertNull(TagFactory::find($tag->getId())->getDefaultAssignee());
         static::assertNotNull(TagFactory::find($otherTag->getId()));
+    }
+
+    public function testWipeUserSharedWithOtherCustomerWithoutProtectionWipesAccount(): void
+    {
+        $user = $this->registerTestUserInOtherCustomer();
+        $this->loginTestUser();
+
+        $wipedUser = $this->sut->wipeUserData($user->getId());
+
+        static::assertInstanceOf(User::class, $wipedUser);
+        static::assertTrue($wipedUser->isDeleted());
+        static::assertNull($wipedUser->getFirstname());
+        static::assertNull($wipedUser->getPassword());
+    }
+
+    public function testWipeUserSharedWithOtherCustomerWithProtectionKeepsAccount(): void
+    {
+        $user = $this->registerTestUserInOtherCustomer();
+        $otherCustomer = $this->getCustomerReference('testCustomerBrandenburg');
+        $this->loginTestUser();
+        $this->enablePermissions([UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION]);
+
+        $keptUser = $this->sut->wipeUserData($user->getId());
+
+        static::assertInstanceOf(User::class, $keptUser);
+        static::assertFalse($keptUser->isDeleted());
+        static::assertNotNull($keptUser->getFirstname());
+        static::assertNotNull($keptUser->getPassword());
+        static::assertCount(0, $keptUser->getDplanroles($this->getCustomerReference('testCustomer')));
+        static::assertGreaterThan(0, $keptUser->getDplanroles($otherCustomer)->count());
+    }
+
+    public function testWipeUserSharedWithOtherCustomerRemovesIndividualPermissions(): void
+    {
+        $user = $this->registerTestUserInOtherCustomer();
+        $this->loginTestUser();
+        $this->enablePermissions([UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION]);
+        $user->setCurrentCustomer($this->getCustomerReference('testCustomer'));
+        $role = $user->getDplanroles()->first();
+        $userAccessControlService = self::getContainer()->get(UserAccessControlService::class);
+        $userAccessControlService->createUserPermission($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role);
+
+        $this->sut->wipeUserData($user->getId());
+
+        static::assertFalse(
+            $userAccessControlService->userPermissionExists($user, AccessControlService::CREATE_PROCEDURES_PERMISSION, $role)
+        );
+    }
+
+    public function testWipeUserOnlyInCurrentCustomerWithProtectionWipesAccount(): void
+    {
+        $this->loginTestUser();
+        $this->enablePermissions([UserService::SHARED_ACCOUNT_PROTECTION_PERMISSION]);
+
+        $wipedUser = $this->sut->wipeUserData($this->testUser->getId());
+
+        static::assertInstanceOf(User::class, $wipedUser);
+        static::assertTrue($wipedUser->isDeleted());
+    }
+
+    private function registerTestUserInOtherCustomer(): User
+    {
+        $user = $this->testUser;
+        $user->addDplanrole(
+            $this->fixtures->getReference('testRoleFP'),
+            $this->getCustomerReference('testCustomerBrandenburg')
+        );
+        $this->getEntityManager()->persist($user);
+        $this->getEntityManager()->flush();
+
+        return $user;
     }
 
     /**

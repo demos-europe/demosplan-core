@@ -878,6 +878,11 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
      */
     public function wipeUserData($userId)
     {
+        $user = $this->getSingleUser($userId);
+        if ($user instanceof User && $this->userService->isSharedAccountProtected($user)) {
+            return $this->userService->removeFromCurrentCustomer($user);
+        }
+
         $resultOfRemoveSettings = $this->contentService->removeSettingsOfUser($userId);
         $resultOfDeleteAddresses = $this->userService->deleteAddressesOfUser($userId);
         $resultOfDeleteDraftStatements = $this->userService->deleteDraftStatementsOfUser($userId);

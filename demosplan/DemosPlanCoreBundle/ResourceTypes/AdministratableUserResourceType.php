@@ -17,6 +17,7 @@ use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\OrgaTypeInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\RoleInterface;
 use DemosEurope\DemosplanAddon\Contracts\Entities\UserInterface;
+use DemosEurope\DemosplanAddon\Contracts\Entities\UserRoleInCustomerInterface;
 use demosplan\DemosPlanCoreBundle\Entity\User\AiApiUser;
 use demosplan\DemosPlanCoreBundle\Entity\User\Department;
 use demosplan\DemosPlanCoreBundle\Entity\User\Orga;
@@ -29,9 +30,11 @@ use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\DplanResourceTyp
 use demosplan\DemosPlanCoreBundle\Logic\ApiRequest\ResourceType\ReadableEsResourceTypeInterface;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\AccessControlService;
 use demosplan\DemosPlanCoreBundle\Logic\Permission\UserAccessControlService;
+use demosplan\DemosPlanCoreBundle\Logic\User\OrgaService;
 use demosplan\DemosPlanCoreBundle\Logic\User\RoleHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserHandler;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserSecurityHandler;
+use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Repository\UserRepository;
 use demosplan\DemosPlanCoreBundle\ResourceConfigBuilder\UserResourceConfigBuilder;
 use demosplan\DemosPlanCoreBundle\Services\Elasticsearch\AbstractQuery;
@@ -61,9 +64,12 @@ use InvalidArgumentException;
  * resource type are the only ones that are technically administratable.
  *
  * @property-read End $login
+ * @property-read End $firstname
+ * @property-read End $lastname
  * @property-read End $email
  * @property-read End $deleted
  * @property-read End $canManageProcedures
+ * @property-read End $sharedWithOtherCustomers
  * @property-read End $procedureCreationEnabledForOrga
  * @property-read OrgaResourceType $orga
  * @property-read UserRoleInCustomerResourceType $roleInCustomers
@@ -103,9 +109,11 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         private readonly UserRepository $userRepository,
         private readonly UserHandler $userHandler,
         private readonly AccessControlService $accessControlService,
+        private readonly OrgaService $orgaService,
         private readonly RoleHandler $roleHandler,
         private readonly UserAccessControlService $userAccessControlService,
-        private readonly UserSecurityHandler $userSecurityHandler)
+        private readonly UserSecurityHandler $userSecurityHandler,
+        private readonly UserService $userService)
     {
     }
 
@@ -244,6 +252,14 @@ final class AdministratableUserResourceType extends DplanResourceType implements
         $configBuilder->noPiwik
             ->setReadableByCallable(static fn (User $user): bool => $user->getNoPiwik(), DefaultField::YES)
             ->setSortable();
+
+        // Name and email are account-wide: if the user is also registered on other customers they must not be
+        // changed from here, see {@link self::assertAccountDataEditable()}.
+        $configBuilder->sharedWithOtherCustomers
+            ->setReadableByCallable(
+                fn (User $user): bool => $this->isAccountDataLocked($user),
+                DefaultField::YES
+            );
 
         // Both attributes below are only meaningful to, and only ever rendered for, holders of
         // feature_manage_user_procedure_creation_permission (see DpUserFormFields.vue); keep the read
@@ -444,6 +460,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
                     throw new InvalidArgumentException('User is only allowed to administrate users of their own organisation.');
                 }
             }
+            $this->assertRequestedRolesGivable($entityData);
             $attributes = $entityData->getAttributes();
             $user->setLogin($attributes[$this->email->getAsNamesInDotNotation()]);
             $user->setEmail($attributes[$this->email->getAsNamesInDotNotation()]);
@@ -469,6 +486,8 @@ final class AdministratableUserResourceType extends DplanResourceType implements
     public function updateEntity(string $entityId, EntityDataInterface $entityData): ModifiedEntity
     {
         $userAttributes = $entityData->getAttributes();
+        $this->assertNotProtectedSupportUser($entityId);
+        $this->assertAccountDataEditable($entityId, $userAttributes);
 
         // Executed once, after the roles relationship (if present in the same request) has already
         // been applied, so the user's final role set is what gets evaluated below.
@@ -616,12 +635,97 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
     public function deleteEntity(string $userId): void
     {
+        $this->assertNotProtectedSupportUser($userId);
+
         $nullEqualsSucceed = $this->userHandler->wipeUsersById([$userId]);
         if (null !== $nullEqualsSucceed) {
             // messageBag for errors has been filled already
             throw new InvalidArgumentException(sprintf('Soft-deleting user with id %s failed via AdministratableUserResourceType', $userId));
         }
         // messageBag with confirmation has been filled already
+    }
+
+    /**
+     * Whoever must not assign the support role must not take over the account of a support user either, e.g. by
+     * changing its email.
+     */
+    private function assertNotProtectedSupportUser(string $userId): void
+    {
+        if (!$this->currentUser->hasPermission('feature_assign_system_roles_non_support')
+            || $this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)) {
+            return;
+        }
+
+        $isSupportUser = $this->userRepository->find($userId)?->getRoleInCustomers()->exists(
+            static fn (int $key, UserRoleInCustomerInterface $roleInCustomer): bool => Role::PLATFORM_SUPPORT === $roleInCustomer->getRole()->getCode()
+        );
+        if (true === $isSupportUser) {
+            $this->messageBag->add('error', 'error.user.administration.support.user');
+            throw new InvalidArgumentException('Support users must not be administrated by the current user.');
+        }
+    }
+
+    private function isAccountDataLocked(User $user): bool
+    {
+        return !$this->currentUser->getUser()->hasRole(Role::PLATFORM_SUPPORT)
+            && $this->userService->isSharedAccountProtected($user);
+    }
+
+    /**
+     * Name and email belong to the account and thus to all customers the user is registered on.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private function assertAccountDataEditable(string $userId, array $attributes): void
+    {
+        $lockedAttributes = [
+            $this->firstname->getAsNamesInDotNotation(),
+            $this->lastname->getAsNamesInDotNotation(),
+            $this->email->getAsNamesInDotNotation(),
+        ];
+        if ([] === array_intersect($lockedAttributes, array_keys($attributes))) {
+            return;
+        }
+
+        $user = $this->userRepository->find($userId);
+        if ($user instanceof User && $this->isAccountDataLocked($user)) {
+            $this->messageBag->add('error', 'error.user.administration.account.shared.with.other.customers');
+            throw new InvalidArgumentException('Name and email of users registered on other customers must not be changed.');
+        }
+    }
+
+    /**
+     * General creation behaviors are executed before the ones of the relationships, so neither the orga nor the
+     * roles are set in the new user yet. Hence, both are taken from the request.
+     */
+    private function assertRequestedRolesGivable(EntityDataInterface $entityData): void
+    {
+        $orgaReference = $entityData->getToOneRelationships()[$this->orga->getAsNamesInDotNotation()] ?? null;
+        $roleReferences = $entityData->getToManyRelationships()[$this->roles->getAsNamesInDotNotation()] ?? [];
+
+        $this->assertRolesGivable(
+            null === $orgaReference ? null : $this->orgaService->getOrga($orgaReference['id']),
+            $this->roleHandler->getRolesByIds(array_column($roleReferences, 'id'))
+        );
+    }
+
+    /**
+     * Only roles the current user is allowed to assign to users of the given orga may be added.
+     *
+     * @param array<int, Role> $roles
+     */
+    private function assertRolesGivable(?OrgaInterface $orga, array $roles): void
+    {
+        if ([] === $roles) {
+            return;
+        }
+
+        $givableRoles = $orga instanceof Orga ? $this->getTypes()->getOrgaResourceType()->getAllowedRoles($orga) : [];
+        foreach ($roles as $role) {
+            if (!in_array($role, $givableRoles, true)) {
+                throw new InvalidArgumentException("Role {$role->getCode()} must not be assigned by the current user.");
+            }
+        }
     }
 
     private function updateRoles(UserInterface $user, array $newRoles): void
@@ -642,6 +746,7 @@ final class AdministratableUserResourceType extends DplanResourceType implements
 
         // Add new roles that the user does not already have
         $addedRoles = $this->getAddedRoles($roles, $newRoles);
+        $this->assertRolesGivable($user->getOrga(), $addedRoles);
         foreach ($addedRoles as $role) {
             $user->addDplanrole($role, $this->currentCustomerService->getCurrentCustomer());
         }

@@ -30,6 +30,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  * @property-read AttributeConfigBuilderInterface<ClauseFunctionInterface<bool>, UserInterface> $newsletter
  * @property-read AttributeConfigBuilderInterface<ClauseFunctionInterface<bool>, UserInterface> $noPiwik
  * @property-read AttributeConfigBuilderInterface<ClauseFunctionInterface<bool>, UserInterface> $canManageProcedures
+ * @property-read AttributeConfigBuilderInterface<ClauseFunctionInterface<bool>, UserInterface> $sharedWithOtherCustomers
  * @property-read AttributeConfigBuilderInterface<ClauseFunctionInterface<bool>, UserInterface> $procedureCreationEnabledForOrga
  * @property-read AttributeConfigBuilderInterface<ClauseFunctionInterface<bool>, UserInterface> $twoFactorEnabled
  * @property-read ToManyRelationshipConfigBuilderInterface<ClauseFunctionInterface<bool>,OrderBySortMethodInterface,UserInterface,RoleInterface> $roles
