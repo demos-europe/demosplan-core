@@ -1915,30 +1915,6 @@ class UserHandler extends CoreHandler implements UserHandlerInterface
         return false;
     }
 
-    /**
-     * @throws MessageBagException
-     */
-    public function createUserFromResourceObject(ResourceObject $resourceObject): ?User
-    {
-        $parameterBag = new ParameterBag(
-            [
-                'firstname'      => $resourceObject['firstname'],
-                'lastname'       => $resourceObject['lastname'],
-                'email'          => $resourceObject['email'],
-                'login'          => $resourceObject['email'],
-                'organisationId' => data_get($resourceObject, 'relationships.orga.data.id'),
-                'departmentId'   => data_get($resourceObject, 'relationships.department.data.id'),
-                'roles'          => collect(
-                    data_get($resourceObject, 'relationships.roles.data')
-                )->map(
-                    static fn ($relationship) => $relationship['id']
-                )->toArray(),
-            ]
-        );
-
-        return $this->addUser($parameterBag);
-    }
-
     public function findPublicAffairsAgenciesIdsByCustomer(Customer $customer): array
     {
         return $this->orgaService->findPublicAffairsAgenciesIdsByCustomer($customer);

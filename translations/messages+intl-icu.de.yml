@@ -589,7 +589,6 @@ confirm.drawing.pdf.edited: "Die Änderungen zu der Planzeichnung im PDF-Format 
 confirm.elementimport.filecount: "Es wurden {imported} von {total} Dateien erfolgreich entpackt."
 confirm.email.changed: "Die E-Mail-Adresse wurde erfolgreich geändert: {emailAddress}"
 confirm.email.copy.sent: "Die E-Mail wurde an die angegebenen Adressen versandt. Sie haben eine Kopie erhalten."
-confirm.email.invitation.sent: "Die Einladungsemail wurde an den/die Nutzer*in verschickt."
 confirm.email.registration.sent: "Vielen Dank für Ihre Registrierung! Eine E-Mail wurde an Ihre angegebene E-Mail-Adresse gesendet. Klicken Sie den darin enthaltenen Bestätigungslink, um die Registrierung abzuschließen."
 confirm.email.sent: "Die E-Mail wurde versandt."
 confirm.enter.fullscreen: "Wenn Sie in die Vollbildansicht wechseln, gehen nicht gespeicherte Objekte in der Karte verloren."
