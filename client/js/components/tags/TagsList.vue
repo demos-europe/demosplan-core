@@ -409,15 +409,15 @@ export default {
         'tags,tags.boilerplate'
 
       const fields = {
-        Tag: tagAttributes.join(),
+        tags: tagAttributes.join(),
         TagTopic: topicAttributes.join(),
-        Boilerplate: [
+        'tags.boilerplate': [
           'title',
         ].join(),
       }
 
       if (hasDefaultAssignee) {
-        fields.AssignableUser = ['firstname', 'lastname'].join()
+        fields['tags.defaultAssignee'] = ['firstname', 'lastname'].join()
       }
 
       this.listTagTopics({

@@ -24,6 +24,12 @@ const components = {
 
 const apiStores = ['Tag', 'TagTopic']
 
-initialize(components, {}, apiStores).then(() => {
+const pageSpecificApi3Modules = {
+  TagTopic: [
+    'list',
+  ],
+}
+
+initialize(components, {}, apiStores, {}, () => {}, pageSpecificApi3Modules).then(() => {
   AnimateById()
 })
