@@ -56,6 +56,7 @@ import { DpButton, DpSlidebar, externalApi } from '@demos-europe/demosplan-ui'
 import DomPurify from 'dompurify'
 import DpUnfoldToolbarControl from './DpUnfoldToolbarControl.vue'
 import { mapGetters } from 'vuex'
+import stripOwsRequestParams from '@DpJs/components/map/map/utils/stripOwsRequestParams'
 import { TileWMS } from 'ol/source'
 
 export default {
@@ -123,25 +124,8 @@ export default {
         return null
       }
 
-      let baseUrl
-
-      try {
-        const parsedUrl = new URL(url)
-        const paramsToRemove = ['REQUEST', 'SERVICE', 'VERSION']
-
-        paramsToRemove.forEach(param => {
-          parsedUrl.searchParams.delete(param)
-          parsedUrl.searchParams.delete(param.toLowerCase())
-        })
-
-        baseUrl = parsedUrl.toString()
-      } catch {
-        baseUrl = url
-      }
-
-
       const tempSource = new TileWMS({
-        url: baseUrl,
+        url: stripOwsRequestParams(url),
         projection: mapProjection,
         params: {
           LAYERS: layers,

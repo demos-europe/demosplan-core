@@ -10,6 +10,7 @@
 <script>
 import { formatDate } from '@demos-europe/demosplan-ui'
 import { getTopLeft } from 'ol/extent'
+import stripOwsRequestParams from './utils/stripOwsRequestParams'
 import TileGrid from 'ol/tilegrid/TileGrid'
 import TileLayer from 'ol/layer/Tile'
 import TileWMS from 'ol/source/TileWMS'
@@ -125,20 +126,7 @@ export default {
         return
       }
 
-      const splittedUrl = this.url.split('?')
-      let url = splittedUrl[0]
-
-      if (splittedUrl[1]) {
-        /*
-         * We have to ensure that the Service is not within the params,
-         * since the `createSourceTileWMS` function from OL already adds it
-         */
-        const params = splittedUrl[1].split('&').reduce((acc, curr) => {
-          return (!curr.toUpperCase().includes('SERVICE=')) ? acc + curr : acc
-        }, '?')
-
-        url += params
-      }
+      const url = stripOwsRequestParams(this.url)
 
       this.source = createSourceTileWMS(url, this.layers, this.projection, this.defaultAttributions, this.map)
       this.layer = createTileLayer(this.title, this.name, this.source, this.opacity, this.layerType)
