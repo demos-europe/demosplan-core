@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Tests\Core\JsonApi;
 
 use DemosEurope\DemosplanAddon\Utilities\Json;
+use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\BoilerplateFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Procedure\ProcedureFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\TagFactory;
 use demosplan\DemosPlanCoreBundle\DataGenerator\Factory\Statement\TagTopicFactory;
@@ -100,6 +101,47 @@ class TagResourceApiTest extends AbstractApiTest
             $assignee->getFirstname(),
             $decoded['included'][0]['attributes']['firstname']
         );
+    }
+
+    public function testTagTopicCollectionIncludesBoilerplateOfTags(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $boilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'title' => 'Textbaustein']);
+        $topic = TagTopicFactory::createOne(['procedure' => $procedure]);
+        TagFactory::createOne(['topic' => $topic, 'boilerplate' => $boilerplate]);
+
+        // Same query as sent by TagsList.vue
+        $query = http_build_query([
+            'fields'  => [
+                'TagTopic'         => 'title,tags',
+                'tags'             => 'boilerplate,sortIndex,title',
+                'tags.boilerplate' => 'title',
+            ],
+            'include' => 'tags,tags.boilerplate',
+            'sort'    => 'title',
+        ]);
+        $decoded = $this->getJson('/api/3.0/TagTopic?'.$query, $procedure);
+
+        $included = array_column($decoded['included'], null, 'type');
+        self::assertSame(
+            ['type' => 'Boilerplate', 'id' => $boilerplate->getId()],
+            $included['Tag']['relationships']['boilerplate']['data']
+        );
+        self::assertSame($boilerplate->getId(), $included['Boilerplate']['id']);
+        self::assertSame(['title' => 'Textbaustein'], $included['Boilerplate']['attributes']);
+    }
+
+    public function testGetOmitsBoilerplatePendingDeletion(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $boilerplate = BoilerplateFactory::createOne(['procedure' => $procedure, 'pendingDeletion' => true]);
+        $topic = TagTopicFactory::createOne(['procedure' => $procedure]);
+        $tag = TagFactory::createOne(['topic' => $topic, 'boilerplate' => $boilerplate]);
+
+        $decoded = $this->getJson('/api/3.0/Tag/'.$tag->getId().'?include=boilerplate', $procedure);
+
+        self::assertSame(['data' => null], $decoded['data']['relationships']['boilerplate']);
+        self::assertArrayNotHasKey('included', $decoded);
     }
 
     public function testGetCollectionIsSortedBySortIndexAscending(): void

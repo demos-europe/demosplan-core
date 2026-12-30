@@ -20,8 +20,10 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use demosplan\DemosPlanCoreBundle\Api\AssignableUser\AssignableUserResource;
+use demosplan\DemosPlanCoreBundle\Api\Boilerplate\Resource as BoilerplateResource;
 use demosplan\DemosPlanCoreBundle\Api\TagTopic\Resource as TagTopicResource;
 use demosplan\DemosPlanCoreBundle\ApiResources\ApiPlatformConstants;
+use demosplan\DemosPlanCoreBundle\Entity\Procedure\Boilerplate;
 use demosplan\DemosPlanCoreBundle\Entity\Statement\Tag as TagEntity;
 use demosplan\DemosPlanCoreBundle\Entity\User\User;
 
@@ -63,6 +65,9 @@ class Resource
     public ?string $boilerplateId = null;
 
     #[ApiProperty(readable: true, writable: false)]
+    public ?BoilerplateResource $boilerplate = null;
+
+    #[ApiProperty(readable: true, writable: false)]
     public ?AssignableUserResource $defaultAssignee = null;
 
     public static function fromEntity(TagEntity $tag): self
@@ -73,7 +78,12 @@ class Resource
         $resource->description = $tag->getDescription();
         $resource->sortIndex = $tag->getSortIndex();
         $resource->topic = TagTopicResource::fromEntity($tag->getTopic());
-        $resource->boilerplateId = $tag->getBoilerplate()?->getId();
+        $boilerplate = $tag->getBoilerplate();
+        $resource->boilerplateId = $boilerplate?->getId();
+        // Boilerplates pending async deletion are conceptually already gone, see BoilerplateDeletionService
+        $resource->boilerplate = $boilerplate instanceof Boilerplate && !$boilerplate->isPendingDeletion()
+            ? BoilerplateResource::fromEntity($boilerplate)
+            : null;
         $defaultAssignee = $tag->getDefaultAssignee();
         $resource->defaultAssignee = $defaultAssignee instanceof User
             ? AssignableUserResource::fromEntity($defaultAssignee)

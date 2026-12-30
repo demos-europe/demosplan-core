@@ -411,7 +411,7 @@ export default {
       const fields = {
         tags: tagAttributes.join(),
         TagTopic: topicAttributes.join(),
-        Boilerplate: [
+        'tags.boilerplate': [
           'title',
         ].join(),
       }
