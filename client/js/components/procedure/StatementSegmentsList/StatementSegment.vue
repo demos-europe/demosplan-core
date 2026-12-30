@@ -792,7 +792,7 @@ export default {
     assignee () {
       if (this.segment?.relationships?.assignee?.data?.id && this.segment.relationships.assignee.data.id !== '') {
         const assignee = this.assignableUserItems[this.segment.relationships.assignee.data.id]
-        const name = `${assignee.attributes.firstname} ${assignee.attributes.lastname}`
+        const name = assignee ? `${assignee.attributes.firstname} ${assignee.attributes.lastname}` : ''
         const orga = assignee?.rel ? assignee.rel('orga') : ''
 
         return { id: this.segment.relationships.assignee.data.id, name, orgaName: orga ? orga.attributes.name : '' }
@@ -1347,21 +1347,6 @@ export default {
       const features = parsedPolygon?.features
 
       return Array.isArray(features) && features.length > 0
-    },
-
-    initAssignableUsers () {
-      const assignableUsersLoaded = Object.keys(this.assignableUserItems).length
-
-      if (assignableUsersLoaded) {
-        this.setSelectedAssignee()
-
-        return
-      }
-
-      this.fetchAssignableUsers({ sort: 'lastname' })
-        .then(() => {
-          this.setSelectedAssignee()
-        })
     },
 
     initBoilerplates () {
@@ -1928,7 +1913,8 @@ export default {
 
   mounted () {
     this.initPlaces()
-    this.initAssignableUsers()
+    // The assignee comes with the segment, StatementSegmentsList loads the users to choose from
+    this.setSelectedAssignee()
 
     // Initialize unsaved changes guard
     this.initUnsavedChangesGuard({
