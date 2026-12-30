@@ -18,7 +18,7 @@ use demosplan\DemosPlanCoreBundle\Entity\User\User;
 use demosplan\DemosPlanCoreBundle\Logic\User\UserService;
 use demosplan\DemosPlanCoreBundle\Repository\AccountDeletionTrackingRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Lexik\Bundle\JWTAuthenticationBundle\Security\Authentication\Token\JWTUserToken;
+use Lexik\Bundle\JWTAuthenticationBundle\Security\Authenticator\Token\JWTPostAuthenticationToken;
 use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 
 class UserLoginSubscriber extends BaseEventSubscriber
@@ -33,7 +33,7 @@ class UserLoginSubscriber extends BaseEventSubscriber
     public function onLogin(LoginSuccessEvent $event): void
     {
         $token = $event->getAuthenticatedToken();
-        if ($token instanceof JWTUserToken) {
+        if ($token instanceof JWTPostAuthenticationToken) {
             return;
         }
 

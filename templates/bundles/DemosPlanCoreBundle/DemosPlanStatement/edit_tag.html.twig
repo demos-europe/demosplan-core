@@ -45,6 +45,12 @@
         }) }}
 
         {% if permissions.field_tag_description is defined and permissions.field_tag_description.enabled == true %}
+            {% set addonProps = { 'tagId': templateVars.tag.id } %}
+            <addon-wrapper
+                hook-name="tag.edit.description"
+                :addon-props="JSON.parse('{{ addonProps|json_encode|e('js', 'utf-8') }}')"
+            ></addon-wrapper>
+
             <dp-text-area
                 id="r_tagDescription"
                 :hint="Translator.trans('tag.description.hint')"
@@ -78,7 +84,7 @@
                 label="label"
                 :options="JSON.parse('{{ assigneeOptions|json_encode|e('js', 'utf-8') }}')"
                 track-by="id"
-                @input="val => setAssignee(val)"
+                @update:model-value="val => setAssignee(val)"
             >
                 <template v-slot:option="{ props }">
                     {% verbatim %}{{ props.option.label }}{% endverbatim %}
@@ -119,7 +125,7 @@
                     label="label"
                     :options="JSON.parse('{{ existingBoilerplates|json_encode|e('js', 'utf-8') }}')"
                     track-by="id"
-                    @input="val => setBoilerplate(val)"
+                    @update:model-value="val => setBoilerplate(val)"
                 >
                     <template v-slot:option="{ props }">
                         {% verbatim %}{{ props.option.label }}{% endverbatim %}

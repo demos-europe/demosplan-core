@@ -16,12 +16,12 @@
         <dp-label
           :text="Translator.trans('tags.import')"
           for="uploadTags"
-          :hint="Translator.trans('tags.import.hint')"
+          :hint="importHints"
           :tooltip="importHelp"
         />
         <a
           download
-          :href="availableEntity.exampleFile"
+          :href="exampleFile"
           target="_blank"
         >{{ Translator.trans('example.file') }}</a>
         <dp-upload-files
@@ -66,6 +66,15 @@ export default {
   },
 
   props: {
+    /**
+     * List of the import columns provided by an addon, replaces the core text in the tooltip.
+     */
+    addonColumnsHint: {
+      type: String,
+      required: false,
+      default: '',
+    },
+
     procedureId: {
       type: String,
       required: true,
@@ -80,18 +89,27 @@ export default {
   },
 
   computed: {
-    importHelp () {
-      const help = Translator.trans('tags.import.help')
+    exampleFile () {
+      const extension = hasPermission('field_tag_description') ? 'xlsx' : 'csv'
 
-      return hasPermission('feature_tag_default_assignee') ?
-        `${help} ${Translator.trans('tags.import.assignee.hint')}` :
-        help
+      return `/files/Beispieldatei_Schlagwortimport.${extension}`
     },
 
-    availableEntity () {
-      return {
-        exampleFile: '/files/Beispieldatei_Schlagwortimport.csv',
-      }
+    importHelp () {
+      const columnsHint = this.addonColumnsHint || Translator.trans('tags.import.columns.hint')
+
+      return [
+        Translator.trans('tags.import.help'),
+        hasPermission('field_tag_description') && columnsHint,
+        hasPermission('feature_tag_default_assignee') && Translator.trans('tags.import.assignee.hint'),
+      ].filter(Boolean).join(' ')
+    },
+
+    importHints () {
+      return this.translatePermitted([
+        { key: 'tags.import.hint' },
+        { key: 'tags.import.example.hint', permission: 'field_tag_description' },
+      ])
     },
   },
 
@@ -99,6 +117,12 @@ export default {
     importCSVs (file) {
       this.uploadedCSV = Object.values(file).join()
       this.uploadedFiles = file.hash
+    },
+
+    translatePermitted (texts) {
+      return texts
+        .filter(({ permission }) => !permission || hasPermission(permission))
+        .map(({ key }) => Translator.trans(key))
     },
   },
 }

@@ -355,6 +355,7 @@ const SplitStatementStore = {
           Statement: [
             'authoredDate',
             'authorName',
+            'externId',
             'fullText',
             'isSubmittedByCitizen',
             'initialOrganisationCity',

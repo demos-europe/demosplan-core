@@ -1,65 +1,68 @@
 <template>
-  <dp-search-field
-    data-cy="customSearchStatements:search"
-    :placeholder="Translator.trans('searchterm')"
-    @reset="$emit('reset')"
-    @search="term => handleSearch(term)"
-  >
-    <template v-slot:default>
-      <dp-flyout
-        align="left"
-        button-classes="pr-1 pl-0.5 py-0.5"
-        class="pt-0.5"
-        data-cy="customSearch:searchCustomLimitFields"
-        :padded="false"
-      >
-        <template v-slot:trigger>
-          <dp-icon icon="settings" />
-        </template>
-        <div class="space-stack-s space-inset-s w-14">
-          <div class="flex">
-            <span
-              class="weight--bold"
-              v-text="Translator.trans('search.custom.limit_fields')"
-            />
-            <button
-              class="btn--blank o-link--default ml-auto"
-              data-cy="customSearch:searchCustomToggleAll"
-              @click="toggleAllFields(selectedFields.length < filterCheckBoxesItems.length)"
-              v-text="Translator.trans('toggle_all')"
-            />
-          </div>
+  <div>
+    <dp-search-field
+      data-cy="customSearchStatements:search"
+      :placeholder="Translator.trans('searchterm')"
+      @reset="$emit('reset')"
+      @search="term => handleSearch(term)"
+    >
+      <template v-slot:default>
+        <dp-flyout
+          align="left"
+          button-classes="pr-1 pl-0.5 py-0.5"
+          class="pt-0.5"
+          data-cy="customSearch:searchCustomLimitFields"
+          :padded="false"
+        >
+          <template v-slot:trigger>
+            <dp-icon icon="settings" />
+          </template>
+          <div class="space-stack-s space-inset-s w-14">
+            <div class="flex">
+              <span
+                class="weight--bold"
+                v-text="Translator.trans('search.custom.limit_fields')"
+              />
+              <button
+                class="btn--blank o-link--default ml-auto"
+                data-cy="customSearch:searchCustomToggleAll"
+                @click="toggleAllFields(selectedFields.length < filterCheckBoxesItems.length)"
+                v-text="Translator.trans('toggle_all')"
+              />
+            </div>
 
-          <!-- Checkboxes -->
-          <div class="layout--flush">
-            <dp-checkbox
-              v-for="({label, value}, i) in filterCheckBoxesItems"
-              :id="'filteredCheckbox' + i"
-              :key="i"
-              :checked="selectedFields.includes(value)"
-              class="layout__item u-1-of-2"
-              :data-cy="`searchModal:${value}`"
-              :label="{ text: Translator.trans(label) }"
-              @change="handleChange(value, !selectedFields.includes(value))"
-            />
-          </div>
+            <!-- Checkboxes -->
+            <div class="layout--flush">
+              <dp-checkbox
+                v-for="({label, value}, i) in filterCheckBoxesItems"
+                :id="'filteredCheckbox' + i"
+                :key="i"
+                :checked="selectedFields.includes(value)"
+                class="layout__item u-1-of-2"
+                :data-cy="`searchModal:${value}`"
+                :label="{ text: Translator.trans(label) }"
+                @change="handleChange(value, !selectedFields.includes(value))"
+              />
+            </div>
 
-          <!-- Search options and special characters -->
-          <div class="space-stack-s">
-            <hr class="border--top u-m-0">
-            <dp-details
-              v-for="(explanation, index) in explanations"
-              :key="index"
-              :summary="explanation.title"
-            >
-              <span v-html="explanation.description" />
-            </dp-details>
+            <!-- Search options and special characters -->
+            <div class="space-stack-s">
+              <hr class="border--top u-m-0">
+              <dp-details
+                v-for="(explanation, index) in explanations"
+                :key="index"
+                :summary="explanation.title"
+              >
+                <span v-html="explanation.description" />
+              </dp-details>
+            </div>
           </div>
-        </div>
-      </dp-flyout>
-    </template>
-  </dp-search-field>
+        </dp-flyout>
+      </template>
+    </dp-search-field>
+  </div>
 </template>
+
 <script>
 
 import {

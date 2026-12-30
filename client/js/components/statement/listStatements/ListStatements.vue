@@ -23,7 +23,7 @@
       border
     >
       <div class="flex items-center justify-between mb-2">
-        <div class="flex">
+        <div class="flex items-start gap-2">
           <custom-search-statements
             ref="customSearchStatements"
             :search-in-fields="searchFields"
@@ -31,6 +31,24 @@
             @reset="resetSearch"
             @search="(term) => applySearch(term)"
           />
+          <template v-if="hasPermission('field_statements_custom_fields')">
+            <dp-button
+              :text="filterButtonText"
+              data-cy="listStatements:openFilter"
+              icon="sliders-horizontal"
+              icon-size="small"
+              variant="outline"
+              @click="openSlidebar('filter')"
+            />
+            <dp-button
+              v-tooltip="Translator.trans('filter.reset')"
+              :disabled="appliedFilterCount === 0"
+              :text="Translator.trans('reset')"
+              data-cy="listStatements:resetFilter"
+              variant="outline"
+              @click="resetFilter"
+            />
+          </template>
         </div>
         <dp-button
           :icon="isFullscreen ? 'compress' : 'expand'"
@@ -151,17 +169,28 @@
       </div>
     </dp-sticky-element>
 
-    <!-- Version History Slidebar -->
     <dp-slidebar
       :open="isSlidebarOpen"
-      @close="setIsOpen(false)"
+      @close="closeSlidebar"
     >
       <version-history
+        v-show="isVersionHistoryOpen"
         :entity-id="versionHistoryEntity?.id"
         :entity-type="versionHistoryEntity?.type"
         :extern-id="versionHistoryEntity?.externId"
         :procedure-id="procedureId"
         :reload-key="versionHistoryReloadKey"
+      />
+      <list-filter-panel
+        v-if="hasPermission('field_statements_custom_fields')"
+        ref="listFilterPanel"
+        :filters="{}"
+        :initial-filter="initialFilter"
+        :is-active="isFilterPanelOpen"
+        :procedure-id="procedureId"
+        entity="STATEMENT"
+        @close="closeSlidebar"
+        @filter-apply="applyFilter"
       />
     </dp-slidebar>
 
@@ -347,7 +376,7 @@
                   class="block btn--blank o-link--default leading-[2] whitespace-nowrap hover:underline active:underline"
                   data-cy="listStatements:statementVersionHistory"
                   type="button"
-                  @click="showHistory({ externId, id, type: 'statement' })"
+                  @click="openVersionHistory({ externId, id })"
                 >
                   {{ Translator.trans('history') }}
                 </button>
@@ -564,7 +593,7 @@
       <dp-inline-notification
         v-else
         :class="{ 'mx-2': isFullscreen }"
-        :message="Translator.trans((searchValue === '' ? 'statements.none' : 'search.no.results'), {searchterm: searchValue})"
+        :message="emptyListMessage"
         type="info"
       />
     </template>
@@ -601,6 +630,7 @@ import AssignEntityModal from '@DpJs/components/statement/assessmentTable/Assign
 import CustomSearchStatements from './CustomSearchStatements.vue'
 import { defineAsyncComponent } from 'vue'
 import DpClaim from '@DpJs/components/statement/DpClaim.vue'
+import ListFilterPanel from '@DpJs/components/shared/ListFilterPanel.vue'
 import lscache from 'lscache'
 import paginationMixin from '@DpJs/components/shared/mixins/paginationMixin'
 import { pollExportJob } from '@DpJs/lib/shared/persistentExportPoll'
@@ -610,6 +640,7 @@ import StatementExportModal from '@DpJs/components/statement/statementExportModa
 import StatementMetaData from '@DpJs/components/statement/StatementMetaData.vue'
 import StatusBadge from '@DpJs/components/procedure/Shared/StatusBadge.vue'
 import tableScrollbarMixin from '@DpJs/components/shared/mixins/tableScrollbarMixin'
+import { useApiPlatformFilters } from '@DpJs/composables/useApiPlatformFilters'
 import { useCustomFields } from '@DpJs/composables/useCustomFields'
 import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.vue'
 
@@ -645,6 +676,7 @@ export default {
     DpStickyElement,
     DpTableScrollbar,
     DpMoveStatementModal: defineAsyncComponent(() => import(/* webpackChunkName: "dp-move-statement-modal" */ '@DpJs/components/statement/assessmentTable/DpMoveStatementModal.vue')),
+    ListFilterPanel,
     StatementCustomFieldChips,
     StatementExportModal,
     StatementMetaData,
@@ -710,6 +742,12 @@ export default {
     },
   },
 
+  setup () {
+    const { transformFiltersToApiPlatform } = useApiPlatformFilters()
+
+    return { transformFiltersToApiPlatform }
+  },
+
   data () {
     const defaultColumnSelection = [
       'status',
@@ -718,6 +756,7 @@ export default {
     ]
 
     return {
+      activeSlidebarPanel: null,
       claimLoadingIds: [],
       columnSelectorKey: 0,
       // Prefilled so the column selector starts with the defaults when localStorage is empty
@@ -743,6 +782,7 @@ export default {
         createHeaderField('segmentsCount', Translator.trans('segments'), 150),
         createHeaderField('customFieldsCollection', Translator.trans('custom.fields.collection'), 220),
       ],
+      initialFilter: this.getItemFromSessionStorage(`${this.procedureId}:statementListFilter`) ?? {},
       isFullscreen: false,
       lsKey: {
         // LocalStorage keys
@@ -776,6 +816,10 @@ export default {
       'moveStatementModal',
     ]),
 
+    ...mapGetters('FilterFlyout', [
+      'getLastAppliedFilterQuery',
+    ]),
+
     ...mapState('AssignableUser', {
       assignableUsersObject: 'items',
     }),
@@ -792,10 +836,36 @@ export default {
     }),
 
     ...mapState('VersionHistorySlidebar', {
-      isSlidebarOpen: 'isOpen',
+      isVersionHistoryOpen: 'isOpen',
       versionHistoryEntity: 'entity',
       versionHistoryReloadKey: 'reloadKey',
     }),
+
+    appliedFilterCount () {
+      return Object.values(this.getLastAppliedFilterQuery).filter(filter => filter.condition).length
+    },
+
+    emptyListMessage () {
+      if (this.searchValue !== '') {
+        return Translator.trans('search.no.results', { searchterm: this.searchValue })
+      }
+
+      return Translator.trans(this.appliedFilterCount > 0 ? 'statements.filtered.none' : 'statements.none')
+    },
+
+    filterButtonText () {
+      return this.appliedFilterCount > 0 ?
+        `${Translator.trans('filter')} (${this.appliedFilterCount})` :
+        Translator.trans('filter')
+    },
+
+    isFilterPanelOpen () {
+      return this.activeSlidebarPanel === 'filter'
+    },
+
+    isSlidebarOpen () {
+      return this.activeSlidebarPanel !== null
+    },
 
     assignableUsers () {
       return Object.keys(this.assignableUsersObject).length ?
@@ -951,6 +1021,11 @@ export default {
       fetchStatements: 'list',
       restoreStatementAction: 'restoreFromInitial',
     }),
+
+    ...mapActions('FilterFlyout', [
+      'commitFilterQuery',
+      'updateFilterQuery',
+    ]),
 
     ...mapMutations('AssessmentTable', [
       'setModalProperty',
@@ -1226,6 +1301,45 @@ export default {
         })
     },
 
+    applyFilter () {
+      this.updateSessionStorage(`${this.procedureId}:statementListFilter`, this.getLastAppliedFilterQuery)
+      this.resetSelection()
+      this.getItemsByPage(1)
+    },
+
+    closeSlidebar () {
+      if (this.activeSlidebarPanel === 'versionHistory') {
+        this.setVersionHistoryOpenState(false)
+      }
+
+      this.activeSlidebarPanel = null
+    },
+
+    // Puts the filter restored from the session into the FilterFlyout store, before the first request reads it
+    initializeFilter () {
+      Object.values(this.initialFilter).forEach(filter => {
+        if (filter.condition) {
+          this.updateFilterQuery({ [filter.condition.value]: filter })
+        }
+      })
+
+      this.commitFilterQuery()
+    },
+
+    resetFilter () {
+      this.$refs.listFilterPanel?.resetAllFilters()
+    },
+
+    openSlidebar (panel) {
+      this.activeSlidebarPanel = panel
+      this.setVersionHistoryOpenState(panel === 'versionHistory')
+    },
+
+    openVersionHistory ({ externId, id }) {
+      this.showHistory({ externId, id, type: 'statement' })
+      this.openSlidebar('versionHistory')
+    },
+
     applySearch (term) {
       this.searchValue = term
       this.getItemsByPage(1)
@@ -1345,6 +1459,10 @@ export default {
       })
     },
 
+    setVersionHistoryOpenState (isOpen) {
+      this.setIsOpen(isOpen)
+    },
+
     storeToggledStatements () {
       // Store selection as criteria so "select all" resolves across pages on load.
       const { search, filter } = this.getParamsForBulkShare()
@@ -1422,9 +1540,9 @@ export default {
         'initialOrganisationPostalCode',
         'initialOrganisationStreet',
         'internId',
-        'isCitizen',
         'isCluster',
         'isPlaceholder',
+        'isSubmittedByCitizen',
         'memo',
         'movedStatementId',
         'movedToProcedureId',
@@ -1432,12 +1550,11 @@ export default {
         'name',
         'originalId',
         'paragraphTitle',
-        'status',
         'segmentsCount',
+        'status',
         'submitDate',
         'submitName',
         'submitType',
-        'submitterEmailAddress',
         'text',
         'textIsTruncated',
         // Relationships:
@@ -1457,47 +1574,64 @@ export default {
         statementFields.push('customFields')
       }
 
+      const defaultFilter = {
+        'filter[procedureId]': this.procedureId,
+      }
+      const filter = {
+        ...defaultFilter,
+        // Custom field filter: customField[<fieldId>][]=<optionId>
+        ...this.transformFiltersToApiPlatform(this.getLastAppliedFilterQuery),
+      }
+
       this.fetchStatements({
-        includePlaceholders: 1,
-        page: {
-          number: page,
-          size: this.pagination.perPage,
-        },
-        search: {
-          value: this.searchValue,
-          ...this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {},
-        },
-        filter: {
-          procedureId: {
-            condition: {
-              path: 'procedure.id',
-              value: this.procedureId,
-            },
-          },
-        },
-        sort: this.selectedSort,
         include: [
           'assignee',
           'sourceAttachment',
           'sourceAttachment.file',
         ].join(),
+        /**
+         * API Platform (3.0)
+         *
+         * Key naming convention:
+         * - Main resource type: PascalCase - matches the resource's shortName
+         * - Related resources: the relationship path exactly as in `include` (e.g. `sourceAttachment.file`).
+         *   Once `fields` is sent, API Platform only includes the paths that are also keys here; a missing
+         *   key leaves the relationship pointing to a resource that is not in the response.
+         */
         fields: {
           Statement: statementFields.join(),
-          SourceStatementAttachment: [
+          assignee: [
+            'name',
+            'orgaName',
+          ].join(),
+          sourceAttachment: [
             'file',
           ].join(),
-          File: [
+          'sourceAttachment.file': [
             'hash',
           ].join(),
         },
+        includePlaceholders: 1,
+        page,
+        itemsPerPage: this.pagination.perPage,
+        ...filter,
+        order: this.getOrderParams(),
+        ...(this.searchValue !== '' ?
+          {
+            search: {
+              value: this.searchValue,
+              ...(this.searchFieldsSelected !== null ? { fieldsToSearch: this.searchFieldsSelected } : {}),
+            },
+          } :
+          {}),
       }).then((data) => {
         /**
          * We need to set the localStorage to be able to persist the last viewed page selected in the vue-sliding-pagination.
          */
-        this.setLocalStorage(data.meta.pagination)
+        this.setLocalStorage(data.meta)
 
         this.setNumSelectableItems(data)
-        this.updatePagination(data.meta.pagination)
+        this.updatePagination(data.meta)
         this.fetchGroupMemberCounts()
       }).catch(() => {
         /*
@@ -1535,6 +1669,21 @@ export default {
       }
 
       return ''
+    },
+
+    /**
+     * Converts the selected sort (e.g. '-submitDate' or 'elementTitle,documentTitle,paragraphTitle')
+     * into the `order` parameter of API 3.0 (e.g. { submitDate: 'desc' }).
+     * The sort string itself is kept, because the export and the session storage use it.
+     *
+     * @returns {Object<string, string>}
+     */
+    getOrderParams () {
+      return Object.fromEntries(
+        this.selectedSort
+          .split(',')
+          .map(key => key.startsWith('-') ? [key.slice(1), 'desc'] : [key, 'asc']),
+      )
     },
 
     /**
@@ -1656,7 +1805,7 @@ export default {
              * we also get 200 status with an error
              */
             if (!response.data[0].error) {
-              this.getItemsByPage(this.currentPage)
+              this.getItemsByPage(this.pagination.currentPage)
               this.resetSelection()
             }
           })
@@ -1706,7 +1855,7 @@ export default {
             console.error(e)
           })
       } else {
-        this.allItemsCount = data.meta.pagination.total
+        this.allItemsCount = data.meta.totalItems
       }
     },
 
@@ -1775,7 +1924,7 @@ export default {
              * deletion — go back to the previous page directly
              * instead of requesting an out-of-range page.
              */
-            if (this.pagination.count <= 1 && this.pagination.currentPage > 1) {
+            if (this.items.length <= 1 && this.pagination.currentPage > 1) {
               this.pagination.currentPage -= 1
             }
 
@@ -1844,6 +1993,7 @@ export default {
     }
 
     this.restoreSelectedSort()
+    this.initializeFilter()
     this.getItemsByPage(this.pagination.currentPage)
   },
 }

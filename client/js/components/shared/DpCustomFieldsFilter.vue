@@ -34,10 +34,10 @@
       :options="sortedOptions"
       selection-controls
       track-by="value"
-      :value="value"
+      :model-value="value"
       @close="emit('close')"
       @deselect-all="emit('input', null)"
-      @input="val => emit('input', val)"
+      @update:model-value="val => emit('input', val)"
       @open="emit('open')"
       @select-all="val => emit('input', val)"
     >

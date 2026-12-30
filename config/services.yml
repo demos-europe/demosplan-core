@@ -1268,6 +1268,7 @@ services:
     demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySHStatic:
         lazy: true
         parent: demosplan\DemosPlanCoreBundle\Logic\User\UserMapperDataportGatewaySH
+        public: true # needed by tests, otherwise removed from the compiled container
 
     demosplan\DemosPlanCoreBundle\EventSubscriber\OrganisationUpdateSubscriber:
         tags:

@@ -15,21 +15,21 @@ import { DpButton } from '@demos-europe/demosplan-ui'
 import DpSegmentRecommendationEmail from '@DpJs/components/statement/statement/DpSegmentRecommendationEmail.vue'
 import FilterFlyoutStore from '@DpJs/store/procedure/FilterFlyout'
 import { initialize } from '@DpJs/InitVue'
+import ListFilterPanel from '@DpJs/components/shared/ListFilterPanel.vue'
 import SegmentsBookmarks from '@DpJs/components/procedure/SegmentsList/SegmentsBookmarks.vue'
 import SegmentsBookmarksButton from '@DpJs/components/procedure/SegmentsList/SegmentsBookmarksButton.vue'
 import SegmentSlidebar from '@DpJs/components/procedure/SegmentsList/SegmentSlidebar.vue'
 import SegmentSlidebarStore from '@DpJs/store/procedure/SegmentSlidebar'
 import SegmentsList from '@DpJs/components/procedure/SegmentsList/SegmentsList.vue'
-import SegmentsListFilter from '@DpJs/components/procedure/SegmentsList/SegmentsListFilter.vue'
 import VersionHistory from '@DpJs/components/statement/statement/VersionHistory.vue'
 
 const components = {
   DpButton,
   DpSegmentRecommendationEmail,
+  ListFilterPanel,
   SegmentsBookmarks,
   SegmentsBookmarksButton,
   SegmentsList,
-  SegmentsListFilter,
   SegmentSlidebar,
   VersionHistory,
 }

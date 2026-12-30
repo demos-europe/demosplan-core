@@ -480,6 +480,7 @@ import {
   DpContextualHelp,
   DpDataTable,
   DpDatepicker,
+  DpEditor,
   DpLoading,
   DpMultiselect,
   DpPager,
@@ -517,11 +518,7 @@ export default {
     DpContextualHelp,
     DpDataTable,
     DpDatepicker,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpInlineNotification: defineAsyncComponent(async () => {
       const { DpInlineNotification } = await import('@demos-europe/demosplan-ui')
 

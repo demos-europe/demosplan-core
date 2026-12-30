@@ -12,10 +12,11 @@
  */
 
 import { DpEditor, DpMultiselect, DpRadio, DpTextArea, dpValidate } from '@demos-europe/demosplan-ui'
+import AddonWrapper from '@DpJs/components/addon/AddonWrapper.vue'
 import EditTag from '@DpJs/components/tags/EditTag.vue'
 import { initialize } from '@DpJs/InitVue'
 
-const components = { DpEditor, DpMultiselect, DpRadio, DpTextArea, EditTag }
+const components = { AddonWrapper, DpEditor, DpMultiselect, DpRadio, DpTextArea, EditTag }
 
 initialize(components).then(() => {
   dpValidate()

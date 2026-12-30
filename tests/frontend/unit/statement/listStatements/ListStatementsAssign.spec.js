@@ -9,6 +9,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'vuex'
+import FilterFlyoutStore from '@DpJs/store/procedure/FilterFlyout'
 import ListStatements from '@DpJs/components/statement/listStatements/ListStatements.vue'
 import shallowMountWithGlobalMocks from '@DpJs/VueConfigLocal'
 
@@ -67,6 +68,7 @@ describe('ListStatements', () => {
           state: { items: {} },
           actions: { list: vi.fn(() => Promise.resolve()) },
         },
+        FilterFlyout: FilterFlyoutStore,
         Orga: {
           namespaced: true,
           state: { items: {} },
@@ -81,7 +83,7 @@ describe('ListStatements', () => {
           },
           actions: {
             list: vi.fn(() => Promise.resolve({
-              meta: { pagination: { current_page: 1, per_page: 10, count: 1, total: 1, total_pages: 1 } },
+              meta: { currentPage: 1, itemsPerPage: 10, totalItems: 1 },
             })),
             delete: vi.fn(),
             restoreFromInitial: vi.fn(),

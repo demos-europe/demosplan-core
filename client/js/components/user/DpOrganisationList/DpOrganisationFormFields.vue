@@ -890,7 +890,7 @@
           headings: [2,3,4],
           linkButton: true
         }"
-        @input="emitOrganisationUpdate"
+        @update:model-value="emitOrganisationUpdate"
       />
     </fieldset>
 
@@ -907,7 +907,7 @@
           headings: [2,3,4],
           linkButton: true
         }"
-        @input="emitOrganisationUpdate"
+        @update:model-value="emitOrganisationUpdate"
       />
     </fieldset>
 

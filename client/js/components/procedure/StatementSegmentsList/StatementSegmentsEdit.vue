@@ -105,9 +105,9 @@
                   :routes="{ getFileByHash: (hash) => Routing.generate('core_file_procedure', { procedureId, hash }) }"
                   :toolbar-items="{ imageButton: true, linkButton: true, obscure: hasPermission('feature_obscure_text') }"
                   :tus-endpoint="dplan.paths.tusEndpoint"
-                  :value="getSegmentInitialText(segment.id)"
+                  :model-value="getSegmentInitialText(segment.id)"
                   @transform-obscure-tag="(val) => transformObscureTag(segment.id, val)"
-                  @input="(val) => updateSegmentText(segment.id, val)"
+                  @update:model-value="(val) => updateSegmentText(segment.id, val)"
                 />
               </template>
             </dp-edit-field>
@@ -140,9 +140,9 @@
             hidden-input="statementText"
             required
             :toolbar-items="{ linkButton: true}"
-            :value="getStatementInitialText()"
+            :model-value="getStatementInitialText()"
             @transform-obscure-tag="transformObscureStatementTag"
-            @input="updateStatementText"
+            @update:model-value="updateStatementText"
           />
           <dp-button-row
             class="u-mv"
@@ -186,6 +186,7 @@ import {
   dpApi,
   DpButton,
   DpButtonRow,
+  DpEditor,
   DpIcon,
   DpInlineNotification,
   DpLoading,
@@ -194,7 +195,6 @@ import {
   dpValidateMixin,
 } from '@demos-europe/demosplan-ui'
 import { mapActions, mapMutations, mapState } from 'vuex'
-import { defineAsyncComponent } from 'vue'
 import DpClaim from '@DpJs/components/statement/DpClaim.vue'
 import DpEditField from '@DpJs/components/statement/assessmentTable/DpEditField.vue'
 import { handleSegmentNavigation } from '@DpJs/lib/segment/handleSegmentNavigation'
@@ -217,11 +217,7 @@ export default {
     DpLoading,
     DpPager,
     DpTooltip,
-    DpEditor: defineAsyncComponent(async () => {
-      const { DpEditor } = await import('@demos-europe/demosplan-ui')
-
-      return DpEditor
-    }),
+    DpEditor,
     DpInlineNotification,
     SegmentUnlockModal,
     TextContentRenderer,

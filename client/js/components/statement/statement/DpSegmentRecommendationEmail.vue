@@ -109,10 +109,10 @@
           <dp-editor
             :aria-label="Translator.trans('segment.text')"
             :toolbar-items="obscureOnlyToolbar"
-            :value="segmentTextToSend"
+            :model-value="segmentTextToSend"
             class="-mt-1"
             obscure-only
-            @input="value => segmentTextToSend = value"
+            @update:model-value="value => segmentTextToSend = value"
             @transform-obscure-tag="value => segmentTextToSend = value"
           />
         </dp-accordion>
@@ -138,10 +138,10 @@
             v-if="hasRecommendation"
             :aria-label="Translator.trans('recommendation.text')"
             :toolbar-items="obscureOnlyToolbar"
-            :value="recommendationTextToSend"
+            :model-value="recommendationTextToSend"
             class="-mt-1"
             obscure-only
-            @input="value => recommendationTextToSend = value"
+            @update:model-value="value => recommendationTextToSend = value"
             @transform-obscure-tag="value => recommendationTextToSend = value"
           />
           <dp-inline-notification

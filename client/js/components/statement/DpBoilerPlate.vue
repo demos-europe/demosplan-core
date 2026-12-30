@@ -28,7 +28,7 @@
         :sub-slots="['option', 'singleLabel', 'tag']"
         label="title"
         track-by="id"
-        @input="addToTextArea"
+        @update:model-value="addToTextArea"
       >
         <template v-slot:option="{ props }">
           <span v-if="props.option.$isLabel">

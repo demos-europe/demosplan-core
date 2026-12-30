@@ -13,6 +13,7 @@
       <dp-sticky-element border>
         <header
           id="header"
+          ref="header"
           class="u-pv-0_25 flow-root"
         >
           <dp-inline-notification
@@ -26,6 +27,12 @@
             class="mt-3 mb-2"
             :message="Translator.trans('last.saved', { date: lastSavedTime })"
             type="info"
+          />
+          <dp-inline-notification
+            v-if="!isLoading && segmentationStatus === 'inUserSegmentation' && hasPermission('feature_ai_generated_draft_segments')"
+            :message="Translator.trans('split_statement.ai_suggestions_hint')"
+            class="mt-1 mb-4"
+            type="ai"
           />
           <h1 class="font-size-h1 align-bottom inline-block u-m-0">
             {{ Translator.trans('statement.do.segment', { id: statementExternId }) }}
@@ -289,6 +296,8 @@ export default {
       bubbleVisible: false,
       createdSegmentProsemirrorId: null,
       displayScrollButton: false,
+      headerHeight: 0,
+      headerResizeObserver: null,
       ignoreProsemirrorUpdates: true,
       isLoading: !this.initialData,
       isSegmentDraftUpdated: false,
@@ -326,12 +335,16 @@ export default {
 
     /**
      * The height of the sticky header plus a little margin between both elements when fixed.
-     * As the header may be bigger when the "last saved" notice is displayed, the offset
-     * must be calculated according to the same logic.
-     * @return {*}
+     * The header height varies with the notifications shown inside it (missing places,
+     * "last saved", AI suggestions hint), so it is measured from the rendered element
+     * and kept up to date by a ResizeObserver. Until measured, a default height is used.
+     * @return {number}
      */
     headerOffset () {
-      return 58 + (!this.isLoading && this.isSegmentDraftUpdated ? 80 : 0)
+      const headerMargin = 12
+      const defaultOffset = 58
+
+      return this.headerHeight > 0 ? Math.ceil(this.headerHeight) + headerMargin : defaultOffset
     },
 
     isHighlightedSegmentConfirmed () {
@@ -1093,6 +1106,18 @@ export default {
 
     // Add event listener to close sidebar on esc
     document.addEventListener('keydown', (e) => this.toggleSideBar(e))
+
+    // Keep headerOffset in sync with the rendered header height (it changes when notifications toggle)
+    this.headerHeight = this.$refs.header.getBoundingClientRect().height
+    this.headerResizeObserver = new ResizeObserver(([entry]) => {
+      this.headerHeight = entry.target.getBoundingClientRect().height
+    })
+    this.headerResizeObserver.observe(this.$refs.header)
+  },
+
+  beforeUnmount () {
+    this.headerResizeObserver?.disconnect()
+    this.headerResizeObserver = null
   },
 
   unmounted () {

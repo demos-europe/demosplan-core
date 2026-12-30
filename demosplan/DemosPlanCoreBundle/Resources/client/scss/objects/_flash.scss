@@ -53,27 +53,32 @@ $flash-classes:
     flash-confirm,
     flash-info,
     flash-warning,
-    flash-error;
+    flash-error,
+    flash-ai;
 $flash-colors:
     $dp-color-message-success-text,
     $dp-color-message-info-text,
     $dp-color-message-warning-text,
-    $dp-color-message-severe-text;
+    $dp-color-message-severe-text,
+    $dp-color-message-ai-text;
 $flash-colors-bg:
     $dp-color-message-success-bg,
     $dp-color-message-info-bg,
     $dp-color-message-warning-bg,
-    $dp-color-message-severe-bg;
+    $dp-color-message-severe-bg,
+    $dp-color-message-ai-bg;
 $flash-colors-border:
     $dp-color-message-success-border,
     $dp-color-message-info-border,
     $dp-color-message-warning-border,
-    $dp-color-message-severe-border;
+    $dp-color-message-severe-border,
+    $dp-color-message-ai-border;
 $flash-colors-interactive:
     $dp-color-message-success-interactive,
     $dp-color-message-info-interactive,
     $dp-color-message-warning-interactive,
-    $dp-color-message-severe-interactive;
+    $dp-color-message-severe-interactive,
+    $dp-color-message-ai-interactive;
 
 .flash,
 %flash {
@@ -104,6 +109,7 @@ $flash-colors-interactive:
 //  .flash-info     used for hint-like system feedback
 //  .flash-warning  used for non-critical system feedback
 //  .flash-error    used for critical system feedback
+//  .flash-ai       used for hints on AI-generated content
 @for $i from 1 through length($flash-classes) {
 
     .#{nth($flash-classes, $i)},

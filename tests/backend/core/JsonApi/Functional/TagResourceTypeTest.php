@@ -158,7 +158,8 @@ class TagResourceTypeTest extends JsonApiTest
         $response = $this->sendTagCreation($attributes, true, Response::HTTP_CREATED);
 
         self::assertSame($expectedDescription, $this->findTag($response['data']['id'])->getDescription());
-        self::assertArrayNotHasKey('description', $response['data']['attributes'] ?? []);
+        self::assertArrayHasKey('description', $response['data']['attributes']);
+        self::assertSame($expectedDescription, $response['data']['attributes']['description']);
     }
 
     public static function successfulTagCreations(): iterable

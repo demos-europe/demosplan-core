@@ -56,10 +56,10 @@ All rights reserved
       :options="(field.attributes?.options || []).filter(opt => opt != null)"
       :placeholder="Translator.trans('choose')"
       :required="field.attributes.isRequired"
-      :value="currentValue"
+      :model-value="currentValue"
       label="label"
       track-by="id"
-      @input="handleUpdate"
+      @update:model-value="handleUpdate"
     />
   </div>
 </template>
