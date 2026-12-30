@@ -87,4 +87,22 @@ class TagTopicResourceApiTest extends AbstractApiTest
             array_column($decoded['included'] ?? [], 'id')
         );
     }
+
+    public function testGetCollectionOmitsTopicsOfOtherProcedures(): void
+    {
+        $procedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $otherProcedure = ProcedureFactory::new()->withDefaultSettings()->create();
+        $topic = TagTopicFactory::createOne(['procedure' => $procedure]);
+        TagTopicFactory::createOne(['procedure' => $otherProcedure]);
+        $user = $this->createApiUser();
+        $this->enablePermissions(['area_statement_segmentation']);
+        $this->loginUserForApiPlatform($user);
+
+        $response = $this->sendRequest('/api/3.0/TagTopic', 'GET', $user, $procedure);
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $content = $response->getContent();
+        self::assertIsString($content);
+        self::assertSame([$topic->getId()], array_column(Json::decodeToArray($content)['data'], 'id'));
+    }
 }
